@@ -9,89 +9,24 @@ import {
   FileCheck2,
   Fingerprint,
   Home,
+  Lock,
   MessageCircle,
+  Scale,
   ShieldCheck,
   UtensilsCrossed,
-  Zap,
 } from 'lucide-react';
+import {UNIVERSAL_VERTICALS} from '@/lib/universal-verticals';
 import {ReviewVignette} from './ui';
+import {useAppLang} from './components/app-lang-provider';
 
-const SCENARIO_WEDGES = [
-  {
-    icon: Home,
-    eyebrow: 'Renters & Deposits',
-    title: 'Stop arbitrary painting & deposit deductions',
-    body: 'Scan landlord clauses against India (Contract Act s.74, BSA s.63, state rent rules) and US (CA 21-day, NY 14-day, TX 30-day) law, then send a Day-1 move-in record they will actually confirm.',
-    href: '/check',
-    cta: 'Scan rental clause',
-  },
-  {
-    icon: UtensilsCrossed,
-    eyebrow: 'Weddings & Events',
-    title: 'Keep every sub-event, vendor & advance locked',
-    body: 'Track Engagement, Mehendi, Haldi, Sangeet, Ceremony & Reception in one hub — with every phone number, advance paid, extra-plate cap, and 1-tap WhatsApp confirm.',
-    href: '/events',
-    cta: 'Open Event Hub',
-  },
-  {
-    icon: Building2,
-    eyebrow: 'Home Interiors & Trades',
-    title: 'Fix material brands & stage-by-stage releases',
-    body: 'Keep 15% held back until snag-list handover and stop verbal “billed as actuals” surprises with priced written change orders.',
-    href: '/templates',
-    cta: 'Build renovation BOQ',
-  },
-  {
-    icon: FileCheck2,
-    eyebrow: 'Freelancers & Agencies',
-    title: 'End unlimited revisions & late-payment stalls',
-    body: 'Version-locked scopes, client approvals without accounts, change-order ledgers, GST invoices, and statutory MSME interest calculation.',
-    href: '/msme-interest',
-    cta: 'Try MSME calculator',
-  },
+const SCENARIO_META = [
+  {icon: Home, href: '/check'},
+  {icon: UtensilsCrossed, href: '/events'},
+  {icon: Building2, href: '/hub'},
+  {icon: Scale, href: '/vault'},
 ];
 
-const STANDARD_FLOW = [
-  {
-    step: 'Step 1',
-    icon: ShieldCheck,
-    title: 'Pick your starting point',
-    body: 'Got a lease or vendor quote? Paste it in Rights check to flag hidden traps. Planning a wedding or renovation with multiple vendors? Start in Events. Doing a 1-on-1 project? Open Projects.',
-  },
-  {
-    step: 'Step 2',
-    icon: Zap,
-    title: 'Put the real terms in writing',
-    body: 'Enter the agreed fee, advance paid (with UTR), deliverables, and key rules. ContractLock turns it into a clean, readable summary in under 30 seconds.',
-  },
-  {
-    step: 'Step 3',
-    icon: FileCheck2,
-    title: 'Lock confirmation & track changes',
-    body: 'Send a 1-tap Review Link (no signup needed for the other side). Once approved, any extra work becomes a priced change order with a sealed PDF receipt.',
-  },
-];
-
-const FRICTION_LADDER = [
-  {
-    step: 'Fallback 1',
-    icon: MessageCircle,
-    title: '10-second WhatsApp soft confirm',
-    body: 'Landlords and local caterers rarely sign a 6-page PDF from an unfamiliar app. Send a polite 5-line recap — a simple “Confirmed” reply plus your bank UTR creates written proof.',
-  },
-  {
-    step: 'Fallback 2',
-    icon: FileCheck2,
-    title: '1-Tap version-locked review link',
-    body: 'When both sides want a proper agreement without account friction, share one clean link. Zero signup for the other party; every post-approval change is tracked separately.',
-  },
-  {
-    step: 'Fallback 3',
-    icon: Fingerprint,
-    title: 'Unilateral timestamped evidence record',
-    body: 'Even if they refuse to sign or reply, seal a SHA-256 timestamped move-in checklist, photo baseline, or formal dispute notice ready for Small Claims, Rent Court, or e-Daakhil.',
-  },
-];
+const LADDER_ICONS = [FileCheck2, MessageCircle, Fingerprint];
 
 export default function Landing({
   onTry,
@@ -102,52 +37,50 @@ export default function Landing({
   signedIn?: boolean;
   onOpenWorkspace?: () => void;
 }) {
+  const {strings} = useAppLang();
+  const L = strings.landing;
   const openPrimaryWorkspace = onOpenWorkspace ?? onTry;
 
   return (
     <div className="landing">
       <section className="hero hero-split" aria-labelledby="hero-title">
         <div>
-          <p className="eyebrow ruled">Agreements · Deposit Shield · WhatsApp Confirms · Change Orders</p>
+          <p className="eyebrow ruled">{L.eyebrow}</p>
           <h1 id="hero-title">
-            Clear agreements — <em>even when they won’t sign a formal contract.</em>
+            {L.heroPre} <em>{L.heroEm}</em>
           </h1>
-          <p className="tagline">
-            Protect apartment deposits, wedding vendor chains, home renovations, and client projects in 30 seconds.
-            Check unfair clauses first, then lock proof via WhatsApp soft confirm, a 1-tap review link, or a
-            timestamped evidence record.
-          </p>
+          <p className="tagline">{L.tagline}</p>
           <div className="actions">
             {signedIn ? (
               <button type="button" className="primary" onClick={openPrimaryWorkspace}>
-                Open my workspace
+                {L.ctaPrimarySignedIn}
                 <ArrowRight size={17} aria-hidden="true" />
               </button>
             ) : (
-              <Link className="primary" href="/check">
-                Check a lease or quote
+              <Link className="primary" href="/hub">
+                {L.ctaPrimarySignedOut}
                 <ArrowRight size={17} aria-hidden="true" />
               </Link>
             )}
             {signedIn ? (
-              <Link className="secondary" href="/check">
-                Check a lease or quote
+              <Link className="secondary" href="/hub">
+                {L.ctaAllVerticals}
               </Link>
             ) : (
               <button type="button" className="secondary" onClick={onTry}>
-                <Zap size={16} aria-hidden="true" />
-                Try editor free
+                {L.ctaDraft}
               </button>
             )}
-            <Link className="secondary" href="/events">
-              Event &amp; Marriage Hub
+            <Link className="secondary" href="/vault">
+              <Lock size={15} aria-hidden="true" />
+              {L.ctaVault}
             </Link>
           </div>
           {!signedIn && (
             <p className="fine">
-              No account required to scan clauses or plan an event. Ready to sync across devices &amp; send live review links?{' '}
+              {L.fineNoAccount}{' '}
               <Link className="help-link" href="/auth/sign-up?return_to=%2F">
-                Create a free account
+                {L.fineCreateAccount}
               </Link>
               .
             </p>
@@ -156,74 +89,93 @@ export default function Landing({
         <ReviewVignette />
       </section>
 
-      <section className="lp-section" aria-labelledby="lp-how">
-        <p className="eyebrow ruled">The normal workflow</p>
-        <h2 id="lp-how">
-          How ContractLock works in <em>3 simple steps</em>
-        </h2>
-        <ol className="lp-ladder">
-          {STANDARD_FLOW.map(({step, icon: Icon, title, body}) => (
-            <li key={step} className="lp-ladder-item">
-              <div className="lp-ladder-head">
-                <span className="eyebrow flush">{step}</span>
-                <Icon size={18} aria-hidden="true" />
-              </div>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
       <section className="lp-section" aria-labelledby="lp-scenarios">
-        <p className="eyebrow ruled">Built for real-world power imbalances</p>
+        <p className="eyebrow ruled">{L.scenariosEyebrow}</p>
         <h2 id="lp-scenarios">
-          Every high-stakes agreement where verbal promises <em>cost you money</em>
+          {L.scenariosPre} <em>{L.scenariosEm}</em>
         </h2>
         <ul className="lp-scenarios">
-          {SCENARIO_WEDGES.map(({icon: Icon, eyebrow, title, body, href, cta}) => (
-            <li key={title} className="lp-card">
-              <div className="lp-card-top">
-                <Icon size={20} aria-hidden="true" />
-                <span className="eyebrow flush">{eyebrow}</span>
-              </div>
-              <h3>{title}</h3>
-              <p>{body}</p>
-              <div className="lp-card-link">
-                <Link className="help-link" href={href}>
-                  {cta} <ArrowRight size={14} aria-hidden="true" />
-                </Link>
-              </div>
-            </li>
-          ))}
+          {L.scenarios.map((item, idx) => {
+            const meta = SCENARIO_META[idx] ?? SCENARIO_META[0];
+            const Icon = meta.icon;
+            return (
+              <li key={item.title} className="lp-card">
+                <div className="lp-card-top">
+                  <Icon size={20} aria-hidden="true" />
+                  <span className="eyebrow flush">{item.eyebrow}</span>
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+                <div className="lp-card-link">
+                  <Link className="help-link" href={meta.href}>
+                    {item.cta} <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
         </ul>
+
+        {/* 14-Vertical Strip: horizontal swipeable chips on mobile, clean 4-col grid on desktop */}
+        <div className="mt-5 rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:mt-7 md:p-6">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="eyebrow flush">{L.verticalsEyebrow}</p>
+              <h3 className="mt-1 text-[17px] md:text-[20px]">{L.verticalsHeading}</h3>
+            </div>
+            <Link className="help-link whitespace-nowrap text-[13px]" href="/hub">
+              {L.openAllDeals} <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="mt-3 flex gap-2 overflow-x-auto border-t border-[var(--rule)] pt-3 pb-1 md:mt-4 md:grid md:grid-cols-4 md:gap-x-6 md:gap-y-2 md:overflow-visible md:pt-4">
+            {UNIVERSAL_VERTICALS.map((v) => (
+              <Link
+                key={v.id}
+                href="/hub"
+                className="group flex shrink-0 flex-col rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-left no-underline transition hover:border-[var(--rule-strong)] md:border-0 md:bg-transparent md:px-0 md:py-1"
+              >
+                <span className="whitespace-nowrap text-[13px] font-medium text-[var(--ink)] group-hover:underline md:text-[14px]">
+                  {v.shortName}
+                </span>
+                <span className="whitespace-nowrap text-[11px] text-[var(--ink-3)] md:text-[12px]">{v.category}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section className="lp-section" aria-labelledby="lp-ladder">
-        <p className="eyebrow ruled">What if they won’t sign?</p>
+        <p className="eyebrow ruled">{L.ladderEyebrow}</p>
         <h2 id="lp-ladder">
-          3 fallback levels — meet them at the <em>lowest friction</em> they’ll accept
+          {L.ladderPre} <em>{L.ladderEm}</em>
         </h2>
         <ol className="lp-ladder">
-          {FRICTION_LADDER.map(({step, icon: Icon, title, body}) => (
-            <li key={step} className="lp-ladder-item">
-              <div className="lp-ladder-head">
-                <span className="eyebrow flush">{step}</span>
-                <Icon size={18} aria-hidden="true" />
-              </div>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </li>
-          ))}
+          {L.ladder.map((step, idx) => {
+            const Icon = LADDER_ICONS[idx] ?? FileCheck2;
+            return (
+              <li key={step.rank} className="lp-ladder-item">
+                <div className="lp-ladder-head">
+                  <span className="eyebrow flush">{step.rank}</span>
+                  <Icon size={18} aria-hidden="true" />
+                </div>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </li>
+            );
+          })}
         </ol>
         <div className="actions section-gap">
+          <Link className="secondary" href="/vault">
+            <Scale size={15} aria-hidden="true" />
+            {L.utilVault}
+          </Link>
           <Link className="secondary" href="/msme-interest">
             <Calculator size={15} aria-hidden="true" />
-            Free MSME late-payment interest calculator
+            {L.utilMsme}
           </Link>
           <Link className="secondary" href="/verify">
             <ShieldCheck size={15} aria-hidden="true" />
-            Verify a signed receipt
+            {L.utilVerify}
           </Link>
         </div>
       </section>
@@ -231,17 +183,17 @@ export default function Landing({
       <section className="lp-cta" aria-labelledby="lp-start">
         <div>
           <h2 id="lp-start">
-            Lock the terms in <em>30 seconds.</em>
+            {L.ctaEndPre} <em>{L.ctaEndEm}</em>
           </h2>
-          <p>Before the deposit leaves your account — or before work begins.</p>
+          <p>{L.ctaEndSub}</p>
         </div>
         <div className="actions">
-          <Link className="primary" href="/check">
-            Scan a clause free
+          <Link className="primary" href="/hub">
+            {L.ctaEndBtn}
             <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
           <button type="button" className="secondary" onClick={openPrimaryWorkspace}>
-            {signedIn ? 'Open my workspace' : 'Open the editor'}
+            {signedIn ? L.ctaPrimarySignedIn : L.ctaDraft}
           </button>
         </div>
       </section>

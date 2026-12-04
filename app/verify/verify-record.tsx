@@ -102,9 +102,9 @@ export function VerifyRecord() {
 
     <section id="evidence-check" className="editor section-gap" aria-labelledby="evidence-check-heading">
       <p className="eyebrow">LOCAL SHA-256 EVIDENCE CHECK · WORKS OFFLINE</p>
-      <h2 id="evidence-check-heading" className="h-sub">Verify a sealed Move-In or WhatsApp Evidence Record</h2>
+      <h2 id="evidence-check-heading" className="h-sub">Verify a sealed Private Vault or WhatsApp record</h2>
       <p className="quiet">
-        Paste any timestamped record created on the Rights &amp; Deposit Shield (including its{' '}
+        Paste any timestamped record exported from your Private Evidence Vault or All Deals (including its{' '}
         <span className="mono">SHA-256 Fingerprint:</span> line). Your browser recomputes the cryptographic hash
         locally — even a single edited digit or word breaks the seal.
       </p>
@@ -117,7 +117,7 @@ export function VerifyRecord() {
             setEvidenceText(e.target.value);
             setEvidenceVerdict(null);
           }}
-          placeholder="Paste the complete text from Level 3 (including Timestamp (UTC) and SHA-256 Fingerprint lines)…"
+          placeholder="Paste the complete sealed record text (including Timestamp (UTC) and SHA-256 Fingerprint lines)…"
         />
       </label>
       <div className="actions">

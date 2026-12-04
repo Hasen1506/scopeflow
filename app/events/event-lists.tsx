@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from 'react';
 import Link from 'next/link';
-import { Check, ChevronDown, FileSignature, MessageCircle, Phone, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, FileSignature, Lock, MessageCircle, Phone, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,23 +11,23 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { formatMoney } from '@/lib/currency';
 import {
-  buildVendorWhatsAppConfirm,
   sanitizePhoneDigits,
   SUB_EVENT_STATUS_LABEL,
   VENDOR_CATEGORY_META,
-  VENDOR_STATUS_LABEL,
   type EventCollection,
   type EventVendor,
   type SubEvent,
   type SubEventStatus,
   type VendorAgreementStatus,
 } from '@/lib/event-collections';
+import { buildLocalizedRecap, type AppStrings } from '@/lib/i18n/app-strings';
+import type { Lang } from '@/lib/i18n/core';
 
 const VENDOR_STATUS_HINT: Record<VendorAgreementStatus, string> = {
-  draft: 'No written confirmation yet',
-  'whatsapp-sent': 'Recap sent, awaiting reply',
-  confirmed: 'Written terms locked',
-  disputed: 'Issue flagged for follow-up',
+  draft: 'Nothing sent to this vendor yet',
+  'whatsapp-sent': 'Sent — waiting for them to confirm',
+  confirmed: 'Both sides agreed in writing',
+  disputed: 'Issue flagged for follow-up or Vault escalation',
 };
 
 export type SubEventCardProps = {
@@ -242,14 +242,15 @@ export type VendorCardProps = {
   subEvent: SubEvent | undefined;
   subEvents: readonly SubEvent[];
   isEditing: boolean;
+  lang: Lang;
+  labels: AppStrings['events'];
   onUpdate: (vendorId: string, patch: Partial<EventVendor>) => void;
   onRemove: (vendorId: string) => void;
   onToggleEdit: (vendorId: string) => void;
   onOpenEditor: (vendor: EventVendor) => void;
   onCopyConfirm: (vendor: EventVendor) => void;
+  onSaveToVault: (vendor: EventVendor) => void;
 };
-
-const EMPTY_VENDORS: EventVendor[] = [];
 
 export const VendorCard = memo(function VendorCard({
   vendor,
@@ -257,23 +258,48 @@ export const VendorCard = memo(function VendorCard({
   subEvent,
   subEvents,
   isEditing,
+  lang,
+  labels,
   onUpdate,
   onRemove,
   onToggleEdit,
   onOpenEditor,
   onCopyConfirm,
+  onSaveToVault,
 }: VendorCardProps) {
   const balance = Math.max(0, vendor.agreedFee - vendor.advancePaid);
   const catMeta = VENDOR_CATEGORY_META[vendor.category] ?? VENDOR_CATEGORY_META.other;
 
+  const statusLabels: Record<VendorAgreementStatus, string> = useMemo(
+    () => ({
+      draft: labels.statusDraft,
+      'whatsapp-sent': labels.statusSent,
+      confirmed: labels.statusConfirmed,
+      disputed: labels.statusDisputed,
+    }),
+    [labels],
+  );
+
   const waHref = useMemo(() => {
-    const scopeCollection: EventCollection = {
-      ...collectionMeta,
-      subEvents: subEvent ? [subEvent] : [],
-      vendors: EMPTY_VENDORS,
-    };
-    return buildVendorWhatsAppConfirm(scopeCollection, vendor).waHref;
-  }, [collectionMeta, subEvent, vendor]);
+    const advPct = vendor.agreedFee > 0 ? Math.round((vendor.advancePaid / vendor.agreedFee) * 100) : 0;
+    const message = buildLocalizedRecap({
+      lang,
+      counterparty: vendor.contactPerson || vendor.vendorName,
+      dealTitle: `${collectionMeta.title}${subEvent ? ` — ${subEvent.title}` : ''} (${vendor.vendorName})`,
+      totalFormatted: formatMoney(vendor.agreedFee, collectionMeta.currency),
+      advanceFormatted: formatMoney(vendor.advancePaid, collectionMeta.currency),
+      advancePct: advPct,
+      balanceFormatted: formatMoney(balance, collectionMeta.currency),
+      balancePct: Math.max(0, 100 - advPct),
+      date: subEvent?.eventDate || collectionMeta.startDate || 'Event date',
+      utr: vendor.utrReference || undefined,
+      safeguards: vendor.clauseSummary ? [vendor.clauseSummary] : [],
+    });
+    const digits = sanitizePhoneDigits(vendor.whatsappNumber || vendor.contactPhone || '');
+    return digits
+      ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+  }, [lang, collectionMeta, subEvent, vendor, balance]);
 
   return (
     <li className={`events-vendor-card is-${vendor.agreementStatus}`}>
@@ -290,14 +316,14 @@ export const VendorCard = memo(function VendorCard({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             type="button"
-            aria-label={`Agreement status for ${vendor.vendorName}: ${VENDOR_STATUS_LABEL[vendor.agreementStatus]}`}
+            aria-label={`Status for ${vendor.vendorName}: ${statusLabels[vendor.agreementStatus]}`}
             className={`events-status-trigger is-${vendor.agreementStatus}`}
           >
-            <span>{VENDOR_STATUS_LABEL[vendor.agreementStatus]}</span>
+            <span>{statusLabels[vendor.agreementStatus]}</span>
             <ChevronDown size={14} aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="events-status-menu">
-            {(Object.entries(VENDOR_STATUS_LABEL) as [VendorAgreementStatus, string][]).map(
+            {(Object.entries(statusLabels) as [VendorAgreementStatus, string][]).map(
               ([val, lbl]) => {
                 const isSelected = vendor.agreementStatus === val;
                 return (
@@ -359,8 +385,16 @@ export const VendorCard = memo(function VendorCard({
 
       <div className="events-vendor-actions">
         <div className="events-vendor-primary-actions">
-          <a
+          <button
+            type="button"
             className="primary events-compact-btn"
+            onClick={() => onOpenEditor(vendor)}
+          >
+            <FileSignature size={14} aria-hidden="true" />
+            <span>{labels.buildLinkBtn}</span>
+          </button>
+          <a
+            className="secondary events-compact-btn"
             href={waHref}
             target="_blank"
             rel="noreferrer"
@@ -371,15 +405,15 @@ export const VendorCard = memo(function VendorCard({
             }}
           >
             <MessageCircle size={14} aria-hidden="true" />
-            <span>WhatsApp Confirm</span>
+            <span>{labels.waFallbackBtn}</span>
           </a>
           <button
             type="button"
             className="secondary events-compact-btn"
-            onClick={() => onOpenEditor(vendor)}
+            onClick={() => onSaveToVault(vendor)}
           >
-            <FileSignature size={14} aria-hidden="true" />
-            <span>Full agreement</span>
+            <Lock size={13} aria-hidden="true" />
+            <span>{labels.saveVaultBtn}</span>
           </button>
         </div>
         <div className="events-vendor-utils">
@@ -388,10 +422,10 @@ export const VendorCard = memo(function VendorCard({
             className="help-link"
             onClick={() => onCopyConfirm(vendor)}
           >
-            Copy recap
+            {labels.copyRecapBtn}
           </button>
           <span aria-hidden="true">·</span>
-          <Link className="help-link" href="/check">
+          <Link className="help-link" href="/hub">
             Scan quote
           </Link>
           <span aria-hidden="true">·</span>
@@ -528,11 +562,14 @@ export type VendorListProps = {
   subEventById: ReadonlyMap<string, SubEvent>;
   subEvents: readonly SubEvent[];
   editingVendorId: string | null;
+  lang: Lang;
+  labels: AppStrings['events'];
   onUpdate: (vendorId: string, patch: Partial<EventVendor>) => void;
   onRemove: (vendorId: string) => void;
   onToggleEdit: (vendorId: string) => void;
   onOpenEditor: (vendor: EventVendor) => void;
   onCopyConfirm: (vendor: EventVendor) => void;
+  onSaveToVault: (vendor: EventVendor) => void;
 };
 
 export const VendorList = memo(function VendorList({
@@ -541,11 +578,14 @@ export const VendorList = memo(function VendorList({
   subEventById,
   subEvents,
   editingVendorId,
+  lang,
+  labels,
   onUpdate,
   onRemove,
   onToggleEdit,
   onOpenEditor,
   onCopyConfirm,
+  onSaveToVault,
 }: VendorListProps) {
   return (
     <ul className="events-vendor-list">
@@ -557,11 +597,14 @@ export const VendorList = memo(function VendorList({
           subEvent={v.subEventId ? subEventById.get(v.subEventId) : undefined}
           subEvents={subEvents}
           isEditing={editingVendorId === v.id}
+          lang={lang}
+          labels={labels}
           onUpdate={onUpdate}
           onRemove={onRemove}
           onToggleEdit={onToggleEdit}
           onOpenEditor={onOpenEditor}
           onCopyConfirm={onCopyConfirm}
+          onSaveToVault={onSaveToVault}
         />
       ))}
     </ul>

@@ -124,7 +124,7 @@ export const COLLECTION_BLUEPRINTS: readonly CollectionBlueprint[] = [
     badge: 'Most Popular · 6 Sub-Events',
     description:
       'One hub for Engagement, Mehendi, Haldi, Sangeet, Wedding Ceremony, and Reception — with every vendor phone, contact person, venue, guest count, advance paid, and WhatsApp lock tracked together.',
-    defaultTitle: 'Eashwaren–Apoorva Wedding',
+    defaultTitle: 'Eashwaren–Apurva Wedding',
     defaultCity: 'Bengaluru',
     subEventPresets: [
       {
@@ -146,7 +146,7 @@ export const COLLECTION_BLUEPRINTS: readonly CollectionBlueprint[] = [
         venueName: 'Poolside Veranda',
         venueAddress: 'Indiranagar, Bengaluru',
         guestCount: 90,
-        coordinatorName: 'Neha Apoorva',
+        coordinatorName: 'Neha Apurva',
         coordinatorPhone: '+91 98450 22334',
         status: 'planning',
         notes: 'Organic Rajasthani henna only; chilled mocktails and chaat counter.',
@@ -158,7 +158,7 @@ export const COLLECTION_BLUEPRINTS: readonly CollectionBlueprint[] = [
         venueName: 'Garden Pavilion',
         venueAddress: 'Whitefield, Bengaluru',
         guestCount: 120,
-        coordinatorName: 'Neha Apoorva',
+        coordinatorName: 'Neha Apurva',
         coordinatorPhone: '+91 98450 22334',
         status: 'planning',
         notes: 'Marigold backdrop + water-resistant seating covers; traditional brunch.',
@@ -567,17 +567,24 @@ export function cleanLegacyPhantomGuests<
   },
 >(col: T): T {
   let nextCol = col;
-  if (nextCol.title === 'Mehta–Kapoor Wedding' || nextCol.title === 'Mehta-Kapoor Wedding') {
+  if (
+    nextCol.title === 'Mehta–Kapoor Wedding' ||
+    nextCol.title === 'Mehta-Kapoor Wedding' ||
+    nextCol.title === 'Eashwaren–Apoorva Wedding' ||
+    nextCol.title === 'Eashwaren-Apoorva Wedding'
+  ) {
     nextCol = {
       ...nextCol,
-      title: 'Eashwaren–Apoorva Wedding',
+      title: 'Eashwaren–Apurva Wedding',
       subEvents: nextCol.subEvents.map((s) =>
-        s.coordinatorName.includes('Mehta') || s.coordinatorName.includes('Kapoor')
+        s.coordinatorName.includes('Mehta') ||
+        s.coordinatorName.includes('Kapoor') ||
+        s.coordinatorName.includes('Apoorva')
           ? {
               ...s,
               coordinatorName: s.coordinatorName
                 .replace(/Mehta/g, 'Eashwaren')
-                .replace(/Kapoor/g, 'Apoorva'),
+                .replace(/Kapoor|Apoorva/g, 'Apurva'),
             }
           : s,
       ),

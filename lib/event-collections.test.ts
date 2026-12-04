@@ -83,7 +83,7 @@ test('summarizeCollectionForAI includes sub-events, vendors, and balances for Ge
   const col = createCollectionFromBlueprint('marriage');
   const summary = summarizeCollectionForAI(col);
 
-  assert.match(summary, /Eashwaren–Apoorva Wedding/);
+  assert.match(summary, /Eashwaren–Apurva Wedding/);
   assert.match(summary, /Sangeet & Cocktail Night/);
   assert.match(summary, /Saffron Kitchen Catering/);
   assert.match(summary, /1\/4 vendors confirmed/);

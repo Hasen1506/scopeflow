@@ -42,19 +42,40 @@ export function SiteFooter() {
         <div className="footer-inner">
           <div className="footer-brand">
             <Brand beta={false} />
-            <p className="tagline">Clear agreements people actually confirm — and proof that holds up.</p>
+            <p className="tagline">Lock clear terms in 30 seconds — even when they won’t sign a contract.</p>
           </div>
           {!client && <nav className="footer-col" aria-label="Product">
             <h2>Product</h2>
-            <ul><li><Link href="/">Workspace</Link></li><li><Link href="/events">Event &amp; wedding hub</Link></li><li><Link href="/check">Rights &amp; deposit check</Link></li><li><Link href="/templates">Templates &amp; quick-fill</Link></li><li><Link href="/msme-interest">MSME interest calculator</Link></li><li><Link href="/connect">Connect an agent</Link></li><li><Link href="/plans">Plans</Link></li></ul>
+            <ul>
+              <li><Link href="/hub">All Deals (14 verticals)</Link></li>
+              <li><Link href="/vault">Private Evidence Vault</Link></li>
+              <li><Link href="/events">Event &amp; Wedding Hub</Link></li>
+              <li><Link href="/">Home &amp; Agreement Editor</Link></li>
+              <li><Link href="/check">Quote &amp; Trap Checker</Link></li>
+              <li><Link href="/templates">Templates &amp; Quick-Fill</Link></li>
+              <li><Link href="/msme-interest">MSME Interest Calculator</Link></li>
+              <li><Link href="/connect">AI Agents &amp; MCP</Link></li>
+              <li><Link href="/plans">Plans &amp; Pricing</Link></li>
+            </ul>
           </nav>}
           <nav className="footer-col" aria-label="Help">
             <h2>Help</h2>
-            <ul>{client ? <><li><Link href="/verify">Verify a record</Link></li><li><Link href="/reviewer-guide">Reviewer guide</Link></li><li><Link href="/support">Support</Link></li></> : <><li><Link href="/verify">Verify a sealed record</Link></li><li><Link href="/support">Support</Link></li><li><Link href="/reviewer-guide">Reviewer guide</Link></li><li><a href="/api/openapi">OpenAPI</a></li></>}</ul>
+            <ul>{client ? <>
+              <li><Link href="/verify">Verify a record</Link></li>
+              <li><Link href="/reviewer-guide">How it works &amp; guide</Link></li>
+              <li><Link href="/support">Support &amp; FAQ</Link></li>
+            </> : <>
+              <li><Link href="/reviewer-guide">How it works &amp; guide</Link></li>
+              <li><Link href="/verify">Verify a receipt or seal</Link></li>
+              <li><Link href="/support">Support &amp; FAQ</Link></li>
+              <li><Link href="/contact">Contact us</Link></li>
+              <li><Link href="/auth/sign-in">Sign in / Account</Link></li>
+              <li><a href="/api/openapi">OpenAPI 3.1 spec</a></li>
+            </>}</ul>
           </nav>
           <div className="footer-col">
             <h2>Check a receipt</h2>
-            <p>Confirm an approved scope was not changed after signing.</p>
+            <p>Confirm an approved agreement or sealed vault record was not changed.</p>
             <ReceiptCheck />
           </div>
         </div>

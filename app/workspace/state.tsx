@@ -26,6 +26,7 @@ import {projectActions} from './project-actions';
 import {navGuard} from '@/lib/nav-guard';
 import {GUIDED_STASH_KEY} from '@/lib/protection-packs';
 import {readParkedDrafts,removeParkedDraft,upsertParkedDraft,writeParkedDrafts,type ParkedDraft} from '@/lib/parked-drafts';
+import {mergeDraftPatch,type EditorDraftPatch} from '@/lib/advisor-patch';
 import {useAuth} from '@/src/lib/auth-context';
 export {STALE_DAYS,EMAIL,moneyMap,type OvProject,type Overview,type Tpl,type CosignLink} from './types';
 
@@ -98,6 +99,23 @@ export function useWorkspace(){
   const onHide=()=>{void flush();};const onFlush=(e:Event)=>{(e as CustomEvent<Promise<unknown>[]>).detail?.push(flush());};
   window.addEventListener('pagehide',onHide);window.addEventListener('scopeflow:flush',onFlush);return()=>{window.removeEventListener('pagehide',onHide);window.removeEventListener('scopeflow:flush',onFlush);void flush();};},[syncDraft]);
  useEffect(()=>registerStageTool(value=>{stash();setDraft(value);setActive(null);setHistory([]);setTab('project');setLink('');setIsSample(false);}),[setTab]);
+ useEffect(()=>{
+  const onPatch=(ev:Event)=>{
+   const patch=(ev as CustomEvent<EditorDraftPatch|undefined>).detail;
+   if(!patch)return;
+   ev.preventDefault();
+   stash();
+   setShowLanding(false);
+   clearLandingUrl();
+   setDraft(prev=>mergeDraftPatch(prev,patch));
+   setIsSample(false);
+   setTrying(true);
+   setTab('project');
+   setNotice('Applied AI Advisor draft to your editor. Review any line before saving.');
+  };
+  window.addEventListener('contractlock:apply-draft-patch',onPatch);
+  return()=>window.removeEventListener('contractlock:apply-draft-patch',onPatch);
+ },[clearLandingUrl,setTab]);
  // LT-05: while the open version waits on the client, re-read its status when the tab regains focus or
  // becomes visible, and every 15 s, so an approval made elsewhere shows without a reload.
  const awaitingId=active&&active.status==='pending'&&!active.revoked&&!archived?active.project_id+':'+active.version:null;

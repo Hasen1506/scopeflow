@@ -7,6 +7,7 @@ import { configuredOrigin } from "@/lib/origin";
 import { SITE_ORIGIN_FALLBACK } from "@/config/site";
 import { ThemeProvider } from "./components/slots/theme-switcher";
 import { AuthProvider } from "@/src/lib/auth-context";
+import { AppLangProvider } from "./components/app-lang-provider";
 import AdvisorChat from "./components/advisor-chat";
 import "./globals.css";
 import "./print.css";
@@ -120,7 +121,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: sessionScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
-      <body className="antialiased"><AuthProvider><a className="skip-link" href="#content">Skip to content</a>{children}<SiteFooter /><AdvisorChat /><ThemeProvider /><Toaster position="bottom-center" duration={2600} /></AuthProvider></body>
+      <body className="antialiased"><AuthProvider><AppLangProvider><a className="skip-link" href="#content">Skip to content</a>{children}<SiteFooter /><AdvisorChat /><ThemeProvider /><Toaster position="bottom-center" duration={2600} /></AppLangProvider></AuthProvider></body>
     </html>
   );
 }

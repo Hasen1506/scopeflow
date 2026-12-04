@@ -129,9 +129,19 @@ export async function POST(req: NextRequest) {
   const { message, persona, speed, collectionId, contextSummary, history } = parsed.data;
   const model = speed === 'fast' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
 
+  const EDITOR_PATCH_GUIDE = `
+EDITOR DRAFTING & PATCH CAPABILITY:
+Whenever the user asks you to draft an entire agreement, write a specific section (deliverables, Done-when criteria, exclusions, payment terms, milestones, or cancellation rules), or fix a clarity warning in their draft:
+1. First give a brief, clear human explanation (2-4 short bullets).
+2. Then append ONE fenced JSON block labelled \`\`\`contractlock-patch so the user can click "Apply to editor" in 1 tap.
+Include ONLY the fields you want to set or append:
+- For a full agreement: \`title\`, \`client\`, \`fee\` (number), \`currency\` ("INR"|"USD"|"GBP"|"EUR"|etc.), \`revisions\` (integer), \`due\` ("YYYY-MM-DD" if known), \`payment_terms\`, \`exclusions\`, \`notes\`, \`items\` (array of \`{ "title", "qty", "unit", "price", "acceptance" }\`), \`client_inputs\` (array of \`{ "title", "due" }\`), and optionally \`milestones\` (array of \`{ "title", "pct", "due" }\` summing to 100) OR \`deposit_pct\` (never set both \`deposit_pct\` and \`milestones\`).
+- For fixing a single clause or clarity gap without wiping existing text: use \`append_notes\`, \`append_exclusions\`, \`payment_terms\`, or \`items\`.
+Ensure the JSON is strictly valid (double quotes, no comments, no trailing commas). Skip the patch block for general Q&A that does not edit an agreement.`;
+
   const systemInstruction = contextSummary
-    ? `${PERSONA_PROMPTS[persona]}\n\nHere is the user's current live ContractLock event collection context — reference exact sub-events, vendor names, phone numbers, fees, and balances when helpful:\n${contextSummary}`
-    : PERSONA_PROMPTS[persona];
+    ? `${PERSONA_PROMPTS[persona]}\n${EDITOR_PATCH_GUIDE}\n\nHere is the user's current live ContractLock context — reference exact names, fees, deliverables, and terms when helpful:\n${contextSummary}`
+    : `${PERSONA_PROMPTS[persona]}\n${EDITOR_PATCH_GUIDE}`;
 
   try {
     const chat = ai.chats.create({

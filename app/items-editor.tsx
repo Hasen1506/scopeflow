@@ -3,7 +3,7 @@ import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {ArrowDown, ArrowUp, Plus, X} from 'lucide-react';
 import {formatMoney, newId, type ClientInput, type Item} from '@/lib/scope';
-import {amountProblem, parseQty, QTY_MAX, toLineTotal, toPerUnit, withLinePrice, withUnitPrice} from '@/lib/editor';
+import {amountProblem, parseQty, QTY_MAX, toLineTotal, toPerUnit, withLinePrice, withUnitPrice, type ScopeFieldCopy} from '@/lib/editor';
 import {itemsTotal, lineTotal} from '@/lib/money';
 import {describedBy, errorId, moveFocusTarget, rowName} from '@/lib/a11y';
 
@@ -12,7 +12,7 @@ import {describedBy, errorId, moveFocusTarget, rowName} from '@/lib/a11y';
 export const badNumber = (el: HTMLInputElement) => el.validity?.badInput === true;
 const num = (value: string, fallback: number) => (value === '' || Number.isNaN(Number(value)) ? fallback : Number(value));
 
-export function ItemsEditor({items, currency, onChange, errorRef}: {items: Item[]; currency: string; onChange: (items: Item[]) => void; errorRef?: string}) {
+export function ItemsEditor({items, currency, onChange, errorRef, copy}: {items: Item[]; currency: string; onChange: (items: Item[]) => void; errorRef?: string; copy?: ScopeFieldCopy}) {
   const update = (index: number, patch: Partial<Item>) => onChange(items.map((x, i) => (i === index ? {...x, ...patch} : x)));
   const replace = (index: number, item: Item) => onChange(items.map((x, i) => (i === index ? item : x)));
   // R4-02: rows priced per unit. A row with a unit_price always is; an emptied unit-price field keeps its row here
@@ -48,15 +48,19 @@ export function ItemsEditor({items, currency, onChange, errorRef}: {items: Item[
   };
   // R4-02: the same line totals as the client page and feeCheck (qty × unit_price when a unit price is set).
   const {total, priced: pricedCount, unpriced} = itemsTotal(items, currency);
+  const deliverablePh = copy?.deliverablePlaceholder ?? 'e.g. Homepage design';
+  const unitPh = copy?.unitPlaceholder ?? 'pages, concepts…';
+  const acceptPh = copy?.acceptancePlaceholder ?? 'e.g. Approved in Figma/staging, source files delivered';
   return (
-    <fieldset ref={root} className="items deliverables" aria-describedby={errorRef}>
+    <fieldset ref={root} className="items deliverables" data-scope-field="items" aria-describedby={errorRef}>
       <legend><span className="deliverables-title">Deliverables</span>{items.length > 0 && <span className="count-chip">{items.length} {items.length === 1 ? 'deliverable' : 'deliverables'}</span>}<span className="quiet deliverables-hint">Each one is tracked across versions and change orders.</span></legend>
       {items.length === 0 && <p className="fine">No deliverables yet. Add each thing you will hand over.</p>}
       {items.map((item, index) => (
         <div className="item-row" key={item.id}>
           <div className="item-main">
             <span className="item-num" aria-hidden="true">{index + 1}</span>
-            <input data-item-title={item.id} aria-label={`Deliverable ${index + 1}`} placeholder="e.g. Homepage design" maxLength={200} value={item.title} onChange={e => update(index, {title: e.target.value})} />
+            <span className="item-mobile-label" aria-hidden="true">Deliverable {index + 1}</span>
+            <input data-item-title={item.id} aria-label={`Deliverable ${index + 1}`} placeholder={deliverablePh} maxLength={200} value={item.title} onChange={e => update(index, {title: e.target.value})} />
             <div className="item-tools">
               <button type="button" className="icon" data-move={`${item.id}:up`} aria-label={`Move ${item.title || 'untitled item ' + (index + 1)} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={15} /></button>
               <button type="button" className="icon" data-move={`${item.id}:down`} aria-label={`Move ${item.title || 'untitled item ' + (index + 1)} down`} disabled={index === items.length - 1} onClick={() => move(index, 1)}><ArrowDown size={15} /></button>
@@ -64,19 +68,19 @@ export function ItemsEditor({items, currency, onChange, errorRef}: {items: Item[
             </div>
           </div>
           <div className="item-meta">
-            <label>Qty<QtyInput value={item.qty} onChange={qty => update(index, {qty})} /></label>
-            <label>Unit<input maxLength={40} placeholder="pages, concepts…" value={item.unit} onChange={e => update(index, {unit: e.target.value})} /></label>
+            <label className="item-meta-field"><span className="item-meta-label">Qty</span><QtyInput value={item.qty} onChange={qty => update(index, {qty})} /></label>
+            <label className="item-meta-field"><span className="item-meta-label">Unit</span><input maxLength={40} placeholder={unitPh} value={item.unit} onChange={e => update(index, {unit: e.target.value})} /></label>
             <PriceField item={item} name={rowName(items.map(x => x.title), index, 'untitled item')} currency={currency} perUnit={unitMode(item)}
               onLine={price => replace(index, withLinePrice(item, price))} onUnit={unit => replace(index, withUnitPrice(item, unit))}
               onMode={on => { const next = on ? toPerUnit(item, currency) : toLineTotal(item, currency); if (!next) return; setMode(item.id, on); replace(index, next); }} />
           </div>
-          <label className="item-accept">Done when<input maxLength={1000} placeholder="Acceptance criteria, e.g. approved in Figma, delivered as SVG" value={item.acceptance} onChange={e => update(index, {acceptance: e.target.value})} /></label>
+          <label className="item-accept"><span className="item-meta-label">Done when</span><input data-item-accept={item.id} maxLength={1000} placeholder={acceptPh} value={item.acceptance} onChange={e => update(index, {acceptance: e.target.value})} /></label>
         </div>
       ))}
-      <div className="small-title">
+      <div className="small-title items-foot">
         <button type="button" className="secondary" data-add-item="" onClick={() => onChange([...items, {id: newId(), title: '', qty: 1, unit: '', price: null, acceptance: ''}])}><Plus size={16} />Add deliverable</button>
         <span className="sr-only" role="status" aria-atomic="true">{moved}</span>
-        {pricedCount > 0 && <span className="fine">Itemised total: {formatMoney(total, currency)}{unpriced ? ` (${unpriced} unpriced)` : ''}</span>}
+        {pricedCount > 0 && <span className="fine items-total-note">Itemised total: {formatMoney(total, currency)}{unpriced ? ` (${unpriced} unpriced)` : ''}</span>}
       </div>
     </fieldset>
   );
@@ -101,7 +105,7 @@ function PriceField({item, name, currency, perUnit, onLine, onUnit, onMode}: {it
   const note = perUnit ? (line != null ? `= ${formatMoney(line, currency)} for ${item.qty}` : `× ${item.qty}`) : item.qty > 1 ? `Total for all ${item.qty}` : '';
   return (
     <div className="price-cell">
-      <label>{perUnit ? `Price each (${currency})` : `Price (${currency})`}
+      <label className="item-meta-field"><span className="item-meta-label">{perUnit ? `Price each (${currency})` : `Price (${currency})`}</span>
         <input type="number" min={0} step="0.01" placeholder="optional" value={raw} aria-invalid={!!problem} aria-describedby={describedBy(!!problem && id, !!note && hint)}
           onChange={e => { setRaw(e.target.value); const v = badNumber(e.target) ? Infinity : parse(e.target.value); setSeen(v); if (perUnit) onUnit(v); else onLine(v); }} />
       </label>
@@ -127,19 +131,21 @@ function QtyInput({value, onChange}: {value: number; onChange: (qty: number) => 
     onBlur={() => setRaw(String(parseQty(raw) ?? value))} />;
 }
 
-export function ClientInputsEditor({inputs, onChange}: {inputs: ClientInput[]; onChange: (inputs: ClientInput[]) => void}) {
+export function ClientInputsEditor({inputs, onChange, copy}: {inputs: ClientInput[]; onChange: (inputs: ClientInput[]) => void; copy?: ScopeFieldCopy}) {
   const update = (index: number, patch: Partial<ClientInput>) => onChange(inputs.map((x, i) => (i === index ? {...x, ...patch} : x)));
+  const inputPh = copy?.clientInputPlaceholder ?? 'e.g. Final copy for every page';
+  const sideLabel = copy?.kind === 'rental' ? 'Landlord / Tenant provides' : copy?.kind === 'event' ? 'Host / Vendor provides' : copy?.kind === 'renovation' ? 'Owner provides' : 'Client provides';
   return (
-    <fieldset className="items">
-      <legend>Client provides <span className="quiet">· late inputs move the delivery date on the record</span></legend>
+    <fieldset className="items" data-scope-field="client_inputs">
+      <legend>{sideLabel} <span className="quiet">· late inputs move the delivery date on the record</span></legend>
       {inputs.map((input, index) => (
         <div className="input-row" key={input.id}>
-          <input aria-label={`Client input ${index + 1}`} placeholder="e.g. Final copy for every page" maxLength={200} value={input.title} onChange={e => update(index, {title: e.target.value})} />
+          <input aria-label={`Client input ${index + 1}`} placeholder={inputPh} maxLength={200} value={input.title} onChange={e => update(index, {title: e.target.value})} />
           <input aria-label={`Due date for ${rowName(inputs.map(x => x.title), index, 'untitled client input')}`} type="date" value={input.due} onChange={e => update(index, {due: e.target.value})} />
           <button type="button" className="icon" aria-label={`Remove ${rowName(inputs.map(x => x.title), index, 'untitled client input')}`} onClick={() => onChange(inputs.filter((_, i) => i !== index))}><X size={15} /></button>
         </div>
       ))}
-      <button type="button" className="secondary" onClick={() => onChange([...inputs, {id: newId('c'), title: '', due: ''}])}><Plus size={16} />Add client input</button>
+      <button type="button" className="secondary" data-add-client-input="" onClick={() => onChange([...inputs, {id: newId('c'), title: '', due: ''}])}><Plus size={16} />Add item needed</button>
     </fieldset>
   );
 }

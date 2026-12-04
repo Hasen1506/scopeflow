@@ -1,20 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import Markdown from 'react-markdown';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  Check,
   MessageSquareText,
   Send,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Wand2,
   X,
   Zap,
   CalendarHeart,
   FileSignature,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@/src/lib/auth-context';
+import { extractAdvisorPatch, mergeDraftPatch, type EditorDraftPatch } from '@/lib/advisor-patch';
+import { blank } from '@/lib/scope';
+import { GUIDED_STASH_KEY } from '@/lib/protection-packs';
 
 export type AdvisorPersona = 'wedding-planner' | 'rights-shield' | 'scope-coach';
 
@@ -27,6 +34,7 @@ interface ChatMessage {
 
 interface OpenAdvisorDetail {
   persona?: AdvisorPersona;
+  mode?: 'editor' | 'events';
   prompt?: string;
   contextSummary?: string;
   collectionId?: string | null;
@@ -45,9 +53,9 @@ const PERSONAS: {
     icon: CalendarHeart,
     blurb: 'Sub-event timelines, vendor checklists, extra-plate caps & polite WhatsApp locks.',
     starters: [
-      'Draft a polite WhatsApp confirmation for my wedding caterer covering extra-plate caps and setup time.',
+      'Draft a complete wedding catering agreement for 250 guests @ ₹850/plate with +10% buffer and setup deadlines.',
       'List the top 6 hidden charges Indian wedding venues and decorators add last minute.',
-      'How should I split advance and balance milestones across Mehendi, Sangeet, and Reception vendors?',
+      'Draft a polite WhatsApp confirmation for my wedding caterer covering extra-plate caps and setup time.',
     ],
   },
   {
@@ -56,22 +64,28 @@ const PERSONAS: {
     icon: ShieldCheck,
     blurb: 'Check unfair lease or vendor clauses and get polite counter-wording.',
     starters: [
+      'Draft a fair 2BHK rental deposit & handover agreement with 15-day refund and no blanket painting fee.',
       'My landlord insists on deducting 1 month rent for painting even if the walls are clean. What should I reply?',
       'A caterer refuses to sign a contract and wants 50% cash advance. How do I protect myself?',
-      'What electronic proof holds up best in India if a deposit is withheld?',
     ],
   },
   {
     id: 'scope-coach',
     label: 'Scope Coach',
     icon: FileSignature,
-    blurb: 'Turn vague promises into clear deliverables, revision limits & change orders.',
+    blurb: 'Turn rough briefs into complete agreements, deliverables, Done-when criteria & milestones.',
     starters: [
+      'Draft a complete 2BHK modular kitchen & wardrobes agreement with 4 milestones and brand lock clauses.',
+      'Write strong exclusions, revision limits, and payment terms I can apply to my current draft.',
       'Write a friendly change-order message for 25 extra reception guests added 2 days before the event.',
-      'Turn "full 2BHK modular kitchen and wardrobes" into a clear 4-milestone BOQ.',
-      'How do I cap revisions on a freelance project without sounding rigid?',
     ],
   },
+];
+
+const EDITOR_STARTERS = [
+  'Tighten the exclusions, payment terms, and Done-when criteria in my current draft and return a ready-to-apply patch.',
+  'Draft a complete wedding vendor agreement with overtime cap, setup deadline, and tiered cancellation terms.',
+  'Draft a full rental deposit & Day-1 handover agreement with itemized-bill-only deductions.',
 ];
 
 export function openAdvisorDrawer(detail?: OpenAdvisorDetail) {
@@ -80,11 +94,13 @@ export function openAdvisorDrawer(detail?: OpenAdvisorDetail) {
 }
 
 export default function AdvisorChat() {
+  const router = useRouter();
   const { user, getFreshToken } = useAuth();
   const reduced = useReducedMotion();
 
   const [open, setOpen] = useState(false);
   const [persona, setPersona] = useState<AdvisorPersona>('wedding-planner');
+  const [mode, setMode] = useState<'editor' | 'events'>('events');
   const [speed, setSpeed] = useState<'balanced' | 'fast'>('balanced');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -93,6 +109,7 @@ export default function AdvisorChat() {
   const [contextSummary, setContextSummary] = useState('');
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [historyLoadedFor, setHistoryLoadedFor] = useState<string | null>(null);
+  const [appliedIds, setAppliedIds] = useState<Record<string, boolean>>({});
 
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -103,6 +120,9 @@ export default function AdvisorChat() {
     const onOpen = (ev: Event) => {
       const detail = (ev as CustomEvent<OpenAdvisorDetail | undefined>).detail;
       if (detail?.persona) setPersona(detail.persona);
+      if (detail?.mode) setMode(detail.mode);
+      else if (detail?.contextSummary?.startsWith('ACTIVE EDITOR DRAFT:')) setMode('editor');
+      else if (detail?.collectionId) setMode('events');
       if (typeof detail?.contextSummary === 'string') setContextSummary(detail.contextSummary);
       if (detail?.collectionId !== undefined) setCollectionId(detail.collectionId);
       if (detail?.prompt) setInput(detail.prompt);
@@ -152,6 +172,29 @@ export default function AdvisorChat() {
       threadRef.current.scrollTop = threadRef.current.scrollHeight;
     }
   }, [messages, busy, open]);
+
+  const applyPatchToEditor = (msgId: string, patch: EditorDraftPatch) => {
+    const ev = new CustomEvent<EditorDraftPatch>('contractlock:apply-draft-patch', {
+      detail: patch,
+      cancelable: true,
+    });
+    const handledByLiveEditor = !window.dispatchEvent(ev);
+    setAppliedIds((prev) => ({ ...prev, [msgId]: true }));
+    if (handledByLiveEditor) {
+      toast.success('Applied AI draft to your editor (Undo available).');
+      return;
+    }
+    // User is on another page (e.g. /events or /hub): stage as a guided draft and open the editor directly.
+    try {
+      const built = mergeDraftPatch(blank, patch);
+      sessionStorage.setItem(GUIDED_STASH_KEY, JSON.stringify(built));
+      setOpen(false);
+      router.push('/?guided=1');
+      toast.success('Opening your AI-drafted agreement in the editor.');
+    } catch {
+      toast.error('Could not open the editor with this draft.');
+    }
+  };
 
   const sendText = useCallback(
     async (rawText: string) => {
@@ -223,6 +266,7 @@ export default function AdvisorChat() {
 
   const clearThread = async () => {
     setMessages([]);
+    setAppliedIds({});
     setError('');
     if (user) {
       const token = await getFreshToken();
@@ -234,6 +278,8 @@ export default function AdvisorChat() {
       }
     }
   };
+
+  const starterList = mode === 'editor' ? EDITOR_STARTERS : activePersona.starters;
 
   return (
     <>
@@ -265,7 +311,11 @@ export default function AdvisorChat() {
                 <div>
                   <strong>ContractLock AI Advisor</strong>
                   <span className="advisor-sub">
-                    {contextSummary ? 'Linked to your active Event Hub' : activePersona.blurb}
+                    {mode === 'editor' && contextSummary
+                      ? 'Linked to your active Agreement Editor · 1-click apply'
+                      : contextSummary
+                        ? 'Linked to your active Event Hub'
+                        : activePersona.blurb}
                   </span>
                 </div>
               </div>
@@ -324,14 +374,18 @@ export default function AdvisorChat() {
             <div className="advisor-thread" ref={threadRef} aria-live="polite">
               {messages.length === 0 ? (
                 <div className="advisor-empty">
-                  <p className="eyebrow flush">ASK ABOUT ANY EVENT, VENDOR OR CLAUSE</p>
+                  <p className="eyebrow flush">
+                    {mode === 'editor' ? 'DRAFT ENTIRE AGREEMENTS OR SINGLE CLAUSES' : 'ASK ABOUT ANY EVENT, VENDOR OR CLAUSE'}
+                  </p>
                   <p className="fine">
-                    {contextSummary
-                      ? 'Your active event sub-events, vendors, and balances are attached. Ask me to check gaps or draft a vendor WhatsApp confirmation.'
-                      : activePersona.blurb}
+                    {mode === 'editor'
+                      ? 'Describe any deal or ask me to tighten exclusions, milestones, or Done-when criteria — then apply directly into your editor in one click.'
+                      : contextSummary
+                        ? 'Your active event sub-events, vendors, and balances are attached. Ask me to check gaps or draft a vendor confirmation.'
+                        : activePersona.blurb}
                   </p>
                   <div className="advisor-starters">
-                    {activePersona.starters.map((s) => (
+                    {starterList.map((s) => (
                       <button
                         key={s}
                         type="button"
@@ -345,21 +399,45 @@ export default function AdvisorChat() {
                   </div>
                 </div>
               ) : (
-                messages.map((m) => (
-                  <div key={m.id} className={`advisor-msg is-${m.role}`}>
-                    <span className="advisor-msg-role">{m.role === 'user' ? 'You' : 'ContractLock Advisor'}</span>
-                    <div className="advisor-msg-body">
-                      {m.role === 'assistant' ? <Markdown>{m.content}</Markdown> : <p>{m.content}</p>}
+                messages.map((m) => {
+                  const parsed = m.role === 'assistant' ? extractAdvisorPatch(m.content) : null;
+                  const applied = Boolean(appliedIds[m.id]);
+                  return (
+                    <div key={m.id} className={`advisor-msg is-${m.role}`}>
+                      <span className="advisor-msg-role">{m.role === 'user' ? 'You' : 'ContractLock Advisor'}</span>
+                      <div className="advisor-msg-body">
+                        {m.role === 'assistant' ? (
+                          <Markdown>{parsed?.cleanMarkdown || m.content}</Markdown>
+                        ) : (
+                          <p>{m.content}</p>
+                        )}
+                      </div>
+                      {parsed?.patch && (
+                        <div className="advisor-patch-card">
+                          <div className="advisor-patch-info">
+                            <strong>Ready for your editor</strong>
+                            <span className="fine flush">Updates: {parsed.summary.join(' · ')}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="primary events-compact-btn"
+                            onClick={() => applyPatchToEditor(m.id, parsed.patch!)}
+                          >
+                            {applied ? <Check size={14} aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
+                            <span>{applied ? 'Applied' : 'Apply to editor'}</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
 
               {busy && (
                 <div className="advisor-msg is-assistant is-thinking">
                   <span className="advisor-msg-role">ContractLock Advisor</span>
                   <div className="advisor-msg-body">
-                    <p>Thinking through your terms…</p>
+                    <p>Drafting your terms…</p>
                   </div>
                 </div>
               )}
@@ -382,7 +460,7 @@ export default function AdvisorChat() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Paste a clause, ask about wedding vendor terms, or draft a WhatsApp confirm…"
+                placeholder="Draft a full agreement, tighten a clause, or ask about vendor terms…"
                 disabled={busy}
               />
               <button type="submit" className="primary advisor-send" disabled={busy || !input.trim()}>

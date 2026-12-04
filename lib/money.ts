@@ -157,7 +157,7 @@ export function schedule(s: Pick<Scope, 'milestones'> & {currency?: string}, tot
 
 /** An amount in the scope's locked second currency, or null when the scope has none. Exact, rounded to that currency's decimals. */
 export function inFx(s: Pick<Scope, 'fx'> & {currency?: string}, amount: number): {amount: number; currency: string} | null {
-  if (!s.fx) return null;
+  if (!s.fx || !Number.isFinite(s.fx.rate) || s.fx.rate <= 0 || !Number.isFinite(amount)) return null;
   const from = ccyOf(s), to = s.fx.currency;
   return {amount: fromMinor(convertMinor(toMinor(amount, from), from, to, s.fx.rate), to), currency: to};
 }

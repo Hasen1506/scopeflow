@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
+  BookUser,
   CalendarPlus,
   Check,
   ChevronDown,
@@ -29,7 +30,6 @@ import { JURISDICTIONS, type JurisdictionId } from '@/lib/legal-shield';
 import { GUIDED_STASH_KEY } from '@/lib/protection-packs';
 import {
   buildScopeFromEventVendor,
-  buildVendorWhatsAppConfirm,
   cleanLegacyPhantomGuests,
   COLLECTION_BLUEPRINTS,
   computeCollectionTotals,
@@ -60,6 +60,18 @@ import { SubEventStatusChart } from './sub-event-status-chart';
 import { SubEventBudgetChart } from './sub-event-budget-chart';
 import { openAdvisorDrawer } from '@/app/components/advisor-chat';
 import { Skeleton } from '@/app/ui';
+import { useAppLang } from '@/app/components/app-lang-provider';
+import { buildLocalizedRecap } from '@/lib/i18n/app-strings';
+import { VAULT_STORAGE_KEY, sealVaultEntry, type VaultDeal } from '@/lib/evidence-vault';
+import ContactDirectoryPicker, { categoryLabel } from '@/app/components/contact-directory-picker';
+import {
+  harvestContactsFromCollections,
+  readContactsDirectory,
+  removeDirectoryContact,
+  upsertDirectoryContact,
+  writeContactsDirectory,
+  type SavedContact,
+} from '@/lib/contacts-directory';
 
 const SUB_STATUS_FILTER_OPTIONS: { value: SubEventStatusFilter; label: string; hint: string }[] = [
   { value: 'all', label: 'All sub-events', hint: 'Show every function or phase' },
@@ -96,8 +108,10 @@ function writeStoredCollections(key: string, cols: EventCollection[]) {
 export default function EventsHub() {
   const router = useRouter();
   const { user, loading: authLoading, getFreshToken } = useAuth();
+  const { lang, strings } = useAppLang();
+  const E = strings.events;
 
-  // Start empty on SSR so signed-in users NEVER see a phantom "Eashwaren–Apoorva Wedding" flash.
+  // Start empty on SSR so signed-in users NEVER see a phantom "Eashwaren–Apurva Wedding" flash.
   const [collections, setCollections] = useState<EventCollection[]>([]);
   const [activeId, setActiveId] = useState<string>('');
   const [selectedSubId, setSelectedSubId] = useState<string>('all');
@@ -110,6 +124,8 @@ export default function EventsHub() {
   const [editingVendorId, setEditingVendorId] = useState<string | null>(null);
   const [showAddSub, setShowAddSub] = useState(false);
   const [showAddVendor, setShowAddVendor] = useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [directory, setDirectory] = useState<SavedContact[]>([]);
   const [syncState, setSyncState] = useState<'local' | 'saving' | 'synced' | 'error'>('local');
   const [hydrated, setHydrated] = useState(false);
 
@@ -161,12 +177,23 @@ export default function EventsHub() {
     let cancelled = false;
 
     const init = async () => {
+      const syncDirectoryFromCollections = (cols: EventCollection[]) => {
+        if (typeof window === 'undefined') return;
+        const stored = readContactsDirectory(window.localStorage);
+        const merged = harvestContactsFromCollections(stored, cols);
+        if (merged.length !== stored.length) {
+          writeContactsDirectory(window.localStorage, merged);
+        }
+        setDirectory(merged);
+      };
+
       if (!user) {
         if (!cancelled) {
           const local = readStoredCollections(LOCAL_EVENTS_STORAGE_KEY);
           const fallback = local && local.length > 0 ? local : [createCollectionFromBlueprint('marriage')];
           setCollections((prev) => (prev.length > 0 ? prev : fallback));
           setActiveId((prev) => prev || fallback[0]?.id || '');
+          syncDirectoryFromCollections(fallback);
           setSyncState('local');
           setHydrated(true);
         }
@@ -194,6 +221,7 @@ export default function EventsHub() {
         setActiveId((prev) =>
           prev && cleaned.some((c) => c.id === prev) ? prev : cleaned[0]?.id || '',
         );
+        syncDirectoryFromCollections(cleaned);
         writeStoredCollections(CLOUD_EVENTS_CACHE_KEY, cleaned);
         writeStoredCollections(LOCAL_EVENTS_STORAGE_KEY, cleaned);
         setSyncState('synced');
@@ -205,6 +233,7 @@ export default function EventsHub() {
             [];
           setCollections(cached);
           setActiveId((prev) => prev || cached[0]?.id || '');
+          syncDirectoryFromCollections(cached);
           setSyncState('error');
         }
       } finally {
@@ -229,6 +258,20 @@ export default function EventsHub() {
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
+
+
+  const applyDirectoryContactToForm = useCallback((c: SavedContact) => {
+    setNewVendorName(c.name);
+    if (c.category in VENDOR_CATEGORY_META) {
+      setNewVendorCategory(c.category as VendorCategory);
+    }
+    setNewVendorPerson(c.contactPerson);
+    setNewVendorPhone(c.phone);
+    setNewVendorEmail(c.email);
+    if (c.defaultTerms) setNewVendorTerms(c.defaultTerms);
+    setShowAddVendor(true);
+    toast.success(`Filled “${c.name}” from your directory. Set the fee or sub-event and save.`);
+  }, []);
 
   const persistCollection = useCallback(
     async (nextCollection: EventCollection, allCollections: EventCollection[]) => {
@@ -399,6 +442,19 @@ export default function EventsHub() {
       deliverables: '',
     };
     updateActive((prev) => ({ ...prev, vendors: [vendor, ...prev.vendors] }));
+    if (typeof window !== 'undefined') {
+      const nextDir = upsertDirectoryContact(readContactsDirectory(window.localStorage), {
+        name: vendor.vendorName,
+        contactPerson: vendor.contactPerson,
+        category: vendor.category,
+        phone: vendor.contactPhone,
+        email: vendor.contactEmail,
+        city: active.city,
+        defaultTerms: vendor.clauseSummary,
+      });
+      writeContactsDirectory(window.localStorage, nextDir);
+      setDirectory(nextDir);
+    }
     setNewVendorName('');
     setNewVendorPerson('');
     setNewVendorPhone('');
@@ -408,7 +464,7 @@ export default function EventsHub() {
     setNewVendorUtr('');
     setNewVendorTerms('');
     setShowAddVendor(false);
-    toast.success(`Added ${vendor.vendorName} to ${active.title}.`);
+    toast.success(`Added ${vendor.vendorName} to ${active.title} and saved to your directory.`);
   };
 
   const updateVendor = useCallback(
@@ -459,22 +515,100 @@ export default function EventsHub() {
     [router],
   );
 
+  const buildLocalizedVendorRecap = useCallback(
+    (current: EventCollection, vendor: EventVendor) => {
+      const sub = vendor.subEventId
+        ? current.subEvents.find((s) => s.id === vendor.subEventId)
+        : undefined;
+      const balance = Math.max(0, vendor.agreedFee - vendor.advancePaid);
+      const advPct = vendor.agreedFee > 0 ? Math.round((vendor.advancePaid / vendor.agreedFee) * 100) : 0;
+      const dealTitle = `${current.title}${sub ? ` — ${sub.title}` : ''} (${vendor.vendorName})`;
+      const message = buildLocalizedRecap({
+        lang,
+        counterparty: vendor.contactPerson || vendor.vendorName,
+        dealTitle,
+        totalFormatted: formatMoney(vendor.agreedFee, current.currency),
+        advanceFormatted: formatMoney(vendor.advancePaid, current.currency),
+        advancePct: advPct,
+        balanceFormatted: formatMoney(balance, current.currency),
+        balancePct: Math.max(0, 100 - advPct),
+        date: sub?.eventDate || current.startDate || 'Event date',
+        utr: vendor.utrReference || undefined,
+        safeguards: vendor.clauseSummary ? [vendor.clauseSummary] : [],
+      });
+      const digits = sanitizePhoneDigits(vendor.whatsappNumber || vendor.contactPhone || '');
+      const waHref = digits
+        ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+        : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      return { message, waHref };
+    },
+    [lang],
+  );
+
   const copyWhatsAppConfirm = useCallback(
     async (vendor: EventVendor) => {
       const current = activeRef.current;
       if (!current) return;
-      const { message } = buildVendorWhatsAppConfirm(current, vendor);
+      const { message } = buildLocalizedVendorRecap(current, vendor);
       try {
         await navigator.clipboard.writeText(message);
         if (vendor.agreementStatus === 'draft') {
           updateVendor(vendor.id, { agreementStatus: 'whatsapp-sent' });
         }
-        toast.success('Copied WhatsApp confirmation text — paste directly in your vendor chat.');
+        toast.success('Copied confirmation recap — paste into WhatsApp, SMS, or email.');
       } catch {
-        toast.error('Could not access clipboard. Use the Open WhatsApp link instead.');
+        toast.error('Could not access clipboard. Use the WhatsApp button instead.');
       }
     },
-    [updateVendor],
+    [buildLocalizedVendorRecap, updateVendor],
+  );
+
+  const saveVendorToVault = useCallback(
+    async (vendor: EventVendor) => {
+      const current = activeRef.current;
+      if (!current) return;
+      try {
+        const raw = window.localStorage.getItem(VAULT_STORAGE_KEY);
+        const existing: VaultDeal[] = raw ? JSON.parse(raw) : [];
+        const sub = vendor.subEventId
+          ? current.subEvents.find((s) => s.id === vendor.subEventId)
+          : undefined;
+        const entry = await sealVaultEntry([], {
+          kind: vendor.agreementStatus === 'confirmed' ? 'whatsapp-confirm' : 'agreement-snapshot',
+          title: `${vendor.vendorName} — ${sub ? sub.title : current.title}`,
+          summary: `Agreed fee ${formatMoney(vendor.agreedFee, current.currency)}, advance paid ${formatMoney(vendor.advancePaid, current.currency)}. ${vendor.clauseSummary || 'Vendor terms backed up from Event Hub.'}`,
+          utrOrRef: vendor.utrReference || undefined,
+          amount: vendor.agreedFee,
+        });
+        const proofState =
+          vendor.agreementStatus === 'confirmed'
+            ? 'confirmed'
+            : vendor.agreementStatus === 'whatsapp-sent'
+              ? 'whatsapp_sent'
+              : vendor.agreementStatus === 'disputed'
+                ? 'unresponsive'
+                : 'vault_only';
+        const vaultDeal: VaultDeal = {
+          id: `vault-evt-${vendor.id}-${Date.now()}`,
+          title: `${current.title} — ${vendor.vendorName}`,
+          verticalId: current.kind === 'apartment-move' ? 'housing-rent' : current.kind === 'home-renovation' ? 'interiors-trades' : 'weddings-events',
+          counterparty: vendor.contactPerson ? `${vendor.vendorName} (${vendor.contactPerson})` : vendor.vendorName,
+          yourName: current.primaryContactName || 'You',
+          currency: current.currency === 'USD' ? 'USD' : 'INR',
+          totalAmount: vendor.agreedFee,
+          paidAmount: vendor.advancePaid,
+          status: vendor.agreementStatus === 'disputed' ? 'disputed' : 'active',
+          proofState,
+          createdAt: new Date().toISOString(),
+          entries: [entry],
+        };
+        window.localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify([vaultDeal, ...existing]));
+        toast.success(`Saved ${vendor.vendorName} to your Private Vault — add call recordings, photos, or escalate anytime.`);
+      } catch {
+        toast.error('Could not save vendor to Private Vault.');
+      }
+    },
+    [],
   );
 
   const askAdvisorAboutCollection = (prompt?: string) => {
@@ -674,16 +808,11 @@ export default function EventsHub() {
       <header className="events-top-bar">
         <div className="events-top-head">
           <div>
-            <p className="eyebrow">EVENT &amp; WEDDING COLLECTIONS HUB</p>
+            <p className="eyebrow">{E.eyebrow}</p>
             <h1>
-              One hub for <em>every sub-event</em> &amp; vendor lock.
+              {E.titlePre} <em>{E.titleEm}</em>
             </h1>
-            <p className="quiet">
-              Keep an entire wedding chain or renovation linked — every sub-event, contact phone, advance paid, and WhatsApp lock in one workspace.
-            </p>
-            <p className="fine flush">
-              <strong>How it works:</strong> 1. Add sub-events → 2. Add vendors &amp; advances → 3. Lock each vendor via WhatsApp Confirm or Full Agreement.
-            </p>
+            <p className="quiet">{E.subtitle}</p>
           </div>
 
           <div className="events-top-actions">
@@ -693,7 +822,7 @@ export default function EventsHub() {
               onClick={() => setShowBlueprintPicker((v) => !v)}
             >
               <Plus size={16} aria-hidden="true" />
-              <span>New Main Event</span>
+              <span>{E.newMainEvent}</span>
             </button>
           </div>
         </div>
@@ -901,7 +1030,7 @@ export default function EventsHub() {
                 <input
                   value={active.title}
                   onChange={(e) => updateActive((prev) => ({ ...prev, title: e.target.value }))}
-                  placeholder="e.g. Eashwaren–Apoorva Wedding or 3BHK Renovation"
+                  placeholder="e.g. Eashwaren–Apurva Wedding or 3BHK Renovation"
                 />
               </label>
               <label>
@@ -994,16 +1123,16 @@ export default function EventsHub() {
           <em>{formatMoney(totals.totalBalanceDue, active.currency)} balance due</em>
         </div>
         <div className="events-kpi">
-          <span className="events-kpi-label">Terms Protected</span>
+          <span className="events-kpi-label">Vendors Agreed</span>
           <strong className={totals.vendorCount === 0 ? undefined : totals.unprotectedCount === 0 ? 'is-ok' : 'is-warn'}>
-            {totals.confirmedCount} / {totals.vendorCount} locked
+            {totals.confirmedCount} / {totals.vendorCount} confirmed
           </strong>
           <em>
             {totals.vendorCount === 0
               ? 'No vendors added yet'
               : totals.unprotectedCount === 0
                 ? 'All vendors confirmed'
-                : `${totals.unprotectedCount} need written lock`}
+                : `${totals.unprotectedCount} awaiting confirmation`}
           </em>
         </div>
         <div className="events-kpi">
@@ -1191,7 +1320,7 @@ export default function EventsHub() {
                 className={`hs-tab${viewMode === 'vendors' ? ' is-active' : ''}`}
                 onClick={() => setViewMode('vendors')}
               >
-                <span>Vendors &amp; Agreements ({filteredVendors.length})</span>
+                <span>{E.tabVendors} ({filteredVendors.length})</span>
               </button>
               <button
                 type="button"
@@ -1200,11 +1329,19 @@ export default function EventsHub() {
                 className={`hs-tab${viewMode === 'contacts' ? ' is-active' : ''}`}
                 onClick={() => setViewMode('contacts')}
               >
-                <span>Contact &amp; Phone Directory</span>
+                <span>{E.tabContacts}</span>
               </button>
             </div>
 
             <div className="events-toolbar-right">
+              <button
+                type="button"
+                className="secondary events-compact-btn"
+                onClick={() => setDirectoryOpen(true)}
+              >
+                <BookUser size={14} aria-hidden="true" />
+                <span>Saved directory ({directory.length})</span>
+              </button>
               <button
                 type="button"
                 className="primary events-compact-btn"
@@ -1214,14 +1351,24 @@ export default function EventsHub() {
                 }}
               >
                 <UserPlus size={14} aria-hidden="true" />
-                <span>Add vendor</span>
+                <span>{E.addVendor}</span>
               </button>
             </div>
           </div>
 
           {showAddVendor && (
             <div className="events-inline-form events-vendor-form">
-              <p className="eyebrow flush">ADD VENDOR OR COUNTERPARTY TO {active.title.toUpperCase()}</p>
+              <div className="small-title">
+                <p className="eyebrow flush">ADD VENDOR OR COUNTERPARTY TO {active.title.toUpperCase()}</p>
+                <button
+                  type="button"
+                  className="secondary events-compact-btn"
+                  onClick={() => setDirectoryOpen(true)}
+                >
+                  <BookUser size={13} aria-hidden="true" />
+                  <span>Pick from saved directory</span>
+                </button>
+              </div>
               <div className="two-col">
                 <label>
                   Vendor / Company name *
@@ -1405,7 +1552,7 @@ export default function EventsHub() {
                   {active.vendors.map((v) => {
                     const sub = active.subEvents.find((s) => s.id === v.subEventId);
                     const bal = Math.max(0, v.agreedFee - v.advancePaid);
-                    const { waHref } = buildVendorWhatsAppConfirm(active, v);
+                    const { waHref } = buildLocalizedVendorRecap(active, v);
                     return (
                       <tr key={v.id}>
                         <td>
@@ -1433,6 +1580,64 @@ export default function EventsHub() {
                   })}
                 </tbody>
               </table>
+
+              <div className="directory-saved-section">
+                <div className="small-title">
+                  <div>
+                    <p className="eyebrow flush">SAVED CONTACTS DIRECTORY ({directory.length})</p>
+                    <p className="fine flush">Reuse repeat caterers, photographers, decorators, or contractors across any event or agreement.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="secondary events-compact-btn"
+                    onClick={() => setDirectoryOpen(true)}
+                  >
+                    <BookUser size={14} aria-hidden="true" />
+                    <span>Manage directory</span>
+                  </button>
+                </div>
+                {directory.length > 0 && (
+                  <ul className="directory-list gap-top">
+                    {directory.slice(0, 8).map((c) => (
+                      <li key={c.id} className="directory-item">
+                        <div className="directory-item-main">
+                          <div className="directory-item-head">
+                            <strong>{c.name}</strong>
+                            <span className="tag">{categoryLabel(c.category)}</span>
+                            {c.city && <span className="fine flush">{c.city}</span>}
+                          </div>
+                          <p className="fine flush">
+                            {[c.contactPerson, c.phone, c.email].filter(Boolean).join(' · ') || 'No phone or email yet'}
+                          </p>
+                        </div>
+                        <div className="directory-item-actions">
+                          <button
+                            type="button"
+                            className="secondary events-compact-btn"
+                            onClick={() => applyDirectoryContactToForm(c)}
+                          >
+                            <Plus size={13} aria-hidden="true" />
+                            <span>Add to this event</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon"
+                            aria-label={`Remove ${c.name} from directory`}
+                            onClick={() => {
+                              const next = removeDirectoryContact(directory, c.id);
+                              setDirectory(next);
+                              if (typeof window !== 'undefined') writeContactsDirectory(window.localStorage, next);
+                              toast(`Removed “${c.name}” from saved directory.`);
+                            }}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           ) : filteredVendors.length === 0 ? (
             <div className="events-empty-box">
@@ -1456,11 +1661,14 @@ export default function EventsHub() {
               subEventById={subEventById}
               subEvents={active.subEvents}
               editingVendorId={editingVendorId}
+              lang={lang}
+              labels={E}
               onUpdate={updateVendor}
               onRemove={removeVendor}
               onToggleEdit={handleToggleEditVendor}
               onOpenEditor={openVendorInEditor}
               onCopyConfirm={copyWhatsAppConfirm}
+              onSaveToVault={saveVendorToVault}
             />
           )}
         </section>
@@ -1483,6 +1691,13 @@ export default function EventsHub() {
           />
         </div>
       </section>
+      <ContactDirectoryPicker
+        open={directoryOpen}
+        onOpenChange={setDirectoryOpen}
+        initialContacts={directory}
+        onDirectoryChange={setDirectory}
+        onSelect={applyDirectoryContactToForm}
+      />
     </div>
   );
 }

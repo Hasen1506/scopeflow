@@ -46,8 +46,8 @@ test('buildSubEventsCsv respects a filtered subset of sub-events', () => {
 
 test('buildSubEventsCsvFilename creates clean lowercase slugs with fallback', () => {
   assert.equal(
-    buildSubEventsCsvFilename('Eashwaren–Apoorva Wedding'),
-    'eashwaren-apoorva-wedding-sub-events.csv',
+    buildSubEventsCsvFilename('Eashwaren–Apurva Wedding'),
+    'eashwaren-apurva-wedding-sub-events.csv',
   );
   assert.equal(buildSubEventsCsvFilename('   !!!   '), 'event-collection-sub-events.csv');
 });

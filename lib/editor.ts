@@ -270,6 +270,7 @@ export function readDraftEmail(store: () => KV, account: string | null, now = Da
 export type ScopeFieldKind = 'rental' | 'event' | 'renovation' | 'project';
 export type ScopeFieldCopy = {
   kind: ScopeFieldKind;
+  verticalLabel: string;
   title: string;
   titleHint: string;
   counterparty: string;
@@ -282,11 +283,263 @@ export type ScopeFieldCopy = {
   due: string;
   exclusions: string;
   notes: string;
+  deliverablePlaceholder: string;
+  unitPlaceholder: string;
+  acceptancePlaceholder: string;
+  clientInputPlaceholder: string;
+  exclusionsPlaceholder: string;
+  notesPlaceholder: string;
+  defaultAcceptance: string;
+  defaultClientInput: string;
+  defaultExclusions: string;
+  defaultPaymentTerms: string;
 };
 
 const RENTAL_RE = /\b(apartment|flat\b|move[\s-]?in|security deposit|landlord|tenant|lease|rental|pg\b|hostel|rent deposit)\b/i;
-const EVENT_RE = /\b(wedding|marriage|catering|mehendi|haldi|sangeet|reception|mandap|banquet|baraat|per[\s-]?plate|bridal|photographer|photography|decor|venue)\b/i;
+const EVENT_RE = /\b(wedding|marriage|catering|mehendi|haldi|sangeet|reception|mandap|banquet|baraat|per[\s-]?plate|bridal|photographer|photography|videography|decor|florals|venue)\b/i;
 const RENOVATION_RE = /\b(renovation|interiors?|modular kitchen|wardrobes?|contractor|boq\b|civil work|plumbing|false ceiling|snag)\b/i;
+
+type VerticalHints = Pick<
+  ScopeFieldCopy,
+  | 'verticalLabel'
+  | 'deliverablePlaceholder'
+  | 'unitPlaceholder'
+  | 'acceptancePlaceholder'
+  | 'clientInputPlaceholder'
+  | 'exclusionsPlaceholder'
+  | 'notesPlaceholder'
+  | 'defaultAcceptance'
+  | 'defaultClientInput'
+  | 'defaultExclusions'
+  | 'defaultPaymentTerms'
+>;
+
+function detectVerticalHints(corpus: string, kind: ScopeFieldKind): VerticalHints {
+  if (/\b(catering|per[\s-]?plate|buffet|banquet|sadhya|reception dinner|menu)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Wedding & Catering',
+      deliverablePlaceholder: 'e.g. Reception veg dinner buffet for 250 guests',
+      unitPlaceholder: 'plates, counters…',
+      acceptancePlaceholder: 'e.g. Buffet ready 45 mins before event; extra plates billed at agreed per-plate rate',
+      clientInputPlaceholder: 'e.g. Final confirmed guest count (72 hours before event)',
+      exclusionsPlaceholder: 'e.g. Hall electricity, valet parking, outside bartending',
+      notesPlaceholder: 'e.g. +10% buffer at same rate; setup complete 45 mins prior; tiered cancellation refund',
+      defaultAcceptance: 'Buffet and live counters ready 45 minutes before start time; extra plates capped at the agreed per-plate rate.',
+      defaultClientInput: 'Final headcount and menu lock (72 hours before event)',
+      defaultExclusions: 'Venue electricity, generator fuel, outside beverages, and unapproved last-minute counters.',
+      defaultPaymentTerms: '25% booking advance, 50% 3 days before event, 25% after service completion',
+    };
+  }
+  if (/\b(photography|videography|candid|cinematograph|pre[\s-]?wedding|album|drone|reel)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Photo & Video',
+      deliverablePlaceholder: 'e.g. Candid photography & 4K highlight film',
+      unitPlaceholder: 'hours, albums, reels…',
+      acceptancePlaceholder: 'e.g. Full edited gallery + drive link delivered within 30 days; raw backups retained',
+      clientInputPlaceholder: 'e.g. Shot list, family VIP names, and venue entry passes',
+      exclusionsPlaceholder: 'e.g. Outstation travel/stay, extra print albums, drone permits',
+      notesPlaceholder: 'e.g. Overtime capped at ₹4,000/hr; backup camera on site; 30-day delivery timeline',
+      defaultAcceptance: 'High-res edited photos and video delivered via cloud link within 30 days with backup drive copy.',
+      defaultClientInput: 'Event schedule, VIP shot list, and venue access passes',
+      defaultExclusions: 'Outstation travel/stay, extra physical albums, and overtime beyond agreed hours unless approved in writing.',
+      defaultPaymentTerms: '30% booking advance, 40% on event day, 30% on final edited delivery',
+    };
+  }
+  if (kind === 'event' || /\b(decor|mandap|florals|sangeet|haldi|mehendi|dj\b|sound|venue|bridal|makeup)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Event & Wedding Vendor',
+      deliverablePlaceholder: 'e.g. Mandap floral stage, entrance arch & warm lighting',
+      unitPlaceholder: 'setups, hours, looks…',
+      acceptancePlaceholder: 'e.g. Setup matches approved moodboard & completed 2 hours before ceremony start',
+      clientInputPlaceholder: 'e.g. Venue layout dimensions, load-in window & power access',
+      exclusionsPlaceholder: 'e.g. Venue corkage/royalty fees, generator diesel, unapproved last-minute add-ons',
+      notesPlaceholder: 'e.g. Setup complete 2 hrs prior; overtime capped per hour; written approval for any add-on',
+      defaultAcceptance: 'Setup matches approved moodboard and is ready for walkthrough 2 hours before guest arrival.',
+      defaultClientInput: 'Approved moodboard, venue load-in pass, and electrical access',
+      defaultExclusions: 'Venue royalty fees, generator fuel, and overtime beyond agreed event hours unless approved in writing.',
+      defaultPaymentTerms: '30% booking advance, 50% on setup completion, 20% after event wrap-up',
+    };
+  }
+  if (kind === 'rental') {
+    return {
+      verticalLabel: 'Rental & Deposit',
+      deliverablePlaceholder: 'e.g. 2BHK flat handover with working AC, geyser & fixtures',
+      unitPlaceholder: 'months, rooms, keys…',
+      acceptancePlaceholder: 'e.g. Day-1 condition photos, meter readings & key count signed by both sides',
+      clientInputPlaceholder: 'e.g. Signed move-in photo checklist & society NOC',
+      exclusionsPlaceholder: 'e.g. No blanket 1-month painting deduction; normal wear & tear excluded from deductions',
+      notesPlaceholder: 'e.g. Deposit refunded within 15 days of key handover; deductions only with itemized bills',
+      defaultAcceptance: 'Handover completed with timestamped condition photos, electricity/water meter readings, and signed key count.',
+      defaultClientInput: 'Day-1 condition photos, meter reading photo, and society move-in approval',
+      defaultExclusions: 'Blanket painting fees and normal wear and tear are excluded from security deposit deductions.',
+      defaultPaymentTerms: 'Full deposit refunded via bank transfer within 15 days of vacating and key handover',
+    };
+  }
+  if (kind === 'renovation') {
+    return {
+      verticalLabel: 'Home Renovation & Interiors',
+      deliverablePlaceholder: 'e.g. Modular kitchen with Century BWP ply & Hettich soft-close hardware',
+      unitPlaceholder: 'sq.ft., units, rooms…',
+      acceptancePlaceholder: 'e.g. Installed per agreed material brand list, zero alignment gaps, snag list cleared',
+      clientInputPlaceholder: 'e.g. Society work permission, laminate selection & site keys',
+      exclusionsPlaceholder: 'e.g. Civil structural changes, appliances, society debris penalties',
+      notesPlaceholder: 'e.g. Exact brands locked; written variation approval before extra billing; 10% held until snag clearance',
+      defaultAcceptance: 'Installed using exact agreed material brands and grades, with final walkthrough snag list cleared.',
+      defaultClientInput: 'Final laminate/finish approvals and society work hours permission',
+      defaultExclusions: 'Appliances, structural civil modifications, and extra works without prior written change order.',
+      defaultPaymentTerms: '20% advance, 30% on material delivery, 40% on installation, 10% after snag handover',
+    };
+  }
+  if (/\b(packer|mover|shifting|relocat|intercity|carton|household goods|cargo)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Packers & Movers',
+      deliverablePlaceholder: 'e.g. Door-to-door packing, loading & insured transit of 2BHK goods',
+      unitPlaceholder: 'cartons, loads, rooms…',
+      acceptancePlaceholder: 'e.g. All listed cartons & appliances delivered intact to destination flat with zero post-load hike',
+      clientInputPlaceholder: 'e.g. Signed inventory list & society lift booking at both ends',
+      exclusionsPlaceholder: 'e.g. Cash/jewellery transit, AC uninstallation unless listed, toll receipts beyond agreed quote',
+      notesPlaceholder: 'e.g. All-inclusive quote; no hidden floor/unloading hike after loading; transit insurance copy shared before dispatch',
+      defaultAcceptance: 'All inventoried items unloaded intact inside destination flat with zero unapproved post-loading charges.',
+      defaultClientInput: 'Final item inventory list and elevator/parking access at pickup and drop',
+      defaultExclusions: 'Valuables/documents, uninventoried extra rooms, and waiting charges caused by missing society NOC.',
+      defaultPaymentTerms: '20% on loading completion, 80% on safe unloading and inventory check at destination',
+    };
+  }
+  if (/\b(used car|used bike|vehicle|chassis|rc transfer|challan|odometer|scooter)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Used Vehicle Sale',
+      deliverablePlaceholder: 'e.g. Vehicle handover with original RC, 2 keys & Form 29/30 signed',
+      unitPlaceholder: 'vehicle, keys, docs…',
+      acceptancePlaceholder: 'e.g. Zero pending challans, original RC + insurance handed over & Form 29/30 submitted',
+      clientInputPlaceholder: 'e.g. Buyer Aadhaar/PAN copy & RTO transfer acknowledgment',
+      exclusionsPlaceholder: 'e.g. Future traffic challans after handover date, post-handover wear & tear',
+      notesPlaceholder: 'e.g. Seller clears prior challans & hypothecation; RTO transfer filed within 14 days',
+      defaultAcceptance: 'Vehicle, 2 keys, original RC, valid insurance, and signed Form 29/30 handed over with zero prior challans.',
+      defaultClientInput: 'KYC documents for RTO transfer and delivery receipt signature',
+      defaultExclusions: 'Post-handover mechanical wear and traffic fines incurred after exact handover timestamp.',
+      defaultPaymentTerms: '10% token booking, 90% via bank transfer/NEFT upon physical handover and signed Form 29/30',
+    };
+  }
+  if (/\b(loan|iou|repay|borrow|promissory|lender|borrower|instalment|emi)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Personal Loan & Repayment',
+      deliverablePlaceholder: 'e.g. Principal transfer via bank NEFT/UPI with UTR reference',
+      unitPlaceholder: 'instalments, months…',
+      acceptancePlaceholder: 'e.g. Each repayment received via bank transfer with UTR receipt by agreed due date',
+      clientInputPlaceholder: 'e.g. Verified bank account / UPI ID and repayment schedule sign-off',
+      exclusionsPlaceholder: 'e.g. Informal cash handovers without written receipt; unagreed penalty interest',
+      notesPlaceholder: 'e.g. All transfers via traceable bank/UPI only; 7-day grace window; early repayment allowed without penalty',
+      defaultAcceptance: 'Principal and agreed instalments repaid via traceable bank transfer/UPI with UTR reference on or before due dates.',
+      defaultClientInput: 'Bank/UPI transfer details and written confirmation of each repayment UTR',
+      defaultExclusions: 'Unrecorded cash settlements and compounding penalty fees not explicitly listed.',
+      defaultPaymentTerms: 'Repaid in agreed monthly instalments via bank transfer/UPI with zero prepayment penalty',
+    };
+  }
+  if (/\b(dental|clinic|surgery|treatment|implant|aligner|orthodont|hospital|therapy|health)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Healthcare & Clinic Package',
+      deliverablePlaceholder: 'e.g. Full treatment sessions, diagnostic scans & 2 follow-up visits',
+      unitPlaceholder: 'sessions, sittings, scans…',
+      acceptancePlaceholder: 'e.g. Treatment milestones completed as charted with itemized invoice & follow-up notes',
+      clientInputPlaceholder: 'e.g. Prior medical history, lab reports & scheduled appointment attendance',
+      exclusionsPlaceholder: 'e.g. External lab tests, prescription medicines, unscheduled emergency procedures',
+      notesPlaceholder: 'e.g. All-inclusive package price; itemized bills provided; refund policy if treatment stops midway',
+      defaultAcceptance: 'All listed clinical sittings and follow-ups completed with itemized receipt and post-care summary.',
+      defaultClientInput: 'Relevant prior medical records and adherence to scheduled visit dates',
+      defaultExclusions: 'External pharmacy medicines, unrelated procedures, and optional cosmetic add-ons.',
+      defaultPaymentTerms: '40% at treatment start, 40% mid-course, 20% upon completion and itemized invoice',
+    };
+  }
+  if (/\b(coaching|tuition|tutor|course|bootcamp|training|mentorship|batch|classes)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Coaching & Training',
+      deliverablePlaceholder: 'e.g. 24 live 1-on-1 coaching sessions + practice tests & notes',
+      unitPlaceholder: 'sessions, hours, modules…',
+      acceptancePlaceholder: 'e.g. All scheduled classes delivered with recordings/notes; missed classes rescheduled with 24h notice',
+      clientInputPlaceholder: 'e.g. Student availability slots & weekly practice assignments',
+      exclusionsPlaceholder: 'e.g. Third-party exam registration fees, printed textbooks unless listed',
+      notesPlaceholder: 'e.g. 24-hour reschedule rule; pro-rata refund policy within first 2 sessions',
+      defaultAcceptance: 'All agreed live sessions and study materials delivered on schedule with 24-hour reschedule flexibility.',
+      defaultClientInput: 'Weekly schedule availability and timely completion of practice exercises',
+      defaultExclusions: 'External exam registration fees and extra 1-on-1 doubt sessions beyond the agreed pack.',
+      defaultPaymentTerms: '50% upfront before first class, 50% at midpoint of the course',
+    };
+  }
+  if (/\b(villa|homestay|tour|itinerary|travel|resort|trip|charter|cab package)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Travel & Group Stay',
+      deliverablePlaceholder: 'e.g. 3-night private villa stay for 10 guests with breakfast',
+      unitPlaceholder: 'nights, rooms, days…',
+      acceptancePlaceholder: 'e.g. Clean rooms, working AC/Wi-Fi & listed amenities available at check-in with no surprise house fees',
+      clientInputPlaceholder: 'e.g. Guest ID proofs and expected arrival/departure time',
+      exclusionsPlaceholder: 'e.g. Extra unregistered guests, personal alcohol, accidental property damage',
+      notesPlaceholder: 'e.g. Transparent check-in/out times; clear refund tiers if cancelled 7+ days ahead',
+      defaultAcceptance: 'Property and listed amenities ready as photographed at check-in with zero surprise local surcharges.',
+      defaultClientInput: 'Guest government ID copies and confirmed check-in time',
+      defaultExclusions: 'Unregistered extra guests, personal meals not listed, and verified damage beyond normal use.',
+      defaultPaymentTerms: '30% booking advance, 70% on check-in; full refund if cancelled 7+ days before arrival',
+    };
+  }
+  if (/\b(nanny|caregiver|elder care|cook|driver|domestic|maid|househelp|au pair)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Domestic & Care',
+      deliverablePlaceholder: 'e.g. Monthly home care / cooking shifts (Mon–Sat, 8 AM – 6 PM)',
+      unitPlaceholder: 'months, shifts, hours…',
+      acceptancePlaceholder: 'e.g. Agreed daily duties, paid weekly off & monthly salary paid by the 5th via bank/UPI',
+      clientInputPlaceholder: 'e.g. Clear daily duty schedule, emergency contacts & paid leave calendar',
+      exclusionsPlaceholder: 'e.g. Overnight duty unless agreed with overtime pay, outstation travel without allowance',
+      notesPlaceholder: 'e.g. Fixed weekly off; overtime rate per extra hour; 15-day mutual notice period',
+      defaultAcceptance: 'Agreed shift hours, core duties, weekly off, and monthly salary settlement followed by both sides.',
+      defaultClientInput: 'Written daily routine, emergency contact numbers, and agreed leave dates',
+      defaultExclusions: 'Overnight shifts, extra household chores outside agreed role, and unpaid festival-day work.',
+      defaultPaymentTerms: 'Monthly salary paid by the 5th of every month via UPI/bank transfer; 15-day mutual notice',
+    };
+  }
+  if (/\b(pet|dog|cat|boarding|kennel|grooming|vet)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'Pet Boarding & Care',
+      deliverablePlaceholder: 'e.g. 5-day cage-free pet boarding with 2 daily walks & photo updates',
+      unitPlaceholder: 'days, nights, sessions…',
+      acceptancePlaceholder: 'e.g. Daily photo/video updates sent, agreed diet followed & pet returned healthy at pickup',
+      clientInputPlaceholder: 'e.g. Vaccination record, food supply & emergency vet contact',
+      exclusionsPlaceholder: 'e.g. Third-party vet bills for pre-existing illness (with owner pre-approval)',
+      notesPlaceholder: 'e.g. Daily check-in videos; vet contacted immediately in emergency; no extra late-pickup fee within 2 hrs',
+      defaultAcceptance: 'Daily photo/video check-ins shared, feeding instructions followed, and safe handover at pickup.',
+      defaultClientInput: 'Vaccination card, regular pet food, and emergency vet phone number',
+      defaultExclusions: 'Emergency veterinary bills (billed at actuals only with owner approval) and grooming add-ons.',
+      defaultPaymentTerms: '50% on drop-off, 50% on pickup; pro-rata refund for early pickup with 24h notice',
+    };
+  }
+  if (/\b(wholesale|supply|purchase order|po\b|cartons|batch|manufacturing|inventory|goods)\b/i.test(corpus)) {
+    return {
+      verticalLabel: 'B2B Supply & Wholesale',
+      deliverablePlaceholder: 'e.g. Supply of 500 units per approved spec sheet & quality sample',
+      unitPlaceholder: 'units, cartons, kg…',
+      acceptancePlaceholder: 'e.g. Delivered matching approved sample, defect rate <2%, with GST invoice & packing slip',
+      clientInputPlaceholder: 'e.g. Signed spec sheet, shipping address & GSTIN billing details',
+      exclusionsPlaceholder: 'e.g. Uninsured buyer-arranged freight, custom packaging changes after production start',
+      notesPlaceholder: 'e.g. 7-day inspection window for damaged units; MSMED/Net-15 invoice payment terms',
+      defaultAcceptance: 'Goods match approved quality sample, pass 7-day receiving inspection, and include GST invoice.',
+      defaultClientInput: 'Approved product sample, GSTIN details, and warehouse receiving window',
+      defaultExclusions: 'Spec changes after manufacturing start and buyer-side warehouse demurrage.',
+      defaultPaymentTerms: '30% with purchase order, 70% within 15 days of verified delivery and GST invoice',
+    };
+  }
+
+  return {
+    verticalLabel: 'Client Project',
+    deliverablePlaceholder: 'e.g. Homepage design & responsive build',
+    unitPlaceholder: 'pages, screens, hours…',
+    acceptancePlaceholder: 'e.g. Approved in Figma/staging, source files delivered, zero blocker bugs',
+    clientInputPlaceholder: 'e.g. Brand assets, final copy, and staging feedback within 3 business days',
+    exclusionsPlaceholder: 'e.g. Hosting/domain renewals, ongoing maintenance, unapproved extra pages',
+    notesPlaceholder: 'e.g. One revision round = one consolidated feedback list; extra work via written change order',
+    defaultAcceptance: 'Reviewed and approved in writing by the client with all agreed source files/deliverables handed over.',
+    defaultClientInput: 'Required copy, brand assets, and timely consolidated feedback',
+    defaultExclusions: 'Ongoing maintenance, third-party hosting/licenses, and features not listed above.',
+    defaultPaymentTerms: '50% upfront to start, 50% within 15 days of final delivery',
+  };
+}
 
 function classifyScopeKind(draft: Pick<Scope, 'title' | 'notes' | 'exclusions' | 'deliverables' | 'items'>): ScopeFieldKind {
   const title = draft.title || '';
@@ -310,10 +563,19 @@ function classifyScopeKind(draft: Pick<Scope, 'title' | 'notes' | 'exclusions' |
 /** Context-aware editor wording so an apartment deposit, wedding booking, or home renovation never reads like a generic agency project. Pure, zero-API. */
 export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusions' | 'deliverables' | 'items'>): ScopeFieldCopy {
   const kind = classifyScopeKind(draft);
+  const corpus = [
+    draft.title,
+    draft.deliverables,
+    draft.exclusions,
+    draft.notes,
+    ...(draft.items ?? []).map(i => i.title),
+  ].join(' ');
+  const hints = detectVerticalHints(corpus, kind);
 
   if (kind === 'rental') {
     return {
       kind: 'rental',
+      ...hints,
       title: 'Property / Agreement name',
       titleHint: 'Name the flat, property, or deposit record (at least 3 characters).',
       counterparty: 'Landlord / Owner',
@@ -332,6 +594,7 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
   if (kind === 'event') {
     return {
       kind: 'event',
+      ...hints,
       title: 'Event / Vendor agreement',
       titleHint: 'Name the event and service (at least 3 characters).',
       counterparty: 'Vendor / Host',
@@ -350,6 +613,7 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
   if (kind === 'renovation') {
     return {
       kind: 'renovation',
+      ...hints,
       title: 'Renovation / Work order',
       titleHint: 'Name the property and work scope (at least 3 characters).',
       counterparty: 'Contractor / Firm',
@@ -367,6 +631,7 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
 
   return {
     kind: 'project',
+    ...hints,
     title: 'Project name',
     titleHint: 'Give the project a name of at least 3 characters.',
     counterparty: 'Client',
@@ -381,4 +646,5 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
     notes: 'Working terms',
   };
 }
+
 

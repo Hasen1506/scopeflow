@@ -33,12 +33,15 @@ export default function OpenGraphImage() {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "28px",
-              fontWeight: 700,
               color: "#F3EBD9",
             }}
           >
-            CL
+            <svg width="36" height="36" viewBox="0 0 32 32" fill="none">
+              <path d="M11.6 13.4V10.3a4.4 4.4 0 0 1 8.8 0v3.1" stroke="#F3EBD9" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+              <rect x="7.75" y="13.4" width="16.5" height="12.4" rx="3" stroke="#F3EBD9" strokeWidth="1.9" strokeLinejoin="round" />
+              <path d="M17.7 17.35a3.2 3.2 0 1 0 0 4.5" stroke="#F3EBD9" strokeWidth="2.15" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="18.6" cy="19.6" r="1.25" fill="#F3EBD9" />
+            </svg>
           </div>
           <div style={{ fontSize: "34px", fontWeight: 600, letterSpacing: "-0.02em" }}>
             ContractLock
