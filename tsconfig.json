@@ -36,7 +36,6 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
   "exclude": [
@@ -47,6 +46,7 @@
     "tests",
     "scripts",
     "playwright.config.ts",
-    ".playwright-cli"
+    ".playwright-cli",
+    ".next/dev"
   ]
 }
