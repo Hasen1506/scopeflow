@@ -50,9 +50,9 @@ export async function GET(request: Request) {
     if (format === 'pdf') {
       const pdf = toAuditPdf(records);
       const digest = sha(pdf);
-      return new Response(Buffer.from(pdf), {status: 200, headers: {'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="termslock-audit-${from}-to-${toDay}.pdf"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': signRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
+      return new Response(Buffer.from(pdf), {status: 200, headers: {'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="contractlock-audit-${from}-to-${toDay}.pdf"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': signRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
     }
     const text = format === 'csv' ? toCsv(records) : toJsonl(records), digest = sha(text);
-    return new Response(text, {status: 200, headers: {'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="termslock-audit-${from}-to-${toDay}.${format}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': signRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
+    return new Response(text, {status: 200, headers: {'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="contractlock-audit-${from}-to-${toDay}.${format}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': signRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
   } catch (e) { return failure(e); }
 }

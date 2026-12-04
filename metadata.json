@@ -1,6 +1,6 @@
 {
-  "name": "TermsLock",
-  "description": "Check agreement traps, organize multi-event wedding and renovation vendor chains, confirm terms over WhatsApp, and keep tamper-proof records.",
+  "name": "ContractLock",
+  "description": "Lock clear terms in 30 seconds — check agreement traps, manage multi-event vendor chains, confirm over 1-tap link or WhatsApp, and keep tamper-proof records.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
