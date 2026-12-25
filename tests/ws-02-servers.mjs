@@ -56,7 +56,7 @@ try {
   // @covers C1
   {
     const env = {...process.env};
-    delete env.SCOPEFLOW_SIGNING_SECRET; delete env.SCOPEFLOW_SIGNING_SECRET_PREVIOUS; delete env.SCOPEFLOW_ALLOW_COOKIE_SIGNING;
+    delete env.SCOPEFLOW_SIGNING_SECRET; delete env.SCOPEFLOW_SIGNING_SECRET_PREVIOUS;
     const baseB = await start(5181, env);
     const B = client(baseB, cookie);
     const key = (await B('/api/signing-key')).data;
@@ -83,9 +83,9 @@ try {
     eq(Number(localSql(`SELECT COUNT(*) AS n FROM scopeflow.contact_history WHERE project_id=${q(project_id)}`)[0].results[0].n), 0);
   }
 
-  // ---- C (:5182): eSign double + cookie key allow-listed ----------------------------------------
-  const cookieKid = S.cookieKeyId(process.env);
-  const baseC = await start(5182, {...process.env, SCOPEFLOW_ESIGN_PROVIDER: 'double', SCOPEFLOW_ESIGN_DOUBLE_SECRET: DOUBLE_SECRET, SCOPEFLOW_LEGACY_KEY_IDS: cookieKid});
+  // ---- C (:5182): eSign double + an earlier key listed as retired ----------------------------------------
+  const OLD_SECRET = 'ws02-earlier-signing-secret-0123456789abcdef', oldKey = S.publicKeyOfSecret(OLD_SECRET);
+  const baseC = await start(5182, {...process.env, SCOPEFLOW_ESIGN_PROVIDER: 'double', SCOPEFLOW_ESIGN_DOUBLE_SECRET: DOUBLE_SECRET, SCOPEFLOW_SIGNING_RETIRED_KEYS: 'legacy:' + oldKey});
   const C = client(baseC, cookie);
 
   // @covers C6
@@ -95,18 +95,17 @@ try {
     const decided = new Date().toISOString();
     const stored = JSON.parse(localSql(`SELECT content FROM scopeflow.versions WHERE id=${q(s.id)}`)[0].results[0].content);
     const anchor = await L.anchorHash({project_id: s.project_id, version: 1, content: stored, signer: 'Legacy Client', decided});
-    const saved = {...process.env};
-    delete process.env.SCOPEFLOW_SIGNING_SECRET; process.env.NODE_ENV = 'development';
+    const now = process.env.SCOPEFLOW_SIGNING_SECRET;
+    process.env.SCOPEFLOW_SIGNING_SECRET = OLD_SECRET;
     const sig = S.signRecord(S.anchorMessage(anchor));
-    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
-    Object.assign(process.env, saved);
+    process.env.SCOPEFLOW_SIGNING_SECRET = now;
     localSql(`UPDATE scopeflow.versions SET status='approved',signer='Legacy Client',decided=${q(decided)},signature=${q(sig)},comment='' WHERE id=${q(s.id)}`);
     const onMain = (await A(`/api/verify?p=${s.project_id}&v=1&a=${anchor}`)).data;
-    ok(onMain.signature !== 'valid', 'not valid where the cookie key is not allow-listed');
+    ok(onMain.signature !== 'valid', 'not valid where the earlier key is not listed');
     const listed = (await C(`/api/verify?p=${s.project_id}&v=1&a=${anchor}`)).data;
     eq([listed.record, listed.signature], ['match', 'legacy_key']);
     eq([listed.covers, listed.evidence.chip], ['text', 'Agreed text verified · older seal']);
-    ok((await C('/api/signing-key')).data.keys.some(k => k.kid === cookieKid && k.status === 'legacy'), 'the legacy key is published as legacy');
+    ok((await C('/api/signing-key')).data.keys.some(k => k.x === oldKey && k.status === 'legacy'), 'the legacy key is published as legacy');
   }
 
   // @covers SF-15

@@ -96,8 +96,7 @@ Set these values securely in the Render service:
 | Variable | Where it comes from |
 | --- | --- |
 | `DATABASE_URL` | Neon's pooled PostgreSQL connection string; secret |
-| `NEON_AUTH_COOKIE_SECRET` | Only where records were signed before `SCOPEFLOW_SIGNING_SECRET` was set (before October 2026): keep the old value so they still verify. Leave it unset on a new deployment. |
-| `APP_URL` | The canonical public origin, `https://scope-flow.tech`. `sync: false` in the Blueprint: set it in the dashboard, never in render.yaml (H16). No path. Used for links, the OAuth issuer and the MCP resource. Any other public host (for example `scopeflow-qnng.onrender.com`) gets 308 to it for pages and well-known documents and 421 with `canonical_url` for API/MCP calls; health checks and webhooks are answered on any host. |
+| `APP_URL` | The canonical public origin, `https://contractlock.ai.studio`. `sync: false` in the Blueprint: set it in the dashboard, never in render.yaml (H16). No path. Used for links, the OAuth issuer and the MCP resource. Any other public host (for example `scopeflow-qnng.onrender.com`) gets 308 to it for pages and well-known documents and 421 with `canonical_url` for API/MCP calls; health checks and webhooks are answered on any host. |
 | `DATABASE_MIGRATION_URL` | Owner-role connection string for migrations (C7); secret. |
 | `SCOPEFLOW_TRUSTED_PROXY` / `SCOPEFLOW_TRUSTED_HOPS` | `cloudflare` / `1` (H3): the client address is `cf-connecting-ip` from a Cloudflare edge, else the right-most X-Forwarded-For hop Render appended. Never the left-most value. |
 | `SCOPEFLOW_ADMIN_TOKEN` | Operator token for `/api/readiness`, `/api/analytics` and the cron callbacks (falls back to `SCOPEFLOW_CRON_SECRET`). |
@@ -173,7 +172,7 @@ that has been applied (their checksums are recorded).
 1. `/api/health` must return HTTP 200 with `{"status":"ok"}`. It checks that the
    database is reachable and, in production, that signing uses a dedicated
    secret (503 `signing_not_dedicated` otherwise, M30). Then
-   `curl -H "Authorization: Bearer $SCOPEFLOW_ADMIN_TOKEN" https://scope-flow.tech/api/readiness`
+   `curl -H "Authorization: Bearer $SCOPEFLOW_ADMIN_TOKEN" https://contractlock.ai.studio/api/readiness`
    must show no `fail` (mail, inbound, webhooks, crons, TSA, models, DB role).
 2. Create a fictional account at `/auth/sign-up`, verify its email as configured,
    sign in at `/auth/sign-in`, and test the password-reset email flow.

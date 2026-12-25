@@ -73,7 +73,7 @@ test('#7: /plans tells one story about the free beta, in visitor words', () => {
   const beta = P.defaultPlanNote(P.PLANS.beta);
   assert.ok(beta);
   assert.match(beta.title, /early access/i);
-  assert.match(beta.body, /100 active projects/);
+  assert.match(beta.body, /50 active projects/);
   assert.match(beta.body, /Free plan below is what .* once early access ends/);
   // When accounts without a subscription get a plan that has a card, there is nothing extra to say.
   assert.equal(P.defaultPlanNote(P.PLANS.free), null);

@@ -187,10 +187,10 @@ test('L13: Plans page cards come only from the PLANS table (snapshot)', async ()
   const cards = P.planCards('INR', money);
   assert.deepEqual(cards.map(c => [c.id, c.price, c.yearly, c.lines[0]]), [
     ['free', '₹0', null, '5 active projects (archived ones don’t count)'],
-    ['pro', '₹299', 'or ₹2,990 / year (2 months free)', '100 active projects (archived ones don’t count)'],
-    ['agency', '₹999', 'or ₹9,990 / year (2 months free)', '1,000 active projects (archived ones don’t count)'],
+    ['pro', '₹299', 'or ₹2,990 / year (2 months free)', '50 active projects (archived ones don’t count)'],
+    ['agency', '₹999', 'or ₹9,990 / year (2 months free)', '300 active projects (archived ones don’t count)'],
   ]);
-  for (const c of cards) { assert.equal(c.lines[0], P.projectCapLine(P.PLANS[c.id].limits)); assert.ok(c.lines.includes(`${P.PLANS[c.id].limits.versions} versions per project`)); }
+  for (const c of cards) { assert.equal(c.lines[0], P.projectCapLine(P.PLANS[c.id].limits)); assert.ok(c.lines.includes(`${P.PLANS[c.id].limits.ai_per_day} AI requests a day`)); }
   assert.match(P.projectCapMessage(P.PLANS.free.limits), /5 active projects \(archived ones don’t count\)/);
   const golden = new URL('../golden/ws-08-plans.golden.json', import.meta.url);
   const {readFileSync, writeFileSync} = await import('node:fs');

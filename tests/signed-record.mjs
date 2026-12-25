@@ -2,6 +2,7 @@
 // signed record, and what the app and the outside checker then say. Every case edits the disposable
 // local database directly, as an attacker or a broken script would, and reads the result back through
 // the public endpoints. Local-only.
+import './support/ts-resolve.mjs';
 import {test, before} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';

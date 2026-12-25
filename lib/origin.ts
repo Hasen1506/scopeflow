@@ -220,7 +220,7 @@ export function clientIpFrom(headers: Headers, env: Env = process.env): string {
 // webhooks and other machine callbacks are left alone.
 // ---------------------------------------------------------------------------------------------
 
-const MACHINE_PATHS = [/^\/api\/health(?:\/|$)/, /^\/api\/readiness(?:\/|$)/, /^\/api\/payments\//, /^\/api\/inbound\//, /^\/api\/whatsapp\//, /^\/api\/mail\/events\//, /^\/api\/heads\//, /^\/api\/payment-accounts\/[^/]+\/callback/];
+const MACHINE_PATHS = [/^\/api\/health(?:\/|$)/, /^\/api\/readiness(?:\/|$)/, /^\/api\/jobs\//, /^\/api\/payments\//, /^\/api\/inbound\//, /^\/api\/whatsapp\//, /^\/api\/mail\/events\//, /^\/api\/heads\//, /^\/api\/payment-accounts\/[^/]+\/callback/];
 
 function hostOf(value: string | null) {
   const host = value?.split(',')[0]?.trim().toLowerCase() ?? '';

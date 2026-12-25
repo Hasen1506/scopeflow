@@ -39,9 +39,9 @@ export function localDouble(env: Env = process.env) {
   if (razorpayBilling(env) || stripeBilling(env) || env.RENDER) return false;
   try { return LOCAL_HOSTS.has(new URL(env.APP_URL ?? '').hostname); } catch { return false; }
 }
-/** Webhook secret of the local double, derived from the record-signing (or cookie) secret. */
+/** Webhook secret of the local double, derived from the record-signing secret. */
 export function localWebhookSecret(env: Env = process.env) {
-  const base = str(env.SCOPEFLOW_SIGNING_SECRET) ?? str(env.NEON_AUTH_COOKIE_SECRET);
+  const base = str(env.SCOPEFLOW_SIGNING_SECRET);
   return base ? createHmac('sha256', base).update('scopeflow-billing-local-double-v1').digest('hex') : null;
 }
 export function razorpayWebhookSecret(env: Env = process.env) {

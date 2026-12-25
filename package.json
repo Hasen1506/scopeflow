@@ -22,7 +22,8 @@
     "test:live": "node --env-file-if-exists=.env.local --test --test-concurrency=1 \"tests/live/*.test.mjs\"",
     "test:e2e": "node --env-file-if-exists=.env.local node_modules/@playwright/test/cli.js test",
     "test:coverage": "node scripts/check-coverage.mjs --strict",
-    "cron": "node scripts/cron.mjs"
+    "cron": "node scripts/cron.mjs",
+    "signing-key": "node scripts/signing-key.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

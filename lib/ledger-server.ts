@@ -1,7 +1,7 @@
 import {db} from './server';
 import type {Scope} from './scope';
 import {anchorHash, computeAgreement, countsTowardCap, entryHash, sha256, GENESIS, type Actor, type EntryKind, type LedgerEntry} from './ledger';
-import {entryMessage, signRecord, verifyRecordDetailed, publicSigningKey, type SignatureCheck} from './signing';
+import {entryMessage, sealRecord, verifyRecordDetailed, publicSigningKey, type SignatureCheck} from './signing';
 import {checkDecision, unsealedIsForged} from './decision-seal';
 
 import {ledgerCapError, limits} from './plans';
@@ -165,7 +165,7 @@ export async function appendEntries(opts: {baseline: VersionRow; expectedHead: s
     const payloadText = JSON.stringify(e.payload);
     const entry = {seq: ++seq, kind: e.kind, baseline_version: baseline.version, actor: e.actor, created: new Date().toISOString(), payload_hash: await sha256(payloadText), prev_hash: prev};
     const hash = await entryHash(entry, anchorHashValue);
-    const signature = signRecord(entryMessage(hash));
+    const signature = await sealRecord(entryMessage(hash));
     built.push({...entry, payload: e.payload, hash, signature, statement: insertStatement(baseline, {...e, ...entry, hash, signature, payloadText}, prev)});
     prev = hash;
   }

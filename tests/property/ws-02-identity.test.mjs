@@ -23,14 +23,12 @@ test('C1 signingStatus() matrix: unset / <32 chars / dedicated / previous-only, 
   assert.equal(S.signingStatus({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: 'short-secret'}), 'off');
   assert.equal(S.signingStatus({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: DEDICATED}), 'dedicated');
   assert.equal(S.signingStatus({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET_PREVIOUS: OLD}), 'previous_only');
-  assert.equal(S.signingStatus({NODE_ENV: 'production', NEON_AUTH_COOKIE_SECRET: COOKIE}), 'off');
-  assert.equal(S.signingStatus({NODE_ENV: 'production', NEON_AUTH_COOKIE_SECRET: COOKIE, SCOPEFLOW_ALLOW_COOKIE_SIGNING: '1'}), 'cookie_fallback');
-  assert.equal(S.signingStatus({NODE_ENV: 'development', NEON_AUTH_COOKIE_SECRET: COOKIE}), 'cookie_fallback');
+  // The old sign-in's cookie secret never signs, anywhere (it could, outside production, until 2026-12).
+  for (const NODE_ENV of ['production', 'development']) assert.equal(S.signingStatus({NODE_ENV, NEON_AUTH_COOKIE_SECRET: COOKIE, SCOPEFLOW_ALLOW_COOKIE_SIGNING: '1'}), 'off');
   // Fail closed: production with anything but the dedicated key creates no record.
   assert.equal(S.signingBlocked({NODE_ENV: 'production'}), true);
   assert.equal(S.signingBlocked({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: 'short-secret'}), true);
   assert.equal(S.signingBlocked({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET_PREVIOUS: OLD}), true);
-  assert.equal(S.signingBlocked({NODE_ENV: 'production', NEON_AUTH_COOKIE_SECRET: COOKIE, SCOPEFLOW_ALLOW_COOKIE_SIGNING: '1'}), true);
   assert.equal(S.signingBlocked({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: DEDICATED}), false);
   assert.equal(S.signingBlocked({NODE_ENV: 'development'}), false);
 });
@@ -38,24 +36,25 @@ test('C1 signingStatus() matrix: unset / <32 chars / dedicated / previous-only, 
 /** Signs `message` as a server configured with `env` would. */
 function signAs(env, message) {
   const saved = {...process.env};
-  for (const k of ['SCOPEFLOW_SIGNING_SECRET', 'SCOPEFLOW_SIGNING_SECRET_PREVIOUS', 'NEON_AUTH_COOKIE_SECRET', 'SCOPEFLOW_ALLOW_COOKIE_SIGNING', 'NODE_ENV']) delete process.env[k];
+  for (const k of ['SCOPEFLOW_SIGNING_SECRET', 'SCOPEFLOW_SIGNING_SECRET_PREVIOUS', 'NODE_ENV']) delete process.env[k];
   Object.assign(process.env, env);
   try { return S.signRecord(message); } finally { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); }
 }
 
 // @covers C6
-test('C6 verificationKeys() env matrix: the cookie-derived key is trusted only when allowed, and then as legacy_key', () => {
+test('C6 verificationKeys() env matrix: an earlier key is trusted only when its public half is listed, and then as legacy_key', () => {
   const message = 'scopeflow-anchor-v1:' + 'a'.repeat(64);
-  const cookieSig = signAs({NODE_ENV: 'development', NEON_AUTH_COOKIE_SECRET: COOKIE}, message);
-  const kid = S.cookieKeyId({NEON_AUTH_COOKIE_SECRET: COOKIE});
+  // The old build derived its key from the cookie secret in the same way.
+  const cookieSig = signAs({NODE_ENV: 'development', SCOPEFLOW_SIGNING_SECRET: COOKIE}, message);
+  const kid = cookieSig.split('.')[0], x = S.publicKeyOfSecret(COOKIE);
   assert.ok(cookieSig.startsWith(kid + '.'));
   const prod = {NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: DEDICATED, NEON_AUTH_COOKIE_SECRET: COOKIE};
   assert.equal(S.verificationKeys(prod).has(kid), false);
   assert.notEqual(S.verifyRecordDetailed(message, cookieSig, prod), 'valid');
   assert.equal(S.verifyRecordDetailed(message, cookieSig, prod), 'unknown_key');
-  assert.equal(S.verifyRecordDetailed(message, cookieSig, {...prod, SCOPEFLOW_LEGACY_KEY_IDS: 'ffffffffffffffff, ' + kid}), 'legacy_key');
-  assert.equal(S.verifyRecordDetailed(message, cookieSig, {...prod, SCOPEFLOW_ALLOW_COOKIE_SIGNING: '1'}), 'legacy_key');
-  assert.equal(S.verifyRecordDetailed(message, cookieSig, {NODE_ENV: 'development', NEON_AUTH_COOKIE_SECRET: COOKIE}), 'valid');
+  assert.equal(S.verifyRecordDetailed(message, cookieSig, {...prod, SCOPEFLOW_SIGNING_RETIRED_KEYS: 'not a key, legacy:' + x}), 'legacy_key');
+  assert.equal(S.verifyRecordDetailed(message, cookieSig, {...prod, SCOPEFLOW_SIGNING_RETIRED_KEYS: x}), 'valid');
+  assert.equal(S.verifyRecordDetailed(message + 'x', cookieSig, {...prod, SCOPEFLOW_SIGNING_RETIRED_KEYS: x}), 'invalid');
   // The dedicated key and retired dedicated keys are fully trusted; rotation never looks like tampering.
   const dedicatedSig = signAs({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: OLD}, message);
   assert.equal(S.verifyRecordDetailed(message, dedicatedSig, {NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: DEDICATED, SCOPEFLOW_SIGNING_SECRET_PREVIOUS: OLD}), 'valid');

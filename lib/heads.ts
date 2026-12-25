@@ -7,7 +7,7 @@
 // need a new signature over an old date, and the TSA token pins the old one in time.
 import {createHash} from 'node:crypto';
 import {db} from '@/lib/server';
-import {signRecord, publicSigningKey, verifyRecord} from '@/lib/signing';
+import {sealRecord, publicSigningKey, verifyRecord} from '@/lib/signing';
 import {requestTimestamp, tsaConfig, TsaError} from '@/lib/tsa';
 
 export const headsMessage = (date: string, digest: string) => `scopeflow-heads-v1:${date}:${digest}`;
@@ -62,7 +62,7 @@ export async function previewDigest(date: string): Promise<HeadDigest> {
   const {heads, missing} = await keepPublishedHeads(date, await computeHeads(date));
   if (missing.length) console.error(`ContractLock integrity: ${missing.length} ledger(s) no longer contain their last published head`, missing.map(h => h.p).join(','));
   const digest = digestOf(heads);
-  const signature = signRecord(headsMessage(date, digest));
+  const signature = await sealRecord(headsMessage(date, digest));
   return {date, digest, projects: heads.length, heads, kid: signature ? publicSigningKey()!.kid : null, signature, tsa: null, tsa_token: null, tsa_gen_time: null, published: false};
 }
 

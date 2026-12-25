@@ -1,7 +1,7 @@
 import {db} from './server';
 import {verifyChain, GENESIS, type LedgerEntry} from './ledger';
 import {loadLedger, type RecordSeal} from './ledger-server';
-import {signRecord} from './signing';
+import {sealRecord} from './signing';
 import {digestOf, projectKey, verifyDigest, type Head} from './heads';
 
 // Is a project's whole ledger intact? The chain says no entry was edited or reordered, the seals say
@@ -36,6 +36,6 @@ export async function ledgerIntegrity(projectId: string, ledger: Ledger): Promis
 
 /** A signed "at this moment the record had this many entries and ended here", for copies people keep. */
 export const checkpointMessage = (projectId: string, count: number, head: string, at: string) => `scopeflow-head-v1:${projectId}:${count}:${head}:${at}`;
-export function checkpoint(projectId: string, count: number, head: string, at = new Date().toISOString()) {
-  return {project_id: projectId, count, head, at, signature: signRecord(checkpointMessage(projectId, count, head, at))};
+export async function checkpoint(projectId: string, count: number, head: string, at = new Date().toISOString()) {
+  return {project_id: projectId, count, head, at, signature: await sealRecord(checkpointMessage(projectId, count, head, at))};
 }

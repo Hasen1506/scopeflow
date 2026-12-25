@@ -72,7 +72,7 @@ export default function OpenGraphImage() {
           }}
         >
           <span>Scopes · Changes · Payments</span>
-          <span>contractlock.app</span>
+          <span>contractlock.ai.studio</span>
         </div>
       </div>
     ),

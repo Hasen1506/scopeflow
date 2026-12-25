@@ -1,6 +1,6 @@
 {
   "name": "ContractLock",
-  "description": "Lock clear terms in 30 seconds — check agreement traps, manage multi-event vendor chains, confirm over 1-tap link or WhatsApp, and keep tamper-proof records.",
+  "description": "Write what you'll do and what it costs, send one link, and get a dated yes from your client. Every change, delivery and payment goes on a signed record both sides can check.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

@@ -1,9 +1,9 @@
 import {createHash} from 'node:crypto';
 import {db, json, ownerAuth, allowRead, failure, hash} from '@/lib/server';
 import {anchorOf} from '@/lib/ledger-server';
-import {publicSigningKey, signRecord} from '@/lib/signing';
+import {publicSigningKey, sealRecord} from '@/lib/signing';
 import {decisionFacts, decisionHash} from '@/lib/decision-seal';
-import {buildAuditExport, toCsv, toJsonl, type AuditRows, type ContactRow} from '@/lib/audit-export';
+import {auditSealMessage, buildAuditExport, toCsv, toJsonl, type AuditRows, type ContactRow} from '@/lib/audit-export';
 import {toAuditPdf} from '@/lib/audit-export-pdf';
 import {currentMode} from '@/lib/mode';
 import {effectiveRetentionDays, fromRow, type SettingsRow} from '@/lib/settings';
@@ -46,14 +46,17 @@ export async function GET(request: Request) {
     const decisions = await Promise.all(versions.results.map(async v => ({project_id: v.project_id, version: v.version, status: v.status, signer: v.signer, decided: v.decided, signature: v.signature, anchor: await anchorOf(v), decision_sha256: decisionHash(decisionFacts(v))})));
     const rows = {projects: projects.results, decisions, entries: entries.results, cosigns: cosigns.results, access: access.results, admin: admin.results, contacts} as unknown as AuditRows;
     const key = publicSigningKey();
-    const records = buildAuditExport(rows, {owner_ref: (await hash('audit:' + owner)).slice(0, 24), from, to, generated: new Date().toISOString(), account_retention_days: effectiveRetentionDays(fromRow(settings)), mode: await currentMode(owner), key_id: key?.kid ?? null}, sha, signRecord);
+    const records = buildAuditExport(rows, {owner_ref: (await hash('audit:' + owner)).slice(0, 24), from, to, generated: new Date().toISOString(), account_retention_days: effectiveRetentionDays(fromRow(settings)), mode: await currentMode(owner), key_id: key?.kid ?? null}, sha, () => null);
+    // The seal line is signed last, over the digest of every line above it.
+    const seal = records.at(-1)!;
+    if (seal.type === 'seal') seal.signature = await sealRecord(auditSealMessage(seal.sha256));
     await auditEvent(owner, 'audit.exported', {from, to: toDay, format, records: records.length});
     if (format === 'pdf') {
       const pdf = toAuditPdf(records);
       const digest = sha(pdf);
-      return new Response(Buffer.from(pdf), {status: 200, headers: {'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="contractlock-audit-${from}-to-${toDay}.pdf"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': signRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
+      return new Response(Buffer.from(pdf), {status: 200, headers: {'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="contractlock-audit-${from}-to-${toDay}.pdf"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': await sealRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
     }
     const text = format === 'csv' ? toCsv(records) : toJsonl(records), digest = sha(text);
-    return new Response(text, {status: 200, headers: {'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="contractlock-audit-${from}-to-${toDay}.${format}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': signRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
+    return new Response(text, {status: 200, headers: {'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="contractlock-audit-${from}-to-${toDay}.${format}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': await sealRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});
   } catch (e) { return failure(e); }
 }

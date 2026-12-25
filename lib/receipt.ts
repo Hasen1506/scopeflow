@@ -33,7 +33,7 @@ export type ReceiptModel = {
   /** SF-15: an Aadhaar eSign through a provider, when the record has one. */
   esign?: {provider: string; signed_sha256: string; completed: string | null} | null;
   /** RFC 3161 timestamps from an independent authority over this version's fingerprints. */
-  timestamps?: {subject: string; digest: string; tsa: string; gen_time: string; state?: 'valid' | 'invalid'}[];
+  timestamps?: {subject: string; digest: string; tsa: string; gen_time: string; state?: 'valid' | 'invalid' | 'unknown_authority'}[];
   time_zone: string; generated: string; verify_url: string;
 };
 
@@ -138,7 +138,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   if (ctx.identity_signature) row('Identity signature', ctx.identity_signature, 'mono');
   for (const c of m.cosigns ?? []) row('Countersignature', `${c.role}: ${c.signer}${c.verified_to ? ` (${codeLine(c.verified_to)})` : ''} · ${stamp(c.signed, m.time_zone)} · ${proofNote(c.seal)}signature ${c.signature ?? 'not sealed'}`, 'mono');
   if (m.esign) row('Aadhaar eSign', `Digitally signed PDF from ${m.esign.provider}${m.esign.completed ? ` at ${stamp(m.esign.completed, m.time_zone)}` : ''} · SHA-256 ${m.esign.signed_sha256}`, 'mono');
-  for (const t of m.timestamps ?? []) row('RFC 3161 timestamp', `${t.subject === 'decision' ? 'Decision' : t.subject.startsWith('cosign:') ? 'Countersignature' : 'Record'} timestamped ${stamp(t.gen_time, m.time_zone)} by ${t.tsa} over ${t.digest}${t.state === 'invalid' ? ' · NOT VERIFIED: this timestamp does not match the record' : ''}`, 'mono');
+  for (const t of m.timestamps ?? []) row('RFC 3161 timestamp', `${t.subject === 'decision' ? 'Decision' : t.subject.startsWith('cosign:') ? 'Countersignature' : 'Record'} timestamped ${stamp(t.gen_time, m.time_zone)} by ${t.tsa} over ${t.digest}${t.state === 'invalid' ? ' · NOT VERIFIED: this timestamp does not match the record' : t.state === 'unknown_authority' ? ' · NOT VERIFIED: this server does not know this timestamp authority' : ''}`, 'mono');
   if (m.ledger) row('Ledger head', `${m.ledger.head} (${m.ledger.count} ${m.ledger.count === 1 ? 'entry' : 'entries'})`, 'mono');
   row('Verify', m.verify_url, 'mono');
   para('The record fingerprint is SHA-256 of "scopeflow-baseline-v1|project|version|content JSON|signer|decided". ' + (m.seal_version === 2

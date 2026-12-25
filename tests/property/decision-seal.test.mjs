@@ -15,7 +15,7 @@ const identity = fc.option(fc.oneof(
   fc.record({method: fc.constantFrom('sms_otp', 'whatsapp_otp'), phone: fc.string(), verified_at: at, otp_id: fc.uuid()})));
 const row = fc.record({status: fc.constantFrom('approved', 'changes_requested'), comment: fc.string({unit: 'grapheme'}), acknowledged: fc.boolean(), owner_session: fc.boolean(), via_api: fc.boolean(), contact_since: fc.option(at), identity})
   .map(({status, comment, ...context}) => ({status, comment, decision_context: {...context, ip: '192.0.2.1', user_agent: 'x'}}));
-const sealed = r => ({...r, decision_context: JSON.stringify(r.decision_context), signature: D.sealDecision(anchor, D.decisionFacts(r))});
+const sealed = r => ({...r, decision_context: JSON.stringify(r.decision_context), signature: S.signRecord(D.decisionMessage(anchor, D.decisionFacts(r)))});
 const reversed = o => Object.fromEntries(Object.entries(o).reverse().map(([k, v]) => [k, v && typeof v === 'object' ? reversed(v) : v]));
 
 test('a sealed decision verifies after a JSON reorder and after retention, and names what it covers', () => {

@@ -167,7 +167,7 @@ export function parseReceiptInput(raw: string): ReceiptInput {
   }
   if (/^https?:\/\//i.test(text) || text.startsWith('/verify')) {
     try {
-      const u = new URL(text, 'https://scope-flow.tech');
+      const u = new URL(text, 'https://contractlock.ai.studio');
       const p = u.searchParams.get('p') ?? '', v = Number(u.searchParams.get('v')), a = (u.searchParams.get('a') ?? '').toLowerCase();
       if (u.pathname === '/verify' && /^[A-Za-z0-9_-]{1,80}$/.test(p) && Number.isInteger(v) && v > 0 && /^([a-f0-9]{64}|[a-f0-9]{16})$/.test(a)) return {kind: 'link', p, v, a};
     } catch { /* falls through */ }

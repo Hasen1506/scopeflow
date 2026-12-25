@@ -26,7 +26,7 @@ export async function recordFile(row: Row, origin: string, {forClient}: {forClie
     decision: {version: row.version, content: JSON.parse(row.content) as unknown, signer: row.signer, decided: row.decided, anchor, facts, signature: row.signature, identity_signature: typeof context.identity_signature === 'string' ? context.identity_signature : null},
     anchors: ledger ? Object.fromEntries(Object.entries(ledger.anchors).filter(([v]) => entries.some(e => e.baseline_version === Number(v)))) : {},
     entries,
-    ...(ledger ? {checkpoint: checkpoint(row.project_id, entries.length, head)} : {}),
+    ...(ledger ? {checkpoint: await checkpoint(row.project_id, entries.length, head)} : {}),
     cosigns: row.status === 'approved' ? (await checkedCosigns(row.project_id, row.version, anchor)).map(({cosigner_id, role, signer, signed, signature}) => ({cosigner_id, role, signer, signed, signature})) : [],
     timestamps: (await checkedTimestamps(row.project_id, row.version, anchor, row)).map(({subject, digest, tsa, gen_time, token}) => ({subject, digest, tsa, gen_time, token})),
     published_head: ledger ? await publishedHead(row.project_id, ledger.entries) : null,

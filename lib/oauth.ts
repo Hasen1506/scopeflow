@@ -126,7 +126,7 @@ export function reservedNameViolation(name: string, redirectUris: string[], env:
   const canonical = configuredHost(env), ours = (brand: string) => ['contractlock', 'termslock', 'scopeflow'].includes(brand);
   for (const [brand, domains] of Object.entries(BRANDS)) {
     if (!flat.includes(brand)) continue;
-    const allowed = (ours(brand) ? [canonical, 'scope-flow.tech'].filter((d): d is string => !!d) : domains).filter(d => ours(brand) || verifiedDomains(env).some(v => onDomain(d, v) || onDomain(v, d)));
+    const allowed = (ours(brand) ? [canonical].filter((d): d is string => !!d) : domains).filter(d => ours(brand) || verifiedDomains(env).some(v => onDomain(d, v) || onDomain(v, d)));
     const hosts = redirectUris.map(u => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } });
     if (!allowed.length || !hosts.every(h => allowed.some(d => onDomain(h, d)))) return `The name "${name}" is reserved. Register with your own app name; ${ours(brand) ? 'ContractLock' : brand[0].toUpperCase() + brand.slice(1)} clients connect from their own verified domain.`;
   }

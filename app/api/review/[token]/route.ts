@@ -108,6 +108,8 @@ export async function GET(request: Request, ctx: Ctx) {
       ...(identity_check ? {identity_check} : {}), ...(answer_check ? {answer_check} : {}), ...(cosign ? {cosign} : {}),
       // H4/WS-07: read-only links still show the record, ledger, invoices, receipt and statement.
       readonly: row.readonly, readonly_reason: row.readonly_reason, kept_until: row.readonly_reason === 'account_closed' ? row.retain_until : null,
+      // No key to sign with: say so before the client fills anything in (POST refuses with signing_unavailable).
+      ...(!row.readonly && signingBlocked() ? {paused: true} : {}),
       ...(evidence ? {evidence} : {}),
       ...(esignRow ? {esign: {provider: esignRow.provider, status: esignRow.status, signing_url: !row.readonly && esignRow.status === 'requested' ? esignRow.signing_url : null}} : {}),
       ...(contactHistory.length ? {contact_history: contactHistory} : {}),
@@ -165,7 +167,7 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
   const context = await decisionContext(request, row.owner, {acknowledged: true, content_sha256: contentHash, ...(evidence ? {identity: evidence, identity_signature: evidenceSignature, contact_since: row.contact_since ?? null} : {})});
   // LED-02/04: the seal covers the answer, the comment and how it was given, not only the text and the name.
   const facts = decisionFacts({status: input.data.decision, comment: input.data.comment, decision_context: context});
-  const signature = sealDecision(anchor, facts);
+  const signature = await sealDecision(anchor, facts);
   if (!signature && signingBlocked()) return signingUnavailable();
   const before = await db().prepare("SELECT MAX(version) AS v FROM versions WHERE project_id=? AND status='approved'").bind(row.project_id).first<{v: number | null}>();
   const r = await db().prepare("UPDATE versions SET status=?,signer=?,comment=?,decided=?,signature=?,decision_context=? WHERE id=? AND token=? AND revoked=0 AND status='pending' AND version=(SELECT latest FROM projects WHERE id=versions.project_id)").bind(input.data.decision, input.data.signer, input.data.comment, decided, signature, JSON.stringify(context), row.id, token).lock('scopeflow:project:' + row.project_id).run();

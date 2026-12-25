@@ -3,7 +3,7 @@ import {appendFileSync} from 'node:fs';
 import {db, json, body, safeOrigin, ownerAuth, allowWrite, failure} from '@/lib/server';
 import {clientEmailSchema} from '@/lib/mail';
 import {contactMessage} from '@/lib/contact';
-import {signRecord} from '@/lib/signing';
+import {sealRecord} from '@/lib/signing';
 import {otpDevMode} from '@/lib/otp';
 import {notify} from '@/lib/notify';
 import {getUser} from '@/lib/auth/server';
@@ -45,7 +45,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const kind = field === 'email' ? 'email' : 'sms';
     const at = new Date().toISOString();
     const record = {project_id: id, field, from_masked: old ? maskAddress(kind, old) : null, to_masked: next ? maskAddress(kind, next) : null, reason: parsed.data.reason, at};
-    const signature = signRecord(await contactMessage(record));
+    const signature = await sealRecord(await contactMessage(record));
     // The notice to the old address (WS-06 delivers notify(); its outcome is kept with the record).
     const owner = await getUser().catch(() => null);
     const title = (() => { try { return (JSON.parse(p.content ?? '{}') as {title?: string}).title ?? 'your project'; } catch { return 'your project'; } })();

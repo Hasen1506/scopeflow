@@ -36,7 +36,7 @@ Read limits are kept in the server's memory since M26, so `tests/run-local.mjs` 
 between suites with `DELETE /api/readiness?scope=read-limits` (operator token; the route answers
 404 unless `APP_URL` is on localhost), next to the `rate_limits` table reset for write limits.
 `tests/ws-10-platform.mjs` starts a second production server on port 5173 + 37 (signing off,
-`APP_URL=https://scope-flow.tech`) for the health and canonical-host checks, and stops it.
+`APP_URL=https://contractlock.ai.studio`) for the health and canonical-host checks, and stops it.
 
 ## Coverage tags
 

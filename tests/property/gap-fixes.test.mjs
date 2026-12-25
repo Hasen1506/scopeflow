@@ -69,19 +69,18 @@ test('H1: no route reads a raw body unbounded; proxy buffering is capped at 1 MB
 });
 
 // ---- H3 -----------------------------------------------------------------------------------------------------
-test('H3: the scheduled-jobs workflow calls every HTTP job endpoint and no-ops without the secret', () => {
+test('H3: the scheduled work needs no secret: the workflow asks the live app hourly, and the workspace asks too', async () => {
   const wf = read('.github/workflows/cron.yml');
-  assert.match(wf, /schedule:\s*\n\s*- cron: "30 20 \* \* \*"/);
+  assert.match(wf, /schedule:\s*\n\s*- cron: "\d+ \* \* \* \*"/);
   assert.match(wf, /workflow_dispatch:/);
-  assert.match(wf, /secrets\.SCOPEFLOW_CRON_SECRET/);
-  assert.match(wf, /if \[ -z "\$\{CRON_SECRET:-\}" \]; then[\s\S]*?::notice[\s\S]*?exit 0/);
-  for (const path of ['/api/notify/drain', '/api/payments/razorpay/reconcile', '/api/heads/$yesterday', '/api/analytics/export', '/api/readiness/housekeeping']) assert.ok(wf.includes(path), path);
-  for (const route of ['app/api/notify/drain/route.ts', 'app/api/payments/razorpay/reconcile/route.ts', 'app/api/heads/[date]/route.ts', 'app/api/analytics/export/route.ts', 'app/api/readiness/housekeeping/route.ts']) {
-    assert.ok(existsSync(join(root, route)), route);
-    assert.match(read(route), /export async function POST/);
-  }
-  assert.match(wf, /https:\/\/scope-flow\.tech/);
-  assert.match(wf, /permissions:\s*\n\s*contents: read/);
+  assert.match(wf, /APP_URL: https:\/\/contractlock\.ai\.studio/);
+  assert.match(wf, /\$APP_URL\/api\/jobs\/tick/);
+  assert.doesNotMatch(wf, /exit 0/, 'it never passes without calling the app');
+  assert.match(read('app/workspace/upkeep.tsx'), /fetch\('\/api\/jobs\/tick'/);
+  // Every job the setup check watches is one the app runs itself.
+  const watched = [...read('lib/readiness.ts').match(/CRON_JOBS: Record<string, number> = \{([^}]*)\}/)[1].matchAll(/'?([\w-]+)'?:/g)].map(m => m[1]).sort();
+  const run = [...read('lib/jobs/index.ts').matchAll(/^  '?([\w-]+)'?: \{every:/gm)].map(m => m[1]).sort();
+  assert.deepEqual(run, watched);
 });
 
 // ---- H6 / H7 ------------------------------------------------------------------------------------------------
@@ -143,7 +142,7 @@ test('R6: an overflowing number ("1e400", bad input) shows Max in the fee and pr
 
 // ---- Review D1–D12 (fix/cron-ci-routes) ---------------------------------------------------------------------
 test('D2/D8: scope reminders honour notify_client; the per-recipient cap is a rolling 24 hours', () => {
-  const s = read('scripts/send-reminders.mjs');
+  const s = read('lib/jobs/reminders.ts');
   assert.match(s, /p\.client_email IS NOT NULL\$\{live\}\$\{noticesOn\}`\)/);
   assert.match(s, /const since = new Date\(Date\.now\(\) - 86400_000\)\.toISOString\(\)/);
 });

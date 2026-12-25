@@ -43,6 +43,8 @@ export function toResponse(e: unknown): Response | null {
   if (e instanceof RateLimited) return json({error: e.message, code: 'rate_limited'}, 429, {'Retry-After': String(Math.max(1, Math.ceil(e.retryAfter)))});
   // H1: lib/body-limit.ts BodyTooLarge (matched by name so this file stays import-free).
   if (e instanceof Error && e.name === 'BodyTooLarge') return json({error: 'The request body is too large.', code: 'too_large'}, 413);
+  // lib/signing.ts SigningFailed (matched by name for the same reason): the seal could not be made, so nothing was saved.
+  if (e instanceof Error && e.name === 'SigningFailed') return json({error: 'This record can’t be signed right now; nothing was saved. Try again in a few minutes.', code: 'signing_unavailable'}, 503);
   if (e instanceof Unavailable) return json({error: e.message, code: 'unavailable', dependency: e.dep}, 503);
   return null;
 }

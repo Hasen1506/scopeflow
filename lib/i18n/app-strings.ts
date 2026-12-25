@@ -189,6 +189,9 @@ export interface AppStrings {
     printPdf: string;
     tryBannerBold: string;
     tryBannerBody: string;
+    /** Shown while the server cannot sign, so no client can approve. */
+    pausedBold: string;
+    pausedBody: string;
     backOverview: string;
   };
 }
@@ -396,6 +399,8 @@ const EN: AppStrings = {
     testReviewLink: 'Test review link',
     printPdf: 'Print / PDF',
     tryBannerBold: 'Trying ContractLock without an account.',
+    pausedBold: 'Clients can’t approve anything right now.',
+    pausedBody: 'ContractLock can’t sign new records at the moment, so an approval would be refused. Your drafts are safe. Please wait before sending a link.',
     tryBannerBody: 'Your draft stays in this tab until you create one.',
     backOverview: 'Back to overview',
   },
@@ -604,6 +609,8 @@ const TA: AppStrings = {
     testReviewLink: 'இணைப்பு முன்னோட்டம்',
     printPdf: 'அச்சு / PDF',
     tryBannerBold: 'கணக்கு இல்லாமல் பயன்படுத்துகிறீர்கள்.',
+    pausedBold: 'இப்போது வாடிக்கையாளர்கள் ஒப்புதல் அளிக்க முடியாது.',
+    pausedBody: 'புதிய பதிவுகளில் கையொப்பமிட ContractLock-ஆல் இப்போது முடியவில்லை, எனவே ஒப்புதல் ஏற்கப்படாது. உங்கள் வரைவுகள் பாதுகாப்பாக உள்ளன. இணைப்பை அனுப்பும் முன் சிறிது காத்திருங்கள்.',
     tryBannerBody: 'உங்கள் வரைவு இந்த உலாவியில் மட்டுமே இருக்கும். சேமித்து அனுப்ப இலவச கணக்கு உருவாக்கவும்.',
     backOverview: 'முகப்புக்குத் திரும்பு',
   },
@@ -812,6 +819,8 @@ const HI: AppStrings = {
     testReviewLink: 'रिव्यू लिंक जांचें',
     printPdf: 'प्रिंट / PDF',
     tryBannerBold: 'आप बिना अकाउंट के उपयोग कर रहे हैं।',
+    pausedBold: 'अभी क्लाइंट कुछ भी स्वीकृत नहीं कर सकते।',
+    pausedBody: 'ContractLock इस समय नए रिकॉर्ड पर हस्ताक्षर नहीं कर पा रहा, इसलिए स्वीकृति दर्ज नहीं होगी। आपके ड्राफ्ट सुरक्षित हैं। लिंक भेजने से पहले थोड़ा रुकें।',
     tryBannerBody: 'आपका ड्राफ्ट अभी केवल इसी टैब में है। सेव करने और भेजने के लिए मुफ़्त अकाउंट बनाएं।',
     backOverview: 'होम पर लौटें',
   },

@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {anchorMessage, signRecord, verifyRecordDetailed, type SignatureCheck} from './signing';
+import {anchorMessage, sealRecord, verifyRecordDetailed, type SignatureCheck} from './signing';
 import {evidenceMessageSync, type IdentityEvidence} from './otp-evidence';
 import type {SealStatus} from './evidence';
 
@@ -47,7 +47,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** SHA-256 of 'scopeflow-decision-v2|' and the facts as JSON. */
 export const decisionHash = (facts: DecisionFacts) => sha('scopeflow-decision-v2|' + JSON.stringify(facts));
 export const decisionMessage = (anchor: string, facts: DecisionFacts) => `scopeflow-anchor-v2:${anchor}:${decisionHash(facts)}`;
-export const sealDecision = (anchor: string, facts: DecisionFacts) => signRecord(decisionMessage(anchor, facts));
+export const sealDecision = (anchor: string, facts: DecisionFacts) => sealRecord(decisionMessage(anchor, facts));
 
 /**
  * From this moment a production record without a seal is not "older": the server refuses to save one

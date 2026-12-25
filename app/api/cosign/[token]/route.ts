@@ -4,7 +4,7 @@ import {timestampRecord} from '@/lib/timestamps';
 import {db, json, body, safeOrigin, allowWrite, allowRead, failure, ipKey} from '@/lib/server';
 import {sha256} from '@/lib/ledger';
 import {anchorOf} from '@/lib/ledger-server';
-import {signRecord, publicSigningKey} from '@/lib/signing';
+import {sealRecord, publicSigningKey} from '@/lib/signing';
 import {decisionContext} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
 import {cosignMessage} from '@/lib/cosign';
@@ -72,7 +72,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const identity = proof.evidence ? {identity: proof.evidence, identity_signature: await signEvidence(`${anchor}:cosign:${r.cosigner_id}`, proof.evidence), verified_to: verifiedTo} : {};
     const signed = new Date().toISOString();
     const cosign = {cosigner_id: r.cosigner_id, role: r.role, signer: parsed.data.signer, signed};
-    const signature = signRecord(await cosignMessage(anchor, cosign));
+    const signature = await sealRecord(await cosignMessage(anchor, cosign));
     if (!signature && signingBlocked()) return signingUnavailable();
     const context = await decisionContext(request, r.owner, {channel: 'cosign_link', acknowledged: true, content_sha256: contentHash, ...identity});
     try {

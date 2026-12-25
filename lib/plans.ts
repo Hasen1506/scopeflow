@@ -7,6 +7,10 @@
 // whose limits can be overridden with SCOPEFLOW_LIMIT_<NAME>. limits() with no owner is that
 // server default, kept for callers that have no owner at hand (e.g. per-IP limits).
 // The Plans page renders from the same PLANS table (L13).
+//
+// What a plan sells is how much work it holds at once (active projects) and how much paid AI it may use a
+// day. How long one agreement's record may grow is a safety ceiling, the same for everyone: a plan must
+// never stop someone from adding a change or a payment to an agreement a client has already signed.
 
 export type Limits = {
   /** Active projects per account (archived and closed-account projects don't count, M12). */ projects: number;
@@ -16,7 +20,10 @@ export type Limits = {
   /** Owner reads per minute. */ reads_per_minute: number;
   /** AI drafts or radar checks per minute (fast tier). */ ai_per_minute: number;
   /** AI requests per minute on the careful tier. */ ai_careful_per_minute: number;
+  /** AI requests per UTC day, over every AI feature together. */ ai_per_day: number;
 };
+/** Safety ceilings on one project's record, the same on every plan. */
+const RECORD = {versions: 200, ledger_entries: 1000} as const;
 export type PlanId = 'beta' | 'free' | 'solo' | 'pro' | 'agency';
 export type Price = {USD: number; INR: number; USD_year: number; INR_year: number};
 export type Plan = {
@@ -43,24 +50,25 @@ export const ALL_PLANS_INCLUDE: readonly string[] = [
   'Events and vendors in one list, with a phone directory',
   'WhatsApp recaps and private notes kept in your browser',
   'Clear scope, revisions, change orders, rate card, and decision history',
+  `Room for ${RECORD.versions} versions and ${RECORD.ledger_entries.toLocaleString('en-US')} record entries in every project`,
   'Invoices, GST tax invoices, UPI QR, statements, and payment reminders',
   'PDFs for your client, and exports of the full history (PDF, CSV, JSONL)',
   'API, OpenAPI 3.1, and MCP / AI assistant connector access',
 ];
 
 export const PLANS: Record<PlanId, Plan> = {
-  beta: {id: 'beta', name: 'Early access', proposed: false, purchasable: false, seats: 1, price: {USD: 0, INR: 0, USD_year: 0, INR_year: 0}, blurb: 'Generous limits, free while ContractLock is in early access.', features: [],
-    limits: {projects: 100, versions: 100, ledger_entries: 500, writes_per_minute: 40, reads_per_minute: 300, ai_per_minute: 15, ai_careful_per_minute: 6}},
-  free: {id: 'free', name: 'Free', proposed: false, purchasable: false, seats: 1, price: {USD: 0, INR: 0, USD_year: 0, INR_year: 0}, blurb: 'For renters, families, and your first client scopes.', features: [],
-    limits: {projects: 5, versions: 25, ledger_entries: 100, writes_per_minute: 20, reads_per_minute: 120, ai_per_minute: 5, ai_careful_per_minute: 2}},
+  beta: {id: 'beta', name: 'Early access', proposed: false, purchasable: false, seats: 1, price: {USD: 0, INR: 0, USD_year: 0, INR_year: 0}, blurb: 'Everything in Pro, free while ContractLock is in early access.', features: [],
+    limits: {projects: 50, ...RECORD, writes_per_minute: 60, reads_per_minute: 480, ai_per_minute: 20, ai_careful_per_minute: 8, ai_per_day: 100}},
+  free: {id: 'free', name: 'Free', proposed: false, purchasable: false, seats: 1, price: {USD: 0, INR: 0, USD_year: 0, INR_year: 0}, blurb: 'For your first clients, with the full record and every feature.', features: [],
+    limits: {projects: 5, ...RECORD, writes_per_minute: 40, reads_per_minute: 300, ai_per_minute: 10, ai_careful_per_minute: 4, ai_per_day: 20}},
   // Kept for backwards compatibility with legacy plan rows; Pro is now offered at ₹299/mo.
   solo: {id: 'solo', name: 'Solo', proposed: true, purchasable: false, seats: 1, price: {USD: 4, INR: 249, USD_year: 39, INR_year: 2490}, blurb: 'Legacy solo tier.', features: [],
-    limits: {projects: 25, versions: 100, ledger_entries: 250, writes_per_minute: 30, reads_per_minute: 240, ai_per_minute: 10, ai_careful_per_minute: 4}},
-  pro: {id: 'pro', name: 'Pro', proposed: false, purchasable: true, seats: 1, price: {USD: 5, INR: 299, USD_year: 49, INR_year: 2990}, blurb: 'For freelancers, consultants, and full wedding or renovation chains.', features: [],
-    limits: {projects: 100, versions: 200, ledger_entries: 1000, writes_per_minute: 60, reads_per_minute: 480, ai_per_minute: 20, ai_careful_per_minute: 8}},
+    limits: {projects: 25, ...RECORD, writes_per_minute: 40, reads_per_minute: 300, ai_per_minute: 10, ai_careful_per_minute: 4, ai_per_day: 50}},
+  pro: {id: 'pro', name: 'Pro', proposed: false, purchasable: true, seats: 1, price: {USD: 5, INR: 299, USD_year: 49, INR_year: 2990}, blurb: 'For freelancers and consultants with work running side by side.', features: [],
+    limits: {projects: 50, ...RECORD, writes_per_minute: 60, reads_per_minute: 480, ai_per_minute: 20, ai_careful_per_minute: 8, ai_per_day: 100}},
   // R3-03: one seat until team seats exist (they are listed as coming soon, not sold).
-  agency: {id: 'agency', name: 'Studio & Agency', proposed: false, purchasable: true, seats: 1, price: {USD: 15, INR: 999, USD_year: 149, INR_year: 9990}, blurb: 'High-volume limits for studios, event planners, and property managers.', features: [], soon: ['Team seats with roles (owner, manager, member, finance)', 'Shared rate card and team activity', 'Verified Aadhaar eSign & stamp-duty add-on'],
-    limits: {projects: 1000, versions: 500, ledger_entries: 2500, writes_per_minute: 120, reads_per_minute: 960, ai_per_minute: 40, ai_careful_per_minute: 15}},
+  agency: {id: 'agency', name: 'Studio & Agency', proposed: false, purchasable: true, seats: 1, price: {USD: 15, INR: 999, USD_year: 149, INR_year: 9990}, blurb: 'For studios and agencies with many clients at once.', features: [], soon: ['Team seats with roles (owner, manager, member, finance)', 'Shared rate card and team activity', 'Verified Aadhaar eSign & stamp-duty add-on'],
+    limits: {projects: 300, ...RECORD, writes_per_minute: 120, reads_per_minute: 960, ai_per_minute: 40, ai_careful_per_minute: 15, ai_per_day: 300}},
 };
 export const PURCHASABLE: readonly PlanId[] = (Object.keys(PLANS) as PlanId[]).filter(id => PLANS[id].purchasable);
 export const isPlanId = (v: unknown): v is PlanId => typeof v === 'string' && Object.hasOwn(PLANS, v);
@@ -118,11 +126,11 @@ export function projectCapMessage(l: Pick<Limits, 'projects'>) {
  * project cap. `latest` is the newest version number. Returns the refusal message, or null. Pure.
  */
 export function versionCapError(latest: number, l: Pick<Limits, 'versions'>): string | null {
-  return latest >= l.versions ? `Your plan supports up to ${l.versions} versions per project.` : null;
+  return latest >= l.versions ? `This project has reached ${l.versions} versions, the most one project can hold. Start a new project for further work; this record stays as it is.` : null;
 }
 /** R4-01: the per-project record-entry cap for owner-authored entries, from the owner's limits. Pure. */
 export function ledgerCapError(count: number, l: Pick<Limits, 'ledger_entries'>): string | null {
-  return count >= l.ledger_entries ? `Your plan supports ${l.ledger_entries} ledger entries per project.` : null;
+  return count >= l.ledger_entries ? `This project has reached ${l.ledger_entries} record entries, the most one project can hold. Start a new project for further work; this record stays as it is.` : null;
 }
 /** "5 active projects (archived ones don't count)" — the Plans page line for a cap (L13). */
 export function projectCapLine(l: Pick<Limits, 'projects'>) {
@@ -146,8 +154,7 @@ export function planCards(currency: 'INR' | 'USD', money: (n: number) => string,
       // features are ALL_PLANS_INCLUDE; unbuilt ones (seats, team activity) are `soon`, never counted as included.
       lines: [
         projectCapLine(p.limits),
-        `${p.limits.versions} versions per project`,
-        `${p.limits.ledger_entries.toLocaleString('en-IN')} record entries per project`,
+        `${p.limits.ai_per_day} AI requests a day`,
         ...p.features,
       ],
       soon: [...(p.soon ?? [])]};
@@ -161,7 +168,7 @@ export function planCards(currency: 'INR' | 'USD', money: (n: number) => string,
  */
 export function defaultPlanNote(fallback: Plan, shown: readonly PlanId[] = ['free', 'pro', 'agency']): {title: string; body: string} | null {
   if (shown.includes(fallback.id)) return null;
-  const l = fallback.limits, caps = `${projectCapLine(l)}, ${l.versions} versions and ${l.ledger_entries} record entries per project`;
+  const l = fallback.limits, caps = `${projectCapLine(l)} and ${l.ai_per_day} AI requests a day`;
   if (fallback.id === 'beta') return {title: 'Free during early access',
     body: `While ContractLock is in early access, every signed-in account gets ${caps}, free, with no card needed. The Free plan below is what an account without a subscription gets once early access ends. We’ll email you before that.`};
   return {title: `Included without a subscription: ${fallback.name}`, body: `Every account without a paid plan gets ${caps}.`};

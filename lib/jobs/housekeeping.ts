@@ -1,0 +1,32 @@
+import { db } from '../server';
+import { IDEMPOTENCY_TTL_MS } from '../idempotency';
+import { posthogBatch, posthogConfig, type EventRow } from '../analytics';
+
+/** Expired idempotency keys (M28), OAuth codes a day past expiry (used ones are kept that long for replay detection, M23), expired OAuth tokens and cron runs older than 90 days (M31). Idempotent. */
+export async function housekeeping() {
+  const now = Date.now();
+  const [keys, codes, tokens, runs] = await db().batch([
+    db().prepare('DELETE FROM scopeflow.idempotency_keys WHERE created < ?').bind(new Date(now - IDEMPOTENCY_TTL_MS).toISOString()),
+    db().prepare('DELETE FROM oauth_codes WHERE expires < ?').bind(new Date(now - 86400_000).toISOString()),
+    db().prepare('DELETE FROM oauth_tokens WHERE expires < ?').bind(new Date(now).toISOString()),
+    db().prepare('DELETE FROM scopeflow.cron_runs WHERE started < ?').bind(new Date(now - 90 * 86400_000).toISOString()),
+  ]);
+  return { idempotency_keys: keys.meta.changes, oauth_codes: codes.meta.changes, oauth_tokens: tokens.meta.changes, cron_runs: runs.meta.changes };
+}
+
+/** SF-14: sends new events to PostHog (EU) when POSTHOG_KEY is set, in batches of 500, and purges events older than 400 days either way. */
+export async function exportAnalytics(): Promise<{ exported: number; purged: number; export?: string; error?: string }> {
+  const purged = await db().prepare("DELETE FROM scopeflow.analytics_events WHERE created < now() - interval '400 days'").run();
+  const config = posthogConfig();
+  if (!config) return { exported: 0, purged: purged.meta.changes, export: 'off' };
+  let exported = 0;
+  for (let round = 0; round < 20; round++) {
+    const rows = (await db().prepare('SELECT id, event, owner, project_id, props, created::text AS created FROM scopeflow.analytics_events WHERE exported IS NULL ORDER BY id LIMIT 500').all<EventRow>()).results;
+    if (!rows.length) break;
+    const r = await fetch(config.host + '/batch/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(posthogBatch(rows, config.key)), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return { exported, purged: purged.meta.changes, error: `PostHog refused the batch (HTTP ${r.status}).` };
+    await db().prepare(`UPDATE scopeflow.analytics_events SET exported=now() WHERE id IN (${rows.map(() => '?').join(',')})`).bind(...rows.map(x => x.id)).run();
+    exported += rows.length;
+  }
+  return { exported, purged: purged.meta.changes, export: 'posthog' };
+}
