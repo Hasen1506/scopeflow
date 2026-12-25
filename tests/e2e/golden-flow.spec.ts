@@ -154,6 +154,7 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   const ledger = page.locator('section.ledger');
   await expect(ledger.getByText('Current fee')).toBeVisible();
   await expect(ledger.locator('.agreement-grid')).toContainText('$1,800.00');
+  await ledger.getByText('Record something else').click();
   await ledger.getByRole('button', {name: 'Change order'}).click();
   const co = page.getByRole('form', {name: 'New change order'});
   await co.getByLabel('Change order title').fill('Instagram templates');
@@ -166,9 +167,9 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   await co.getByRole('button', {name: 'Use as fee change'}).click();
   await expect(co.getByLabel('Fee change (USD)')).toHaveValue('400');
   await co.getByRole('button', {name: 'Record for client review'}).click();
-  await expect(ledger.getByRole('status')).toContainText('CO-1 recorded');
+  await expect(ledger.getByRole('status')).toContainText('Instagram templates is on');
   await expect(ledger.locator('.agreement-grid')).toContainText('$1,800.00'); // a pending CO never changes the fee
-  await expect(ledger.getByText('1 change order awaiting the client')).toBeVisible();
+  await expect(ledger.getByTestId('waiting-cos')).toContainText('CO-1');
 
   // --- Client approves the change order; the fee updates --------------------------------
   await cpage.reload();
@@ -176,17 +177,16 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   await expect(pending.getByText('CHANGE ORDER CO-1 · AWAITING YOU')).toBeVisible();
   await expect(cpage.getByText('Verified · sealed by ContractLock')).toBeVisible(); // changed by WS-07: §6.1 chip wording (was "Verified in your browser")
   await expect(pending).toContainText('fee $1,800.00 → $2,200.00');
-  await pending.getByLabel('Your name').fill('Ada Client');
-  await pending.getByRole('checkbox').check();
+  await expect(pending).toContainText('Answering as');
   const settle = cpage.waitForResponse(r => r.url().includes('/change-order') && r.request().method() === 'POST');
-  await pending.getByRole('button', {name: 'Approve change'}).click();
+  await pending.getByRole('button', {name: /^Approve for/}).click();
   const settled = await (await settle).json();
   expect(settled).toMatchObject({status: 'approved', seq: 1, receipt: {entry_seq: 2}});
   await expect(cpage.locator('.change-order')).toHaveCount(0);
   await expect(cpage.locator('.agreement-grid')).toContainText('$2,200.00');
   await expect(cpage.getByText('Verified · sealed by ContractLock')).toBeVisible(); // changed by WS-07: §6.1 chip wording (was "Verified in your browser")
 
-  await ledger.getByRole('button', {name: 'Refresh ledger'}).click();
+  await ledger.getByRole('button', {name: 'Refresh the record'}).click();
   await expect(ledger.locator('.agreement-grid')).toContainText('$2,200.00');
   await expect(ledger.locator('.agreement-grid')).toContainText('was $1,800.00');
   await expect(ledger.getByText('2 entries')).toBeVisible();

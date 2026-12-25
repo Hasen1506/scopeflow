@@ -61,6 +61,11 @@ answer, `delivery_accepted` or `delivery_objected`, whose `delivery_seq` names t
 whose `signer` is the name typed. In the agreement's content, `payer: "sender"` means the person who sent
 it pays; without it, the person who approved it pays.
 
+A request for something more is `change_request`, always with `actor` `client`: what they asked, in their
+own words, and the name typed. The creator answers it either with a `change_order` whose `request_seq` names
+it, which the client then approves or declines like any other, or with a `request_answer` (`included`, or
+`declined` with a reason). A request alone changes nothing in the agreement.
+
 ## The end of the record
 
 A chain that lost its last entries still looks perfect, so each file states how long it was:

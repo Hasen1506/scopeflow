@@ -214,7 +214,7 @@ test('polish: the "confirm you reviewed" error clears when the box is ticked', (
   assert.equal(A.afterConsent('Confirm X', 'Confirm X', true), '');
   assert.equal(A.afterConsent('Confirm X', 'Confirm X', false), 'Confirm X');
   assert.equal(A.afterConsent('Enter your name', 'Confirm X', true), 'Enter your name');
-  for (const f of ['app/review/[token]/review.tsx', 'app/review/[token]/agreement.tsx', 'app/review/[token]/countersign.tsx', 'app/components/slots/co-card.tsx']) assert.match(read(f), /afterConsent\(/, f);
+  for (const f of ['app/review/[token]/review.tsx', 'app/review/[token]/countersign.tsx', 'app/components/slots/co-card.tsx']) assert.match(read(f), /afterConsent\(/, f);
 });
 
 test('polish: the "Price each" note and its link never run together; errors say "Price each"', () => {

@@ -32,16 +32,24 @@ function useNotices(projectId: string, reload: number) {
   return [data, setData] as const;
 }
 
-/** Notices for the project's change orders (Changes step) or invoices (Payment step). */
-export function ClientNotices({projectId, list, reload = 0}: {projectId: string; list: 'change_orders' | 'invoices'; reload?: number}) {
+/** For the change that waits on the client: whether they were emailed, and a WhatsApp message to send. One request serves the whole list. */
+export function useChangeNotice(projectId: string, reload: number) {
+  const [data] = useNotices(projectId, reload);
+  return function noticeFor(seq: number) {
+    const s = data?.share, c = data?.change_orders.find(x => x.seq === seq);
+    if (!ClientNotice || !s || !c) return null;
+    return <ClientNotice kind="change_order" values={{client: s.client, title: s.title, link: s.link, seq: c.seq, co_title: c.title, amount: c.amount ?? undefined}} phone={s.phone} lang={s.lang} email={c.email} projectId={projectId} />;
+  };
+}
+
+/** Notices for the project's invoices (Payment step). */
+export function ClientNotices({projectId, reload = 0}: {projectId: string; reload?: number}) {
   const [data] = useNotices(projectId, reload);
   if (!ClientNotice || !data?.share) return null;
   const s = data.share, base = {client: s.client, title: s.title, link: s.link};
-  const rows = list === 'change_orders'
-    ? data.change_orders.filter(c => c.status === 'proposed').map(c => ({key: 'co-' + c.seq, name: `CO-${c.seq} ${c.title}`, kind: 'change_order' as const, email: c.email, values: {...base, seq: c.seq, co_title: c.title, amount: c.amount ?? undefined}}))
-    : data.invoices.map(i => ({key: 'inv-' + i.seq, name: `Send ${i.number} to your client`, kind: 'invoice' as const, email: i.email, values: {...base, number: i.number, amount: i.amount, due: i.due ?? undefined}}));
+  const rows = data.invoices.map(i => ({key: 'inv-' + i.seq, name: `Send ${i.number} to your client`, kind: 'invoice' as const, email: i.email, values: {...base, number: i.number, amount: i.amount, due: i.due ?? undefined}}));
   if (!rows.length) return null;
-  return <ul className="receipt-list" aria-label={list === 'change_orders' ? 'Client notices for change orders' : 'Client notices for invoices'}>
+  return <ul className="receipt-list" aria-label="Client notices for invoices">
     {/* R3-15: on a phone the notice wraps under the name instead of squeezing into a narrow second column. */}
     {rows.map(r => <li key={r.key} style={{flexWrap: 'wrap', rowGap: 'var(--s1)'}}><span style={{flex: '1 1 8rem'}}>{r.name}</span><ClientNotice kind={r.kind} values={r.values} phone={s.phone} lang={s.lang} email={r.email} projectId={projectId} /></li>)}
   </ul>;

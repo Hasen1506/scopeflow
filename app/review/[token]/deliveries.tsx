@@ -10,7 +10,7 @@ import {api, post} from '@/app/ui-core';
 import {OtpGate} from './otp-gate';
 
 type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'} | null;
-type Shared = {token: string; scope: Scope; identity: Identity; readonly: boolean; t: Translate; onChanged: () => Promise<void>};
+type Shared = {token: string; /** Whoever approved the agreement: the name starts filled in. */ signer: string; scope: Scope; identity: Identity; readonly: boolean; t: Translate; onChanged: () => Promise<void>};
 
 /** AGR-05: what the creator says was delivered, and the client's own answer to it. Nothing when no delivery is recorded. */
 export function Deliveries({entries, ...shared}: Shared & {entries: LedgerEntry[]}) {
@@ -24,8 +24,8 @@ export function Deliveries({entries, ...shared}: Shared & {entries: LedgerEntry[
   );
 }
 
-function DeliveryCard({d, token, scope, identity, readonly, t, onChanged}: Shared & {d: DeliveryView}) {
-  const [name, setName] = useState('');
+function DeliveryCard({d, token, signer, scope, identity, readonly, t, onChanged}: Shared & {d: DeliveryView}) {
+  const [name, setName] = useState(signer);
   const [comment, setComment] = useState('');
   const [checked, setChecked] = useState(false);
   const [session, setSession] = useState('');

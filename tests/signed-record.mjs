@@ -7,7 +7,7 @@ import {test, before} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {signIn, ack, localSql} from './support/local.mjs';
@@ -193,6 +193,17 @@ test('LED-06: any edit to a saved copy is caught, and so is a forger’s own key
   copy.decision.signature = kid + '.' + sign(null, Buffer.from(`scopeflow-anchor-v2:${copy.decision.anchor}:${sha('scopeflow-decision-v2|' + JSON.stringify(copy.decision.facts))}`), pair.privateKey).toString('base64url');
   copy.keys = [{kty: 'OKP', crv: 'Ed25519', x, kid}]; copy.entries = []; delete copy.checkpoint;
   assert.equal((await outside(copy)).code, 1, 'a key that travels with the forgery is not trusted');
+});
+
+test('the checker says what it found whatever its file is called', async () => {
+  const a = await agreed({entries: 1}), saved = await saveRecord(a.token);
+  await outside(saved);
+  for (const name of ['contractlock-verify (1).mjs', 'check.mjs']) {
+    writeFileSync(join(dir, name), readFileSync(checkerPath));
+    const run = record => { const f = join(dir, 'renamed.json'); writeFileSync(f, JSON.stringify(record)); return spawnSync(process.execPath, [join(dir, name), f, '--keys', keysPath], {encoding: 'utf8', env: {}, cwd: dir}); };
+    const good = run(saved); assert.equal(good.status, 0); assert.match(good.stdout, /VERIFIED/, name);
+    assert.equal(run({...saved, decision: {...saved.decision, content: {...saved.decision.content, fee: 1}}}).status, 1, name);
+  }
 });
 
 test('LED-07: an invented countersignature or timestamp is not presented as real', async () => {

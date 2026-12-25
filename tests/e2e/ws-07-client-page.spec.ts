@@ -65,14 +65,13 @@ test('LT-01: after CO-1 +₹7,500.50 approved and CO-2 +₹1,000 declined the cl
   // M7 / SF-23: the card states the change's price with tax and what it does to the total.
   await expect(co1.getByTestId('co-impact')).toContainText('+₹7,500.50 + GST ₹1,350.09 = ₹8,850.59');
   await expect(co1.getByTestId('co-impact')).toContainText('Agreement total ₹29,500.00 → ₹38,350.59');
-  await co1.getByLabel('Your name').fill('TEST Client');
-  await co1.getByRole('checkbox').check();
-  await co1.getByRole('button', {name: 'Approve change'}).click();
+  await expect(co1).toContainText('Answering as'); // one press: the name is the one on the approval
+  await co1.getByRole('button', {name: 'Approve for ₹8,850.59'}).click();
   await expect(page.getByTestId('co-decided-1')).toContainText('Approved');
   const co2 = page.locator('#co-2.change-order');
-  await co2.getByLabel('Your name').fill('TEST Client');
-  await co2.getByLabel(/Comment/).fill('Not this month');
   await co2.getByRole('button', {name: 'Decline'}).click();
+  await co2.getByLabel(/What is the reason/).fill('Not this month');
+  await co2.getByRole('button', {name: 'Send my no'}).click();
   await expect(page.getByTestId('co-decided-2')).toContainText('Declined');
 
   await expect(now(page, 'fee')).toHaveText('₹32,500.50');
@@ -86,7 +85,7 @@ test('LT-01: after CO-1 +₹7,500.50 approved and CO-2 +₹1,000 declined the cl
   await expect(page.getByText('AS FIRST APPROVED · VERSION 1')).toBeVisible();
   await expect(page.locator('.paper .scope-stats')).toContainText('Fee as first approved');
   await expect(page.locator('.change-order')).toHaveCount(0);
-  await expect(page.getByRole('button', {name: 'Approve change'})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^Approve (change|for)/})).toHaveCount(0);
   await context.close(); await owner.context.close();
 });
 
@@ -255,7 +254,7 @@ test('H4/H10 UI: a read-only link (revoked after approval, or closed account) sh
     await expect(page.getByTestId('agreement-now')).toBeVisible();
     await expect(page.getByRole('link', {name: 'Download PDF receipt'})).toBeVisible();
     await expect(page.locator('#co-1')).toContainText('TEST Landing page');
-    for (const name of ['Approve change', 'Decline', 'Approve this scope', 'Request changes', /^Pay /]) await expect(page.getByRole('button', {name})).toHaveCount(0);
+    for (const name of [/^Approve (change|for)/, 'Ask for a change', 'Decline', 'Approve this scope', 'Request changes', /^Pay /]) await expect(page.getByRole('button', {name})).toHaveCount(0);
     await expect(page.getByTestId('next-step')).toHaveCount(0);
     await context.close();
   }

@@ -12,7 +12,7 @@ import {afterConsent} from '@/lib/a11y';
 import {LANG_STORAGE_KEY, isLang, pickLang, translator, type Lang} from '@/lib/i18n';
 import PayBlock from '@/app/components/slots/pay-block';
 import DataNotice from '@/app/components/slots/data-notice';
-import {AgreementView, type ClientLedger} from './agreement';
+import {AgreementView, ClientChanges, useVerification, type ClientLedger} from './agreement';
 import {Deliveries} from './deliveries';
 import {OtpGate} from './otp-gate';
 import {Countersign, type CosignState} from './countersign';
@@ -127,6 +127,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
   const scope = data?.scope ?? null, ledger = data?.ledger ?? null, deposit = data?.deposit ?? null, timeZone = data?.time_zone ?? 'UTC';
   const identity = data?.identity_check ?? null, cosign = data?.cosign ?? null, linkExpires = data?.link_expires ?? null, brand = data?.brand ?? null;
   const ro: ReadonlyInfo = readonlyOf(data);
+  const check = useVerification(scope, ledger, timeZone, t);
   // UX-C05: the owner's colour is drawn on this page's own background, which follows the visitor's light or dark
   // scheme. Text gets a shade that reaches 4.5:1 there and the accent rule one that reaches 3:1 (same hue).
   const themeKey = useSyncExternalStore(subscribeTheme, themeSnapshot, serverThemeSnapshot);
@@ -278,6 +279,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         {newerVersion && scope.status === 'pending' && <NewerBanner version={newerVersion} url={newer?.url ?? data?.newer_url ?? null} t={t} hasDraft={!!comment.trim()} />}
         {waitingVersion !== null && !ro.readonly && <WaitingBanner version={waitingVersion} url={data?.newer_url ?? null} t={t} />}
         {outcomeCard && <div className={'no-print ' + styles.outcome}>{outcomeCard}</div>}
+        {ledger && inForce && <ClientChanges token={token} scope={scope} ledger={ledger} check={check} onChanged={load} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} t={t} readonly={ro.readonly} />}
         <p className="eyebrow no-print">{changedByCos ? t('page.eyebrowFirst', {version: scope.version}) : t('page.eyebrow', {version: scope.version})}</p>
         {changedByCos && <p className="fine no-print">{t('page.firstApprovedNote')}</p>}
         <ScopeDocument scope={scope.content} version={scope.version} status={scope.status} t={t} firstApproved={changedByCos} />
@@ -300,8 +302,8 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         {/* WS-04 PayBlock: one mount; it lists every open target itself (deposit, invoices, balance) and preselects the most urgent. */}
         {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} lang={lang} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
         {!ro.readonly && cosign && inForce && <Countersign t={t} token={token} content={scope.content} version={scope.version} state={cosign} timeZone={timeZone} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} onSigned={load} />}
-        {ledger && <Deliveries token={token} scope={scope.content} entries={ledger.entries.filter(e => e.baseline_version === scope.version)} identity={data?.answer_check ?? null} readonly={ro.readonly} t={t} onChanged={load} />}
-        {ledger && <AgreementView token={token} scope={scope} ledger={ledger} timeZone={timeZone} onChanged={load} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} t={t} lang={lang} readonly={ro.readonly} />}
+        {ledger && <Deliveries token={token} scope={scope.content} entries={ledger.entries.filter(e => e.baseline_version === scope.version)} identity={data?.answer_check ?? null} signer={scope.signer ?? ''} readonly={ro.readonly} t={t} onChanged={load} />}
+        {ledger && <AgreementView token={token} scope={scope} ledger={ledger} check={check} timeZone={timeZone} t={t} />}
         {!replaced && scope.status !== 'pending' && decision}
         <div className="actions section-gap no-print">
           {scope.status !== 'pending' && scope.decided && <a className="primary" href={`/api/review/${token}/receipt?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.receipt')}</a>}

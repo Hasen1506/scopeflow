@@ -54,11 +54,11 @@ function quantities(message: string) {
   return found;
 }
 /** The sentence that carries the request (skipping greetings and pleasantries), as a short title. */
-function shortTitle(message: string) {
+export function shortTitle(message: string) {
   const sentences = message.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(x => x.replace(/[^a-z]/gi, '').length > 3);
   const ask = sentences.find(x => addition.test(x) || revision.test(x)) ?? sentences.find(x => x.endsWith('?')) ?? sentences.sort((a, b) => b.length - a.length)[0] ?? '';
   const cleaned = ask.replace(/^(hi|hey|hello)\b[^,!]*[,!]\s*/i, '').replace(/^(so|also|and|but|oh),?\s+/i, '')
-    .replace(/^(could|can|would|will) (you|we) (please )?(also )?/i, '').replace(/^(please )?(also )?(do|make|get|have|send|provide|add|include)\s+(us\s+|me\s+)?/i, '').replace(/[?.!]+$/, '').trim();
+    .replace(/^(could|can|would|will) (you|we) (please )?(also )?/i, '').replace(/^(please )?(also )?(just )?(please )?(do|make|get|have|send|provide|add|include)\s+(us\s+|me\s+)?/i, '').replace(/^(an?|the|some)\s+/i, '').replace(/[?.!]+$/, '').trim();
   const t = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
   return (t.length > 70 ? t.slice(0, 67).trimEnd() + '…' : t) || 'Additional request';
 }

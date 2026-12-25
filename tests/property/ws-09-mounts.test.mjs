@@ -30,8 +30,8 @@ test('every workspace slot is imported from app/components/slots and rendered as
   // invoice panel (WS-03) and ledger panel (WS-05) stay mounted; WS-06 notices in both lists and settings.
   assert.match(src('money.tsx'), /<InvoicePanel /);
   assert.match(src('changes.tsx'), /<LedgerPanel /);
-  assert.match(src('changes.tsx'), /<ClientNotices [^>]*list="change_orders"/);
-  assert.match(src('money.tsx'), /<ClientNotices [^>]*list="invoices"/);
+  assert.match(readFileSync(new URL('../../app/ledger-panel.tsx', import.meta.url), 'utf8'), /useChangeNotice\(projectId/);
+  assert.match(src('money.tsx'), /<ClientNotices projectId/);
   assert.match(src('settings.tsx'), /<NotifyToggle /);
   // the theme switcher sits in the header.
   assert.match(readFileSync(new URL('../../app/ui.tsx', import.meta.url), 'utf8'), /ThemeSwitcher/);
