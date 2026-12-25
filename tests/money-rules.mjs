@@ -156,8 +156,9 @@ test('MON-09, MON-10: no made-up exchange rate, and the limit is per caller', as
   assert.deepEqual([none.status >= 502, none.data.code, none.data.rate], [true, 'fx_unavailable', undefined]);
   localSql('DELETE FROM rate_limits');
   const codes = [];
-  // The allowance is 300 reads a minute (lib/plans.ts).
-  for (let i = 0; i < 8; i++) codes.push(...await Promise.all(Array.from({length: 45}, async (_, n) => (await call('/api/fx/public?from=USD&to=USD', {limits: false, headers: {'x-forwarded-for': `10.9.${i}.${n}, 203.0.113.9`}})).status)));
+  // Enough reads to pass the server's allowance a minute, whatever the plans table says it is.
+  const {PLANS} = await import('../lib/plans.ts');
+  for (let i = 0; i <= Math.ceil(PLANS.beta.limits.reads_per_minute / 45); i++) codes.push(...await Promise.all(Array.from({length: 45}, async (_, n) => (await call('/api/fx/public?from=USD&to=USD', {limits: false, headers: {'x-forwarded-for': `10.9.${i}.${n}, 203.0.113.9`}})).status)));
   assert.ok(codes.includes(429), 'a made-up first address does not open a new allowance');
 });
 

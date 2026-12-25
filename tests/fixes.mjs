@@ -141,17 +141,18 @@ let project, reviewToken;
   st(replay, 409); eq(replay.data.error, 'This change order has already been settled.');
 }
 
-// ---- SF-09: the 100-project cap holds under concurrency ----------------------------------
+// ---- SF-09: the early-access project cap (lib/plans.ts) holds under concurrency ----------------------------------
 {
+  const CAP = (await import('../lib/plans.ts')).PLANS.beta.limits.projects;
   const capCookie = await signIn(base, `cap-${Date.now()}@example.test`);
   const first = await call('/api/scopes', {method: 'POST', cookie: capCookie, headers: {Origin: base}, body: scope()});
   const ownerId = localSql(`SELECT owner FROM projects WHERE id=${quote(first.data.scope.project_id)}`)[0].results[0].owner;
-  const values = Array.from({length: 98}, () => `(${quote(randomUUID())},${quote(ownerId)},1,'2026-10-01')`).join(',');
+  const values = Array.from({length: CAP - 2}, () => `(${quote(randomUUID())},${quote(ownerId)},1,'2026-10-01')`).join(',');
   localSql(`INSERT INTO projects (id,owner,latest,created) VALUES ${values}`);
   localSql('DELETE FROM rate_limits');
   const results = await Promise.all(Array.from({length: 10}, () => call('/api/scopes', {method: 'POST', cookie: capCookie, headers: {Origin: base}, body: scope()})));
   eq(results.filter(r => r.status === 201).length, 1);
-  eq(localSql(`SELECT COUNT(*) AS n FROM projects WHERE owner=${quote(ownerId)}`)[0].results[0].n, 100);
+  eq(localSql(`SELECT COUNT(*) AS n FROM projects WHERE owner=${quote(ownerId)}`)[0].results[0].n, CAP);
 }
 
 // ---- SF-05: one tenant's lock no longer blocks another tenant ----------------------------
