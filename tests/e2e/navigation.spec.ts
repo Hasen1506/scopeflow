@@ -42,10 +42,17 @@ test('navigation: Projects home, one-tap next steps, the project page and the Ac
   await expect(page.getByRole('button', {name: 'Write your first scope'})).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(2); // was Scope editor / Projects / Insights
 
+  // The menu is the agreement: projects and templates. Everything beside it is under Tools.
+  const nav = page.getByRole('navigation', {name: 'Main'});
+  await expect(nav.getByRole('link')).toHaveText(['Projects', 'Templates']);
+  await nav.getByRole('button', {name: 'Tools'}).click();
+  await expect(page.getByRole('menuitem')).toHaveText([/Check a quote/, /Check rental terms/, /Private notes/, /Plan an event/, /Late-payment interest/, /Check a record/]);
+  await page.keyboard.press('Escape');
+
   // Account menu holds the account pages (were top-level nav links).
   await page.getByRole('button', {name: 'Account'}).click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveText([/Settings/, /MSME calculator/, /Connect/, /Plans/]);
+  await expect(menu.getByRole('menuitem')).toHaveText([/Settings/, /Connect/, /Plans/]);
   await menu.getByRole('menuitem', {name: /Plans/}).click();
   await expect(page).toHaveURL(/\/plans$/);
   await expect(page.getByRole('heading', {level: 1, name: 'Plans'})).toBeVisible();

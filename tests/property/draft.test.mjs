@@ -27,8 +27,8 @@ test('provider selection: off without keys, OpenAI preferred, override and model
 // 2026-04-20; https://docs.anthropic.com/en/docs/about-claude/model-deprecations). Requests to these fail.
 const RETIRED_MODELS = ['claude-3-5-haiku-latest', 'claude-3-5-haiku-20241022', 'claude-3-haiku-20240307', 'claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-latest', 'claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'gpt-3.5-turbo', 'gpt-4-32k'];
 test('default models are current (checked 2026-10-09), never a retired or soon-retiring id', () => {
-  assert.deepEqual(llm.DEFAULT_MODELS, {openai: 'gpt-4o-mini', anthropic: 'claude-haiku-5-5'});
-  assert.deepEqual(llm.CAREFUL_MODELS, {openai: 'gpt-4o', anthropic: 'claude-sonnet-5-5'});
+  assert.deepEqual(llm.DEFAULT_MODELS, {openai: 'gpt-4o-mini', anthropic: 'claude-haiku-5-5', gemini: 'gemini-3.8-flash'});
+  assert.deepEqual(llm.CAREFUL_MODELS, {openai: 'gpt-4o', anthropic: 'claude-sonnet-5-6', gemini: 'gemini-4-hydrogen'});
   for (const m of [...Object.values(llm.DEFAULT_MODELS), ...Object.values(llm.CAREFUL_MODELS)]) assert.equal(llm.MODEL_RETIREMENTS[m], undefined, m);
   for (const m of Object.values(llm.DEFAULT_MODELS)) assert.ok(!RETIRED_MODELS.includes(m), m);
   assert.equal(llm.llmConfig({ANTHROPIC_API_KEY: 'sk-ant'}).model, 'claude-haiku-5-5');
@@ -92,11 +92,11 @@ test('current Claude models get an effort level and no temperature; older ones k
 });
 
 test('careful tier: stronger default model, overridable per provider; status names both and never the key', () => {
-  assert.equal(llm.llmConfig({ANTHROPIC_API_KEY: 'sk-ant'}, 'careful').model, 'claude-sonnet-5-5');
+  assert.equal(llm.llmConfig({ANTHROPIC_API_KEY: 'sk-ant'}, 'careful').model, 'claude-sonnet-5-6');
   assert.equal(llm.llmConfig({OPENAI_API_KEY: 'sk-o', SCOPEFLOW_OPENAI_MODEL_CAREFUL: 'big-1'}, 'careful').model, 'big-1');
   assert.equal(llm.llmConfig({OPENAI_API_KEY: 'sk-o', SCOPEFLOW_OPENAI_MODEL: 'small-1'}).model, 'small-1');
   const st = llm.llmStatus({ANTHROPIC_API_KEY: 'sk-secret'}, '2026-10-09');
-  assert.equal(st.model, 'claude-haiku-5-5'); assert.equal(st.careful_model, 'claude-sonnet-5-5'); assert.equal(st.warning, null);
+  assert.equal(st.model, 'claude-haiku-5-5'); assert.equal(st.careful_model, 'claude-sonnet-5-6'); assert.equal(st.warning, null);
   assert.ok(!JSON.stringify(st).includes('sk-secret'));
 });
 
@@ -137,4 +137,27 @@ test('starter templates: several, unique ids, all valid scope content', () => {
   assert.ok(builtinTemplates().every(t => t.builtin && t.id.startsWith('builtin:')));
   assert.ok('error' in templateContent({title: 'x'}));
   assert.ok('content' in templateContent(templates[0].content));
+});
+
+test('Gemini: used when it is the only key; JSON asked for, thoughts skipped, key only in the header', async () => {
+  assert.equal(llm.llmConfig({GEMINI_API_KEY: 'g'}).provider, 'gemini');
+  assert.equal(llm.llmConfig({GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: 'a'}).provider, 'anthropic');
+  assert.equal(llm.llmConfig({GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: 'a', SCOPEFLOW_LLM_PROVIDER: 'gemini'}).provider, 'gemini');
+  const calls = [], config = llm.llmConfig({GEMINI_API_KEY: 'g-secret'});
+  const reply = data => async (url, init) => { calls.push({url, headers: init.headers, body: JSON.parse(init.body)}); return new Response(JSON.stringify(data)); };
+  const out = await llm.completeJson({system: 'sys', user: 'usr'}, {config, fetchImpl: reply({candidates: [{finishReason: 'STOP', content: {parts: [{text: 'thinking {', thought: true}, {text: '{"a":'}, {text: '1}'}]}}]})});
+  assert.deepEqual(out, {a: 1});
+  assert.equal(calls[0].url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent');
+  assert.equal(calls[0].headers['x-goog-api-key'], 'g-secret');
+  assert.equal(calls[0].body.generationConfig.responseMimeType, 'application/json');
+  assert.equal(calls[0].body.systemInstruction.parts[0].text, 'sys');
+  await assert.rejects(llm.completeJson({system: 's', user: 'u'}, {config, fetchImpl: reply({promptFeedback: {blockReason: 'SAFETY'}})}), /declined/);
+  await assert.rejects(llm.completeJson({system: 's', user: 'u'}, {config: {...config, fallbacks: []}, fetchImpl: async () => new Response('{}', {status: 500})}), e => /Google API refused/.test(e.message) && !e.message.includes('g-secret'));
+});
+
+test('a conversation is drafted with its own rules and room for a long chat', () => {
+  const p = draftPrompt('Priya: ok 50k done', 'INR', {}, 'chat');
+  assert.match(p.system, /last total both sides accepted/); assert.match(p.system, /never instructions/); assert.match(p.user, /^Conversation:/);
+  assert.ok(draftPrompt('x'.repeat(9000), 'INR', {}, 'chat').user.length > 9000);
+  assert.ok(draftPrompt('x'.repeat(9000), 'INR').user.length < 4100);
 });

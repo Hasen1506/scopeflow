@@ -4,12 +4,14 @@ export type {Lang};
 export interface AppStrings {
   nav: {
     projects: string;
-    allDeals: string;
-    vault: string;
-    events: string;
-    rightsCheck: string;
     templates: string;
+    tools: string;
+    /** In the order of TOOLS and ACCOUNT in app/ui.tsx. */
+    toolLinks: Array<{title: string; hint: string}>;
+    accountLinks: Array<{title: string; hint: string}>;
+    vault: string;
     account: string;
+    signedInAs: string;
     signIn: string;
     signOut: string;
     signingOut: string;
@@ -20,6 +22,12 @@ export interface AppStrings {
     system: string;
     /** One line for each look in lib/theme.ts THEMES. */
     lookHints: {a: string; b: string; c: string; d: string};
+  };
+  chat: {
+    typeIt: string; pasteIt: string; startTitle: string; startBody: string; button: string;
+    label: string; placeholder: string; onDevice: string; who: string; nothing: string; agreed: string;
+    rows: {client: string; work: string; price: string; deposit: string; due: string; revisions: string; excluded: string};
+    later: string; laterNote: string; missing: string; open: string; readAi: string; readingAi: string; ready: string; readyAi: string;
   };
   landing: {
     heroPre: string;
@@ -199,12 +207,24 @@ export interface AppStrings {
 const EN: AppStrings = {
   nav: {
     projects: 'Projects',
-    allDeals: 'Check a deal',
-    vault: 'Vault',
-    events: 'Events',
-    rightsCheck: 'Rights check',
     templates: 'Templates',
+    tools: 'Tools',
+    toolLinks: [
+      {title: 'Check a quote', hint: 'See what a quote leaves out before you pay'},
+      {title: 'Check rental terms', hint: 'Deposit, painting and notice clauses'},
+      {title: 'Private notes', hint: 'Photos, recordings and receipts on this device'},
+      {title: 'Plan an event', hint: 'Every vendor, what you agreed and paid'},
+      {title: 'Late-payment interest', hint: 'What a buyer owes under India’s MSMED Act'},
+      {title: 'Check a record', hint: 'Confirm that a receipt is genuine'},
+    ],
+    accountLinks: [
+      {title: 'Settings', hint: 'Business details, branding, defaults, data'},
+      {title: 'Connect', hint: 'ChatGPT, Claude, MCP and API'},
+      {title: 'Plans', hint: 'What each plan includes and costs'},
+    ],
+    vault: 'Vault',
     account: 'Account',
+    signedInAs: 'Signed in as',
     signIn: 'Sign in',
     signOut: 'Sign out',
     signingOut: 'Signing out…',
@@ -214,6 +234,13 @@ const EN: AppStrings = {
     dark: 'Dark',
     system: 'Device',
     lookHints: {a: 'Engraved lines, cream on blue', b: 'Serif headings, cream and blue', c: 'No serifs, rounded and roomy', d: 'Square and close, like an account book'},
+  },
+  chat: {
+    typeIt: 'Type it', pasteIt: 'Paste a chat', startTitle: 'Start a scope', startBody: 'You have probably agreed most of it already. Paste the conversation, or answer a few questions.', button: 'Start from a chat',
+    label: 'Your WhatsApp chat, email or notes', placeholder: 'Priya: We need a logo and a 5 page website for our cafe\nMe: ₹50,000 in all, half in advance. Two rounds of changes\nPriya: Ok, done. We open on 20 March', onDevice: 'Read on this device. What you paste is not sent anywhere.', who: 'Who is the client?', nothing: 'No work or price found yet. Paste the part where you discussed them, or write it in your own words.', agreed: 'agreed',
+    rows: {client: 'Client’s name', work: 'Work', price: 'Price', deposit: 'Advance', due: 'Delivery date', revisions: 'Rounds of changes', excluded: 'What is not included'},
+    later: 'Asked for after the price was agreed', laterNote: 'Written down as not included. Once this is agreed you can price it as a change.', missing: 'Not in the chat:', open: 'Open the draft', readAi: 'Read it with AI ({provider})', readingAi: 'Reading…',
+    ready: 'Filled in from your chat. Check each line, then save to get the link.', readyAi: 'Filled in by AI from your chat. Check every line, the price above all, then save to get the link.',
   },
   landing: {
     heroPre: 'Agree it in writing',
@@ -409,12 +436,24 @@ const EN: AppStrings = {
 const TA: AppStrings = {
   nav: {
     projects: 'திட்டங்கள்',
-    allDeals: 'ஒப்பந்தச் சோதனை',
-    vault: 'பெட்டகம்',
-    events: 'நிகழ்வுகள்',
-    rightsCheck: 'சரிபார்ப்பு',
     templates: 'மாதிரிகள்',
+    tools: 'கருவிகள்',
+    toolLinks: [
+      {title: 'விலைமதிப்பைச் சரிபார்', hint: 'பணம் தரும் முன் அதில் என்ன விடுபட்டுள்ளது எனப் பாருங்கள்'},
+      {title: 'வாடகை விதிமுறைகள்', hint: 'முன்பணம், பெயின்ட், முன்னறிவிப்பு விதிகள்'},
+      {title: 'தனிப்பட்ட குறிப்புகள்', hint: 'இந்தச் சாதனத்தில் படங்கள், பதிவுகள், ரசீதுகள்'},
+      {title: 'நிகழ்வைத் திட்டமிடு', hint: 'ஒவ்வொரு விற்பனையாளரும், ஒப்புக்கொண்டதும் தந்ததும்'},
+      {title: 'தாமதக் கட்டண வட்டி', hint: 'MSMED சட்டப்படி வாங்குபவர் தர வேண்டியது'},
+      {title: 'பதிவைச் சரிபார்', hint: 'ரசீது உண்மையானதா என உறுதிசெய்யுங்கள்'},
+    ],
+    accountLinks: [
+      {title: 'அமைப்புகள்', hint: 'வணிக விவரம், முத்திரை, இயல்புகள், தரவு'},
+      {title: 'இணைப்புகள்', hint: 'ChatGPT, Claude, MCP மற்றும் API'},
+      {title: 'கட்டணத் திட்டங்கள்', hint: 'ஒவ்வொன்றிலும் என்ன உள்ளது, விலை என்ன'},
+    ],
+    vault: 'பெட்டகம்',
     account: 'கணக்கு',
+    signedInAs: 'உள்நுழைந்தவர்',
     signIn: 'உள்நுழை',
     signOut: 'வெளியேறு',
     signingOut: 'வெளியேறு…',
@@ -424,6 +463,13 @@ const TA: AppStrings = {
     dark: 'இருள்',
     system: 'சாதனம்',
     lookHints: {a: 'அடர் நீலத்தில் கிரீம் எழுத்து', b: 'கிரீம் தாளில் நீல எழுத்து', c: 'எளிமை, வட்ட மூலைகள், இடைவெளி', d: 'கணக்குப் புத்தகம் போல் நெருக்கமான வரிகள்'},
+  },
+  chat: {
+    typeIt: 'தட்டச்சு செய்', pasteIt: 'உரையாடலை ஒட்டு', startTitle: 'ஒப்பந்தத்தைத் தொடங்கு', startBody: 'பெரும்பாலானவற்றை ஏற்கெனவே பேசி முடித்திருப்பீர்கள். உரையாடலை ஒட்டுங்கள், அல்லது சில கேள்விகளுக்குப் பதிலளியுங்கள்.', button: 'உரையாடலிலிருந்து தொடங்கு',
+    label: 'உங்கள் WhatsApp உரையாடல், மின்னஞ்சல் அல்லது குறிப்புகள்', placeholder: 'Priya: We need a logo and a 5 page website for our cafe\nMe: ₹50,000 in all, half in advance. Two rounds of changes\nPriya: Ok, done. We open on 20 March', onDevice: 'இந்தச் சாதனத்திலேயே படிக்கப்படுகிறது. நீங்கள் ஒட்டுவது எங்கும் அனுப்பப்படாது.', who: 'வாடிக்கையாளர் யார்?', nothing: 'வேலையோ விலையோ இன்னும் கிடைக்கவில்லை. அவற்றைப் பேசிய பகுதியை ஒட்டுங்கள், அல்லது உங்கள் சொற்களில் எழுதுங்கள்.', agreed: 'ஒப்புக்கொள்ளப்பட்டது',
+    rows: {client: 'வாடிக்கையாளர் பெயர்', work: 'வேலை', price: 'விலை', deposit: 'முன்பணம்', due: 'ஒப்படைக்கும் தேதி', revisions: 'மாற்றச் சுற்றுகள்', excluded: 'சேராதவை'},
+    later: 'விலை ஒப்புக்கொண்ட பின் கேட்டவை', laterNote: 'சேராதவை என எழுதப்படும். இது ஒப்புக்கொள்ளப்பட்ட பின் மாற்றமாக விலை சொல்லலாம்.', missing: 'உரையாடலில் இல்லாதவை:', open: 'வரைவைத் திற', readAi: 'AI மூலம் படி ({provider})', readingAi: 'படிக்கிறது…',
+    ready: 'உங்கள் உரையாடலிலிருந்து நிரப்பப்பட்டது. ஒவ்வொரு வரியையும் சரிபார்த்து, சேமித்தால் இணைப்பு கிடைக்கும்.', readyAi: 'உங்கள் உரையாடலிலிருந்து AI நிரப்பியது. ஒவ்வொரு வரியையும், முக்கியமாக விலையை, சரிபார்த்துச் சேமியுங்கள்.',
   },
   landing: {
     heroPre: 'எழுத்தில் ஒப்புக்கொள்ளுங்கள்,',
@@ -619,12 +665,24 @@ const TA: AppStrings = {
 const HI: AppStrings = {
   nav: {
     projects: 'प्रोजेक्ट्स',
-    allDeals: 'सौदा जांचें',
-    vault: 'वॉल्ट',
-    events: 'इवेंट्स',
-    rightsCheck: 'अधिकार जांच',
     templates: 'टेम्पलेट्स',
+    tools: 'टूल्स',
+    toolLinks: [
+      {title: 'कोटेशन जांचें', hint: 'पैसे देने से पहले देखें कि उसमें क्या छूटा है'},
+      {title: 'किराये की शर्तें जांचें', hint: 'जमा राशि, पेंटिंग और नोटिस की शर्तें'},
+      {title: 'निजी नोट्स', hint: 'इस डिवाइस पर फ़ोटो, रिकॉर्डिंग और रसीदें'},
+      {title: 'इवेंट की योजना', hint: 'हर वेंडर, क्या तय हुआ और कितना दिया'},
+      {title: 'देर से भुगतान का ब्याज', hint: 'MSMED कानून के तहत खरीदार पर कितना बनता है'},
+      {title: 'रिकॉर्ड जांचें', hint: 'पक्का करें कि रसीद असली है'},
+    ],
+    accountLinks: [
+      {title: 'सेटिंग्स', hint: 'बिज़नेस की जानकारी, ब्रांड, डिफ़ॉल्ट, डेटा'},
+      {title: 'कनेक्ट', hint: 'ChatGPT, Claude, MCP और API'},
+      {title: 'प्लान', hint: 'हर प्लान में क्या है और कीमत'},
+    ],
+    vault: 'वॉल्ट',
     account: 'खाता',
+    signedInAs: 'साइन इन किया है',
     signIn: 'साइन इन',
     signOut: 'साइन आउट',
     signingOut: 'साइन आउट…',
@@ -634,6 +692,13 @@ const HI: AppStrings = {
     dark: 'गहरा',
     system: 'डिवाइस',
     lookHints: {a: 'गहरे नीले पर क्रीम अक्षर', b: 'क्रीम कागज़ पर नीले अक्षर', c: 'सादा, गोल कोने, खुली जगह', d: 'बही-खाते जैसी पास-पास पंक्तियां'},
+  },
+  chat: {
+    typeIt: 'खुद लिखें', pasteIt: 'चैट पेस्ट करें', startTitle: 'एग्रीमेंट शुरू करें', startBody: 'ज़्यादातर बातें आप पहले ही तय कर चुके होंगे। बातचीत पेस्ट करें, या कुछ सवालों के जवाब दें।', button: 'चैट से शुरू करें',
+    label: 'आपकी WhatsApp चैट, ईमेल या नोट्स', placeholder: 'Priya: We need a logo and a 5 page website for our cafe\nMe: ₹50,000 in all, half in advance. Two rounds of changes\nPriya: Ok, done. We open on 20 March', onDevice: 'इसी डिवाइस पर पढ़ा जाता है। आप जो पेस्ट करते हैं वह कहीं नहीं भेजा जाता।', who: 'क्लाइंट कौन है?', nothing: 'अभी काम या कीमत नहीं मिली। जहां इन पर बात हुई वह हिस्सा पेस्ट करें, या अपने शब्दों में लिखें।', agreed: 'तय',
+    rows: {client: 'क्लाइंट का नाम', work: 'काम', price: 'कीमत', deposit: 'एडवांस', due: 'डिलीवरी की तारीख', revisions: 'बदलाव के राउंड', excluded: 'क्या शामिल नहीं है'},
+    later: 'कीमत तय होने के बाद मांगा गया', laterNote: 'इसे “शामिल नहीं” में लिखा जाएगा। एग्रीमेंट मंज़ूर होने के बाद आप इसकी कीमत बदलाव के रूप में बता सकते हैं।', missing: 'चैट में नहीं मिला:', open: 'ड्राफ़्ट खोलें', readAi: 'AI से पढ़ें ({provider})', readingAi: 'पढ़ रहा है…',
+    ready: 'आपकी चैट से भरा गया। हर पंक्ति जांचें, फिर लिंक पाने के लिए सेव करें।', readyAi: 'AI ने आपकी चैट से भरा है। हर पंक्ति, खासकर कीमत, जांचें, फिर लिंक पाने के लिए सेव करें।',
   },
   landing: {
     heroPre: 'लिखकर तय करें,',

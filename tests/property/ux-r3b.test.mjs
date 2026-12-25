@@ -85,7 +85,8 @@ test('R3-06/R3-07/R3-08/R3-13/R3-15/R3-17: notify rule, connect wording, idle sa
   assert.match(connect, /Import a draft \(JSON\)…/);
   assert.match(read('app/saved-status.tsx'), /style=\{saved \? undefined : \{minHeight: 0, margin: 0\}\}/);
   const ui = read('app/ui.tsx');
-  assert.match(ui, /a\.href!=='\/templates'/);
+  const [, menus] = ui.match(/const (TOOLS=.*);/); // the pages listed in a menu; Templates is marked by its own link only
+  assert.ok(!menus.includes('/templates'));
   assert.match(ui, /\{isSignedIn&&<Link href="\/" onClick=\{home\} aria-current=\{path==='\/'\?'page':undefined\}>/);
   assert.match(read('app/onboarding/page.tsx'), /<fieldset className="section-gap"><legend>Workspace mode/);
 });

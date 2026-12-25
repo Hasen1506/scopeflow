@@ -1,5 +1,6 @@
 import {GoogleGenAI, Type} from '@google/genai';
 import {z} from 'zod';
+import {CAREFUL_MODELS} from '@/lib/llm';
 import {aiFailure, aiGate, aiOff} from '@/lib/ai-gate';
 import {failure, json, readText} from '@/lib/server';
 import {UNIVERSAL_VERTICALS, type VerticalId} from '@/lib/universal-verticals';
@@ -72,7 +73,7 @@ ${text.trim() || '(No typed text — inspect the attached image carefully and tr
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: CAREFUL_MODELS.gemini,
       contents: {parts},
       config: {
         responseMimeType: 'application/json',
