@@ -25,6 +25,9 @@ jobs:
       FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:55433
       NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR: http://127.0.0.1:55433
       SCOPEFLOW_SIGNING_SECRET: ci-only-signing-secret-0123456789abcdef0123
+      # The key of records sealed before SCOPEFLOW_SIGNING_SECRET existed. tests/ws-02-identity.mjs checks that a
+      # production server does not call such a seal valid.
+      NEON_AUTH_COOKIE_SECRET: ci-only-cookie-secret-0123456789abcdef0123
       APP_URL: http://localhost:5173
       # PR F: test-only webhook secret so tests/payments.mjs exercises the verified webhook path.
       # No RAZORPAY_KEY_ID/SECRET: online deposits stay disabled, which the suite also asserts.

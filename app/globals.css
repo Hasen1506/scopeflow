@@ -1066,16 +1066,17 @@ h2[tabindex="-1"]:focus-visible{outline:2px solid var(--ring, currentColor);outl
 @media (pointer:coarse){.theme-switch{gap:4px}.theme-switch .swatch{width:40px;height:40px}.theme-switch .swatch>span{width:24px;height:24px}}
 @media print{.theme-switch{display:none}}
 
-/* Responsive header: the signed-in nav, language and theme controls need about 1140px on one line. Below
-   1240px they sit behind one Menu button, so the header never wraps onto a second row. */
+/* Responsive header: the signed-in nav, language and theme controls need about 1210px on one line, more
+   where the reader's own Tamil or Hindi font is wide. Below 1280px they sit behind one Menu button, so the header never wraps onto a second row. */
 .menu-toggle{display:none}
-@media (min-width:1241px) and (max-width:1400px){.nav-wrap{gap:12px}.navlinks a,.navlinks .help-link{padding-inline:7px}}
+@media (min-width:1280px){.nav-wrap,.navlinks{flex-wrap:nowrap;white-space:nowrap}}
+@media (min-width:1280px) and (max-width:1400px){.nav-wrap{gap:12px}.navlinks a,.navlinks .help-link{padding-inline:6px}}
 @media (max-width:720px){
   .topbar{gap:8px;padding:10px 14px;min-height:56px}
   .topbar .brand{font-size:var(--fs-4);gap:7px}
   .topbar .mark{width:26px;height:26px}
 }
-@media (max-width:1240px){
+@media (max-width:1279px){
   .topbar{flex-wrap:wrap;row-gap:0;padding-block:10px}
   .topbar .brand{order:1}
   .menu-toggle{order:2;margin-left:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;min-width:36px;padding:6px 8px;border:1px solid var(--rule-strong);border-radius:var(--r-sm);background:transparent;color:var(--ink);font-family:var(--font-ui);font-size:var(--fs-2);font-weight:var(--fw-ui)}
