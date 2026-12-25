@@ -97,6 +97,12 @@ const C = 'qa-c-' + randomUUID() + '@example.test';
 eq((await (await exchange(base, await firebaseToken(C, undefined, {verified: false}))).json()).user.emailVerified, false);
 eq((await firebase('accounts:signInWithPassword', {email: C, password: 'Wrong-password-123'})).status, 400);
 
+// ---- One network cannot try sign-ins without end, and does not shut out another ---------------------
+const attempt = from => call('/api/auth/session', {method: 'POST', body: {idToken: 'not-a-token-at-all-0123456789'}, headers: {'X-Forwarded-For': from}});
+const tries = []; for (let i = 0; i < 40; i++) tries.push((await attempt('203.0.113.7')).status);
+ok(tries.includes(429) && tries.indexOf(429) >= 25, 'stopped after about 30: ' + tries.join(','));
+eq((await attempt('203.0.113.8')).status, 401, 'another network is not affected');
+
 const page = await fetch(base + '/auth/sign-in?return_to=https://untrusted.example');
 const html = await page.text(); eq(page.status, 200); ok(html.includes('Welcome back')); ok(!html.includes('untrusted.example/') && !/href="https:\/\/untrusted/.test(html));
 await sql.end();

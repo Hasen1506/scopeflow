@@ -4,6 +4,7 @@ import { appOrigin, clientIpFrom, ipRateKey } from '@/lib/origin';
 import { getUser } from '@/lib/auth/server';
 import { limits } from '@/lib/plans';
 import { Conflict, errorResponse } from '@/lib/errors';
+import '@/lib/zod-messages';
 import { memoryLimiter } from '@/lib/rate-memory';
 import { BODY_LIMITS, parseJson, readText } from '@/lib/body-limit';
 export { BODY_LIMITS, BodyTooLarge, parseJson, readText, readFormData } from '@/lib/body-limit';

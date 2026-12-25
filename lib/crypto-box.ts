@@ -41,7 +41,7 @@ function gcmSeal(key: Buffer, plain: Buffer, aad: string) {
 }
 function gcmOpen(key: Buffer, iv: Buffer, sealed: Buffer, aad: string) {
   if (iv.length !== 12 || sealed.length < 16) throw new CryptoBoxError('This encrypted value is damaged.');
-  const d = createDecipheriv('aes-256-gcm', key, iv);
+  const d = createDecipheriv('aes-256-gcm', key, iv, {authTagLength: 16});
   d.setAAD(Buffer.from(aad, 'utf8'));
   d.setAuthTag(sealed.subarray(sealed.length - 16));
   try { return Buffer.concat([d.update(sealed.subarray(0, sealed.length - 16)), d.final()]); }

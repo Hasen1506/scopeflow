@@ -84,11 +84,11 @@ test('the header stays on one line at every width, signed in, in every language'
   for (const lang of ['EN', 'தமிழ்', 'हिन्दी']) {
     await page.setViewportSize({width: 1440, height: 800});
     await page.locator('.topbar').getByRole('button', {name: lang}).last().click();
-    for (const width of [1440, 1366, 1280, 1241, 1240, 1024, 900, 768, 390]) {
+    for (const width of [1440, 1366, 1280, 1279, 1024, 900, 768, 390]) {
       await page.setViewportSize({width, height: 800});
       await expect.poll(() => page.evaluate(() => {
         const bar = document.querySelector('.topbar')!.getBoundingClientRect(), shown = [...document.querySelectorAll('.topbar a,.topbar button')].map(e => e.getBoundingClientRect()).filter(r => r.width);
-        return shown.every(r => r.top >= bar.top && r.bottom <= bar.bottom && Math.abs((r.top + r.bottom) / 2 - (bar.top + bar.bottom) / 2) < 8);
+        return shown.every(r => r.top >= bar.top && r.bottom <= bar.bottom && r.right <= innerWidth && Math.abs((r.top + r.bottom) / 2 - (bar.top + bar.bottom) / 2) < 8);
       }), {message: `${lang} at ${width}px`}).toBe(true);
     }
   }

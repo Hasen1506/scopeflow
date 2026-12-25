@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-messages';
 import {currencyCodes, formatMoney} from './currency';
 import {exponentOf, fitsExponent, roundMajor} from './minor';
 export {formatMoney} from './currency';
@@ -137,7 +138,7 @@ export const scopeSchema = z.object({
     // B-2: the overlap is reported first, so the editor's banner and inline message name it.
     if (hasDepositScheduleConflict(s)) ctx.addIssue({code: 'custom', path: ['milestones'], message: DEPOSIT_SCHEDULE_CONFLICT});
     const sum = s.milestones.reduce((a, m) => a + m.pct, 0);
-    if (Math.abs(sum - 100) > 0.01) ctx.addIssue({code: 'custom', path: ['milestones'], message: `Payment milestones must add up to 100% (they add up to ${roundMajor(sum, 'USD')}%)`});
+    if (Math.abs(sum - 100) > 0.01) ctx.addIssue({code: 'custom', path: ['milestones'], message: `Payment milestones must add up to 100%${sum < 10000 ? ` (they add up to ${roundMajor(sum, 'USD')}%)` : ''}`});
   }
   if (s.fx && s.fx.currency === s.currency) ctx.addIssue({code: 'custom', path: ['fx', 'currency'], message: 'Pick a currency other than the scope currency'});
   // M5: money fields carry at most the scope currency's decimals (2 for INR/USD, 0 for JPY).
@@ -211,7 +212,7 @@ export function fieldLabel(path: readonly (string | number)[]): string {
 }
 /** Field-level validation issues for the editor (WS-09): the path, a dotted key, a human label and the message. */
 export function fieldIssues(error: z.ZodError): {path: (string | number)[]; key: string; label: string; message: string}[] {
-  return error.issues.map(i => ({path: i.path, key: i.path.join('.'), label: fieldLabel(i.path), message: i.message}));
+  return error.issues.map(i => { const path = i.path as (string | number)[]; return {path, key: path.join('.'), label: fieldLabel(path), message: i.message}; });
 }
 
 /** One-line text form of an item; used for the legacy `deliverables` field. */

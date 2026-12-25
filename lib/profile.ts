@@ -47,7 +47,7 @@ export type Profile = z.infer<typeof profileSchema>;
 export const defaultProfile: Profile = {business_name: '', business_address: '', tax_id: '', payment_details: '', invoice_prefix: '', default_currency: '', default_tax_label: '', default_tax_pct: null, default_deposit_pct: null, default_payment_terms: '', auto_remind_days: null, gst_state: '', sac_code: '', lut_arn: '', upi_vpa: '', udyam_number: '', udyam_date: '', udyam_category: ''};
 export type ProfileRow = {[K in keyof Profile]: Profile[K] extends string ? string | null : Profile[K]} & {owner: string; next_invoice: number; updated: string};
 /** True when an issue list from profileSchema contains a GSTIN problem (the API answers code invalid_gstin). */
-export const hasGstinIssue = (issues: {path: (string | number)[]}[]) => issues.some(i => i.path[0] === 'tax_id');
+export const hasGstinIssue = (issues: {path: PropertyKey[]}[]) => issues.some(i => i.path[0] === 'tax_id');
 /** MSMED Act s.15–16 apply to micro and small enterprises registered on Udyam (medium units are not "suppliers" for s.15). */
 export const msmedEligible = (p: Pick<Profile, 'udyam_number' | 'udyam_category'>) => !!p.udyam_number && (p.udyam_category === 'micro' || p.udyam_category === 'small');
 

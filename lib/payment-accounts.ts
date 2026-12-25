@@ -157,7 +157,7 @@ export function openSecret(sealed: string | null | undefined, env: Env = process
   if (!sealed) return {};
   if (!sealed.startsWith('v1.')) throw new EncryptionUnavailable('Unknown secret format.');
   const raw = Buffer.from(sealed.slice(3), 'base64url');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(env), raw.subarray(0, 12));
+  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(env), raw.subarray(0, 12), {authTagLength: 16});
   decipher.setAuthTag(raw.subarray(12, 28));
   return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')) as AccountSecret;
 }

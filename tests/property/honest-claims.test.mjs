@@ -21,7 +21,7 @@ const files = ['app', 'lib', 'components', 'config', 'messages', 'public'].flatM
 
 test('the old names never reach a reader', () => {
   const allowed = [/lib\/oauth\.ts$/]; // the reserved-name list has to spell them
-  const hits = files.filter(f => !allowed.some(a => a.test(f))).flatMap(f => (shown(f).match(/\bScope ?Flow\b|\bTerms ?Lock\b/g) ?? []).map(m => f + ': ' + m));
+  const hits = files.filter(f => !allowed.some(a => a.test(f))).flatMap(f => (shown(f).match(/\bS(?:cope|COPE) ?F(?:low|LOW)\b(?!_)|\bT(?:erms|ERMS) ?L(?:ock|OCK)\b(?!_)/g) ?? []).map(m => f + ': ' + m));
   assert.deepEqual(hits, []);
 });
 

@@ -83,7 +83,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
 
   page();
   const branded = drawPdfBrand(doc, brand, {margin: MARGIN, top: y});
-  doc.text(MARGIN, y - 10, brand?.name ? `${brand.name.toUpperCase().slice(0, 50)} · DECISION RECEIPT` : 'SCOPEFLOW · DECISION RECEIPT', {size: 9, font: 'bold', gray: 0.35});
+  doc.text(MARGIN, y - 10, brand?.name ? `${brand.name.toUpperCase().slice(0, 50)} · DECISION RECEIPT` : 'CONTRACTLOCK · DECISION RECEIPT', {size: 9, font: 'bold', gray: 0.35});
   y -= Math.max(30, branded);
   para(m.content.title, {size: 18, font: 'bold', gap: 2});
   para(`Prepared for ${m.content.client} · Version ${m.version} · ${label(m.status)}`, {size: 10.5, gray: 0.3, gap: 6});
