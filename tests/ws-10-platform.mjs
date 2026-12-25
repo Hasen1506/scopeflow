@@ -207,6 +207,14 @@ const owner = await signIn(base, `ws10-${Date.now()}@example.test`);
 // ---------------------------------------------------------------------------------------------
 {
   eq((await call('/api/health')).status, 200);
+{
+  // The operator's check page (/setup): closed without the token; with it, every service gets a verdict and no secret comes back.
+  eq((await call('/api/readiness', {method: 'POST', body: {}})).status, 401);
+  eq((await call('/api/readiness', {method: 'POST', body: {mail_to: 'nope'}, headers: admin})).status, 400);
+  const r = await call('/api/readiness', {method: 'POST', body: {}, headers: admin}), of = Object.fromEntries(r.data.services.map(s => [s.id, s.state]));
+  eq([r.status, of.database, of.signing, of.address], [200, 'works', 'works', 'works']);
+  ok(!JSON.stringify(r.data).includes(process.env.SCOPEFLOW_CRON_SECRET), 'no secret in the answer');
+}
   eq((await call('/api/readiness')).status, 401);
   eq((await call('/api/readiness', {headers: {Authorization: 'Bearer wrong-token-0123456789'}})).status, 401);
   const r = await call('/api/readiness', {headers: admin});

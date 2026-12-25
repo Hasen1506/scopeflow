@@ -5,9 +5,10 @@ import {api} from '../ui';
 import {formatDay} from '@/lib/time';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {useAuth} from '@/lib/auth/client';
-import {PLANS, type PlanCard, type PlanId} from '@/lib/plans';
-type Billing = {plan: {id: string; name: string; status: string | null; until: string | null; cap: string; source: string}; subscription: {status: string; provider: string | null; period_end: string | null} | null; checkout_pending: boolean; invoices: {id: string; number: string; amount_minor: number; currency: string; issued: string}[]};
+import {PLANS, planCreditDays, type PlanCard, type PlanId} from '@/lib/plans';
+type Billing = {plan: {id: string; name: string; status: string | null; until: string | null; cap: string; source: string}; subscription: {plan: string; status: string; provider: string | null; period_end: string | null; interval: string | null} | null; checkout_pending: boolean; invoices: {id: string; number: string; amount_minor: number; currency: string; issued: string}[]};
 const RECOMMENDED: PlanId = 'pro';
+const rank = (id: string) => (id in PLANS ? PLANS[id as PlanId].price.INR : 0);
 // M13: the signed-in account's plan badge, one action on every plan card, and ContractLock's invoices to the account.
 // Signed out, each card leads to sign-up with the plan carried along; signed in, paid cards start checkout
 // (or say "coming soon" while paid plans are not on sale yet).
@@ -47,16 +48,21 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
     finally { setBusy(false); setCancelling(false); }
   }
   const paying = !!b?.subscription && (b.subscription.status === 'active' || b.subscription.status === 'halted') && b.plan.source === 'subscription';
+  // Razorpay sells in rupees and Stripe in dollars; unused days stay with the one that was paid.
+  const [now] = useState(() => Date.now());
+  const credited = b?.subscription?.provider === (currency === 'INR' ? 'razorpay' : 'stripe');
+  const creditFor = (id: PlanId) => (paying && credited && currency === 'INR' ? planCreditDays(b!.subscription, id, interval, currency, now) : 0);
   const signUpHref = (id: PlanId) => `/auth/sign-up?plan=${id}&return_to=${encodeURIComponent(`/plans?plan=${id}&currency=${currency}`)}`;
   function action(c: PlanCard) {
     const primary = c.id === RECOMMENDED ? 'primary' : 'secondary';
     if (signedIn === null || (signedIn && !b)) return <span className="plan-action-placeholder" aria-hidden="true"/>;
     // R3-16: during early access a new account starts on the early-access allowance, not on Free.
     if (!signedIn) return <Link className={primary} href={signUpHref(c.id)}>{c.purchasable ? `Choose ${c.name}` : betaName ? 'Start free (early access)' : 'Start free'}</Link>;
-    if (b!.plan.id === c.id) return <button type="button" className="secondary" disabled>Current plan</button>;
+    const otherInterval = b!.plan.id === c.id && paying && b!.subscription!.status === 'active' && b!.subscription!.interval !== interval;
+    if (b!.plan.id === c.id && !otherInterval) return <button type="button" className="secondary" disabled>Current plan</button>;
     if (!c.purchasable) return <Link className="secondary" href="/">Open projects</Link>;
     if (!enabled) return <><button type="button" className={primary} disabled aria-describedby={'soon-' + c.id}>Upgrade to {c.name}</button><span id={'soon-' + c.id} className="fine block">Free during early access</span></>;
-    return <button type="button" className={primary} disabled={busy} onClick={() => void buy(c.id)}>Upgrade to {PLANS[c.id].name}</button>;
+    return <button type="button" className={primary} disabled={busy} onClick={() => void buy(c.id)}>{otherInterval ? `Switch to ${interval === 'year' ? 'yearly' : 'monthly'}` : `${rank(c.id) < rank(b!.plan.id) ? 'Change' : 'Upgrade'} to ${PLANS[c.id].name}`}</button>;
   }
   const until = b?.plan.until ? ` until ${formatDay(b.plan.until.slice(0, 10))}` : '';
   return <>
@@ -65,7 +71,7 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
       <h2 id="h-your-plan">Your plan: <span className="stage-chip" data-testid="plan-badge">{b.plan.name}</span></h2>
       <p className="fine">{b.plan.cap}.{b.plan.status === 'halted' ? ` Your last payment failed; you keep ${b.plan.name}${until} while the payment is retried.` : b.plan.status === 'cancelled' ? ` Cancelled: you keep ${b.plan.name}${until}.` : b.plan.source === 'lapsed' ? ' Your subscription ended, so the account is on Free.' : betaName && b.plan.source === 'server_default' && b.plan.name === betaName ? ' Free during early access, as described above.' : ''}</p>
       {note && <p className="muted-box" role="status">{note}</p>}
-      {paying && <p className="fine">Another plan replaces this one as soon as it is paid. {b.subscription!.provider === 'stripe' ? 'The days left on this one are credited to the new one.' : 'The days left on this one are not carried over.'}</p>}
+      {paying && <p className="fine">Another plan replaces this one as soon as it is paid. {credited ? 'The days left on this one count towards it, so you never pay twice for the same days.' : 'The days left on this one are not carried over to a plan in another currency.'}</p>}
       {paying && <p><button type="button" className="secondary" onClick={() => setCancelling(true)}>Cancel {b.plan.name}</button></p>}
       <Dialog open={cancelling} onOpenChange={o => { if (!busy) setCancelling(o); }}><DialogContent>
         <DialogTitle>Cancel {b.plan.name}?</DialogTitle>
@@ -91,6 +97,7 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
           <ul className="bullets">{c.lines.map(l => <li key={l}>{l}</li>)}</ul>
           {c.soon.length > 0 && <div className="plan-soon" data-testid={'plan-soon-' + c.id}><p className="eyebrow section-gap" id={'soon-list-' + c.id}>Coming soon · not included yet</p><ul className="bullets quiet" aria-labelledby={'soon-list-' + c.id}>{c.soon.map(l => <li key={l}>{l}</li>)}</ul></div>}
           <div className="plan-action">{action(c)}</div>
+          {signedIn && enabled && c.purchasable && creditFor(c.id) > 0 && !(b!.plan.id === c.id && b!.subscription!.interval === interval) && <p className="fine">Starts today. First payment on {formatDay(new Date(now + creditFor(c.id) * 86400_000).toISOString().slice(0, 10))}, for the days you already paid.</p>}
         </section>;
       })}
     </div>

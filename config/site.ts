@@ -13,4 +13,4 @@ export const SITE_ORIGIN_FALLBACK = 'https://contractlock.ai.studio';
 /** Public pages listed in the sitemap (M10). Private shells and token pages are never listed. */
 export const PUBLIC_PAGES = ['/', '/hub', '/vault', '/check', '/templates', '/plans', '/msme-interest', '/reviewer-guide', '/about', '/contact', '/support', '/privacy', '/terms', '/refund'] as const;
 /** Paths crawlers are asked to skip (M10): APIs, bearer-token pages and signed-in shells. */
-export const ROBOTS_DISALLOW = ['/api/', '/review/', '/cosign/', '/pay/', '/share', '/oauth/', '/workspace', '/account', '/onboarding', '/templates/shared/', '/connect', '/auth/', '/verify', '/payment-return', '/plans/checkout', '/plans/invoices'] as const;
+export const ROBOTS_DISALLOW = ['/api/', '/review/', '/cosign/', '/pay/', '/share', '/oauth/', '/workspace', '/account', '/onboarding', '/templates/shared/', '/connect', '/auth/', '/verify', '/payment-return', '/plans/checkout', '/plans/invoices', '/setup'] as const;
