@@ -145,9 +145,9 @@ export default function Landing({
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="eyebrow flush">{L.verticalsEyebrow}</p>
-              <h3 className="mt-1 text-[17px] md:text-[20px]">{L.verticalsHeading}</h3>
+              <h3 className="mt-1 text-base md:text-lg">{L.verticalsHeading}</h3>
             </div>
-            <Link className="help-link whitespace-nowrap text-[13px]" href="/hub">
+            <Link className="help-link whitespace-nowrap text-sm" href="/hub">
               {L.openAllDeals} <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
@@ -158,10 +158,10 @@ export default function Landing({
                 href={`/hub?deal=${v.id}`}
                 className="group flex shrink-0 flex-col rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-left no-underline transition hover:border-[var(--rule-strong)] md:border-0 md:bg-transparent md:px-0 md:py-1"
               >
-                <span className="whitespace-nowrap text-[13px] font-medium text-[var(--ink)] group-hover:underline md:text-[14px]">
+                <span className="whitespace-nowrap text-sm font-medium text-[var(--ink)] group-hover:underline md:text-sm">
                   {v.shortName}
                 </span>
-                <span className="whitespace-nowrap text-[11px] text-[var(--ink-3)] md:text-[12px]">{v.category}</span>
+                <span className="whitespace-nowrap text-xs text-[var(--ink-3)] md:text-xs">{v.category}</span>
               </Link>
             ))}
           </div>

@@ -127,7 +127,7 @@ function VaultAttachmentTile({att}: {att: EvidenceAttachment}) {
           <audio src={objectUrl} controls preload="metadata" className="h-9 w-full" />
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[12px]">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
         <div className="flex min-w-0 items-center gap-1.5">
           {att.kind === 'video' ? (
             <Film size={13} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
@@ -139,18 +139,18 @@ function VaultAttachmentTile({att}: {att: EvidenceAttachment}) {
             <FileText size={13} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
           )}
           <span className="truncate font-medium text-[var(--ink)]">{att.name}</span>
-          <span className="shrink-0 text-[11px] text-[var(--ink-3)]">{formatFileSize(att.size)}</span>
+          <span className="shrink-0 text-xs text-[var(--ink-3)]">{formatFileSize(att.size)}</span>
         </div>
         {objectUrl ? (
           <a
             href={objectUrl}
             download={att.name}
-            className="shrink-0 text-[11px] font-medium text-[var(--accent)] hover:underline"
+            className="shrink-0 text-xs font-medium text-[var(--accent)] hover:underline"
           >
             Open
           </a>
         ) : loaded ? (
-          <span className="shrink-0 text-[10px] text-[var(--ink-3)]">Saved on original device</span>
+          <span className="shrink-0 text-xs text-[var(--ink-3)]">Saved on original device</span>
         ) : null}
       </div>
     </div>
@@ -484,19 +484,19 @@ export default function EvidenceVaultClient() {
       <div className="flex flex-col gap-3 border-b border-[var(--rule)] pb-4 md:flex-row md:items-end md:justify-between md:pb-6">
         <div className="max-w-2xl">
           <p className="eyebrow ruled">{V.eyebrow}</p>
-          <h1 className="mt-1.5 text-[26px] leading-[1.12] md:text-[42px]">
+          <h1 className="mt-1.5">
             {V.titlePre} <em>{V.titleEm}</em>
           </h1>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--ink-2)] md:text-[15px]">{V.subtitle}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-2)] md:text-sm">{V.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/hub" className="secondary !min-h-[38px] !px-3.5 text-[13px] whitespace-nowrap">
+          <Link href="/hub" className="secondary !min-h-[38px] !px-3.5 text-sm whitespace-nowrap">
             {V.scanNewQuote}
           </Link>
           <button
             type="button"
             onClick={() => setShowNewDeal((v) => !v)}
-            className="primary !min-h-[38px] !px-3.5 text-[13px] whitespace-nowrap"
+            className="primary !min-h-[38px] !px-3.5 text-sm whitespace-nowrap"
           >
             <Plus size={14} aria-hidden="true" />
             {V.newDealVault}
@@ -511,17 +511,17 @@ export default function EvidenceVaultClient() {
           className="mt-4 rounded-[var(--r)] border border-[var(--accent)] bg-[var(--surface)] p-4 md:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[18px]">Add a deal</h2>
+            <h2 className="text-base">Add a deal</h2>
             <button
               type="button"
               onClick={() => setShowNewDeal(false)}
-              className="!min-h-[30px] !px-2 text-[13px] !text-[var(--ink-3)] hover:!text-[var(--ink)]"
+              className="!min-h-[30px] !px-2 text-sm !text-[var(--ink-3)] hover:!text-[var(--ink)]"
             >
               Cancel
             </button>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+            <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
               <span>Deal title</span>
               <input
                 type="text"
@@ -529,15 +529,15 @@ export default function EvidenceVaultClient() {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="e.g. Modular Kitchen — Koramangala"
-                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
               />
             </label>
-            <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+            <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
               <span>Deal vertical</span>
               <select
                 value={newVertical}
                 onChange={(e) => setNewVertical(e.target.value as VerticalId)}
-                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
               >
                 {UNIVERSAL_VERTICALS.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -546,7 +546,7 @@ export default function EvidenceVaultClient() {
                 ))}
               </select>
             </label>
-            <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+            <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
               <span>Counterparty name</span>
               <input
                 type="text"
@@ -554,35 +554,35 @@ export default function EvidenceVaultClient() {
                 value={newCounterparty}
                 onChange={(e) => setNewCounterparty(e.target.value)}
                 placeholder="Landlord / Vendor / Borrower"
-                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
               />
             </label>
-            <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+            <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
               <span>Your name</span>
               <input
                 type="text"
                 value={newYourName}
                 onChange={(e) => setNewYourName(e.target.value)}
                 placeholder="Your full name"
-                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
               />
             </label>
-            <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+            <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
               <span>Agreed total</span>
               <input
                 type="number"
                 min={0}
                 value={newTotal || ''}
                 onChange={(e) => setNewTotal(Math.max(0, Number(e.target.value) || 0))}
-                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] tabular-nums text-[var(--ink)]"
+                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm tabular-nums text-[var(--ink)]"
               />
             </label>
-            <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+            <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
               <span>Currency</span>
               <select
                 value={newCurrency}
                 onChange={(e) => setNewCurrency(e.target.value as 'INR' | 'USD')}
-                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
               >
                 <option value="INR">INR (₹)</option>
                 <option value="USD">USD ($)</option>
@@ -590,7 +590,7 @@ export default function EvidenceVaultClient() {
             </label>
           </div>
           <div className="mt-4 flex justify-end">
-            <button type="submit" className="primary !min-h-[40px] !px-5 text-[14px]">
+            <button type="submit" className="primary !min-h-[40px] !px-5 text-sm">
               <Lock size={14} aria-hidden="true" />
               Save deal
             </button>
@@ -599,19 +599,19 @@ export default function EvidenceVaultClient() {
       )}
 
       {loading ? (
-        <div className="mt-6 rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-8 text-center text-[14px] text-[var(--ink-2)]">
+        <div className="mt-6 rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--ink-2)]">
           Opening your vault…
         </div>
       ) : deals.length === 0 ? (
         <section className="mt-6 rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-6 md:p-8" aria-labelledby="vault-empty">
-          <h2 id="vault-empty" className="text-[20px]">{V.emptyTitle}</h2>
-          <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed text-[var(--ink-2)]">{V.emptyBody}</p>
+          <h2 id="vault-empty" className="text-lg">{V.emptyTitle}</h2>
+          <p className="mt-2 max-w-[60ch] text-sm leading-relaxed text-[var(--ink-2)]">{V.emptyBody}</p>
         </section>
       ) : (
         <div className="mt-5 grid gap-5 lg:grid-cols-12">
           {/* Deal Vault Switcher: Compact horizontal swipeable strip on mobile, sidebar on desktop */}
           <aside className="min-w-0 space-y-2.5 lg:col-span-4" aria-label="Your deal vaults">
-            <div className="flex items-center justify-between text-[12px] text-[var(--ink-3)]">
+            <div className="flex items-center justify-between text-xs text-[var(--ink-3)]">
               <span className="eyebrow flush">{V.yourDealVaults}</span>
               <span className="tabular-nums">
                 {deals.length} {V.privateVaultsStat} · {totalEntriesCount} {V.sealedRecordsStat}
@@ -638,7 +638,7 @@ export default function EvidenceVaultClient() {
                         : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="truncate !text-[var(--ink-3)]">{v.shortName}</span>
                       <span
                         className={`shrink-0 font-medium ${
@@ -660,9 +660,9 @@ export default function EvidenceVaultClient() {
                                 : 'Saved'}
                       </span>
                     </div>
-                    <div className="mt-1 truncate text-[14px] font-semibold !text-[var(--ink)]">{deal.title}</div>
-                    <div className="mt-0.5 truncate text-[12px] !text-[var(--ink-2)]">{deal.counterparty}</div>
-                    <div className="mt-2 flex items-center justify-between border-t border-[var(--rule)] pt-1.5 text-[12px]">
+                    <div className="mt-1 truncate text-sm font-semibold !text-[var(--ink)]">{deal.title}</div>
+                    <div className="mt-0.5 truncate text-xs !text-[var(--ink-2)]">{deal.counterparty}</div>
+                    <div className="mt-2 flex items-center justify-between border-t border-[var(--rule)] pt-1.5 text-xs">
                       <span className="tabular-nums font-medium !text-[var(--ink)]">
                         {formatCurrencyAmount(deal.totalAmount, deal.currency)}
                       </span>
@@ -680,14 +680,14 @@ export default function EvidenceVaultClient() {
               <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5">
                 <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--ink-3)]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ink-3)]">
                       <Lock size={12} aria-hidden="true" />
                       <span>{verticalById(selectedDeal.verticalId).shortName}</span>
                       <span>·</span>
                       <span>{selectedDeal.counterparty}</span>
                     </div>
-                    <h2 className="mt-1 text-[20px] leading-snug md:text-[24px]">{selectedDeal.title}</h2>
-                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--ink-2)] tabular-nums">
+                    <h2 className="mt-1 text-lg leading-snug md:text-xl">{selectedDeal.title}</h2>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[var(--ink-2)] tabular-nums">
                       <span>
                         Total <strong>{formatCurrencyAmount(selectedDeal.totalAmount, selectedDeal.currency)}</strong>
                       </span>
@@ -700,7 +700,7 @@ export default function EvidenceVaultClient() {
                       <button
                         type="button"
                         onClick={() => setEditingDeal((e) => !e)}
-                        className="secondary !min-h-[34px] !px-3 text-[12px]"
+                        className="secondary !min-h-[34px] !px-3 text-xs"
                       >
                         <Pencil size={12} aria-hidden="true" />
                         {editingDeal ? V.doneEditing : V.editDetails}
@@ -712,7 +712,7 @@ export default function EvidenceVaultClient() {
                           setVerification(res);
                           toast.success(res.valid ? 'Every entry matches its check code.' : 'An entry no longer matches its check code.');
                         }}
-                        className={`!min-h-[34px] !px-3 inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border text-[12px] font-medium ${
+                        className={`!min-h-[34px] !px-3 inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border text-xs font-medium ${
                           verification?.valid
                             ? 'border-[var(--ok)] bg-[var(--bg)] !text-[var(--ok)]'
                             : 'border-[var(--bad)] bg-[var(--bg)] !text-[var(--bad)]'
@@ -729,7 +729,7 @@ export default function EvidenceVaultClient() {
                 {/* Live Confirmation Status & Fallback Tracker Bar */}
                 <div className="mt-4 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[12px]">
+                    <div className="text-xs">
                       <span className="text-[var(--ink-3)]">{V.proofProgressLabel}: </span>
                       <strong
                         className={
@@ -744,7 +744,7 @@ export default function EvidenceVaultClient() {
                       </strong>
                     </div>
                   </div>
-                  <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-3)]">
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--ink-3)]">
                     {V.proofHints[selectedProofState]}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -755,7 +755,7 @@ export default function EvidenceVaultClient() {
                           updateSelectedDealField('proofState', 'confirmed');
                           toast.success('Marked as agreed. This is your own note; add their reply as proof.');
                         }}
-                        className="primary !min-h-[34px] !px-3 text-[12px]"
+                        className="primary !min-h-[34px] !px-3 text-xs"
                       >
                         <Check size={13} aria-hidden="true" />
                         {V.markConfirmedBtn}
@@ -765,7 +765,7 @@ export default function EvidenceVaultClient() {
                       <button
                         type="button"
                         onClick={handleFallbackWhatsAppFromVault}
-                        className="secondary !min-h-[34px] !px-3 text-[12px]"
+                        className="secondary !min-h-[34px] !px-3 text-xs"
                       >
                         <MessageCircle size={13} aria-hidden="true" />
                         {V.fallbackWaNow}
@@ -775,7 +775,7 @@ export default function EvidenceVaultClient() {
                       <button
                         type="button"
                         onClick={handleMarkNoReplyEscalate}
-                        className="secondary !min-h-[34px] !px-3 text-[12px]"
+                        className="secondary !min-h-[34px] !px-3 text-xs"
                       >
                         <Scale size={13} aria-hidden="true" />
                         {V.markNoReplyBtn}
@@ -787,48 +787,48 @@ export default function EvidenceVaultClient() {
                 {/* Live Inline Deal Particulars Editor */}
                 {editingDeal && (
                   <div className="mt-4 rounded-[var(--r-sm)] border border-[var(--accent)] bg-[var(--bg)] p-4">
-                    <p className="text-[12px] text-[var(--ink-3)]">
+                    <p className="text-xs text-[var(--ink-3)]">
                       Changes are saved as you type and used in the messages below.
                     </p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)] sm:col-span-2">
+                      <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)] sm:col-span-2">
                         <span>Deal title</span>
                         <input
                           type="text"
                           value={selectedDeal.title}
                           onChange={(e) => updateSelectedDealField('title', e.target.value)}
-                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)]"
+                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
                         />
                       </label>
-                      <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                      <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                         <span>Counterparty</span>
                         <input
                           type="text"
                           value={selectedDeal.counterparty}
                           onChange={(e) => updateSelectedDealField('counterparty', e.target.value)}
-                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)]"
+                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
                         />
                       </label>
-                      <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                      <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                         <span>Your name</span>
                         <input
                           type="text"
                           value={selectedDeal.yourName}
                           onChange={(e) => updateSelectedDealField('yourName', e.target.value)}
-                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)]"
+                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
                         />
                       </label>
-                      <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                      <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                         <span>Total ({selectedDeal.currency})</span>
                         <input
                           type="number"
                           min={0}
                           value={selectedDeal.totalAmount}
                           onChange={(e) => updateSelectedDealField('totalAmount', Math.max(0, Number(e.target.value) || 0))}
-                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-[14px] tabular-nums text-[var(--ink)]"
+                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)]"
                         />
                       </label>
-                      <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                      <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                         <span>Paid so far ({selectedDeal.currency})</span>
                         <input
                           type="number"
@@ -839,7 +839,7 @@ export default function EvidenceVaultClient() {
                             updateSelectedDealField('paidAmount', nextPaid);
                             setDisputeAmount(nextPaid || selectedDeal.totalAmount);
                           }}
-                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-[14px] tabular-nums text-[var(--ink)]"
+                          className="!h-[40px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)]"
                         />
                       </label>
                     </div>
@@ -852,7 +852,7 @@ export default function EvidenceVaultClient() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('timeline')}
-                  className={`!min-h-[38px] !px-2 !py-1.5 rounded-[4px] text-[13px] font-medium transition ${
+                  className={`!min-h-[38px] !px-2 !py-1.5 rounded-[4px] text-sm font-medium transition ${
                     activeTab === 'timeline'
                       ? 'bg-[var(--accent)] !text-[var(--on-accent)]'
                       : 'bg-transparent !text-[var(--ink-2)] hover:!text-[var(--ink)]'
@@ -863,7 +863,7 @@ export default function EvidenceVaultClient() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('add')}
-                  className={`!min-h-[38px] !px-2 !py-1.5 rounded-[4px] text-[13px] font-medium transition ${
+                  className={`!min-h-[38px] !px-2 !py-1.5 rounded-[4px] text-sm font-medium transition ${
                     activeTab === 'add'
                       ? 'bg-[var(--accent)] !text-[var(--on-accent)]'
                       : 'bg-transparent !text-[var(--ink-2)] hover:!text-[var(--ink)]'
@@ -874,7 +874,7 @@ export default function EvidenceVaultClient() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('dispute')}
-                  className={`!min-h-[38px] !px-2 !py-1.5 rounded-[4px] text-[13px] font-medium transition ${
+                  className={`!min-h-[38px] !px-2 !py-1.5 rounded-[4px] text-sm font-medium transition ${
                     activeTab === 'dispute'
                       ? 'bg-[var(--accent)] !text-[var(--on-accent)]'
                       : 'bg-transparent !text-[var(--ink-2)] hover:!text-[var(--ink)]'
@@ -892,7 +892,7 @@ export default function EvidenceVaultClient() {
                       key={entry.id}
                       className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-semibold text-[var(--accent)]">
                             #{String(idx + 1).padStart(2, '0')}
@@ -913,11 +913,11 @@ export default function EvidenceVaultClient() {
                           </span>
                         )}
                       </div>
-                      <h3 className="mt-1.5 text-[16px] font-semibold text-[var(--ink)]">{entry.title}</h3>
-                      <p className="mt-1 text-[13px] leading-relaxed text-[var(--ink-2)]">{entry.summary}</p>
+                      <h3 className="mt-1.5 text-base font-semibold text-[var(--ink)]">{entry.title}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-[var(--ink-2)]">{entry.summary}</p>
 
                       {entry.utrOrRef && (
-                        <div className="mt-2 text-[12px] text-[var(--ink-2)]">
+                        <div className="mt-2 text-xs text-[var(--ink-2)]">
                           UTR / Ref: <span className="font-mono font-medium text-[var(--ink)]">{entry.utrOrRef}</span>
                         </div>
                       )}
@@ -929,12 +929,12 @@ export default function EvidenceVaultClient() {
                           ))}
                         </div>
                       ) : entry.attachmentName ? (
-                        <div className="mt-2 flex items-center gap-1.5 text-[12px] text-[var(--ink-2)]">
+                        <div className="mt-2 flex items-center gap-1.5 text-xs text-[var(--ink-2)]">
                           <Paperclip size={13} aria-hidden="true" />
                           <span>
                             <strong>{entry.attachmentName}</strong>
                             {entry.attachmentHash && (
-                              <span className="ml-1 font-mono text-[11px] text-[var(--ink-3)]">
+                              <span className="ml-1 font-mono text-xs text-[var(--ink-3)]">
                                 ({entry.attachmentHash.slice(0, 12)}…)
                               </span>
                             )}
@@ -942,12 +942,12 @@ export default function EvidenceVaultClient() {
                         </div>
                       ) : null}
 
-                      <details className="mt-3 border-t border-[var(--rule)] pt-2 text-[11px] text-[var(--ink-3)]">
+                      <details className="mt-3 border-t border-[var(--rule)] pt-2 text-xs text-[var(--ink-3)]">
                         <summary className="cursor-pointer select-none list-none inline-flex items-center gap-1 hover:text-[var(--ink-2)]">
                           <Link2 size={11} aria-hidden="true" />
                           <span>{V.proofCodeToggle}</span>
                         </summary>
-                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px]">
+                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
                           <span>Prev: {entry.prevHash.slice(0, 12)}…</span>
                           <span>Code: {entry.entryHash.slice(0, 20)}…</span>
                         </div>
@@ -964,16 +964,16 @@ export default function EvidenceVaultClient() {
                   onSubmit={handleSealEntry}
                   className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5"
                 >
-                  <h3 className="text-[18px]">{V.addProofHeading}</h3>
-                  <p className="mt-1 text-[12px] text-[var(--ink-3)]">{V.addProofSub}</p>
+                  <h3 className="text-base">{V.addProofHeading}</h3>
+                  <p className="mt-1 text-xs text-[var(--ink-3)]">{V.addProofSub}</p>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                    <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                       <span>Evidence type</span>
                       <select
                         value={entryKind}
                         onChange={(e) => setEntryKind(e.target.value as EvidenceKind)}
-                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
                       >
                         {(Object.keys(EVIDENCE_KIND_LABELS) as EvidenceKind[]).map((k) => (
                           <option key={k} value={k}>
@@ -982,7 +982,7 @@ export default function EvidenceVaultClient() {
                         ))}
                       </select>
                     </label>
-                    <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                    <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                       <span>Evidence title</span>
                       <input
                         type="text"
@@ -990,20 +990,20 @@ export default function EvidenceVaultClient() {
                         value={entryTitle}
                         onChange={(e) => setEntryTitle(e.target.value)}
                         placeholder="e.g. Key handover walkthrough video"
-                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
                       />
                     </label>
-                    <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                    <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                       <span>Payment UTR / ref (optional)</span>
                       <input
                         type="text"
                         value={entryUtr}
                         onChange={(e) => setEntryUtr(e.target.value)}
                         placeholder="e.g. UPI9988776655"
-                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
                       />
                     </label>
-                    <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                    <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                       <span>Amount ({selectedDeal.currency}, optional)</span>
                       <input
                         type="number"
@@ -1011,12 +1011,12 @@ export default function EvidenceVaultClient() {
                         value={entryAmount}
                         onChange={(e) => setEntryAmount(e.target.value)}
                         placeholder="e.g. 25500"
-                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] tabular-nums text-[var(--ink)]"
+                        className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm tabular-nums text-[var(--ink)]"
                       />
                     </label>
                   </div>
 
-                  <label className="!m-0 mt-3 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                  <label className="!m-0 mt-3 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                     <span>What happened / factual record</span>
                     <textarea
                       rows={3}
@@ -1024,13 +1024,13 @@ export default function EvidenceVaultClient() {
                       value={entrySummary}
                       onChange={(e) => setEntrySummary(e.target.value)}
                       placeholder="Describe the exact timestamped event, confirmation reply, meter reading, or defect..."
-                      className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-[14px] text-[var(--ink)]"
+                      className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-sm text-[var(--ink)]"
                     />
                   </label>
 
                   <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[12px] text-[var(--ink-2)]">
+                      <div className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
                         <FileText size={14} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
                         <span>Photos, videos, call recordings (MP3/M4A/WAV), voice notes, or PDFs</span>
                       </div>
@@ -1040,7 +1040,7 @@ export default function EvidenceVaultClient() {
                           label={V.recordVoiceBtn}
                           stopLabel={V.stopVoiceBtn}
                         />
-                        <label className="secondary !m-0 !inline-flex !min-h-[36px] cursor-pointer items-center gap-1.5 !px-3 text-[12px]">
+                        <label className="secondary !m-0 !inline-flex !min-h-[36px] cursor-pointer items-center gap-1.5 !px-3 text-xs">
                           <span>{V.attachBtn}</span>
                           <input
                             type="file"
@@ -1057,7 +1057,7 @@ export default function EvidenceVaultClient() {
                         {stagedFiles.map((sf) => (
                           <li
                             key={sf.id}
-                            className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5 text-[12px]"
+                            className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
                           >
                             <div className="flex min-w-0 items-center gap-2">
                               {sf.kind === 'video' ? (
@@ -1070,7 +1070,7 @@ export default function EvidenceVaultClient() {
                                 <FileText size={13} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
                               )}
                               <span className="truncate font-medium text-[var(--ink)]">{sf.name}</span>
-                              <span className="shrink-0 text-[11px] text-[var(--ink-3)]">{formatFileSize(sf.size)}</span>
+                              <span className="shrink-0 text-xs text-[var(--ink-3)]">{formatFileSize(sf.size)}</span>
                             </div>
                             <button
                               type="button"
@@ -1087,7 +1087,7 @@ export default function EvidenceVaultClient() {
                   </div>
 
                   <div className="mt-4 flex justify-end">
-                    <button type="submit" disabled={sealing} className="primary !min-h-[42px] !px-5 text-[14px]">
+                    <button type="submit" disabled={sealing} className="primary !min-h-[42px] !px-5 text-sm">
                       <ShieldCheck size={15} aria-hidden="true" />
                       {sealing ? 'Sealing…' : V.sealBtn}
                     </button>
@@ -1099,14 +1099,14 @@ export default function EvidenceVaultClient() {
               {activeTab === 'dispute' && (
                 <div className="space-y-4">
                   <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5">
-                    <h3 className="text-[18px]">{V.disputeHeading}</h3>
+                    <h3 className="text-base">{V.disputeHeading}</h3>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                      <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                         <span>What went wrong?</span>
                         <select
                           value={breachType}
                           onChange={(e) => setBreachType(e.target.value as DisputeBreachType)}
-                          className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                          className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
                         >
                           {(Object.keys(BREACH_LABELS) as DisputeBreachType[]).map((b) => (
                             <option key={b} value={b}>
@@ -1115,25 +1115,25 @@ export default function EvidenceVaultClient() {
                           ))}
                         </select>
                       </label>
-                      <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                      <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                         <span>Amount in dispute ({selectedDeal.currency})</span>
                         <input
                           type="number"
                           min={0}
                           value={disputeAmount}
                           onChange={(e) => setDisputeAmount(Math.max(0, Number(e.target.value) || 0))}
-                          className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] tabular-nums text-[var(--ink)]"
+                          className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm tabular-nums text-[var(--ink)]"
                         />
                       </label>
                     </div>
-                    <label className="!m-0 mt-3 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                    <label className="!m-0 mt-3 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                       <span>Specific facts to include</span>
                       <textarea
                         rows={2}
                         value={breachSummary}
                         onChange={(e) => setBreachSummary(e.target.value)}
                         placeholder="e.g. Keys returned on 12th with walkthrough video; landlord still withholding deposit."
-                        className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-[14px] text-[var(--ink)]"
+                        className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-sm text-[var(--ink)]"
                       />
                     </label>
                   </div>
@@ -1153,10 +1153,10 @@ export default function EvidenceVaultClient() {
                               : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]'
                           }`}
                         >
-                          <div className="text-[11px] font-semibold uppercase tracking-wider !text-[var(--ink-3)]">
+                          <div className="text-xs font-semibold uppercase tracking-wider !text-[var(--ink-3)]">
                             Stage {st.stage}
                           </div>
-                          <div className="mt-0.5 text-[13px] font-semibold leading-tight !text-[var(--ink)]">
+                          <div className="mt-0.5 text-sm font-semibold leading-tight !text-[var(--ink)]">
                             {st.title.split('(')[0].trim()}
                           </div>
                         </button>
@@ -1168,19 +1168,19 @@ export default function EvidenceVaultClient() {
                     <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">
+                          <div className="text-xs uppercase tracking-wider text-[var(--ink-3)]">
                             Stage {currentStage.stage} · {currentStage.channel}
                           </div>
-                          <h4 className="mt-1 text-[19px] text-[var(--ink)]">{currentStage.title}</h4>
+                          <h4 className="mt-1 text-lg text-[var(--ink)]">{currentStage.title}</h4>
                         </div>
-                        <span className="text-[12px] text-[var(--ink-3)]">Tone: {currentStage.tone}</span>
+                        <span className="text-xs text-[var(--ink-3)]">Tone: {currentStage.tone}</span>
                       </div>
 
-                      <div className="mt-2.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-[12px] text-[var(--ink-2)]">
+                      <div className="mt-2.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink-2)]">
                         <strong className="text-[var(--ink)]">Recommended Timing:</strong> {currentStage.timing}
                       </div>
 
-                      <pre className="mt-3 max-h-[280px] overflow-auto whitespace-pre-wrap rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3.5 font-sans text-[13px] leading-relaxed text-[var(--ink)]">
+                      <pre className="mt-3 max-h-[280px] overflow-auto whitespace-pre-wrap rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3.5 font-sans text-sm leading-relaxed text-[var(--ink)]">
                         {currentStage.body}
                       </pre>
 
@@ -1188,7 +1188,7 @@ export default function EvidenceVaultClient() {
                         <button
                           type="button"
                           onClick={() => copyStageNotice(currentStage.stage, currentStage.body)}
-                          className="primary !min-h-[40px] !px-4 text-[13px]"
+                          className="primary !min-h-[40px] !px-4 text-sm"
                         >
                           {copiedStage === currentStage.stage ? <Check size={14} /> : <Copy size={14} />}
                           {copiedStage === currentStage.stage ? 'Copied' : V.copyNotice}
@@ -1198,7 +1198,7 @@ export default function EvidenceVaultClient() {
                             href={`https://wa.me/?text=${encodeURIComponent(currentStage.body)}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="secondary !min-h-[40px] !px-4 text-[13px]"
+                            className="secondary !min-h-[40px] !px-4 text-sm"
                           >
                             <Send size={14} aria-hidden="true" />
                             {V.sendWa}
@@ -1207,7 +1207,7 @@ export default function EvidenceVaultClient() {
                         <button
                           type="button"
                           onClick={exportDossier}
-                          className="secondary !min-h-[40px] !px-4 text-[13px]"
+                          className="secondary !min-h-[40px] !px-4 text-sm"
                         >
                           <Download size={14} aria-hidden="true" />
                           {V.exportDossier}

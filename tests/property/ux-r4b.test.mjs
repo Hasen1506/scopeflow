@@ -173,9 +173,9 @@ test('R4-05/R4-06: templates keep the typed name, client and client email (chip 
   }));
   const state = read('app/workspace/state.tsx'), editor = read('app/workspace/editor.tsx');
   // One keep for both paths: the default argument, so the ?template= effect's applyTemplate(id) keeps them too.
-  assert.match(state, /async function applyTemplate\(id:string,keep=templateKeep\(\{active:!!active,isSample,draft,clientEmail\}\)\)/);
-  assert.match(state, /const \{email,\.\.\.names\}=keep;setDraft\(\{[^;]*\.\.\.names\}\);if\(email\)setClientEmail\(email\);/);
-  assert.match(state, /queueMicrotask\(\(\)=>\{void applyTemplate\(id\);/);
+  assert.match(state, /async function applyTemplate\(id:string,keep=templateKeep\(\{active:!!active,isSample,draft,clientEmail\}\)[,)]/);
+  assert.match(state, /const \{email,\.\.\.names\}=keep;const nextDraft=\{[^;]*\.\.\.names\};setDraft\(nextDraft\);[^]*?if\(email\)setClientEmail\(email\);/);
+  assert.match(state, /queueMicrotask\(\(\)=>\{void applyTemplate\(id,templateKeep\(\{active:!!active,isSample,draft,clientEmail\}\)/);
   assert.match(editor, /const pickTemplate=\(id:string\)=>\{void applyTemplate\(id\);\}/);
   assert.ok(Buffer.byteLength(state) < 48 * 1024, 'state.tsx stays inside the WS-09 module budget');
 });

@@ -337,8 +337,8 @@ label.label-for{margin-bottom:7px}
 .item-main>input{flex:1 1 auto;min-width:0;margin-top:0}
 .item-tools{display:flex;gap:4px;flex:0 0 auto}
 .item-meta{display:grid;grid-template-columns:84px minmax(0,1fr) minmax(0,1.25fr);gap:10px;align-items:start;margin-top:10px}
-.item-meta-field{display:flex;flex-direction:column;gap:4px;margin:0!important;font-size:var(--fs-1);line-height:1.3;color:var(--ink-2);min-width:0}
-.item-meta-label{display:block;font-size:var(--fs-1);line-height:1.3;font-weight:var(--fw-ui);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-meta-field{display:flex;flex-direction:column;gap:4px;margin:0!important;font-size:var(--fs-1);line-height:var(--lh-1);color:var(--ink-2);min-width:0}
+.item-meta-label{display:block;font-size:var(--fs-1);line-height:var(--lh-1);font-weight:var(--fw-ui);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item-meta label,.item-accept{margin:10px 0 0;font-size:var(--fs-1);color:var(--ink-2)}
 .item-accept{display:flex;flex-direction:column;gap:4px;margin-top:10px}
 .item-meta input,.item-accept input{padding:7px 9px;font-size:var(--fs-2);margin-top:0;min-height:38px;height:auto;width:100%}
@@ -439,7 +439,7 @@ label.label-for{margin-bottom:7px}
 .lint li>svg{flex-shrink:0;margin-top:3px}
 .lint-item-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
 .lint-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
-.lint-act-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--r-sm);border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);font-family:var(--font-ui);font-size:var(--fs-1);font-weight:var(--fw-ui);line-height:1.3;cursor:pointer;transition:border-color var(--dur-1) var(--ease)}
+.lint-act-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--r-sm);border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);font-family:var(--font-ui);font-size:var(--fs-1);font-weight:var(--fw-ui);line-height:var(--lh-1);cursor:pointer;transition:border-color var(--dur-1) var(--ease)}
 .lint-act-btn:hover{border-color:var(--accent)}
 .lint-act-btn.is-primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .lint-act-btn svg{margin-top:0;color:currentColor;flex-shrink:0}
@@ -448,7 +448,7 @@ label.label-for{margin-bottom:7px}
 .label-inline-bar label{margin:0;line-height:inherit}
 .label-inline-bar+input{display:block;margin-top:7px}
 .label-inline-actions{display:inline-flex;align-items:center;gap:10px;font-size:var(--fs-1);flex-shrink:0}
-.label-inline-actions .link-button{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-1);line-height:1.2}
+.label-inline-actions .link-button{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-1);line-height:var(--lh-5)}
 .field-highlight-pulse{outline:2px solid var(--accent);outline-offset:4px;border-radius:var(--r-sm);transition:outline-color var(--dur-2) var(--ease)}
 .grade-clear{border-left-color:var(--ok)}.grade-mostly-clear{border-left-color:var(--accent)}.grade-risky{border-left-color:var(--warn)}.grade-vague{border-left-color:var(--bad)}
 .scope-check .secondary{margin-bottom:4px}
@@ -1068,7 +1068,7 @@ h2[tabindex="-1"]:focus-visible{outline:2px solid var(--ring, currentColor);outl
 .menu-toggle{display:none}
 @media (max-width:720px){
   .topbar{flex-wrap:wrap;gap:8px;row-gap:0;padding:10px 14px;min-height:56px}
-  .topbar .brand{order:1;font-size:18px;gap:7px}
+  .topbar .brand{order:1;font-size:var(--fs-4);gap:7px}
   .topbar .mark{width:26px;height:26px}
   .menu-toggle{order:2;margin-left:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;min-width:36px;padding:6px 8px;border:1px solid var(--rule-strong);border-radius:var(--r-sm);background:transparent;color:var(--ink);font-family:var(--font-ui);font-size:var(--fs-2);font-weight:var(--fw-ui)}
   .menu-toggle:hover,.menu-toggle[aria-expanded=true]{background:var(--accent-soft)}
@@ -1321,11 +1321,11 @@ main#content:focus{outline:none}
 @media (max-width:900px){
   .shield-grid,.ladder-grid,.lp-pillars{grid-template-columns:minmax(0,1fr)}
   .guided-packs{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .hero h1{max-width:none;font-size:clamp(1.85rem,7.2vw,2.6rem);line-height:1.12}
-  .hero .tagline{max-width:none;font-size:1rem;margin-top:12px}
+  .hero h1{max-width:none;font-size:var(--fs-6);line-height:var(--lh-6)}
+  .hero .tagline{max-width:none;font-size:var(--fs-3);margin-top:12px}
   .hero .actions{margin-top:18px;gap:10px}
   .landing{gap:var(--s6)}
-  .lp-section h2{max-width:none;font-size:clamp(1.45rem,5.8vw,1.95rem)}
+  .lp-section h2{max-width:none;font-size:var(--fs-5)}
   .lp-scenarios,.lp-ladder{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px;margin-top:var(--s4);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .lp-scenarios>.lp-card,.lp-ladder>.lp-ladder-item{flex:0 0 84%;max-width:310px;scroll-snap-align:start;padding:18px}
   .footer-inner{grid-template-columns:1fr 1fr;gap:20px 16px;padding-top:28px;padding-bottom:20px}
@@ -1600,7 +1600,7 @@ main#content:focus{outline:none}
   .events-header-grid{grid-template-columns:minmax(0,1fr)}
   .events-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .events-kpi{padding:var(--s3)}
-  .events-kpi strong{font-size:clamp(16px,4.6vw,20px)}
+  .events-kpi strong{font-size:var(--fs-3)}
   .events-sub-rail{padding:var(--s3);gap:10px}
   .events-rail-head{flex-direction:column;align-items:stretch;gap:10px}
   .events-rail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
@@ -1673,7 +1673,7 @@ main#content:focus{outline:none}
 
 /* ---- Aligned Terms Cards (Payment Schedule, Second Currency, Revision Bank) --------------- */
 .terms-fieldset{margin-top:var(--s4)}
-.terms-help{margin:4px 0 10px!important;line-height:1.45}
+.terms-help{margin:4px 0 10px!important;line-height:var(--lh-2)}
 .terms-card{background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--r-sm);padding:12px;margin:8px 0;display:flex;flex-direction:column;gap:10px}
 .terms-card-top{display:flex;align-items:flex-end;gap:10px;min-width:0}
 .terms-stage-field{flex:1 1 auto;min-width:0}
@@ -1701,16 +1701,16 @@ main#content:focus{outline:none}
 .start-templates-head .link-button{font-size:var(--fs-1)}
 .start-chip-btn{min-height:32px!important;padding:5px 10px!important;font-size:var(--fs-1)!important}
 .start-more-templates{padding-top:8px;border-top:1px solid var(--rule)}
-.lint-trap-pill{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:var(--r-sm);background:var(--warn-bg);color:var(--warn);font-family:var(--font-ui);font-size:var(--fs-1);font-weight:var(--fw-ui);line-height:1.3}
+.lint-trap-pill{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:var(--r-sm);background:var(--warn-bg);color:var(--warn);font-family:var(--font-ui);font-size:var(--fs-1);font-weight:var(--fw-ui);line-height:var(--lh-1)}
 
 /* ---- Tamil & Hindi Typography Proportion Control ------------------------------------------ */
 html[lang="ta"] .eyebrow,html[lang="hi"] .eyebrow{letter-spacing:0;text-transform:none;font-size:var(--fs-1)}
-html[lang="ta"] .navlinks a,html[lang="ta"] .navlinks button,html[lang="ta"] .nav-menu{font-size:0.84rem;letter-spacing:0;white-space:nowrap}
-html[lang="hi"] .navlinks a,html[lang="hi"] .navlinks button,html[lang="hi"] .nav-menu{font-size:0.88rem;letter-spacing:0;white-space:nowrap}
-html[lang="ta"] button,html[lang="ta"] a.primary,html[lang="ta"] a.secondary{font-size:0.86rem;line-height:1.35;letter-spacing:0}
-html[lang="hi"] button,html[lang="hi"] a.primary,html[lang="hi"] a.secondary{font-size:0.9rem;line-height:1.35;letter-spacing:0}
-html[lang="ta"] h1{font-size:clamp(1.65rem,3.4vw,2.6rem);line-height:1.22}
-html[lang="hi"] h1{font-size:clamp(1.8rem,3.6vw,2.85rem);line-height:1.2}
-html[lang="ta"] h2,html[lang="hi"] h2{line-height:1.25}
+html[lang="ta"] .navlinks a,html[lang="ta"] .navlinks button,html[lang="ta"] .nav-menu{font-size:var(--fs-1);letter-spacing:0;white-space:nowrap}
+html[lang="hi"] .navlinks a,html[lang="hi"] .navlinks button,html[lang="hi"] .nav-menu{font-size:var(--fs-2);letter-spacing:0;white-space:nowrap}
+html[lang="ta"] button,html[lang="ta"] a.primary,html[lang="ta"] a.secondary{font-size:var(--fs-2);line-height:var(--lh-4);letter-spacing:0}
+html[lang="hi"] button,html[lang="hi"] a.primary,html[lang="hi"] a.secondary{font-size:var(--fs-2);line-height:var(--lh-4);letter-spacing:0}
+html[lang="ta"] h1{font-size:var(--fs-5);line-height:var(--lh-4)}
+html[lang="hi"] h1{font-size:var(--fs-5);line-height:var(--lh-4)}
+html[lang="ta"] h2,html[lang="hi"] h2{line-height:var(--lh-4)}
 
 
