@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {brandNameInk, readableOn, serverThemeSnapshot, subscribeTheme, themeSnapshot} from '@/lib/theme';
 import {sha256, paymentsOf, computeAgreement} from '@/lib/ledger';
-import {Scope, Version, formatMoney} from '@/lib/scope';
+import {Scope, Version, formatMoney, senderPays} from '@/lib/scope';
 import {api, post, Skeleton, type ApiError} from '@/app/ui';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScopeDiff} from '@/app/scope-diff';
@@ -13,11 +13,12 @@ import {LANG_STORAGE_KEY, isLang, pickLang, translator, type Lang} from '@/lib/i
 import PayBlock from '@/app/components/slots/pay-block';
 import DataNotice from '@/app/components/slots/data-notice';
 import {AgreementView, type ClientLedger} from './agreement';
+import {Deliveries} from './deliveries';
 import {OtpGate} from './otp-gate';
 import {Countersign, type CosignState} from './countersign';
 import {ClientHeader} from './client-header';
 import {ScopeDocument} from './scope-document';
-import {ClosedBanner, NewerBanner, readonlyOf, type ReadonlyInfo} from './closed';
+import {ClosedBanner, NewerBanner, WaitingBanner, readonlyOf, type ReadonlyInfo} from './closed';
 import {LinkProblem, problemOf, type LinkProblemState} from './link-problem';
 import {SlotOr} from './slot';
 import {DECISION_COOLDOWN_S, decisionUnavailable, tellSenderHref} from './states';
@@ -30,10 +31,12 @@ type Brand = {name: string; color: string | null; text_color: string | null; log
 type Deposit = {pct: number; amount: number; currency: string; paid: null | {amount: number; currency: string; payment_id: string | null; paid_at: string | null; paid_on?: string | null}; enabled: boolean; provider: string | null; reason: string | null};
 type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'};
 type ReviewData = {
-  scope: Version & {latest: number}; previous: Scope | null; ledger?: ClientLedger | null; deposit?: Deposit | null; time_zone?: string;
-  identity_check?: Identity | null; cosign?: CosignState | null; link_expires?: string | null; brand?: Brand | null;
+  scope: Version & {latest: number; in_force?: number | null}; previous: Scope | null; previous_version?: number | null; ledger?: ClientLedger | null; deposit?: Deposit | null; time_zone?: string;
+  identity_check?: Identity | null; answer_check?: Identity | null; cosign?: CosignState | null; link_expires?: string | null; brand?: Brand | null;
   /** M32 (WS-08): days after which the reviewer's IP address and browser are redacted. */
   retention_days?: number | null;
+  /** AGR-10: on a waiting version, the approved one it would replace and what is paid on it. */
+  replaces?: {version: number; paid: number; currency: string} | null;
   /** L12 (WS-02): where the newer version can be opened, when the API shares it. */
   newer_url?: string | null;
   /** L12 (WS-02): the newer version's number, when the GET shares it. */
@@ -132,7 +135,10 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
     const bg = themeKey && getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
     return {text: brandNameInk(textColor, color, bg), rule: color ? readableOn(color, bg, 3) ?? color : null};
   }, [brand?.color, brand?.text_color, themeKey]);
-  const replaced = !!scope && scope.version < scope.latest;
+  // AGR-03: an approved version is replaced only by a newer approved one, never by a draft or a refused version.
+  const inForce = !!scope && scope.status === 'approved' && scope.version === (scope.in_force ?? scope.latest);
+  const replaced = !!scope && scope.version < scope.latest && !inForce;
+  const waitingVersion = inForce ? data?.ledger?.waiting_version ?? null : null;
   const servedNewer = Number(data?.newer_version), newerVersion = newer?.version ?? (Number.isInteger(servedNewer) && servedNewer > (scope?.version ?? 0) ? servedNewer : null) ?? (replaced ? scope!.latest : null);
   const evidence = data?.evidence ?? null, linkExpiresText = data?.link_expires_text ?? null;
 
@@ -205,10 +211,11 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
       {scope && !problem && <>
         <ClosedBanner info={ro} t={t} timeZone={timeZone} />
         {newerVersion && scope.status === 'pending' && <NewerBanner version={newerVersion} url={newer?.url ?? data?.newer_url ?? null} t={t} hasDraft={!!comment.trim()} />}
+        {waitingVersion !== null && !ro.readonly && <WaitingBanner version={waitingVersion} url={data?.newer_url ?? null} t={t} />}
         <p className="eyebrow no-print">{changedByCos ? t('page.eyebrowFirst', {version: scope.version}) : t('page.eyebrow', {version: scope.version})}</p>
         {changedByCos && <p className="fine no-print">{t('page.firstApprovedNote')}</p>}
         <ScopeDocument scope={scope.content} version={scope.version} status={scope.status} t={t} firstApproved={changedByCos} />
-        {data?.previous && <ScopeDiff previous={data.previous} current={scope.content} title={t('page.changesFrom', {version: scope.version - 1})} t={t} />}
+        {data?.previous && <ScopeDiff previous={data.previous} current={scope.content} title={t('page.changesFrom', {version: data.previous_version ?? scope.version - 1})} t={t} />}
         <section className="editor no-print">
           {replaced ? <>
             <h2 ref={outcome} tabIndex={-1}>{t('replaced.heading')}</h2>
@@ -224,7 +231,8 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
                 <strong>{t('success.next')}</strong>
                 {depositDue ? <><p>{t('success.payDepositHelp')}</p><a className="primary" href="#pay-deposit">{t('success.payDeposit', {amount: formatMoney(deposit!.amount, deposit!.currency)})}</a></>
                   : openInvoice ? <a className="primary" href="#h-invoices">{t('success.payInvoice', {number: openInvoice.number, amount: formatMoney(openInvoice.open, openInvoice.currency)})}</a>
-                    : <p>{t('success.nothing')}</p>}
+                    : waitingVersion !== null ? <p>{t('success.answerNew', {version: waitingVersion})}</p>
+                    : <p>{t(senderPays(scope.content) ? 'success.senderPays' : 'success.nothing')}</p>}
               </div>}
             </div> : <>
               <h2 ref={outcome} tabIndex={-1}>{t('changes.title')}</h2>
@@ -239,6 +247,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
             <h2>{t('decide.heading')} <em>{t('decide.headingEm')}</em></h2>
             {(linkExpiresText || linkExpires) && <p className="fine" role="note">{t('decide.linkOpenUntil', {date: linkExpiresText ?? formatInZone(linkExpires!, timeZone)})}</p>}
             <p className="quiet section-gap">{t('decide.intro')}</p>
+            {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
             {identity && <OtpGate token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={setOtpSession} />}
             <label>{t('decide.name')}<input id="signer-name" autoComplete="name" aria-required="true" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
             <label>{t('decide.comment')} <span className="quiet">{t('decide.commentHint')}</span><textarea id="decision-comment" rows={3} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} aria-describedby="comment-kept" /></label>
@@ -264,18 +273,19 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
               </>}
           <p className="fine sr-only" id="deposit-help">{t('deposit.help')}</p><p className="fine" role="status" aria-live="polite">{depositNote || (returned ? t(returned === 'ok' ? 'deposit.returnOk' : 'deposit.returnCancel') : '')}</p></section>}
         {!!ledger?.invoices?.length && <section className="editor no-print" aria-labelledby="h-invoices" id="h-invoices"><h2>{t('invoices.title')}</h2>
-          <ul className="receipt-list payment-list">{ledger.invoices.map(i => <li key={i.seq}><span><strong>{i.number}</strong> · {formatMoney(i.amount, i.currency)} · {t('invoices.due', {date: formatDay(i.due)})} · <span className={i.overdue ? 'warn-text' : i.status === 'paid' ? 'ok-text' : ''}>{i.status === 'paid' ? t('invoices.paid') : i.overdue ? t('invoices.overdue') : i.status === 'part' ? t('invoices.partOpen', {amount: formatMoney(i.open, i.currency)}) : t('invoices.open')}</span>{(i as InvoiceShown).tds?.net_receivable !== undefined && <> · <span data-testid="invoice-net-tds">{t('invoices.netTds', {amount: formatMoney((i as InvoiceShown).tds?.net_receivable ?? 0, i.currency)})}</span></>}</span>
+          <ul className="receipt-list payment-list">{ledger.invoices.map(i => <li key={i.seq}><span><strong>{i.number}</strong> · {formatMoney(i.amount, i.currency)} · {t('invoices.due', {date: formatDay(i.due)})} · <span className={i.overdue ? 'warn-text' : i.status === 'paid' ? 'ok-text' : ''}>{i.status === 'paid' ? t('invoices.paid') : i.overdue ? t('invoices.overdue') : i.status === 'part' ? t('invoices.partOpen', {amount: formatMoney(i.open, i.currency)}) : t('invoices.open')}</span>{(i as InvoiceShown).tds?.net_receivable !== undefined && <> · <span data-testid="invoice-net-tds">{t('invoices.netTds', {amount: formatMoney((i as InvoiceShown).tds?.net_receivable ?? 0, i.currency)})}</span></>}{i.open > 0 && (i.billed_open ?? 0) > i.open + 0.05 && <span className="fine block" data-testid="invoice-lowered">{t('invoices.lowered', {amount: formatMoney(i.open, i.currency)})}</span>}</span>
             <span className="pay-actions">{!ro.readonly && !payFilled && i.open > 0 && ledger.online_payments && <button className="secondary" disabled={payingInvoice !== null} aria-busy={payingInvoice === i.seq || undefined} onClick={() => void payInvoice(i.seq, i.number)}>{payingInvoice === i.seq ? t('deposit.opening') : t('invoices.pay', {amount: formatMoney(i.open, i.currency)})}<span className="sr-only">{t('invoices.payFor', {number: i.number})}</span></button>}<a className="help-link" href={`/api/review/${token}/invoices/${i.seq}`} download>{t('invoices.pdf')}<span className="sr-only">{t('invoices.pdfOf', {number: i.number})}</span></a></span></li>)}</ul>
           <p className="fine" role="status" aria-live="polite">{invoiceNote}</p><p className="fine">{t('invoices.note')}</p></section>}
         </div>
         {/* WS-04 PayBlock: one mount; it lists every open target itself (deposit, invoices, balance) and preselects the most urgent. */}
-        {!ro.readonly && scope.status === 'approved' && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
-        {!ro.readonly && cosign && scope.version === scope.latest && <Countersign token={token} content={scope.content} version={scope.version} state={cosign} timeZone={timeZone} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} onSigned={load} />}
+        {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
+        {!ro.readonly && cosign && inForce && <Countersign token={token} content={scope.content} version={scope.version} state={cosign} timeZone={timeZone} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} onSigned={load} />}
+        {ledger && <Deliveries token={token} scope={scope.content} entries={ledger.entries.filter(e => e.baseline_version === scope.version)} identity={data?.answer_check ?? null} readonly={ro.readonly} t={t} onChanged={load} />}
         {ledger && <AgreementView token={token} scope={scope} ledger={ledger} timeZone={timeZone} onChanged={load} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} t={t} lang={lang} readonly={ro.readonly} />}
         <div className="actions section-gap no-print">
           {scope.status !== 'pending' && scope.decided && <a className="primary" href={`/api/review/${token}/receipt?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.receipt')}</a>}
           {scope.status !== 'pending' && scope.decided && <a className="secondary" href={`/api/review/${token}/record`} download aria-describedby="record-file-help">{t('actions.record')}</a>}
-          {ledger && scope.status === 'approved' && scope.version === scope.latest && <a className="secondary" href={`/api/review/${token}/statement?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.statement')}</a>}
+          {ledger && inForce && <a className="secondary" href={`/api/review/${token}/statement?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.statement')}</a>}
           <button className="secondary" onClick={() => window.print()}>{t('actions.print')}</button>
           <Link className="help-link" href="/">{t('actions.create')}</Link>
         </div>

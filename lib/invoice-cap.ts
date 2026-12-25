@@ -47,7 +47,7 @@ export function computeInvoiceable(agreement: {total: number; taxable: number}, 
   for (const a of unadjustedAdvances(docs)) { advances += a.total; advances_taxable += a.taxable; }
   const gross_total = Math.max(0, agreement.total - committed), gross_taxable = Math.max(0, agreement.taxable - committed_taxable);
   return {agreement_total: agreement.total, agreement_taxable: agreement.taxable, committed: committed + advances, committed_taxable: committed_taxable + advances_taxable,
-    total: Math.max(0, gross_total - advances), taxable: Math.max(0, gross_taxable - advances_taxable), gross_total, gross_taxable, advances, advances_taxable};
+    total: Math.max(0, gross_total - advances), taxable: Math.max(0, gross_taxable - advances_taxable), gross_total, gross_taxable, advances, advances_taxable, over: Math.max(0, committed - agreement.total)};
 }
 
 /** Gross (cap-counting) amount of live invoices matching `pick`, minor units. */

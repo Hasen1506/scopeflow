@@ -1,4 +1,5 @@
 import {db, json, allowRead, failure, ipKey} from '@/lib/server';
+import {IN_FORCE} from '@/lib/ledger-server';
 import {StripeError, stripeSessionPaid} from '@/lib/stripe';
 import {stripeFor} from '@/lib/payment-accounts-server';
 import {PaymentRecordError, recordPaidPayment} from '@/lib/payment-record';
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
       }
     }
     // The client goes back to the current agreement's link when it is approved, else to the paid version's.
-    const link = await db().prepare("SELECT v.token FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.project_id=? AND v.revoked=0 AND (v.version=p.latest AND v.status='approved' OR v.version=?) ORDER BY v.version DESC LIMIT 1").bind(order.project_id, order.version).first<{token: string}>();
+    const link = await db().prepare(`SELECT v.token FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.project_id=? AND v.revoked=0 AND (v.version=${IN_FORCE} OR v.version=?) ORDER BY v.version DESC LIMIT 1`).bind(order.project_id, order.version).first<{token: string}>();
     return json({paid, pending, token: link?.token ?? null});
   } catch (e) { return failure(e); }
 }

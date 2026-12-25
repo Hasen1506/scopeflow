@@ -88,18 +88,19 @@ eq(ledger.seal.state,'valid');assert.ok(ledger.entries.every(e=>typeof e.signatu
 const tampered=structuredClone(ledger.entries);tampered[0].payload.fee_delta=1;eq((await verifyChain(tampered,{1:anchor})).intact,false);
 const reanchored=await anchorHash({project_id:sc.project_id,version:sc.version,content:{...sc.content,fee:1},signer:sc.signer,decided:sc.decided});eq((await verifyChain(ledger.entries,{1:reanchored})).intact,false);
 
-// A new version closes the ledger for the old baseline.
+// AGR-03: a new version leaves the signed one in force until it is approved; new change orders wait.
 // SF-06: replacing an approved agreement that has ledger entries needs explicit confirmation.
 const blocked=await call('/api/scopes/'+project,'POST',{expected_version:1,content:{...s,fee:2200}});status(blocked,409);eq(blocked.value.code,'agreement_has_ledger');
 const revised=await call('/api/scopes/'+project,'POST',{expected_version:1,content:{...s,fee:2200},supersede_agreement:true});status(revised,201);
-const after=await call(L);eq(after.value.open,false);eq(after.value.entries.length,10);
+const after=await call(L);eq(after.value.open,true);eq(after.value.superseding,{version:2,status:'pending'});eq(after.value.entries.length,10);
 const exported=await call('/api/scopes/'+project+'/export');status(exported,200);
 eq(exported.value.versions.length,2);eq(exported.value.ledger_entries.length,10);
 eq(exported.value.ledger_entries.find(e=>e.kind==='goodwill'&&e.payload.visible===false).payload.title,'Private rush fix');
 status(await call('/api/scopes/'+project+'/export','GET',undefined,false),401);
 status(await call('/api/scopes/missing-local-fixture/export'),404);
-status(await call(L,'POST',{kind:'goodwill',baseline_version:1,payload:{title:'Late',value:1}}),409);
+status(await call(L,'POST',{kind:'change_order',baseline_version:1,payload:co}),409);
 status(await call(RC,'POST',{seq:1,decision:'approved',signer:'Fictional Reviewer',comment:''},false),409);
 status(await call('/api/review/'+revised.value.scope.token,'POST',await ack(base,revised.value.scope.token,{decision:'approved',signer:'Fictional Reviewer',comment:'',version:2}),false),200);
+status(await call(L,'POST',{kind:'goodwill',baseline_version:1,payload:{title:'Late',value:1}}),409);
 status(await call(L,'POST',{kind:'change_order',baseline_version:2,payload:co,request_id:rid}),409);
 console.log(JSON.stringify({passed,suite:'ledger',changeOrders:true,clientDecisions:true,hashChain:true,privacy:true,staleBaselineBlocked:true}));

@@ -16,6 +16,8 @@ export type StageInput = {
   revoked?: boolean | number | null;
   archived?: boolean | string | null;
   pendingChanges?: number;
+  /** AGR-03: the approved version that still applies while the latest one is a draft, waiting or sent back. */
+  inForce?: number | null;
 };
 
 export const STAGE_LABEL: Record<StageId, string> = {
@@ -41,6 +43,11 @@ export function stageOf(i: StageInput): StageId {
 export type Step = {id: StepId; label: string; state: StepState; note: string};
 /** Scope → Approval → Changes → Payment, each with a state and a few words saying why. */
 export function trackerSteps(i: StageInput): Step[] {
+  const steps = stepsOf(i);
+  // An earlier approved version is still the agreement: its changes and payments are open, not "after approval".
+  return i.inForce ? steps.map(s => s.id === 'changes' || s.id === 'payment' ? {...s, note: `Version ${i.inForce} applies`} : s) : steps;
+}
+function stepsOf(i: StageInput): Step[] {
   const s = baseStage(i), pending = i.pendingChanges ?? 0;
   const step = (id: StepId, label: string, state: StepState, note: string): Step => ({id, label, state, note});
   switch (s) {
@@ -57,6 +64,10 @@ export function trackerSteps(i: StageInput): Step[] {
 export type Next = {kind: NextKind; title: string; detail: string};
 /** The single most useful next step for a project, phrased for the freelancer. */
 export function nextStep(i: StageInput & {client?: string}): Next {
+  const next = nextOf(i);
+  return i.inForce && !i.archived && i.status !== 'approved' ? {...next, detail: `${next.detail} Until they approve it, version ${i.inForce} is still your agreement.`} : next;
+}
+function nextOf(i: StageInput & {client?: string}): Next {
   const who = i.client?.trim() || 'your client';
   if (i.saved && i.archived) return {kind: 'restore', title: 'Archived', detail: 'The signed record and links are kept. Restore the project to add versions or change orders.'};
   switch (baseStage(i)) {

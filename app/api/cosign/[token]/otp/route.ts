@@ -19,7 +19,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const r = await resolveCosignToken(token);
     if (!r) return json({error: 'This countersigning link was not found.', code: 'not_found'}, 404);
     if (r.readonly) return json({error: 'This countersigning link is closed for new signatures.', code: 'link_readonly'}, 403);
-    if (r.status !== 'approved' || r.version !== r.latest) return json({error: 'Only the current approved version can be countersigned.', code: 'not_approved'}, 409);
+    if (r.status !== 'approved' || r.version !== r.in_force) return json({error: 'Only the current approved version can be countersigned.', code: 'not_approved'}, 409);
     const dest = roleDestination(r);
     if (!dest) return json({error: 'This role signs with a typed name; no code is needed.', code: 'otp_not_required'}, 409);
     if (!await allowWrite('otp-cosign:' + r.invite_id, 20)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);

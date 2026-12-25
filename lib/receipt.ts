@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import {PdfDocument, hasUnprintable, UNPRINTABLE_NOTE, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
-import {itemsOf, formatMoney, label, type Scope} from './scope';
+import {itemsOf, formatMoney, label, senderPays, type Scope} from './scope';
 import {fxLine, itemPriceText, schedule, totals} from './money';
 import {formatDay, stamp} from './time';
 import type {PaymentLine} from './ledger';
@@ -157,6 +157,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   row('Project fee', formatMoney(m.content.fee, m.content.currency));
   const t = totals(m.content);
   if (t.tax_pct > 0) { row(`${t.tax_label} (${t.tax_pct}%)`, formatMoney(t.tax, m.content.currency)); row(`Total with ${t.tax_label}`, formatMoney(t.total, m.content.currency)); }
+  if (senderPays(m.content)) row('Who pays', `The person who sent this scope pays ${m.content.client}`);
   if (t.deposit_pct > 0) row(`Deposit on signature (${t.deposit_pct}%)`, formatMoney(t.deposit, m.content.currency));
   for (const l of schedule(m.content, t.total)) row(`Milestone: ${l.title} (${l.pct}%)`, `${formatMoney(l.amount, m.content.currency)}${l.due ? ` · due ${l.due}` : ''}`);
   if (m.content.fx) row(`In ${m.content.fx.currency}`, fxLine(m.content, t.total));

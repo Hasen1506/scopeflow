@@ -1,6 +1,6 @@
 import {changeOrderSchema, type ChangeOrder} from './ledger';
 
-export type LedgerForm = null | 'change_order' | 'revision_round' | 'client_input' | 'goodwill';
+export type LedgerForm = null | 'change_order' | 'revision_round' | 'client_input' | 'goodwill' | 'delivery';
 
 /**
  * Which ledger form to show after a toolbar button is pressed.

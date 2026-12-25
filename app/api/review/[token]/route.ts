@@ -6,7 +6,7 @@ import {textSafe} from '@/lib/brand';
 import {timestampRecord} from '@/lib/timestamps';
 import {db, json, body, safeOrigin, allowWrite, allowRead, failure, ipKey} from '@/lib/server';
 import {loadLedger, anchorOf} from '@/lib/ledger-server';
-import {sha256} from '@/lib/ledger';
+import {sha256, paymentsOf} from '@/lib/ledger';
 import {publicSigningKey} from '@/lib/signing';
 import {decisionFacts, sealDecision} from '@/lib/decision-seal';
 import {checkedCosigns, decisionDigest} from '@/lib/record-proofs';
@@ -52,21 +52,29 @@ export async function GET(request: Request, ctx: Ctx) {
     const rawCompare = new URL(request.url).searchParams.get('compare');
     const compare = rawCompare !== null && /^\d{1,6}$/.test(rawCompare) ? Number(rawCompare) : null;
     const base = await diffBaseFor(row.project_id, row.version, compare);
-    const scope = {id: row.id, project_id: row.project_id, version: row.version, revoked: row.revoked, content, status: row.status, signer: row.signer, comment: row.comment, created: row.created, decided: row.decided, latest: row.latest, sealed: !!row.signature, signature: row.signature ?? null};
+    const scope = {id: row.id, project_id: row.project_id, version: row.version, revoked: row.revoked, content, status: row.status, signer: row.signer, comment: row.comment, created: row.created, decided: row.decided, latest: row.latest, in_force: row.in_force, sealed: !!row.signature, signature: row.signature ?? null};
     const expires = row.readonly ? null : linkExpires(linkStateOf(row));
-    // The approved latest version doubles as the client's view of the post-approval ledger.
+    // AGR-03: the newest approved version is the agreement; a newer draft or a refused version changes nothing.
+    const inForce = row.status === 'approved' && row.version === row.in_force;
+    // The approved version in force doubles as the client's view of the post-approval ledger.
     let ledger = null;
-    if (row.version === row.latest && row.status === 'approved') {
+    if (inForce) {
       const l = await loadLedger(row.project_id, {forClient: true});
-      if (l.baseline?.id === row.id) ledger = {entries: l.entries, agreement: l.agreement, anchors: l.anchors, head: l.head, seal: l.seal, signatures: l.signatures, invoices: await clientInvoices(row.project_id, row.version, l.entries, timezone), online_payments: !row.readonly && paymentsStatus(process.env, content.currency).enabled};
+      if (l.baseline?.id === row.id) ledger = {entries: l.entries, agreement: l.agreement, anchors: l.anchors, head: l.head, seal: l.seal, signatures: l.signatures, waiting_version: l.superseding?.status === 'pending' ? l.superseding.version : null, invoices: await clientInvoices(row.project_id, row.version, l.entries, timezone, JSON.parse(row.content)), online_payments: !row.readonly && paymentsStatus(process.env, content.currency).enabled};
+    }
+    // AGR-10: a client asked for a second answer sees which agreement it replaces and that their money carries over.
+    let replaces: {version: number; paid: number; currency: string} | null = null;
+    if (row.status === 'pending' && row.version === row.latest && row.in_force && row.in_force < row.version) {
+      const l = await loadLedger(row.project_id, {forClient: true}), currency = (l.content as {currency?: string} | null)?.currency;
+      if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries.filter(e => e.baseline_version === l.baseline!.version)).paid};
     }
     // PR F: the deposit due on signature, once approved. A read-only link takes no payment (H4).
-    const dep = row.status === 'approved' && row.version === row.latest ? await depositView(row.project_id, row.version, JSON.parse(row.content)) : null;
+    const dep = inForce ? await depositView(row.project_id, row.version, JSON.parse(row.content)) : null;
     const deposit = dep ? {...dep, enabled: dep.enabled && !row.readonly} : null;
-    // Countersignatures on the approved latest version. Roles sign on their own links (H1); the
+    // Countersignatures on the approved version in force. Roles sign on their own links (H1); the
     // client page only shows who signed and the masked address their code went to.
     let cosign = null;
-    if (row.status === 'approved' && row.version === row.latest) {
+    if (inForce) {
       const required = await rolesFor(row.project_id, row.version, row.project_cosigners);
       if (required.length) {
         // LED-07: a stored countersignature counts only when its seal verifies for this version.
@@ -79,9 +87,11 @@ export async function GET(request: Request, ctx: Ctx) {
     const pendingCo = !!ledger && (ledger.agreement?.pending ?? 0) > 0;
     const channel = (row.otp_channel ?? 'email') as OtpChannel;
     const to = channel === 'email' ? row.client_email : row.client_phone;
-    const identity_check = !row.readonly && row.require_otp && row.version === row.latest && (row.status === 'pending' || pendingCo)
+    const identity_check = !row.readonly && row.require_otp && ((row.status === 'pending' && row.version === row.latest) || pendingCo)
       ? {method: channel + '_otp', channel, to: to ? maskAddress(channel, to) : null, action: row.status === 'pending' ? 'decision' : 'change_order'}
       : null;
+    // AGR-05: an answer to a delivery needs its own code when the creator asks for one.
+    const answer_check = !row.readonly && row.require_otp && ledger ? {method: channel + '_otp', channel, to: to ? maskAddress(channel, to) : null} : null;
     const b = await loadBrand(row.owner);
     const brand = b ? {name: b.name, color: b.color, text_color: textSafe(b.color), logo_url: b.logoHash ? `/api/brand/${b.logoHash}` : null} : null;
     const esignRow = await db().prepare('SELECT provider,status,signing_url FROM scopeflow.esign_records WHERE project_id=? AND version=?').bind(row.project_id, row.version).first<{provider: string; status: string; signing_url: string | null}>();
@@ -92,9 +102,9 @@ export async function GET(request: Request, ctx: Ctx) {
     return json({
       scope, ...(brand ? {brand} : {}),
       previous: base.previous, previous_version: base.previous_version, compare_versions: base.compare_versions,
-      ledger, signing_key: publicSigningKey(), ...(deposit ? {deposit} : {}), time_zone: zoneOrUtc(timezone),
+      ledger, signing_key: publicSigningKey(), ...(deposit ? {deposit} : {}), ...(replaces ? {replaces} : {}), time_zone: zoneOrUtc(timezone),
       ...(expires ? {link_expires: expires, link_expires_text: formatExpiry(expires, timezone)} : {}),
-      ...(identity_check ? {identity_check} : {}), ...(cosign ? {cosign} : {}),
+      ...(identity_check ? {identity_check} : {}), ...(answer_check ? {answer_check} : {}), ...(cosign ? {cosign} : {}),
       // H4/WS-07: read-only links still show the record, ledger, invoices, receipt and statement.
       readonly: row.readonly, readonly_reason: row.readonly_reason, kept_until: row.readonly_reason === 'account_closed' ? row.retain_until : null,
       ...(evidence ? {evidence} : {}),

@@ -46,8 +46,9 @@ export async function POST(request:Request,ctx:Ctx){try{
  {const lim=await limitsFor(user),capped=versionCapError(p.latest,lim);if(capped)return json({error:capped,code:'plan_limit',limit:lim.versions},429);}
  // SF-06: a new version replaces the approved agreement, including approved change
  // orders and recorded rounds. Never do that silently.
- const latest=await db().prepare("SELECT v.status,(SELECT COUNT(*) FROM ledger_entries e WHERE e.project_id=v.project_id AND e.baseline_version=v.version) AS entries FROM versions v WHERE v.project_id=? AND v.version=?").bind(id,p.latest).first<{status:string;entries:number}>();
- if(latest?.status==='approved'&&latest.entries>0&&raw.supersede_agreement!==true)return json({error:`Version ${p.latest} is an approved agreement with ${latest.entries} ledger ${latest.entries===1?'entry':'entries'} (change orders, rounds or delays). A new version replaces that agreement once approved. Start the revision from the current agreement, then confirm with supersede_agreement: true.`,code:'agreement_has_ledger',ledger_entries:latest.entries},409);
+ // AGR-04: the agreement at stake is the newest approved version, also when a draft or a refused version came after it.
+ const latest=await db().prepare("SELECT v.version,(SELECT COUNT(*) FROM ledger_entries e WHERE e.project_id=v.project_id AND e.baseline_version=v.version) AS entries FROM versions v WHERE v.project_id=? AND v.status='approved' ORDER BY v.version DESC LIMIT 1").bind(id).first<{version:number;entries:number}>();
+ if(latest&&Number(latest.entries)>0&&raw.supersede_agreement!==true)return json({error:`Version ${latest.version} is an approved agreement with ${latest.entries} ledger ${Number(latest.entries)===1?'entry':'entries'} (change orders, rounds or delays). A new version replaces that agreement once approved. Start the revision from the current agreement, then confirm with supersede_agreement: true.`,code:'agreement_has_ledger',ledger_entries:Number(latest.entries),agreement_version:latest.version},409);
  const version=p.latest+1,vid=crypto.randomUUID(),token=secret(),now=new Date().toISOString();
  let result;
  // Advance `latest` first; the version row is inserted only if that succeeded (no orphan rows).

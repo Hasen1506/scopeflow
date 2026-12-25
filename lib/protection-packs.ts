@@ -193,6 +193,7 @@ function buildScope(
     deposit_pct?: number;
     tax_label?: string;
     tax_pct?: number;
+    payer?: 'sender';
   },
 ): Scope {
   const scope: Scope = {
@@ -213,6 +214,7 @@ function buildScope(
     ...(base.deposit_pct && !base.milestones ? {deposit_pct: base.deposit_pct} : {}),
     ...(base.tax_label ? {tax_label: base.tax_label} : {}),
     ...(base.tax_pct !== undefined ? {tax_pct: base.tax_pct} : {}),
+    ...(base.payer ? {payer: base.payer} : {}),
   };
   return scope;
 }
@@ -233,6 +235,7 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
   switch (pack.id) {
     case 'rental-deposit': {
       scope = buildScope({
+        payer: 'sender',
         title: `Move-In & Security Deposit Record — ${subject}`,
         client: party,
         fee: amount,
@@ -259,6 +262,7 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
 
     case 'event-catering': {
       scope = buildScope({
+        payer: 'sender',
         title: `Catering Agreement — ${subject}`,
         client: party,
         fee: amount,
@@ -291,6 +295,7 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
 
     case 'home-renovation': {
       scope = buildScope({
+        payer: 'sender',
         title: `Home Renovation BOQ — ${subject}`,
         client: party,
         fee: amount,
@@ -324,6 +329,7 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
 
     case 'event-vendor': {
       scope = buildScope({
+        payer: 'sender',
         title: `Event Vendor Agreement — ${subject}`,
         client: party,
         fee: amount,

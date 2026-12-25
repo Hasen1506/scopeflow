@@ -1,3 +1,4 @@
+import {IN_FORCE} from '@/lib/ledger-server';
 import {z} from 'zod';
 import {getUser} from '@/lib/auth/server';
 import {db, json, body, safeOrigin, allowWrite, failure, readFormData, BodyTooLarge, BODY_LIMITS} from '@/lib/server';
@@ -19,7 +20,7 @@ const see = (request: Request, path: string) => new Response(null, {status: 303,
 
 async function reviewLink(request: Request, owner: string, projectId: string | null) {
   if (!projectId) return null;
-  const v = await db().prepare('SELECT v.token,p.client_phone FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=p.latest WHERE p.id=? AND p.owner=?').bind(projectId, owner).first<{token: string; client_phone: string | null}>();
+  const v = await db().prepare(`SELECT v.token,p.client_phone FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=COALESCE(${IN_FORCE},p.latest) WHERE p.id=? AND p.owner=?`).bind(projectId, owner).first<{token: string; client_phone: string | null}>();
   return v ? {link: publicUrl(request, '/review/' + v.token), phone: v.client_phone} : null;
 }
 

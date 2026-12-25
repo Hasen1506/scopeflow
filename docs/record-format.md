@@ -56,6 +56,11 @@ Every later event is one entry in a chain. Entry 1 has `prev_hash` = 64 zeros.
 data was deleted; the fingerprint keeps the chain whole. `actor` is `owner`, `client` or `system`. An
 entry without a seal after a sealed one was not written by ContractLock.
 
+A delivery is two entries: `delivery` (the creator says what was handed over and when) and the client's
+answer, `delivery_accepted` or `delivery_objected`, whose `delivery_seq` names the delivery it answers and
+whose `signer` is the name typed. In the agreement's content, `payer: "sender"` means the person who sent
+it pays; without it, the person who approved it pays.
+
 ## The end of the record
 
 A chain that lost its last entries still looks perfect, so each file states how long it was:

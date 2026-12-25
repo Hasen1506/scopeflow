@@ -4,10 +4,15 @@ import {loadLedger, LedgerConflict} from '@/lib/ledger-server';
 import {appendMoneyEntry} from '@/lib/ledger-hooks';
 import {todayIn} from '@/lib/invoice-server';
 import {fromMinor} from '@/lib/minor';
+import {samePayment} from '@/lib/ledger';
+import {formatMoney} from '@/lib/scope';
+import {formatDay} from '@/lib/time';
 import {isMoneyEntryError} from '@/lib/payment-record';
 import {raiseAlert} from '@/lib/payment-accounts-server';
 type Ctx = {params: Promise<{id: string}>};
-const input = z.object({action: z.enum(['confirm', 'reject']), received: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), note: z.string().trim().max(300).default('')}).strict();
+const input = z.object({action: z.enum(['confirm', 'reject']), received: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), note: z.string().trim().max(300).default(''),
+  /** MON-03: the reference is already on the record: `same_as` ties the claim to that entry, `confirm_duplicate` records a second payment. */
+  same_as: z.number().int().min(1).optional(), confirm_duplicate: z.boolean().optional()}).strict();
 
 // The owner confirms (or rejects) a client's "I've paid" claim. Confirming appends a
 // payment_received entry (method UPI or bank transfer, reference = the UTR) to the signed record,
@@ -46,6 +51,12 @@ export async function POST(request: Request, ctx: Ctx) {
       if (prior) { seq = prior.seq; break; }
       const ledger = await loadLedger(claim.project_id);
       if (!ledger.baseline) return json({error: 'There is no approved agreement to record the payment on.', code: 'not_approved'}, 409);
+      if (!parsed.data.confirm_duplicate) {
+        const same = samePayment(ledger.entries, claim.utr);
+        if (same && parsed.data.same_as === same.seq) { seq = same.seq; break; }
+        if (parsed.data.same_as !== undefined) return json({error: `Entry ${parsed.data.same_as} does not carry this reference.`, code: 'not_the_same_payment'}, 409);
+        if (same) return json({error: `Reference ${claim.utr} is already on the record: ${formatMoney(same.amount, claim.currency)} received ${formatDay(same.received)} (entry ${same.seq}). Is this the same payment?`, code: 'duplicate_reference', seq: same.seq}, 409);
+      }
       try {
         seq = (await appendMoneyEntry({baseline: ledger.baseline, expectedHead: ledger.head, kind: 'payment_received', actor: 'owner', ref,
           payload: {amount: fromMinor(Number(claim.amount_minor), claim.currency), method: claim.method, received, reference: claim.utr, note}, context: {claim_id: id}})).seq;
@@ -58,6 +69,6 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     if (seq === null) return json({error: 'The record was busy. Try again.', code: 'record_failed'}, 500);
     await database.prepare("UPDATE scopeflow.payment_claims SET status='confirmed',decided_at=?,ledger_seq=? WHERE id=? AND status='pending'").bind(new Date().toISOString(), seq, id).run();
-    return json({status: 'confirmed', seq}, 201);
+    return json({status: 'confirmed', seq}, parsed.data.same_as === seq ? 200 : 201);
   } catch (e) { return failure(e); }
 }

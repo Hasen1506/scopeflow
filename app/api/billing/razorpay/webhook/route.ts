@@ -13,6 +13,9 @@ export async function POST(request: Request) {
     const update = razorpayEventToUpdate(event);
     if (!update) return json({ignored: 'event'});
     const id = request.headers.get('x-razorpay-event-id')?.slice(0, 120) || 'sha256:' + createHash('sha256').update(raw).digest('hex');
-    return json(await applyPlanUpdate('razorpay', id, String(event.event), update));
+    const r = await applyPlanUpdate('razorpay', id, String(event.event), update);
+    // MON-08: money for a subscription not known yet (its first event is still on the way): the provider sends it again.
+    if (!r.applied && r.reason === 'unknown_subscription' && update.payment) return json({error: 'This subscription is not known yet.', code: 'retry_later'}, 503);
+    return json(r);
   } catch (e) { return failure(e); }
 }

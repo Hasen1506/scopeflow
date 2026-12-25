@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronDown, FileSignature, Lock, MessageCircle, Phone, Trash2 } from 'lucide-react';
 import {
@@ -11,9 +11,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { formatMoney } from '@/lib/currency';
 import {
+  eventAmount,
   sanitizePhoneDigits,
   SUB_EVENT_STATUS_LABEL,
   VENDOR_CATEGORY_META,
+  vendorMoney,
   type EventCollection,
   type EventVendor,
   type SubEvent,
@@ -252,6 +254,26 @@ export type VendorCardProps = {
   onSaveToVault: (vendor: EventVendor) => void;
 };
 
+/** Keeps what is being typed ("12500.") as typed, and stores the amount to the currency's smallest unit. */
+function AmountInput({ value, currency, onChange }: { value: number; currency: string; onChange: (amount: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      min={0}
+      step="any"
+      inputMode="decimal"
+      value={text ?? (value || '')}
+      placeholder="0"
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(eventAmount(e.target.value, currency));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
 export const VendorCard = memo(function VendorCard({
   vendor,
   collectionMeta,
@@ -267,7 +289,7 @@ export const VendorCard = memo(function VendorCard({
   onCopyConfirm,
   onSaveToVault,
 }: VendorCardProps) {
-  const balance = Math.max(0, vendor.agreedFee - vendor.advancePaid);
+  const { balance, over, paidPct: advPct } = vendorMoney(vendor, collectionMeta.currency);
   const catMeta = VENDOR_CATEGORY_META[vendor.category] ?? VENDOR_CATEGORY_META.other;
 
   const statusLabels: Record<VendorAgreementStatus, string> = useMemo(
@@ -281,7 +303,6 @@ export const VendorCard = memo(function VendorCard({
   );
 
   const waHref = useMemo(() => {
-    const advPct = vendor.agreedFee > 0 ? Math.round((vendor.advancePaid / vendor.agreedFee) * 100) : 0;
     const message = buildLocalizedRecap({
       lang,
       counterparty: vendor.contactPerson || vendor.vendorName,
@@ -299,7 +320,7 @@ export const VendorCard = memo(function VendorCard({
     return digits
       ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
       : `https://wa.me/?text=${encodeURIComponent(message)}`;
-  }, [lang, collectionMeta, subEvent, vendor, balance]);
+  }, [lang, collectionMeta, subEvent, vendor, balance, advPct]);
 
   return (
     <li className={`events-vendor-card is-${vendor.agreementStatus}`}>
@@ -374,9 +395,9 @@ export const VendorCard = memo(function VendorCard({
           <strong>{formatMoney(vendor.advancePaid, collectionMeta.currency)}</strong>
         </div>
         <div>
-          <span>Balance Due</span>
-          <strong className={balance === 0 ? 'is-ok' : undefined}>
-            {formatMoney(balance, collectionMeta.currency)}
+          <span>{over > 0 ? 'Overpaid by' : 'Balance Due'}</span>
+          <strong className={over > 0 ? 'is-warn' : balance === 0 ? 'is-ok' : undefined}>
+            {formatMoney(over > 0 ? over : balance, collectionMeta.currency)}
           </strong>
         </div>
       </div>
@@ -489,28 +510,18 @@ export const VendorCard = memo(function VendorCard({
           <div className="three-col">
             <label>
               Agreed fee
-              <input
-                type="number"
-                min={0}
+              <AmountInput
                 value={vendor.agreedFee}
-                onChange={(e) =>
-                  onUpdate(vendor.id, {
-                    agreedFee: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                  })
-                }
+                currency={collectionMeta.currency}
+                onChange={(agreedFee) => onUpdate(vendor.id, { agreedFee })}
               />
             </label>
             <label>
               Advance paid
-              <input
-                type="number"
-                min={0}
+              <AmountInput
                 value={vendor.advancePaid}
-                onChange={(e) =>
-                  onUpdate(vendor.id, {
-                    advancePaid: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                  })
-                }
+                currency={collectionMeta.currency}
+                onChange={(advancePaid) => onUpdate(vendor.id, { advancePaid })}
               />
             </label>
             <label>

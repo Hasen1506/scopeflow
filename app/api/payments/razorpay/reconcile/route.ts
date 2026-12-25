@@ -5,6 +5,7 @@ import {StripeError, stripeRefunds, stripeSessionPaid} from '@/lib/stripe';
 import {razorpayFor, raiseAlert, stripeFor} from '@/lib/payment-accounts-server';
 import {drainInbox, finalizeRefund, PaymentRecordError, recordPaidPayment, REFUND_COLUMNS, type PendingRefund, type RecordResult} from '@/lib/payment-record';
 import {operatorRazorpay, operatorStripe} from '@/lib/payment-accounts';
+import {cancelSuperseded} from '@/lib/billing';
 import {entryKindEnabled} from '@/lib/ledger';
 
 // Payment reconciliation for Razorpay and Stripe (daily job, scripts/reconcile-payments.mjs), the
@@ -41,6 +42,8 @@ export async function POST(request: Request) {
     };
     // 0. The webhook inbox.
     const inbox = await drainInbox();
+    // MON-01: replaced ContractLock subscriptions the provider has not ended yet.
+    const subscriptions_running = await cancelSuperseded();
     // 1. Paid orders without their ledger entry, or an excess payment without its flag.
     const missing = await database.prepare(`SELECT p.provider,p.order_id,p.payment_id,p.amount_minor,p.received_minor,p.currency,p.account_id FROM payments p WHERE p.provider IN ('razorpay','stripe') AND p.status='paid' AND p.payment_id IS NOT NULL
       AND (NOT EXISTS (SELECT 1 FROM ledger_entries l WHERE l.project_id=p.project_id AND l.ref='payment:'||p.order_id)
@@ -101,7 +104,7 @@ export async function POST(request: Request) {
     for (const s of stale.results) await raiseAlert({project_id: s.project_id, kind: 'stale_order', dedupe: 'stale:' + s.order_id, detail: {order_id: s.order_id, note: `Unpaid for more than ${WINDOW_DAYS} days; check it in the provider dashboard.`}});
     const anyAccounts = !!await database.prepare("SELECT 1 AS x FROM scopeflow.payment_accounts WHERE kind<>'upi' LIMIT 1").first();
     return json({repaired: results.filter(r => r.ledger).length, results, inbox: {processed: inbox.filter(i => i.ok).length, failed: inbox.filter(i => !i.ok).length},
-      refunds, checked, unreachable, cursor: next ? 'continues' : 'complete', flagged: stale.results.length,
+      refunds, checked, unreachable, cursor: next ? 'continues' : 'complete', flagged: stale.results.length, subscriptions_running,
       lookups: anyAccounts || operatorRazorpay() || operatorStripe() ? 'on' : 'off: no payment accounts are connected (and no operator keys for older orders)'});
   } catch (e) { return failure(e); }
 }

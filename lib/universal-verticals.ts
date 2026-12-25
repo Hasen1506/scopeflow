@@ -44,6 +44,8 @@ export type UniversalVertical = {
   powerAsymmetry: string;
   userRole: string;
   counterpartyRole: string;
+  /** The person writing the deal is the one paying (a tenant, a host, a buyer, a lender handing over the loan). */
+  userPays?: boolean;
   keywords: string[];
   defaultDeal: {
     partyName: string;
@@ -72,6 +74,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Stop arbitrary painting deductions, lock-in forfeitures & deposit ghosting.',
     powerAsymmetry: 'Landlords and brokers hold 2–10 months of cash deposit and rarely amend standard broker leases.',
     userRole: 'Tenant',
+    userPays: true,
     counterpartyRole: 'Landlord / Owner',
     keywords: ['rent', 'landlord', 'tenant', 'deposit', 'painting', 'flat', 'apartment', 'lease', 'bhk', 'pg', 'hostel', 'brokerage'],
     defaultDeal: {
@@ -131,6 +134,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Prevent the classic "double the price after loading the truck" ransom trap.',
     powerAsymmetry: 'Once your household goods are locked inside their truck, shady movers demand 2–3× extra for "volume/GST/unloading".',
     userRole: 'Customer',
+    userPays: true,
     counterpartyRole: 'Relocation Company',
     keywords: ['packers', 'movers', 'shifting', 'relocation', 'truck', 'tempo', 'carton', 'household', 'luggage', 'storage', 'warehouse'],
     defaultDeal: {
@@ -190,6 +194,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Lock extra-plate caps, venue corkage, overtime & 100% advance traps across sub-events.',
     powerAsymmetry: 'A wedding date cannot be moved, so caterers, venues, and decor teams inflate last-minute extras.',
     userRole: 'Host / Family',
+    userPays: true,
     counterpartyRole: 'Event Vendor / Venue',
     keywords: ['wedding', 'marriage', 'catering', 'plate', 'banquet', 'mehendi', 'haldi', 'sangeet', 'reception', 'decor', 'photographer', 'dj', 'makeup'],
     defaultDeal: {
@@ -249,6 +254,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Lock plywood/hardware brands, BOQ quantities & a 15% snag-list holdback.',
     powerAsymmetry: 'Contractors swap BWP plywood or branded hinges mid-work and inflate "billed as actuals" civil extras.',
     userRole: 'Homeowner',
+    userPays: true,
     counterpartyRole: 'Interior Contractor / Builder',
     keywords: ['interior', 'renovation', 'carpenter', 'plywood', 'kitchen', 'wardrobe', 'plumber', 'electrician', 'boq', 'false ceiling', 'tiles', 'contractor'],
     defaultDeal: {
@@ -308,6 +314,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Lock odometer truth, pending challan clearance, RC transfer & escrow handover.',
     powerAsymmetry: 'Private car/bike/camera/watch deals happen over cash/UPI with verbal "no accident, zero challan" promises.',
     userRole: 'Buyer',
+    userPays: true,
     counterpartyRole: 'Seller',
     keywords: ['car', 'bike', 'scooter', 'vehicle', 'odometer', 'rc transfer', 'challan', 'accident', 'iphone', 'macbook', 'camera', 'watch', 'used', 'second hand'],
     defaultDeal: {
@@ -355,6 +362,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Lend to friends, family, or roommates politely — with clear repayment dates & UTR proof.',
     powerAsymmetry: 'Informal loans fail because nobody wants to look awkward asking for a legal contract, so dates stay vague forever.',
     userRole: 'Lender',
+    userPays: true,
     counterpartyRole: 'Borrower',
     keywords: ['loan', 'lend', 'borrow', 'iou', 'friend', 'relative', 'repay', 'repayment', 'return money', 'split', 'flatmate', 'roommate', 'udhaar'],
     defaultDeal: {
@@ -461,6 +469,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Clear salary, paid leave, notice period & salary-advance records — fair for both sides.',
     powerAsymmetry: 'Verbal promises around advances, festival bonuses, working hours, and sudden exits create stressful disputes for families and workers alike.',
     userRole: 'Household / Parent',
+    userPays: true,
     counterpartyRole: 'Caregiver / Driver / Tutor',
     keywords: ['nanny', 'maid', 'cook', 'driver', 'caregiver', 'elder care', 'babysitter', 'tutor', 'tuition', 'domestic', 'salary advance'],
     defaultDeal: {
@@ -508,6 +517,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Lock itemized medical/dental/fitness package inclusions & pro-rata refund rights.',
     powerAsymmetry: 'Clinics and fitness studios collect ₹50k–₹3L upfront in "all-inclusive packages" then bill consumables, crowns, or freeze fees separately.',
     userRole: 'Patient / Member',
+    userPays: true,
     counterpartyRole: 'Clinic / Studio',
     keywords: ['dental', 'implant', 'braces', 'aligner', 'clinic', 'hospital', 'surgery', 'ivf', 'maternity', 'cosmetic', 'laser', 'gym', 'personal trainer', 'fitness'],
     defaultDeal: {
@@ -554,6 +564,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Defeat "strictly no refund after Day 1" & fake job/visa guarantee traps.',
     powerAsymmetry: 'EdTech, test-prep, and study-abroad agencies pressure families into instant EMI loans with verbal "100% placement/visa" promises.',
     userRole: 'Student / Parent',
+    userPays: true,
     counterpartyRole: 'Institute / Consultant',
     keywords: ['coaching', 'bootcamp', 'edtech', 'course', 'tuition', 'ielts', 'gre', 'upsc', 'jee', 'neet', 'study abroad', 'visa', 'consultant', 'placement', 'emi'],
     defaultDeal: {
@@ -600,6 +611,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Lock itinerary hotels, villa deposit returns & weather/flight cancellation rules.',
     powerAsymmetry: 'Local tour agents and villa hosts swap promised hotels for cheaper ones and withhold cash security deposits after checkout.',
     userRole: 'Traveller / Group Host',
+    userPays: true,
     counterpartyRole: 'Tour Operator / Villa Host',
     keywords: ['travel', 'trip', 'tour', 'villa', 'homestay', 'airbnb', 'resort', 'trek', 'safari', 'goa', 'bali', 'itinerary', 'package', 'hotel'],
     defaultDeal: {
@@ -740,6 +752,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     tagline: 'Lock emergency vet limits, daily updates, diet rules & kennel accountability.',
     powerAsymmetry: 'Pet parents travel away from home while boarders or trainers hold their pet with casual WhatsApp agreements.',
     userRole: 'Pet Parent',
+    userPays: true,
     counterpartyRole: 'Boarder / Trainer',
     keywords: ['pet', 'dog', 'cat', 'boarding', 'kennel', 'trainer', 'grooming', 'breeder', 'vet', 'puppy'],
     defaultDeal: {
@@ -995,6 +1008,7 @@ export function buildUniversalScope(input: DealEvaluationInput): Scope {
     currency: input.currency,
     fee: amount,
     ...(milestones ? {milestones} : advancePct > 0 ? {deposit_pct: advancePct} : {}),
+    ...(vertical.userPays ? {payer: 'sender' as const} : {}),
     due: input.date,
     items,
     deliverables: items.map(itemLine).join('\n'),

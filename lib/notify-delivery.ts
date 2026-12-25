@@ -1,7 +1,7 @@
 import type {NotifyEvent, NotifyPayload} from './contracts';
 import {db} from './server';
 import {configuredOrigin} from './origin';
-import {loadLedger} from './ledger-server';
+import {IN_FORCE, loadLedger} from './ledger-server';
 import {loadBrand} from './brand-server';
 import {totals} from './money';
 import {formatMoney, type Scope} from './scope';
@@ -34,8 +34,10 @@ const OWNER_EVENTS: readonly NotifyEvent[] = ['payment_claim', 'payment_alert'];
 
 
 type ProjectRow = {id: string; owner: string; latest: number; client_email: string | null; client_phone: string | null; notify_client: boolean; content: string; token: string; status: string};
-async function projectOf(id: string) {
-  return db().prepare(`SELECT p.id,p.owner,p.latest,p.client_email,p.client_phone,p.notify_client,v.content,v.token,v.status FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=p.latest WHERE p.id=?`).bind(id).first<ProjectRow>();
+/** Notices about change orders, invoices and payments point at the agreement in force, never at a newer draft. */
+const ABOUT_AGREEMENT: readonly NotifyEvent[] = ['co_proposed', 'invoice_issued', 'payment_reminder'];
+async function projectOf(id: string, event: NotifyEvent) {
+  return db().prepare(`SELECT p.id,p.owner,p.latest,p.client_email,p.client_phone,p.notify_client,v.content,v.token,v.status FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=${ABOUT_AGREEMENT.includes(event) ? `COALESCE(${IN_FORCE},p.latest)` : 'p.latest'} WHERE p.id=?`).bind(id).first<ProjectRow>();
 }
 async function senderOf(owner: string) {
   const [profile, contact, brand] = await Promise.all([
@@ -117,7 +119,7 @@ async function render(event: NotifyEvent, payload: NotifyPayload, project: Proje
 /** Delivers one event. Never throws for delivery problems: the outcome says what happened. */
 export async function deliverNotify(event: NotifyEvent, payload: NotifyPayload = {}): Promise<NotifyOutcome> {
   if (!NOTIFY_EVENTS.includes(event)) return {event, delivered: false, channel: 'log', status: 'skipped', reason: 'unknown_event'};
-  const project = payload.project_id ? await projectOf(payload.project_id) : null;
+  const project = payload.project_id ? await projectOf(payload.project_id, event) : null;
   if (payload.project_id && !project) return {event, delivered: false, channel: 'log', status: 'skipped', reason: 'project_not_found'};
   const owner = project?.owner ?? payload.owner ?? null;
   if (!owner) return {event, delivered: false, channel: 'log', status: 'skipped', reason: 'no_owner'};

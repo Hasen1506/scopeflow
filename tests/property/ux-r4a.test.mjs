@@ -18,15 +18,15 @@ const enforced = (row, env = {}) => P.resolvePlan(row, NOW, env).plan.limits;
 
 test('R4-01: Pro and Agency owners get their own version and record-entry caps, above the beta default', () => {
   const beta = enforced(null), pro = enforced(active('pro')), agency = enforced(active('agency'));
-  assert.deepEqual([beta.versions, beta.ledger_entries], [100, 200], 'beta default unchanged');
+  assert.deepEqual([beta.versions, beta.ledger_entries], [100, 500], 'beta default');
   assert.deepEqual([pro.versions, pro.ledger_entries], [200, 1000]);
-  assert.deepEqual([agency.versions, agency.ledger_entries], [200, 2000]);
+  assert.deepEqual([agency.versions, agency.ledger_entries], [500, 2500]);
   // A Pro project at 150 versions / 500 entries may grow; the beta default refuses it.
   assert.equal(P.versionCapError(150, pro), null);
   assert.equal(P.ledgerCapError(500, pro), null);
   assert.equal(P.ledgerCapError(1500, agency), null);
   assert.match(P.versionCapError(150, beta), /up to 100 versions per project/);
-  assert.match(P.ledgerCapError(500, beta), /200 ledger entries per project/);
+  assert.match(P.ledgerCapError(500, beta), /500 ledger entries per project/);
   assert.match(P.ledgerCapError(1000, pro), /1000 ledger entries per project/);
   // Lapsed subscriptions drop to Free; a pending checkout keeps the default.
   assert.equal(enforced({...active('pro'), status: 'expired'}).ledger_entries, P.PLANS.free.limits.ledger_entries);

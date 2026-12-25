@@ -121,6 +121,10 @@ export const scopeSchema = z.object({
   tds: tdsSchema.optional(), // H19, WS-03 (never defaulted)
   msmed: msmedSchema.optional(), // SF-07, WS-03
   language: z.enum(['en', 'hi', 'ta']).optional(), // SF-09, WS-07
+  // MON-14: who pays whom. Absent: the client pays the person who sent the scope, as in every record
+  // signed before this field. 'sender': the person who sent it pays (a tenant, a host, a homeowner), so
+  // the other side is never asked for money.
+  payer: z.literal('sender').optional(),
 }).strict().superRefine((s, ctx) => {
   if (!s.items?.length && s.deliverables.length < 5) ctx.addIssue({code: 'custom', path: ['deliverables'], message: 'Add at least one deliverable'});
   const unique = (list: {id: string}[] | undefined, path: string) => {
@@ -148,6 +152,9 @@ export const scopeSchema = z.object({
 }).transform(s => (s.items?.length ? {...s, deliverables: s.items.map(itemLine).join('\n').slice(0, 5000)} : s));
 export type Scope = z.infer<typeof scopeSchema>;
 export type Version = {id: string; project_id: string; version: number; token: string; revoked?: number; content: Scope; status: string; signer: string | null; comment: string | null; created: string; decided: string | null; archived?: string | null; client_email?: string | null};
+
+/** True when the person who sent the scope is the one paying (MON-14). */
+export const senderPays = (s: {payer?: string | null} | null | undefined) => s?.payer === 'sender';
 
 /** The largest fee, price or line total a scope accepts. */
 export const MAX_AMOUNT = 10000000;
@@ -189,7 +196,7 @@ const FIELD_LABELS: Record<string, string> = {
   title: 'Title', client: 'Client', deliverables: 'Deliverables', items: 'Items', client_inputs: 'Client inputs', exclusions: 'Exclusions',
   fee: 'Fee', currency: 'Currency', revisions: 'Revisions', due: 'Delivery date', notes: 'Notes', tax_label: 'Tax label', tax_pct: 'Tax rate',
   deposit_pct: 'Deposit', payment_terms: 'Payment terms', milestones: 'Payment schedule', fx: 'Second currency', revision_bank: 'Revision bank',
-  client_country: 'Client country', engagement: 'Engagement', retainer: 'Retainer', tds: 'TDS', msmed: 'MSMED terms', language: 'Language',
+  client_country: 'Client country', engagement: 'Engagement', retainer: 'Retainer', tds: 'TDS', msmed: 'MSMED terms', language: 'Language', payer: 'Who pays',
   price: 'price', unit_price: 'price each', qty: 'quantity', unit: 'unit', acceptance: 'acceptance', pct: 'share', amount: 'amount', overage_rate: 'overage rate',
   rate: 'rate', as_of: 'rate date', source: 'rate source', id: 'id',
 };

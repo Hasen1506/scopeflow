@@ -3,12 +3,12 @@ import Link from 'next/link';
 import {useState} from 'react';
 import {Download,Banknote,FolderArchive} from 'lucide-react';
 import {toast} from 'sonner';
-import {Version,label,formatMoney} from '@/lib/scope';
+import {Version,label,formatMoney,senderPays} from '@/lib/scope';
 import {paymentsOf,paymentMethods,PAYMENT_METHOD_LABEL,refundableOf,paymentPanelState} from '@/lib/ledger';
 import {InvoicePanel} from '../invoice-panel';
 import {ClientNotices} from './client-notices';
 import type {Agreement,LedgerEntry,PaymentLine} from '@/lib/ledger';
-import {api,post,Skeleton} from '../ui';
+import {api,post,Skeleton,type ApiError} from '../ui';
 import {totals} from '@/lib/money';
 import {roundMajor} from '@/lib/minor';
 import {formatDay} from '@/lib/time';
@@ -17,7 +17,7 @@ import {stepState} from './step-state';
 
 /** Step 4: what the agreement says is owed, what has been received, what is still due, and the receipts. Real records only. */
 export function PaymentPanel({version,agreement,entries,onlineDeposits,receiptUrl,history,archived,onRecorded,loaded=true,loadError='',onRetry}:{version:Version;agreement:Agreement|null;entries:LedgerEntry[];onlineDeposits:boolean|null;receiptUrl:(v:Version)=>string;history:Version[];archived:boolean;onRecorded:()=>void;loaded?:boolean;loadError?:string;onRetry?:()=>void}){
- const c=version.content,cur=c.currency,decided=history.filter(v=>v.status!=='pending'&&v.decided);
+ const c=version.content,cur=c.currency,youPay=senderPays(c),decided=history.filter(v=>v.status!=='pending'&&v.decided);
  const [formOpen,setFormOpen]=useState(false),[refundFor,setRefundFor]=useState<PaymentLine|'offline'|null>(null);
  const state=paymentPanelState({approved:version.status==='approved',loaded,agreement:!!agreement,error:loadError});
  if(state==='loading')return <Skeleton lines={3} cards={1} label="Loading payments…"/>;
@@ -25,31 +25,29 @@ export function PaymentPanel({version,agreement,entries,onlineDeposits,receiptUr
  if(state==='quote'||!agreement){const q=totals(c);return <><p className="quiet">Payment details are fixed when your client approves. Until then this is the quote on version {version.version}.</p><dl className="pay-grid"><div><dt>Quoted fee</dt><dd><span className="pay-fig">{formatMoney(c.fee,cur)}</span></dd></div>{q.tax_pct>0&&<div><dt>Total with {q.tax_label}</dt><dd><span className="pay-fig">{formatMoney(q.total,cur)}</span></dd></div>}{q.deposit_pct>0&&<div><dt>Deposit on signature</dt><dd><span className="pay-fig">{formatMoney(q.deposit,cur)}</span></dd></div>}</dl>{decided.length>0&&<ReceiptList decided={decided} receiptUrl={receiptUrl}/>}</>;}
  const now=totals(c,agreement.fee),signed=totals(c);
  // C4/R1: money belongs to the project, so payments on an earlier (superseded) baseline still count towards
- // what is received and due, as on the statement. An offline refund is checked by the ledger route against
- // the current baseline only, so its ceiling stays that baseline's net paid.
+ // what is received, due and refundable, as on the statement.
  const {lines,paid}=paymentsOf(entries);
- const paidHere=paymentsOf(entries.filter(e=>e.baseline_version===version.version)).paid;
  const balance=Math.max(0,roundMajor(now.total-paid,cur));
  const refundable=(l:PaymentLine)=>refundableOf(l,lines);
  const depositOpen=signed.deposit_pct>0&&paid<signed.deposit;
  return <>
   <dl className="pay-grid">
    <div><dt>{now.tax_pct>0?`Agreed total with ${now.tax_label}`:'Agreed fee'}</dt><dd><span className="pay-fig">{formatMoney(now.total,cur)}</span><span className="pay-note">{now.tax_pct>0?`${formatMoney(agreement.fee,cur)} + ${now.tax_pct}% ${now.tax_label}`:''}{agreement.fee!==agreement.fee_base?`${now.tax_pct>0?' · ':''}fee was ${formatMoney(agreement.fee_base,cur)} at approval`:''}</span></dd></div>
-   {signed.deposit_pct>0&&<div><dt>Deposit on signature ({signed.deposit_pct}%)</dt><dd><span className="pay-fig">{formatMoney(signed.deposit,cur)}</span><span className="pay-note">{!depositOpen?'Covered by payments received':onlineDeposits?'Your client can pay it on the review link':'Collect it the way you agreed, then record it'}</span></dd></div>}
-   <div><dt>Received</dt><dd><span className="pay-fig">{formatMoney(paid,cur)}</span><span className="pay-note">{lines.length?`${lines.length} payment${lines.length>1?'s':''} on the record`:'Nothing recorded yet'}</span></dd></div>
-   <div className={balance>0?'pay-due':'pay-clear'}><dt>Balance due</dt><dd><span className="pay-fig">{formatMoney(balance,cur)}</span><span className="pay-note">{balance>0?(agreement.pending>0?'Before pending change orders':'Still to collect'):'Paid in full'}</span></dd></div>
+   {signed.deposit_pct>0&&<div><dt>Deposit on signature ({signed.deposit_pct}%)</dt><dd><span className="pay-fig">{formatMoney(signed.deposit,cur)}</span><span className="pay-note">{!depositOpen?(youPay?'Covered by what you paid':'Covered by payments received'):youPay?'Pay it the way you agreed, then record it':onlineDeposits?'Your client can pay it on the review link':'Collect it the way you agreed, then record it'}</span></dd></div>}
+   <div><dt>{youPay?'You paid':'Received'}</dt><dd><span className="pay-fig">{formatMoney(paid,cur)}</span><span className="pay-note">{lines.length?`${lines.length} payment${lines.length>1?'s':''} on the record`:'Nothing recorded yet'}</span></dd></div>
+   <div className={balance>0?'pay-due':'pay-clear'}><dt>Balance due</dt><dd><span className="pay-fig">{formatMoney(balance,cur)}</span><span className="pay-note">{balance>0?(agreement.pending>0?'Before pending change orders':youPay?'Still to pay':'Still to collect'):'Paid in full'}</span></dd></div>
   </dl>
   {c.payment_terms&&<p className="line-list section-gap"><strong>Payment terms</strong><br/>{c.payment_terms}</p>}
   {agreement.pending>0&&<p className="fine">{agreement.pending} change order{agreement.pending>1?'s':''} still awaiting the client: the agreed total changes only once they approve.</p>}
   <div className="section-gap"><div className="small-title"><h4 className="h-sub">Payments</h4><div className="pay-actions"><a className="secondary" href={`/api/scopes/${version.project_id}/statement`} download><Download size={15}/>Statement PDF</a><a className="secondary" href={`/api/scopes/${version.project_id}/dispute-pack`} download title="Every receipt, the statement, invoices, the signed record with its chain proof, timestamps and a BSA 2023 Section 63 certificate template, in one ZIP"><FolderArchive size={15}/>Dispute pack</a>{/* UX-C13: recording a payment is the main action here; the documents stay secondary. */}{!formOpen&&!archived&&<button className="primary" onClick={()=>setFormOpen(true)}><Banknote size={15}/>Record a payment</button>}{!archived&&paid>0&&!refundFor&&<button className="secondary" onClick={()=>setRefundFor('offline')}>Record a refund</button>}</div></div>
-   {refundFor&&<RefundForm projectId={version.project_id} baseline={version.version} currency={cur} line={refundFor==='offline'?null:refundFor} max={refundFor==='offline'?paidHere:refundable(refundFor)} onDone={()=>{setRefundFor(null);onRecorded();}} onCancel={()=>setRefundFor(null)}/>}
-   {formOpen&&<PaymentForm projectId={version.project_id} baseline={version.version} currency={cur} suggested={depositOpen?Math.round((signed.deposit-paid)*100)/100:balance} balance={balance} onDone={()=>{setFormOpen(false);onRecorded();}} onCancel={()=>setFormOpen(false)}/>}
+   {refundFor&&<RefundForm projectId={version.project_id} baseline={version.version} currency={cur} line={refundFor==='offline'?null:refundFor} max={refundFor==='offline'?paid:refundable(refundFor)} onDone={()=>{setRefundFor(null);onRecorded();}} onCancel={()=>setRefundFor(null)}/>}
+   {formOpen&&<PaymentForm projectId={version.project_id} baseline={version.version} currency={cur} suggested={depositOpen?Math.round((signed.deposit-paid)*100)/100:balance} balance={balance} youPay={youPay} onDone={()=>{setFormOpen(false);onRecorded();}} onCancel={()=>setFormOpen(false)}/>}
    {lines.length>0?<ul className="receipt-list payment-list">{lines.map(l=><li key={l.seq}><span><strong>{formatMoney(l.amount,cur)}</strong> · {l.method} · {formatDay(l.received)}{l.reference&&<span className="quiet"> · ref. {l.reference}</span>}{l.note&&(l.source==='owner'||l.source==='refund')&&<span className="quiet"> · {l.note}</span>}</span><span className="fine">{l.source==='razorpay'||l.source==='stripe'?<>Confirmed by {l.method}{!archived&&refundable(l)>0&&<> · <button className="help-link" onClick={()=>setRefundFor(l)}>Refund</button></>}</>:l.source==='refund'?(l.provider_refund_id?'Refunded online':'Refund recorded by you'):'Recorded by you'}</span></li>)}</ul>:!formOpen&&<p className="fine">Record money as it arrives (bank transfer, UPI, cash…). Each payment goes on the signed record your client sees, and the balance updates here and on your Projects home.</p>}
-   <p className="fine">The statement PDF shows the agreed total, every payment on the record and the balance due. Send it with an invoice or a payment reminder; your client can download the same statement from their review link.</p>
+   <p className="fine">The statement PDF shows the agreed total, every payment on the record and the balance due. {youPay?'They can download the same statement from their review link. A payment you record is your word until they confirm it, so keep the bank reference.':'Send it with an invoice or a payment reminder; your client can download the same statement from their review link.'}</p>
   </div>
-  <InvoicePanel projectId={version.project_id} currency={cur} balance={balance} archived={archived}/>
+  {!youPay&&<InvoicePanel projectId={version.project_id} currency={cur} balance={balance} archived={archived}/>}
   {/* WS-09 mount (WS-06): invoice email status and WhatsApp share; nothing until WS-06 lands. */}
-  <ClientNotices projectId={version.project_id} list="invoices" reload={entries.length}/>
+  {!youPay&&<ClientNotices projectId={version.project_id} list="invoices" reload={entries.length}/>}
   <ReceiptList decided={decided} receiptUrl={receiptUrl}/>
  </>;
 }
@@ -74,26 +72,29 @@ export function RefundForm({projectId,baseline,currency,line,max,onDone,onCancel
 /** Today in the viewer's own calendar (a payment that arrived this morning in Chennai is not "tomorrow"). */
 export const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 /** Records money received outside ContractLock as a ledger entry (kind payment_received). */
-export function PaymentForm({projectId,baseline,currency,suggested,balance,onDone,onCancel}:{projectId:string;baseline:number;currency:string;suggested:number;balance:number;onDone:()=>void;onCancel:()=>void}){
- const [amount,setAmount]=useState(suggested>0?String(suggested):''),[method,setMethod]=useState<(typeof paymentMethods)[number]>('bank_transfer'),[received,setReceived]=useState(today()),[reference,setReference]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+export function PaymentForm({projectId,baseline,currency,suggested,balance,youPay=false,onDone,onCancel}:{youPay?:boolean;projectId:string;baseline:number;currency:string;suggested:number;balance:number;onDone:()=>void;onCancel:()=>void}){
+ const [amount,setAmount]=useState(suggested>0?String(suggested):''),[method,setMethod]=useState<(typeof paymentMethods)[number]>('bank_transfer'),[received,setReceived]=useState(today()),[reference,setReference]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[twice,setTwice]=useState(false);
  const [requestId]=useState(()=>crypto.randomUUID());
  const value=Number(amount);
- async function record(e:React.FormEvent){e.preventDefault();if(!(value>0)){setError('Enter the amount you received.');return;}setBusy(true);setError('');try{await api(`/api/scopes/${projectId}/ledger`,post({kind:'payment_received',baseline_version:baseline,payload:{amount:roundMajor(value,currency),method,received,reference,note},request_id:requestId}));toast.success(`${formatMoney(value,currency)} recorded.`);onDone();}catch(err){setError((err as Error).message);}finally{setBusy(false);}}
+ async function record(e:React.FormEvent){e.preventDefault();if(!(value>0)){setError(youPay?'Enter the amount you paid.':'Enter the amount you received.');return;}setBusy(true);setError('');try{await api(`/api/scopes/${projectId}/ledger`,post({kind:'payment_received',baseline_version:baseline,payload:{amount:roundMajor(value,currency),method,received,reference,note},request_id:requestId,...(twice?{confirm_duplicate:true}:{})}));toast.success(`${formatMoney(value,currency)} recorded.`);onDone();}catch(err){setTwice((err as ApiError).code==='duplicate_reference');setError((err as Error).message);}finally{setBusy(false);}}
  return <form className="ledger-form" aria-label="Record a payment" onSubmit={record}>
-  <div className="two-col"><label>Amount received ({currency})<input type="number" min={0.01} step="0.01" inputMode="decimal" required value={amount} onChange={e=>setAmount(e.target.value)}/>{value>balance&&balance>0&&<span className="warn-text" role="status">More than the {formatMoney(balance,currency)} still due.</span>}</label><label>Received on<input type="date" required max={today()} value={received} onChange={e=>setReceived(e.target.value)}/></label></div>
-  <div className="two-col"><label>Method<select value={method} onChange={e=>setMethod(e.target.value as (typeof paymentMethods)[number])}>{paymentMethods.map(m=><option key={m} value={m}>{PAYMENT_METHOD_LABEL[m]}</option>)}</select></label><label>Reference <span className="quiet">· optional</span><input maxLength={80} placeholder="e.g. UTR or cheque number" value={reference} onChange={e=>setReference(e.target.value)}/></label></div>
+  <div className="two-col"><label>{youPay?'Amount paid':'Amount received'} ({currency})<input type="number" min={0.01} step="0.01" inputMode="decimal" required value={amount} onChange={e=>setAmount(e.target.value)}/>{value>balance&&balance>0&&<span className="warn-text" role="status">More than the {formatMoney(balance,currency)} still due.</span>}</label><label>{youPay?'Paid on':'Received on'}<input type="date" required max={today()} value={received} onChange={e=>setReceived(e.target.value)}/></label></div>
+  <div className="two-col"><label>Method<select value={method} onChange={e=>setMethod(e.target.value as (typeof paymentMethods)[number])}>{paymentMethods.map(m=><option key={m} value={m}>{PAYMENT_METHOD_LABEL[m]}</option>)}</select></label><label>Reference <span className="quiet">· optional</span><input maxLength={80} placeholder="e.g. UTR or cheque number" value={reference} onChange={e=>{setReference(e.target.value);setTwice(false);setError('');}}/></label></div>
   <label>Note <span className="quiet">· optional</span><input maxLength={500} placeholder="e.g. Deposit, second instalment" value={note} onChange={e=>setNote(e.target.value)}/></label>
   <p className="consequence">Your client sees this on their record, and it cannot be edited or deleted later, so check the amount and date first.</p>
   {error&&<p className="error" role="alert">{error}</p>}
-  <div className="actions"><button type="submit" className="primary" disabled={busy}>{busy?'Recording…':'Record payment'}</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button></div>
+  <div className="actions"><button type="submit" className="primary" disabled={busy}>{busy?'Recording…':twice?'It is another payment: record it':'Record payment'}</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button></div>
  </form>;
 }
 export function ReceiptList({decided,receiptUrl}:{decided:Version[];receiptUrl:(v:Version)=>string}){return <div className="section-gap"><h4 className="h-sub">Signed receipts</h4><ul className="receipt-list">{decided.map(v=><li key={v.id}><span>Version {v.version} · {label(v.status)}</span><span className="pay-actions"><a className="help-link" href={receiptUrl(v)} download aria-label={`PDF receipt, version ${v.version}`}>PDF receipt</a><a className="help-link" href={`/api/scopes/${v.project_id}/record?version=${v.version}`} download aria-label={`Full record as JSON, version ${v.version}`}>Full record (JSON)</a></span></li>)}</ul><p className="fine">Each PDF carries a QR code your client (or anyone) can check at <Link className="help-link" href="/verify">Verify a receipt</Link>. The full record also proves itself without ContractLock.</p></div>;}
 
 export function paymentStep(w:Ws){const {active,archived,history,ledgerView,ledgerError,loadOverview,overview,receiptUrl,setLedgerReload}=w;
-  return (active&&<section id="step-payment" className="editor flow-step" data-state={stepState(w,'payment')} aria-labelledby="h-payment">
+  // AGR-03: money is recorded on the approved version in force, also while a newer version is out or was sent back.
+  const inForce=active&&active.status!=='approved'?history.find(v=>v.version===ledgerView?.baseline?.version)??active:active;
+  return (active&&inForce&&<section id="step-payment" className="editor flow-step" data-state={stepState(w,'payment')} aria-labelledby="h-payment">
       <div className="step-head"><span className="step-num" aria-hidden="true">4</span><h3 id="h-payment">Payment &amp; receipts</h3></div>
-      <PaymentPanel version={active} agreement={ledgerView?.agreement??null} entries={ledgerView?.entries??[]} onlineDeposits={overview?.online_deposits??null} receiptUrl={receiptUrl} history={history} archived={!!archived} loaded={!!ledgerView} loadError={ledgerError} onRetry={()=>setLedgerReload(n=>n+1)} onRecorded={()=>{setLedgerReload(n=>n+1);void loadOverview();}}/>
+      {inForce!==active&&<p className="muted-box" role="note">These are the payments of version {inForce.version}, the agreement your client approved. It applies until they approve version {active.version}.</p>}
+      <PaymentPanel version={inForce} agreement={ledgerView?.agreement??null} entries={ledgerView?.entries??[]} onlineDeposits={overview?.online_deposits??null} receiptUrl={receiptUrl} history={history} archived={!!archived} loaded={!!ledgerView} loadError={ledgerError} onRetry={()=>setLedgerReload(n=>n+1)} onRecorded={()=>{setLedgerReload(n=>n+1);void loadOverview();}}/>
      </section>
   );
 }

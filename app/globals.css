@@ -889,7 +889,7 @@ label .fine{font-weight:var(--fw-1)}
 .pay-grid>.pay-clear dd{color:var(--ok)}
 .payment-list li{align-items:baseline;flex-wrap:wrap;gap:var(--s1) var(--s3)}
 .payment-list li>span:first-child{font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
-.payment-list .fine{margin:0;white-space:nowrap}
+.payment-list .fine{margin:0}.payment-list li>.fine{white-space:nowrap}
 .pay-line{margin-top:var(--s3)}
 .pay-line strong{font-weight:var(--fw-ui);color:var(--ink)}
 .danger-zone{border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);border-radius:var(--r);padding:var(--s2) var(--s5) var(--s5);background:color-mix(in srgb,var(--bad-bg) 45%,transparent)}

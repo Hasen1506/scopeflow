@@ -415,7 +415,8 @@ test('diff: semanticDiff and describeChange unchanged', () => {
   fc.assert(fc.property(baselineArb, baselineArb, fc.boolean(), (p, q, sameItems) => {
     const next = sameItems ? {...q, items: p.items?.map((i, n) => (n === 0 ? {...i, title: i.title + ' v2', price: i.price == null ? 10 : null} : i)), currency: p.currency} : {...q, currency: p.currency};
     const a = N.diff.semanticDiff(p, next), o = O.diff.semanticDiff(p, next);
-    assert.deepEqual(a, o);
+    // AGR-09 added a line for every other changed term; what was listed before reads exactly the same.
+    assert.deepEqual(a.filter(c => c.kind !== 'term'), o);
     for (const c of o) assert.equal(N.diff.describeChange(c, p.currency), O.diff.describeChange(c, p.currency));
   }), {numRuns: RUNS});
 });

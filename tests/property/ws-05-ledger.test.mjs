@@ -100,7 +100,7 @@ test('U: the CO hash commits to title, deliverables, fee, tax, total incl. tax a
 // --------------------------------------------------------------------------- M8 dates
 
 // @covers M8
-test('R: client_input.received and revision_round.feedback_date are bounded by today (+1) and the approval date', () => {
+test('R: client_input.received and revision_round.feedback_date are bounded by today (+1); feedback also by the approval date', () => {
   const s = scopeSchema.parse({...inr, client_inputs: [{id: 'brief', title: 'Brief', due: '2026-10-10'}]});
   const a = L.computeAgreement(s, 1, []);
   const ctx = {today: '2026-10-07', approved_on: '2026-10-01'};
@@ -108,7 +108,7 @@ test('R: client_input.received and revision_round.feedback_date are bounded by t
   assert.match(input('2026-10-10'), /future/); // today + 3
   assert.match(input('2026-10-09'), /future/); // tomorrow + 1 (tomorrow+2 days from "today")
   assert.equal(input('2026-10-08'), null); // +1 day tolerance
-  assert.match(input('2026-09-30'), /before the scope was approved/);
+  assert.equal(input('2026-09-30'), null); // AGR-07: it came before the approval, and that is when it came
   const round = d => L.checkEntry('revision_round', {feedback_date: d, note: ''}, s, a, 'owner', ctx);
   assert.match(round('2026-10-09'), /future/);
   assert.equal(round('2026-10-07'), null);
@@ -174,7 +174,8 @@ test('every planned kind is enabled with a strict payload schema and actor rules
   assert.match(L.checkEntry('tds_credit', {...tds, currency: 'USD'}, inr, a, 'owner'), /INR/);
   assert.match(L.checkEntry('excess_payment', {amount_minor: 1, currency: 'INR', reason: 'overpaid', note: ''}, inr, a, 'owner'), /Only Scopeflow/);
   assert.match(L.checkEntry('delivery_accepted', {accepted: '2026-10-05', deemed: true, item_ids: [], evidence: '', note: ''}, inr, a, 'owner'), /Deemed/);
-  assert.match(L.checkEntry('delivery_accepted', {accepted: '2026-10-05', deemed: false, item_ids: ['nope'], evidence: '', note: ''}, inr, a, 'client'), /Unknown deliverable/);
+  assert.match(L.checkEntry('delivery_accepted', {accepted: '2026-10-05', deemed: false, item_ids: [], evidence: '', note: ''}, inr, a, 'client'), /your name/); // AGR-08: an acceptance says whose it is
+  assert.match(L.checkEntry('delivery_accepted', {accepted: '2026-10-05', deemed: false, item_ids: ['nope'], evidence: '', note: '', signer: 'Ada', delivery_seq: 1}, inr, a, 'client'), /Unknown deliverable/);
   assert.match(L.checkEntry('usage', {period: '2026-10', item_id: 'film', qty: 1, date: '2026-10-05', note: ''}, inr, a, 'owner'), /not a retainer/);
   const b = await approve(inr);
   const e = await append([], b, 'baseline_superseded', sup, 'system', tick(1));

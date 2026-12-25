@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {db, json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {settleSchema, checkEntry, coSha256, coTotals} from '@/lib/ledger';
-import {loadLedger, appendEntry, LedgerConflict} from '@/lib/ledger-server';
+import {changeBlocked, loadLedger, appendEntry, LedgerConflict} from '@/lib/ledger-server';
 import {decisionContext} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
 import {checkDecisionProof} from '@/lib/identity';
@@ -59,8 +59,13 @@ export async function POST(request: Request, ctx: Ctx) {
     // the exact pre-WS-05 settle payload (so existing exports and goldens are unchanged); its receipt
     // still reports the hash the server computed for the change order it served.
     const payload = settleSchema.parse({ref_seq: input.data.seq, outcome: input.data.decision, signer: input.data.signer, comment: input.data.comment, ...(proofSent ? {acknowledged: true, ...(proof ?? {})} : {})});
+    // AGR-08: the same answer sent twice (a double tap, a retry after a dropped connection) gets the first receipt back.
+    const prior = co && co.status === input.data.decision ? ledger.entries.find(e => e.kind === 'settle' && e.actor === 'client' && e.payload && JSON.stringify(e.payload) === JSON.stringify(payload)) : undefined;
+    if (prior) return json({replayed: true, status: input.data.decision, seq: input.data.seq, receipt: {entry_seq: prior.seq, hash: prior.hash, signature: prior.signature, change_order: `CO-${payload.ref_seq}`, co_sha256: proof?.co_sha256, total_incl_tax_minor: proof?.total_incl_tax_minor, proof_recorded: proofSent}});
     const problem = checkEntry('settle', payload, ledger.content, ledger.agreement, 'client');
     if (problem) return json({error: problem}, /already|no longer|not found/.test(problem) ? 409 : 400);
+    const wait = changeBlocked(ledger.superseding, 'client');
+    if (wait) return json({error: wait, code: 'newer_version_pending'}, 409);
     // PR B: the creator's email-code requirement covers change-order decisions too (WS-02 helper).
     let identity: Record<string, unknown> = {};
     const otp = await checkDecisionProof({versionId: row.id, requireOtp: !!row.require_otp, otpSession: input.data.otp_session});

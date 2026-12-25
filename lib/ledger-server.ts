@@ -46,20 +46,25 @@ export function sealHistory(items: {at: string | null; check: SignatureCheck}[])
   });
 }
 
+/** SQL: the version in force for project `p`: the newest one the client approved. A newer draft or a refused version changes nothing. */
+export const IN_FORCE = "(SELECT max(a.version) FROM scopeflow.versions a WHERE a.project_id=p.id AND a.status='approved')";
+
 /**
- * Everything needed to show or extend a project's ledger. The baseline is the latest
- * version when it is approved; otherwise the ledger is read-only history.
+ * Everything needed to show or extend a project's ledger. The baseline is the newest approved
+ * version. AGR-03: a newer version that is still waiting, or that the client sent back, does not
+ * suspend a signed agreement; it is reported as `superseding`.
  */
 export async function loadLedger(projectId: string, {forClient = false} = {}) {
   const database = db();
   // One REPEATABLE READ snapshot; no lock (SF-05).
   const [versions, rows] = await database.batch<Record<string, unknown>>([
-    database.prepare('SELECT v.* FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.project_id=? AND (v.version=p.latest OR v.version IN (SELECT DISTINCT baseline_version FROM ledger_entries WHERE project_id=?)) ORDER BY v.version').bind(projectId, projectId),
+    database.prepare(`SELECT v.* FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.project_id=? AND (v.version=p.latest OR v.version=${IN_FORCE} OR v.version IN (SELECT DISTINCT baseline_version FROM ledger_entries WHERE project_id=?)) ORDER BY v.version`).bind(projectId, projectId),
     database.prepare('SELECT seq,kind,baseline_version,actor,payload,prev_hash,hash,created,signature FROM ledger_entries WHERE project_id=? ORDER BY seq').bind(projectId),
   ]);
   const versionRows = versions.results as unknown as VersionRow[], entryRows = rows.results as unknown as EntryRow[];
   const latest = versionRows.at(-1) ?? null;
-  const baseline = latest && latest.status === 'approved' ? latest : null;
+  const baseline = versionRows.findLast(v => v.status === 'approved') ?? null;
+  const superseding = baseline && latest && latest.version > baseline.version ? {version: latest.version, status: latest.status} : null;
   const anchors: Record<number, string> = {};
   const anchorSignatures: Record<number, string | null> = {};
   const events: {at: string | null; check: SignatureCheck; version?: number}[] = [];
@@ -84,7 +89,7 @@ export async function loadLedger(projectId: string, {forClient = false} = {}) {
   const content = baseline ? JSON.parse(baseline.content) as Scope : null;
   const current = baseline ? entries.filter(e => e.baseline_version === baseline.version) : [];
   return {
-    baseline, content, anchors, entries,
+    baseline, superseding, content, anchors, entries,
     // SF-04: server-side verdict on the signatures; the chain alone can be recomputed by anyone with DB access.
     seal: {state: sealState(states), anchors: anchorStates, entries: entryStates},
     signatures: {anchors: anchorSignatures, key: publicSigningKey()},
@@ -93,23 +98,31 @@ export async function loadLedger(projectId: string, {forClient = false} = {}) {
   };
 }
 
-/** Where an appended entry must land: on the latest version while it is approved (every owner and client entry), or (H6, money) on the latest approved version even while a newer version is pending. */
-export type AppendAnchor = 'latest' | 'latest_approved';
+/**
+ * Changes to the agreed text wait while a newer version is with the client: approving that version
+ * would silently drop them. Payments, rounds, inputs and withdrawals go on under the version in force.
+ */
+export const changesText = (kind: EntryKind, payload: unknown) => kind === 'change_order' || (kind === 'settle' && (payload as {outcome?: string} | null)?.outcome !== 'withdrawn');
+/** AGR-03: why a change to the agreed text has to wait, or null. */
+export function changeBlocked(superseding: {version: number; status: string} | null, who: 'owner' | 'client'): string | null {
+  if (superseding?.status !== 'pending') return null;
+  return who === 'client'
+    ? `Version ${superseding.version} of this agreement is waiting for your answer. Answer that one first; until then this change order cannot be decided.`
+    : `Version ${superseding.version} is waiting for your client’s answer and would replace this agreement. Change orders open again once they decide; put the change in that version, or wait.`;
+}
 type NewEntry = {kind: EntryKind; payload: unknown; actor: Actor; ref?: string | null; context?: unknown};
 
-function insertStatement(baseline: VersionRow, e: NewEntry & {seq: number; created: string; prev_hash: string; hash: string; signature: string | null; payloadText: string}, expectedPrev: string, anchor: AppendAnchor) {
+function insertStatement(baseline: VersionRow, e: NewEntry & {seq: number; created: string; prev_hash: string; hash: string; signature: string | null; payloadText: string}, expectedPrev: string) {
   const database = db();
-  const where = anchor === 'latest'
-    ? `EXISTS (SELECT 1 FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=p.latest
-         WHERE p.id=? AND v.version=? AND v.status='approved'${e.actor === 'client' ? ' AND v.revoked=0 AND v.token=?' : ''})`
-    : `EXISTS (SELECT 1 FROM versions v WHERE v.project_id=? AND v.version=? AND v.status='approved'
-         AND NOT EXISTS (SELECT 1 FROM versions w WHERE w.project_id=v.project_id AND w.status='approved' AND w.version>v.version))`;
+  const client = e.actor === 'client';
+  const where = `EXISTS (SELECT 1 FROM versions v WHERE v.project_id=? AND v.version=? AND v.status='approved'${client ? ' AND v.revoked=0 AND v.token=?' : ''}
+         AND NOT EXISTS (SELECT 1 FROM versions w WHERE w.project_id=v.project_id AND w.version>v.version AND w.status IN (${changesText(e.kind, e.payload) ? "'approved','pending'" : "'approved'"})))`;
   return database.prepare(
     `INSERT INTO ledger_entries (id,project_id,seq,kind,baseline_version,actor,payload,ref,prev_hash,hash,created,signature,context)
      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${where}
      AND COALESCE((SELECT hash FROM ledger_entries WHERE project_id=? ORDER BY seq DESC LIMIT 1),?)=?`,
   ).bind(crypto.randomUUID(), baseline.project_id, e.seq, e.kind, baseline.version, e.actor, e.payloadText, e.ref ?? null, e.prev_hash, e.hash, e.created, e.signature, e.context === undefined ? null : JSON.stringify(e.context),
-    baseline.project_id, baseline.version, ...(anchor === 'latest' && e.actor === 'client' ? [baseline.token] : []), baseline.project_id, GENESIS, expectedPrev);
+    baseline.project_id, baseline.version, ...(client ? [baseline.token] : []), baseline.project_id, GENESIS, expectedPrev);
 }
 
 async function capCheck(projectId: string, kinds: {kind: EntryKind; actor: Actor}[], count: number) {
@@ -122,16 +135,16 @@ async function capCheck(projectId: string, kinds: {kind: EntryKind; actor: Actor
 }
 
 /**
- * Appends one entry. The INSERT only succeeds while `baseline` is still the latest,
+ * Appends one entry. The INSERT only succeeds while `baseline` is still the newest
  * approved version (and, for clients, its review link is live), so a concurrent
- * revision or revocation cannot slip an entry onto a stale agreement. The write is
+ * approval or revocation cannot slip an entry onto a stale agreement. The write is
  * serialized per project only (SF-05) and the entry hash is signed (SF-04).
  * WS-05: the plan cap applies to owner-authored, non-money kinds only (H6). `lock: false`
  * skips the advisory lock (LT-08 withdraw): the conditional INSERT and the unique (project, seq)
  * constraint keep the chain correct without waiting on other writers.
  */
-export async function appendEntry(opts: {baseline: VersionRow; expectedHead: string; kind: EntryKind; payload: unknown; actor: Actor; ref?: string | null; context?: unknown; anchor?: AppendAnchor; lock?: boolean}) {
-  const [entry] = await appendEntries({baseline: opts.baseline, expectedHead: opts.expectedHead, anchor: opts.anchor, lock: opts.lock, entries: [{kind: opts.kind, payload: opts.payload, actor: opts.actor, ref: opts.ref, context: opts.context}]});
+export async function appendEntry(opts: {baseline: VersionRow; expectedHead: string; kind: EntryKind; payload: unknown; actor: Actor; ref?: string | null; context?: unknown; lock?: boolean}) {
+  const [entry] = await appendEntries({baseline: opts.baseline, expectedHead: opts.expectedHead, lock: opts.lock, entries: [{kind: opts.kind, payload: opts.payload, actor: opts.actor, ref: opts.ref, context: opts.context}]});
   return entry;
 }
 
@@ -139,10 +152,9 @@ export async function appendEntry(opts: {baseline: VersionRow; expectedHead: str
  * Appends several entries in one transaction (LT-08 revise = withdraw + new CO; SF-05 usage +
  * overage CO). Either every entry lands, chained in order, or none does.
  */
-export async function appendEntries(opts: {baseline: VersionRow; expectedHead: string; entries: NewEntry[]; anchor?: AppendAnchor; lock?: boolean}) {
+export async function appendEntries(opts: {baseline: VersionRow; expectedHead: string; entries: NewEntry[]; lock?: boolean}) {
   const database = db();
   const {baseline} = opts;
-  const anchor = opts.anchor ?? 'latest';
   const last = await database.prepare('SELECT seq,hash,(SELECT COUNT(*) FROM ledger_entries WHERE project_id=?) AS n FROM ledger_entries WHERE project_id=? ORDER BY seq DESC LIMIT 1').bind(baseline.project_id, baseline.project_id).first<{seq: number; hash: string; n: number}>();
   if ((last?.hash ?? GENESIS) !== opts.expectedHead) throw new LedgerConflict('The ledger changed. Reload before trying again.');
   await capCheck(baseline.project_id, opts.entries, Number(last?.n ?? 0));
@@ -154,7 +166,7 @@ export async function appendEntries(opts: {baseline: VersionRow; expectedHead: s
     const entry = {seq: ++seq, kind: e.kind, baseline_version: baseline.version, actor: e.actor, created: new Date().toISOString(), payload_hash: await sha256(payloadText), prev_hash: prev};
     const hash = await entryHash(entry, anchorHashValue);
     const signature = signRecord(entryMessage(hash));
-    built.push({...entry, payload: e.payload, hash, signature, statement: insertStatement(baseline, {...e, ...entry, hash, signature, payloadText}, prev, anchor)});
+    built.push({...entry, payload: e.payload, hash, signature, statement: insertStatement(baseline, {...e, ...entry, hash, signature, payloadText}, prev)});
     prev = hash;
   }
   try {

@@ -144,7 +144,7 @@ eq(co2.value.seq, 2);
   const before = (await call(P.ledger, 'GET', undefined, {auth: owner})).value.agreement;
   const late = status(await entry(owner, P.ledger, 'client_input', {input_id: 'copy', received: plusDays(today, 2), shift: true, note: ''}), 400, 'received in the future');
   assert.match(late.value.error, /cannot be in the future/); passed++;
-  status(await entry(owner, P.ledger, 'client_input', {input_id: 'copy', received: '2020-01-01', shift: true, note: ''}), 400, 'received before approval');
+  // AGR-07: material that came before the approval is accepted with its true date (tests/agreement-rules.mjs).
   status(await entry(owner, P.ledger, 'revision_round', {feedback_date: plusDays(today, 2), note: ''}), 400, 'feedback in the future');
   const afterBad = (await call(P.ledger, 'GET', undefined, {auth: owner})).value.agreement;
   eq([afterBad.due, afterBad.days_shift, afterBad.delays.length], [before.due, before.days_shift, 0]); // due date unchanged
@@ -237,21 +237,22 @@ eq(co2.value.seq, 2);
 }
 
 // ---------------------------------------------------------------------------------------------
-// H6: money is never dropped. A project at the 200-entry beta cap still records a verified payment
+// H6: money is never dropped. A project at its plan's entry cap (lib/plans.ts) still records a verified payment
 // (webhook) and an owner TDS credit; the cap still applies to owner-authored non-money entries.
 // ---------------------------------------------------------------------------------------------
 {
   resetLimits();
+  const CAP = (await import('../lib/plans.ts')).PLANS.beta.limits.ledger_entries;
   const C = await project(owner, {...inr, title: 'TEST WS-05 at cap ' + Date.now(), client_inputs: []});
   // Fill the ledger to the cap directly (a chained but unsigned filler; only the count matters here).
   localSql(`INSERT INTO ledger_entries (id,project_id,seq,kind,baseline_version,actor,payload,ref,prev_hash,hash,created)
     SELECT 'ws05-fill-' || ${q(C.project_id)} || '-' || g, ${q(C.project_id)}, g, 'goodwill', 1, 'owner', '{"title":"TEST filler","value":0,"hours":0,"note":"","visible":true}', NULL,
       CASE WHEN g = 1 THEN repeat('0', 64) ELSE encode(sha256(convert_to(${q(C.project_id)} || ':' || (g - 1), 'UTF8')), 'hex') END,
       encode(sha256(convert_to(${q(C.project_id)} || ':' || g, 'UTF8')), 'hex'), ${q(new Date().toISOString())}
-    FROM generate_series(1, 200) g`);
-  eq(Number(localSql(`SELECT COUNT(*)::int AS n FROM ledger_entries WHERE project_id=${q(C.project_id)}`)[0].results[0].n), 200);
+    FROM generate_series(1, ${CAP}) g`);
+  eq(Number(localSql(`SELECT COUNT(*)::int AS n FROM ledger_entries WHERE project_id=${q(C.project_id)}`)[0].results[0].n), CAP);
   const capped = status(await entry(owner, C.ledger, 'goodwill', {title: 'TEST over the cap', value: 1}), 429, 'owner entry at cap');
-  assert.match(capped.value.error, /supports 200 ledger entries/); passed++;
+  assert.match(capped.value.error, new RegExp(`supports ${CAP} ledger entries`)); passed++;
   // A verified Razorpay capture still lands (CI sets RAZORPAY_WEBHOOK_SECRET; no API keys).
   const SECRET = process.env.RAZORPAY_WEBHOOK_SECRET;
   assert.ok(SECRET, 'RAZORPAY_WEBHOOK_SECRET is required (see .github/workflows/ci.yml)');
@@ -261,12 +262,12 @@ eq(co2.value.seq, 2);
   const hook = await fetch(base + '/api/payments/razorpay/webhook', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Razorpay-Signature': createHmac('sha256', SECRET).update(raw).digest('hex'), 'X-Razorpay-Event-Id': 'evt_' + randomUUID().slice(0, 8)}, body: raw});
   eq(hook.status, 200);
   // integration: WS-04 adds outcome/excess_minor to the webhook reply; this test only checks the capture lands past the cap
-  const hj = await hook.json(); eq({recorded: hj.recorded, ledger: hj.ledger, seq: hj.seq}, {recorded: true, ledger: true, seq: 201});
+  const hj = await hook.json(); eq({recorded: hj.recorded, ledger: hj.ledger, seq: hj.seq}, {recorded: true, ledger: true, seq: CAP + 1});
   // Owner-recorded money is exempt from the cap too.
   status(await entry(owner, C.ledger, 'tds_credit', {amount_minor: 250000, currency: 'INR', credited: today, section: '194J(b)', certificate: '', note: ''}), 201, 'TDS credit at cap');
   const v = (await call(C.ledger, 'GET', undefined, {auth: owner})).value;
   // integration: WS-04 records the ₹500 over the balance as its own excess_payment entry right after the payment
-  eq(v.entries.slice(-3).map(e => [e.seq, e.kind]), [[201, 'payment'], [202, 'excess_payment'], [203, 'tds_credit']]);
+  eq(v.entries.slice(-3).map(e => [e.seq, e.kind]), [[CAP + 1, 'payment'], [CAP + 2, 'excess_payment'], [CAP + 3, 'tds_credit']]);
   const pdf = await fetch(base + '/api/scopes/' + C.project_id + '/statement', {headers: {cookie: owner}});
   eq(pdf.status, 200);
   ok(Buffer.from(await pdf.arrayBuffer()).toString('latin1').includes('Rs.30,000'), 'the statement shows the payment');

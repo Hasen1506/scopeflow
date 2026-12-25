@@ -1,7 +1,7 @@
 import {db, json, allowWrite} from './server';
 import {RazorpayError, checkoutKey, createOrder, routeStatus} from './razorpay';
 import {SESSION_TTL_SEC, StripeError, createCheckoutSession, expireCheckoutSession, stripeSessionState} from './stripe';
-import {loadLedger} from './ledger-server';
+import {IN_FORCE, loadLedger} from './ledger-server';
 import {clientInvoices} from './invoice-server';
 import {agreementTotals} from './agreement-totals';
 import {depositOpen, moneyState, openVersion} from './money-ledger';
@@ -9,9 +9,9 @@ import {razorpayFor, routeForOwner, stripeFor} from './payment-accounts-server';
 import {recordPaidPayment} from './payment-record';
 import {fromMinor, toMinor} from './minor';
 import {publicUrl} from './origin';
-import type {Scope} from './scope';
+import {senderPays, type Scope} from './scope';
 
-type Row = {id: string; project_id: string; version: number; status: string; content: string; latest: number; timezone: string | null; owner: string};
+type Row = {id: string; project_id: string; version: number; status: string; content: string; in_force: number | null; timezone: string | null; owner: string};
 export type CheckoutTarget = {purpose: 'deposit'} | {purpose: 'invoice'; seq: number};
 type OpenOrder = {id: string; order_id: string; amount_minor: number | string; open_version: string | null; account_id: string | null; session_url: string | null; return_ref: string | null};
 
@@ -27,7 +27,7 @@ export async function openAmount(projectId: string, version: number, content: Sc
   const t = agreementTotals(content, own);
   const state = moneyState(all, {baseline_version: version, currency: content.currency, total: t.total, deposit: t.deposit});
   if (target.purpose === 'deposit') return {state, totals: t, open_minor: depositOpen(state), invoice: null, open_version: openVersion(all)};
-  const invoice = (await clientInvoices(projectId, version, all, timezone)).find(i => i.seq === target.seq) ?? null;
+  const invoice = (await clientInvoices(projectId, version, all, timezone, content)).find(i => i.seq === target.seq) ?? null;
   return {state, totals: t, open_minor: invoice ? toMinor(invoice.open, content.currency) : 0, invoice, open_version: openVersion(all)};
 }
 
@@ -41,10 +41,11 @@ export async function openAmount(projectId: string, version: number, content: Sc
  */
 export async function startCheckout(request: Request, token: string, target: CheckoutTarget): Promise<Response> {
   if (!/^[a-f0-9]{64}$/.test(token)) return json({error: 'This review link was not found.'}, 404);
-  const row = await db().prepare('SELECT v.id,v.project_id,v.version,v.status,v.content,p.latest,p.timezone,p.owner FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.token=? AND v.revoked=0').bind(token).first<Row>();
+  const row = await db().prepare(`SELECT v.id,v.project_id,v.version,v.status,v.content,${IN_FORCE} AS in_force,p.timezone,p.owner FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.token=? AND v.revoked=0`).bind(token).first<Row>();
   if (!row) return json({error: 'This review link was not found.'}, 404);
-  if (row.status !== 'approved' || row.version !== row.latest) return json({error: `${target.purpose === 'deposit' ? 'A deposit' : 'An invoice'} can be paid once this version is approved.`, code: 'not_approved'}, 409);
+  if (row.status !== 'approved' || row.version !== row.in_force) return json({error: `${target.purpose === 'deposit' ? 'A deposit' : 'An invoice'} can be paid once this version is approved.`, code: 'not_approved'}, 409);
   const content = JSON.parse(row.content) as Scope, currency = content.currency;
+  if (senderPays(content)) return json({error: 'Under this agreement the person who sent it pays you.', code: 'sender_pays'}, 409);
   const ledger = await loadLedger(row.project_id);
   const open = await openAmount(row.project_id, row.version, content, row.timezone, target, ledger.entries);
   let invoiceNumber: string | undefined;

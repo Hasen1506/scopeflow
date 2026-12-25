@@ -1,9 +1,10 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {json, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
-import {appendEntry, loadLedger} from '@/lib/ledger-server';
+import {deliveriesOf, payloadSchemas} from '@/lib/ledger';
+import {appendEntries, loadLedger, LedgerConflict} from '@/lib/ledger-server';
 import {projectFor} from '@/lib/invoice-api';
-import {invoicingState, ledgerKindReady, msmedSummary, withProjectLock} from '@/lib/invoice-server';
+import {invoicingState, msmedSummary, withProjectLock} from '@/lib/invoice-server';
 import {MSMED_DISCLAIMER} from '@/lib/msmed';
 import {zoneOrUtc} from '@/lib/time';
 type Ctx = {params: Promise<{id: string}>};
@@ -12,8 +13,8 @@ type Ctx = {params: Promise<{id: string}>};
 // owner records the delivery date and, when it happened, the client's written acceptance or objection
 // (and the day the objection was removed). With no objection within 15 days of delivery, acceptance is
 // deemed on the delivery day. The due date (s.15) and the interest (s.16) run from acceptance, not from
-// the invoice. Append-only: a later record supersedes an earlier one. Mirrored to the ledger once
-// WS-05 enables the `delivery_accepted` kind.
+// the invoice. Append-only: a later record supersedes an earlier one. Each delivery is also a signed
+// `delivery` entry, which the client accepts or objects to on their review link.
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date (YYYY-MM-DD)');
 const acceptanceSchema = z.object({
   delivered_on: day,
@@ -60,19 +61,25 @@ export async function POST(request: Request, ctx: Ctx) {
     // D10: "today" in the project's own time zone (UTC when it has none), not UTC plus a day.
     const today = new Intl.DateTimeFormat('en-CA', {timeZone: zoneOrUtc(p.row.timezone), year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
     if ([a.delivered_on, a.accepted_on, a.objection_on, a.objection_removed_on].some(d => d && d > today)) return json({error: 'Dates cannot be in the future.', code: 'future_date'}, 400);
+    const acceptedOn = a.accepted_on ?? (a.objection_on ? a.objection_removed_on : null) ?? null;
+    // The signed ledger first: the delivery itself, then what the creator says about its acceptance (their
+    // statement, labelled as such; the client answers on their own link, AGR-05). If this cannot be recorded
+    // nothing is saved, so the invoicing copy below never says more than the record.
+    const mine = l.entries.filter(e => e.baseline_version === l.baseline!.version), known = deliveriesOf(mine).findLast(d => d.delivered === a.delivered_on && (d.milestone_id ?? null) === (a.milestone_id ?? null));
+    const seq = known?.seq ?? (l.entries.at(-1)?.seq ?? 0) + 1;
+    const entries: Parameters<typeof appendEntries>[0]['entries'] = [];
+    if (!known) entries.push({kind: 'delivery', actor: 'owner', payload: payloadSchemas.delivery.parse({delivered: a.delivered_on, ...(a.milestone_id ? {milestone_id: a.milestone_id} : {}), note: a.evidence.slice(0, 1000)})});
+    if (acceptedOn && known?.state !== 'accepted') entries.push({kind: 'delivery_accepted', actor: 'owner',
+      payload: payloadSchemas.delivery_accepted.parse({accepted: acceptedOn, evidence: a.evidence.slice(0, 500), delivery_seq: seq, note: `Delivered on ${a.delivered_on}${a.milestone_id ? `; milestone ${a.milestone_id}` : ''}${a.objection_on ? `; objection on ${a.objection_on}, removed on ${acceptedOn}` : ''}.`})});
+    if (entries.length) {
+      try { await appendEntries({baseline: l.baseline, expectedHead: l.head, entries}); }
+      catch (e) {
+        if (!(e instanceof LedgerConflict)) { console.error('Scopeflow delivery_accepted ledger write failed', JSON.stringify({project_id: id, error: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200)})); throw e; }
+        return json({error: e.message}, e.message.includes('supports') ? 429 : 409);
+      }
+    }
     await withProjectLock(id, tx => tx.unsafe('INSERT INTO scopeflow.delivery_acceptances (id,owner,project_id,milestone_id,delivered_on,accepted_on,objection_on,objection_removed_on,evidence,created) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
       [randomUUID(), p.auth.user, id, a.milestone_id ?? null, a.delivered_on, a.accepted_on ?? null, a.objection_on ?? null, a.objection_removed_on ?? null, a.evidence, new Date().toISOString()]));
-    // The signed ledger records the acceptance itself: the written acceptance day, or the day an objection was
-    // removed. A delivery still within its objection window, or under objection, has nothing to record yet; a
-    // deemed acceptance is Scopeflow's to record (actor system), never the owner's. Not a money entry, so it goes
-    // through appendEntry (appendMoneyEntry refuses non-money kinds), in the ledger's own payload shape.
-    const acceptedOn = a.accepted_on ?? (a.objection_on ? a.objection_removed_on : null) ?? null;
-    if (acceptedOn && ledgerKindReady('delivery_accepted')) await appendEntry({baseline: l.baseline, expectedHead: l.head, kind: 'delivery_accepted', actor: 'owner',
-      payload: {accepted: acceptedOn, deemed: false, item_ids: [], evidence: a.evidence.slice(0, 500), note: `Delivered on ${a.delivered_on}${a.milestone_id ? `; milestone ${a.milestone_id}` : ''}${a.objection_on ? `; objection on ${a.objection_on}, removed on ${acceptedOn}` : ''}.`}}).catch(e => {
-      // D9: the acceptance row is saved; a failed ledger mirror must be visible, not swallowed.
-      console.error('Scopeflow delivery_accepted ledger write failed', JSON.stringify({project_id: id, error: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200)}));
-      return null;
-    });
     return json(await view(p, id), 201);
   } catch (e) { return failure(e); }
 }
