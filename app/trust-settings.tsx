@@ -60,7 +60,7 @@ export function TrustSettings({projectId, settings, channels, pending, expires, 
           </label>}
         </div>
       ) : null}
-      <label className="section-gap"><span><Timer size={14} aria-hidden="true" /> Review link expiry <span className="quiet">· only while the client has not decided</span></span>
+      <label className="section-gap"><span className="icon-label"><Timer size={14} aria-hidden="true" /> Review link expiry <span className="quiet">· only while the client has not decided</span></span>
         <select value={settings.link_expiry_days ?? ''} disabled={busy} onChange={e => patch({link_expiry_days: e.target.value ? Number(e.target.value) : null})}>
           <option value="">Never expires</option>
           {LINK_EXPIRY_CHOICES.map(d => <option key={d} value={d}>{d} days after it is shared</option>)}
@@ -68,7 +68,7 @@ export function TrustSettings({projectId, settings, channels, pending, expires, 
       </label>
       {pending && expires && <p className="fine" role="note">{Date.parse(expires) <= now ? <>This link expired on {formatInZone(expires, timeZone)}. Replace the review link to share a fresh one.</> : <>This link stops working on {formatInZone(expires, timeZone)} unless the client decides first. Replacing the link starts a new period.</>}</p>}
       <div className="section-gap">
-        <span className="action-label"><PenLine size={14} aria-hidden="true" /> Countersignatures</span>
+        <span className="action-label icon-label"><PenLine size={14} aria-hidden="true" /> Countersignatures</span>
         <p className="fine">Roles that sign after the client approves, such as a finance approver. They sign on the same review link; the approval itself does not change.</p>
         {settings.cosigners.length > 0 && <ul className="cosign-list">
           {settings.cosigners.map(c => {

@@ -12,6 +12,8 @@
 .apps { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .vpa { color: var(--ink-2); font-size: var(--fs-2); line-height: var(--lh-2); }
 .bank { white-space: pre-wrap; border-left: 3px solid var(--rule-accent); padding-left: .75rem; color: var(--ink); font-size: var(--fs-2); line-height: var(--lh-2); margin: 0; }
+.claimRow label { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.claimRow :is(input, select) { width: 100%; margin-top: 0; }
 .claim { display: grid; gap: .5rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
 .claimRow { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
 .claimRow label { display: grid; gap: .25rem; font-size: var(--fs-2); line-height: var(--lh-2); }

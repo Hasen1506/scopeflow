@@ -155,7 +155,10 @@ export function capToBalance(views: InvoiceView[], balance: number, currency: st
   });
 }
 
-/** The invoices a client can see through a review link: those for that link's approved version, allocated project-wide. */
+/**
+ * The invoices a client can see through a review link: those of the approved version and of the versions
+ * it replaced. An unpaid invoice does not vanish from the client's page because a new version was agreed.
+ */
 export async function clientInvoices(projectId: string, version: number, entries: LedgerEntry[], timezone: string | null, content: Scope) {
   const docs = await loadDocs(readSql(), projectId);
   if (!docs.invoices.length) return [];
@@ -164,7 +167,7 @@ export async function clientInvoices(projectId: string, version: number, entries
   if (currency !== content.currency) return views.filter(v => v.version === version);
   const t = agreementTotals(content, entries.filter(e => e.baseline_version === version));
   const balance = balanceOpen(moneyState(entries, {baseline_version: version, currency, total: t.total, deposit: t.deposit}), t.total);
-  return capToBalance(views, balance, currency).filter(v => v.version === version);
+  return capToBalance(views, balance, currency).filter(v => v.version <= version && (v.version === version || v.currency === content.currency));
 }
 
 // ---- Profile and project ------------------------------------------------------------------------

@@ -122,6 +122,8 @@ export function countryFromLocale(locale: string | undefined, timeZone?: string)
   if (region && COUNTRIES.some(c => c.code === region)) return region;
   return COUNTRIES.find(c => c.timezone === timeZone)?.code ?? 'OTHER';
 }
+/** The currency a new draft starts in when the owner has not chosen one: their country's, not US dollars for everyone. */
+export const localCurrency = (locale: string | undefined, timeZone?: string) => countryDefaults(countryFromLocale(locale, timeZone)).currency as Scope['currency'];
 /** MSMED Act s.15: a buyer pays a micro/small supplier within the agreed period, at most 45 days from acceptance. */
 export const MSMED_TERMS = 'Payment within 45 days of acceptance (MSMED Act 2006, s.15). Delayed payments attract compound interest at three times the RBI bank rate (s.16).';
 export const STANDARD_TERMS = 'Balance within 15 days of delivery.';

@@ -29,6 +29,7 @@ export function projectList(w:Ws){const {active,amountLine,busy,cardAction,cards
       {label:'Agreed value',value:ins?moneyMap(ins.fee_now):'…',note:ins?`before tax, ${ins.projects} approved agreement${ins.projects===1?'':'s'}`:undefined},
       {label:'Still to collect',value:overview?moneyMap(dueByCurrency):'…',note:overview?(dueCount?`with tax, on ${dueCount} approved project${dueCount===1?'':'s'}`:'nothing outstanding'):undefined},
      ]}/>
+     <h2 className="sr-only">Projects</h2>
      <div className="list-tools"><label>Search projects <span className="kbd" aria-hidden="true">/</span><input ref={searchRef} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Project or client name" aria-keyshortcuts="/"/></label><label>Stage<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">All active projects</option><option value="changes_requested">Changes requested</option><option value="change_pending">Change pending</option><option value="awaiting">Awaiting review</option><option value="draft">Draft (no live link)</option><option value="approved">Approved</option><option value="archived">Archived</option></select></label></div>
      {unsavedCard}
      {parkedCards}

@@ -40,11 +40,11 @@ test('hi and ta are real translations in their own scripts (not English copies)'
 
 // @covers SF-09
 test('client-page sources use only keys that exist in the catalog', () => {
-  const files = ['app/review/[token]/review.tsx', 'app/review/[token]/agreement.tsx', 'app/review/[token]/closed.tsx', 'app/review/[token]/link-problem.tsx', 'app/review/[token]/scope-document.tsx', 'app/scope-diff.tsx', 'app/components/slots/data-notice.tsx', 'app/components/slots/language-picker.tsx'];
+  const files = ['app/review/[token]/review.tsx', 'app/review/[token]/agreement.tsx', 'app/review/[token]/closed.tsx', 'app/review/[token]/link-problem.tsx', 'app/review/[token]/scope-document.tsx', 'app/scope-diff.tsx', 'app/components/slots/data-notice.tsx', 'app/components/slots/language-picker.tsx', 'app/components/slots/pay-block.tsx', 'app/pay/[token]/pay.tsx', 'app/review/[token]/deliveries.tsx', 'app/review/[token]/otp-gate.tsx', 'app/review/[token]/countersign.tsx', 'app/review/[token]/evidence.tsx'];
   const used = new Set();
   for (const f of files) {
     const src = readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-    for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z]+\.[a-zA-Z.]+)'/g)) used.add(m[1]);
+    for (const m of src.matchAll(/\btr?\(\s*'([a-zA-Z]+\.[a-zA-Z.]+)'/g)) used.add(m[1]);
     for (const m of src.matchAll(/\?\s*'([a-zA-Z]+\.[a-zA-Z.]+)'\s*:\s*'([a-zA-Z]+\.[a-zA-Z.]+)'/g)) { used.add(m[1]); used.add(m[2]); }
   }
   for (const k of used) assert.ok(Object.hasOwn(catalogs.en, k), `${k} is in messages/en.json`);

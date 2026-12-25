@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {brandNameInk, readableOn, serverThemeSnapshot, subscribeTheme, themeSnapshot} from '@/lib/theme';
-import {sha256, paymentsOf, computeAgreement} from '@/lib/ledger';
+import {sha256, paymentsOf, computeAgreement, deliveriesOf} from '@/lib/ledger';
 import {Scope, Version, formatMoney, senderPays} from '@/lib/scope';
-import {api, post, Skeleton, type ApiError} from '@/app/ui';
+import {api, post, Skeleton, type ApiError} from '@/app/ui-core';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScopeDiff} from '@/app/scope-diff';
 import {formatDay, formatInZone} from '@/lib/time';
@@ -196,10 +196,71 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
   useEffect(() => { const p = new URLSearchParams(location.search).get('payment'); if (!p) return; queueMicrotask(() => setReturned(p === 'success' ? 'ok' : 'cancel')); const url = new URL(location.href); url.searchParams.delete('payment'); history.replaceState(null, '', url.pathname + url.search); const tm = setTimeout(() => { void load(); }, 5000); return () => clearTimeout(tm); }, [load]);
 
   // Payments the creator recorded (bank transfer, UPI…) count toward the deposit too, not only Razorpay.
-  const recordedPaid = ledger && scope ? paymentsOf(ledger.entries.filter(e => e.baseline_version === scope.version)).paid : 0;
+  // Money belongs to the project (AGR-01): what was paid under an earlier version counts toward this one's deposit.
+  const recordedPaid = ledger ? paymentsOf(ledger.entries).paid : 0;
+  const ownEntries = ledger && scope ? ledger.entries.filter(e => e.baseline_version === scope.version) : [];
+  const agreementNowOf = ledger && scope ? computeAgreement(scope.content, scope.version, ownEntries) : null;
   const depositDue = !!deposit && !deposit.paid && recordedPaid < deposit.amount;
   const openInvoice = ledger?.invoices?.find(i => i.open > 0) ?? null;
-  const changedByCos = !!ledger && !!scope && computeAgreement(scope.content, scope.version, ledger.entries.filter(e => e.baseline_version === scope.version)).change_orders.some(c => c.status === 'approved');
+  const changedByCos = !!agreementNowOf?.change_orders.some(c => c.status === 'approved');
+
+  // Everything still waiting for this client, most binding first: a change or a delivery to answer, then money.
+  const steps = !scope || !ledger ? [] : [
+    ...(waitingVersion === null ? agreementNowOf!.change_orders.filter(c => c.status === 'proposed').map(c => ({href: '#co-' + c.seq, label: t('success.answerCo', {seq: c.seq, title: c.title})})) : []),
+    ...deliveriesOf(ownEntries).filter(d => d.state === 'open').map(d => ({href: '#delivery-' + d.seq, label: t('success.answerDelivery', {date: formatDay(d.delivered)})})),
+    ...(depositDue ? [{href: '#pay-deposit', label: t('success.payDeposit', {amount: formatMoney(deposit!.amount, deposit!.currency)})}]
+      : openInvoice ? [{href: payFilled ? '#pay' : '#h-invoices', label: t('success.payInvoice', {number: openInvoice.number, amount: formatMoney(openInvoice.open, openInvoice.currency)})}] : []),
+  ];
+  // What was decided and the one next step come first: a client who opens the link again is here for that,
+  // not to scroll past a sheet they already approved.
+  const outcomeCard = !scope || replaced || scope.status === 'pending' ? null : scope.status === 'approved' ? <div className={styles.success} data-testid="approval-success">
+              <h2 ref={outcome} tabIndex={-1}>{justApproved ? t('success.title') : t('status.approved')}</h2>
+              <p>{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone)})}</p>
+              {justApproved && <p>{t('success.body', {version: scope.version})}</p>}
+              {!ro.readonly && <div className={styles.next} data-testid="next-step">
+                <strong>{t('success.next')}</strong>
+                {steps.length > 0 ? <div className="actions">{steps.map((s, i) => <a key={s.href} className={i ? 'secondary' : 'primary'} href={s.href}>{s.label}</a>)}</div>
+                  : waitingVersion !== null ? <p>{t('success.answerNew', {version: waitingVersion})}</p>
+                    : <p>{t(senderPays(scope.content) ? 'success.senderPays' : 'success.nothing')}</p>}
+              </div>}
+            </div> : <>
+              <h2 ref={outcome} tabIndex={-1}>{t('changes.title')}</h2>
+              <p className="section-gap">{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone)})}</p>
+              <p className="quiet">{t('changes.body')}</p>
+            </>;
+
+  // Before the decision this is the form, right under the sheet; afterwards it is the evidence of it, last on the page.
+  const decision = scope && <section className="editor no-print">
+      {replaced ? <>
+        <h2 ref={outcome} tabIndex={-1}>{t('replaced.heading')}</h2>
+        <p className="quiet section-gap">{t('replaced.body', {version: scope.version})}</p>
+        {scope.signer && <p className="section-gap">{t('replaced.decided', {status: t('status.' + scope.status), signer: scope.signer, date: formatInZone(scope.decided, timeZone)})}</p>}
+        {scope.status === 'pending' && comment.trim() && <label>{t('decide.comment')}<textarea id="decision-comment" rows={3} readOnly value={comment} /></label>}
+      </> : scope.status !== 'pending' ? <>
+        {evidence && <EvidenceBlock evidence={evidence} t={t} sealShown={!!ledger} />}
+        {scope.comment && <p className="line-list section-gap" data-testid="decision-comment-shown">{scope.comment}</p>}
+        {receipt && <div className="muted-box"><strong>{t('receipt.title')}</strong><p className="fine">{t('receipt.body')}</p><p className="mono fine">{t('receipt.version', {version: String(receipt.version), date: `${formatInZone(String(receipt.decided), timeZone)} (${String(receipt.decided)})`})}<br />{t('receipt.code', {code: String(receipt.anchor)})}<br />{t('receipt.seal', {seal: receipt.signature ? String(receipt.signature) : t('receipt.notSealed')})}</p></div>}
+        <p className="fine">{t('decided.baselineNote', {version: scope.version})}</p>
+      </> : ro.readonly ? <p className="fine" role="note">{t('closed.noActions')}</p> : <>
+        <h2>{t('decide.heading')} <em>{t('decide.headingEm')}</em></h2>
+        {(linkExpiresText || linkExpires) && <p className="fine" role="note">{t('decide.linkOpenUntil', {date: linkExpiresText ?? formatInZone(linkExpires!, timeZone)})}</p>}
+        <p className="quiet section-gap">{t('decide.intro')}</p>
+        {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
+        {identity && <OtpGate t={t} token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={setOtpSession} />}
+        <label>{t('decide.name')}<input id="signer-name" autoComplete="name" aria-required="true" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
+        <label>{t('decide.comment')} <span className="quiet">{t('decide.commentHint')}</span><textarea id="decision-comment" rows={3} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} aria-describedby="comment-kept" /></label>
+        <p className="fine" id="comment-kept">{t('decide.commentKept')}</p>
+        <label className="consent"><Checkbox id="decide-consent" aria-required="true" aria-invalid={(!!decideError && !checked) || undefined} checked={checked} onCheckedChange={v => { setChecked(v === true); setDecideError(e => afterConsent(e, t('decide.errConsent'), v === true)); }} />{t('decide.consent', {version: scope.version})}</label>
+        {decideError && <div className="error" role="alert" id="decide-error"><p className="flush">{decideError}</p>{unavailable && <p className="flush">{resting && <span data-testid="decide-cooldown">{t(cooldown === 1 ? 'decide.retryInOne' : 'decide.retryIn', {seconds: cooldown})} </span>}<a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href, comment)} data-testid="tell-sender">{t('decide.tellSender')}</a></p>}</div>}
+        <div className="actions"><button className="primary" disabled={resting} aria-disabled={busy || resting || (!!identity && !otpSession) || undefined} aria-describedby={[identity && !otpSession ? 'decide-needs-code' : '', decideError ? 'decide-error' : ''].filter(Boolean).join(' ') || undefined} aria-busy={(busy && deciding === 'approved') || undefined} onClick={() => { if (busy) return; if (identity && !otpSession) { setDecideError(t(identity.channel && identity.channel !== 'email' ? 'decide.errCodePhone' : 'decide.errCodeEmail')); return; } void decide('approved'); }}>{busy && deciding === 'approved' ? t('decide.saving') : t('decide.approve')}</button><button className="secondary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'changes_requested') || undefined} onClick={() => { if (busy) return; void decide('changes_requested'); }}>{busy && deciding === 'changes_requested' ? t('decide.saving') : t('decide.requestChanges')}</button></div>
+        {identity && !otpSession && <p className="fine" id="decide-needs-code">{t('decide.needsCode')}</p>}
+      </>}
+      {replaced && decideError && <p className="error" role="alert">{decideError}</p>}
+      {scope.status === 'pending' && !replaced && <p className="fine">{identity ? t(identity.channel && identity.channel !== 'email' ? 'decide.fineCodePhone' : 'decide.fineCodeEmail') : t('decide.fineNoCode')} {t('decide.fineMoney')}</p>}
+      <DataNotice lang={lang} retentionDays={data?.retention_days ?? notice?.retention_days ?? null} dataNotice={data?.data_notice ?? null} />{/* integration: the notice endpoint's data_notice is WS-08's English summary of the retention DataNotice already states (translated) from retention_days; showing both repeated it */}
+      {/* The identity fine print stays visible next to the money line above (LT-13 copy snapshot); the glossary stays folded. */}
+      {!ledger && <details className={styles.glossary}><summary>{t('glossary.title')}</summary><ul><li>{t('glossary.recordCheck')}</li><li>{t('glossary.seal')}</li><li>{t('glossary.co')}</li></ul></details>}
+    </section>;
 
   return <>
     <ClientHeader lang={lang} onLang={chooseLang} />
@@ -212,57 +273,12 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         <ClosedBanner info={ro} t={t} timeZone={timeZone} />
         {newerVersion && scope.status === 'pending' && <NewerBanner version={newerVersion} url={newer?.url ?? data?.newer_url ?? null} t={t} hasDraft={!!comment.trim()} />}
         {waitingVersion !== null && !ro.readonly && <WaitingBanner version={waitingVersion} url={data?.newer_url ?? null} t={t} />}
+        {outcomeCard && <div className={'no-print ' + styles.outcome}>{outcomeCard}</div>}
         <p className="eyebrow no-print">{changedByCos ? t('page.eyebrowFirst', {version: scope.version}) : t('page.eyebrow', {version: scope.version})}</p>
         {changedByCos && <p className="fine no-print">{t('page.firstApprovedNote')}</p>}
         <ScopeDocument scope={scope.content} version={scope.version} status={scope.status} t={t} firstApproved={changedByCos} />
         {data?.previous && <ScopeDiff previous={data.previous} current={scope.content} title={t('page.changesFrom', {version: data.previous_version ?? scope.version - 1})} t={t} />}
-        <section className="editor no-print">
-          {replaced ? <>
-            <h2 ref={outcome} tabIndex={-1}>{t('replaced.heading')}</h2>
-            <p className="quiet section-gap">{t('replaced.body', {version: scope.version})}</p>
-            {scope.signer && <p className="section-gap">{t('replaced.decided', {status: t('status.' + scope.status), signer: scope.signer, date: formatInZone(scope.decided, timeZone)})}</p>}
-            {scope.status === 'pending' && comment.trim() && <label>{t('decide.comment')}<textarea id="decision-comment" rows={3} readOnly value={comment} /></label>}
-          </> : scope.status !== 'pending' ? <>
-            {scope.status === 'approved' ? <div className={styles.success} data-testid="approval-success">
-              <h2 ref={outcome} tabIndex={-1}>{justApproved ? t('success.title') : t('status.approved')}</h2>
-              <p>{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone)})}</p>
-              {justApproved && <p>{t('success.body', {version: scope.version})}</p>}
-              {!ro.readonly && <div className={styles.next} data-testid="next-step">
-                <strong>{t('success.next')}</strong>
-                {depositDue ? <><p>{t('success.payDepositHelp')}</p><a className="primary" href="#pay-deposit">{t('success.payDeposit', {amount: formatMoney(deposit!.amount, deposit!.currency)})}</a></>
-                  : openInvoice ? <a className="primary" href="#h-invoices">{t('success.payInvoice', {number: openInvoice.number, amount: formatMoney(openInvoice.open, openInvoice.currency)})}</a>
-                    : waitingVersion !== null ? <p>{t('success.answerNew', {version: waitingVersion})}</p>
-                    : <p>{t(senderPays(scope.content) ? 'success.senderPays' : 'success.nothing')}</p>}
-              </div>}
-            </div> : <>
-              <h2 ref={outcome} tabIndex={-1}>{t('changes.title')}</h2>
-              <p className="section-gap">{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone)})}</p>
-              <p className="quiet">{t('changes.body')}</p>
-            </>}
-            {evidence && <EvidenceBlock evidence={evidence} t={t} sealShown={!!ledger} />}
-            {scope.comment && <p className="line-list section-gap" data-testid="decision-comment-shown">{scope.comment}</p>}
-            {receipt && <div className="muted-box"><strong>{t('receipt.title')}</strong><p className="fine">{t('receipt.body')}</p><p className="mono fine">{t('receipt.version', {version: String(receipt.version), date: `${formatInZone(String(receipt.decided), timeZone)} (${String(receipt.decided)})`})}<br />{t('receipt.code', {code: String(receipt.anchor)})}<br />{t('receipt.seal', {seal: receipt.signature ? String(receipt.signature) : t('receipt.notSealed')})}</p></div>}
-            <p className="fine">{t('decided.baselineNote', {version: scope.version})}</p>
-          </> : ro.readonly ? <p className="fine" role="note">{t('closed.noActions')}</p> : <>
-            <h2>{t('decide.heading')} <em>{t('decide.headingEm')}</em></h2>
-            {(linkExpiresText || linkExpires) && <p className="fine" role="note">{t('decide.linkOpenUntil', {date: linkExpiresText ?? formatInZone(linkExpires!, timeZone)})}</p>}
-            <p className="quiet section-gap">{t('decide.intro')}</p>
-            {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
-            {identity && <OtpGate token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={setOtpSession} />}
-            <label>{t('decide.name')}<input id="signer-name" autoComplete="name" aria-required="true" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
-            <label>{t('decide.comment')} <span className="quiet">{t('decide.commentHint')}</span><textarea id="decision-comment" rows={3} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} aria-describedby="comment-kept" /></label>
-            <p className="fine" id="comment-kept">{t('decide.commentKept')}</p>
-            <label className="consent"><Checkbox id="decide-consent" aria-required="true" aria-invalid={(!!decideError && !checked) || undefined} checked={checked} onCheckedChange={v => { setChecked(v === true); setDecideError(e => afterConsent(e, t('decide.errConsent'), v === true)); }} />{t('decide.consent', {version: scope.version})}</label>
-            {decideError && <div className="error" role="alert" id="decide-error"><p className="flush">{decideError}</p>{unavailable && <p className="flush">{resting && <span data-testid="decide-cooldown">{t(cooldown === 1 ? 'decide.retryInOne' : 'decide.retryIn', {seconds: cooldown})} </span>}<a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href, comment)} data-testid="tell-sender">{t('decide.tellSender')}</a></p>}</div>}
-            <div className="actions"><button className="primary" disabled={resting} aria-disabled={busy || resting || (!!identity && !otpSession) || undefined} aria-describedby={[identity && !otpSession ? 'decide-needs-code' : '', decideError ? 'decide-error' : ''].filter(Boolean).join(' ') || undefined} aria-busy={(busy && deciding === 'approved') || undefined} onClick={() => { if (busy) return; if (identity && !otpSession) { setDecideError(t(identity.channel && identity.channel !== 'email' ? 'decide.errCodePhone' : 'decide.errCodeEmail')); return; } void decide('approved'); }}>{busy && deciding === 'approved' ? t('decide.saving') : t('decide.approve')}</button><button className="secondary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'changes_requested') || undefined} onClick={() => { if (busy) return; void decide('changes_requested'); }}>{busy && deciding === 'changes_requested' ? t('decide.saving') : t('decide.requestChanges')}</button></div>
-            {identity && !otpSession && <p className="fine" id="decide-needs-code">{t('decide.needsCode')}</p>}
-          </>}
-          {replaced && decideError && <p className="error" role="alert">{decideError}</p>}
-          <p className="fine">{identity ? t(identity.channel && identity.channel !== 'email' ? 'decide.fineCodePhone' : 'decide.fineCodeEmail') : t('decide.fineNoCode')} {t('decide.fineMoney')}</p>
-          <DataNotice lang={lang} retentionDays={data?.retention_days ?? notice?.retention_days ?? null} dataNotice={data?.data_notice ?? null} />{/* integration: the notice endpoint's data_notice is WS-08's English summary of the retention DataNotice already states (translated) from retention_days; showing both repeated it */}
-          {/* The identity fine print stays visible next to the money line above (LT-13 copy snapshot); the glossary stays folded. */}
-          <details className={styles.glossary}><summary>{t('glossary.title')}</summary><ul><li>{t('glossary.recordCheck')}</li><li>{t('glossary.seal')}</li><li>{t('glossary.co')}</li></ul></details>
-        </section>
+        {(replaced || scope.status === 'pending') && decision}
         {/* P3: deposit and invoices side by side when both are shown (two-col stacks on phones). */}
         <div className={deposit && ledger?.invoices?.length ? 'two-col money-cols' : undefined}>
         {deposit && <section className="editor no-print deposit-box" id="pay-deposit" tabIndex={-1} aria-labelledby="h-deposit"><h2 id="h-deposit">{t('deposit.title')}</h2>
@@ -278,16 +294,17 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
           <p className="fine" role="status" aria-live="polite">{invoiceNote}</p><p className="fine">{t('invoices.note')}</p></section>}
         </div>
         {/* WS-04 PayBlock: one mount; it lists every open target itself (deposit, invoices, balance) and preselects the most urgent. */}
-        {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
-        {!ro.readonly && cosign && inForce && <Countersign token={token} content={scope.content} version={scope.version} state={cosign} timeZone={timeZone} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} onSigned={load} />}
+        {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} lang={lang} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
+        {!ro.readonly && cosign && inForce && <Countersign t={t} token={token} content={scope.content} version={scope.version} state={cosign} timeZone={timeZone} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} onSigned={load} />}
         {ledger && <Deliveries token={token} scope={scope.content} entries={ledger.entries.filter(e => e.baseline_version === scope.version)} identity={data?.answer_check ?? null} readonly={ro.readonly} t={t} onChanged={load} />}
         {ledger && <AgreementView token={token} scope={scope} ledger={ledger} timeZone={timeZone} onChanged={load} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} t={t} lang={lang} readonly={ro.readonly} />}
+        {!replaced && scope.status !== 'pending' && decision}
         <div className="actions section-gap no-print">
           {scope.status !== 'pending' && scope.decided && <a className="primary" href={`/api/review/${token}/receipt?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.receipt')}</a>}
           {scope.status !== 'pending' && scope.decided && <a className="secondary" href={`/api/review/${token}/record`} download aria-describedby="record-file-help">{t('actions.record')}</a>}
           {ledger && inForce && <a className="secondary" href={`/api/review/${token}/statement?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.statement')}</a>}
           <button className="secondary" onClick={() => window.print()}>{t('actions.print')}</button>
-          <Link className="help-link" href="/">{t('actions.create')}</Link>
+          <Link prefetch={false} className="help-link" href="/">{t('actions.create')}</Link>
         </div>
         {scope.status !== 'pending' && scope.decided && <p className="fine no-print" id="record-file-help">{t('actions.recordHelp')}</p>}
       </>}

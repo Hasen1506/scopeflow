@@ -89,9 +89,9 @@ export function restoreDraft(raw: string | null, now = Date.now(), account: stri
   }
 }
 /** Is this draft worth keeping (i.e. not the untouched example or an empty form)? */
-export function meaningfulDraft(draft: Scope, sample: Scope, blank: Scope) {
+export function meaningfulDraft(draft: Scope, sample: Scope, ...blanks: Scope[]) {
   const text = JSON.stringify(draft);
-  return text !== JSON.stringify(sample) && text !== JSON.stringify(blank);
+  return text !== JSON.stringify(sample) && blanks.every(b => text !== JSON.stringify(b));
 }
 /** Browser only: forget every stored draft (sign-out, account deletion, switching account). */
 export function forgetDrafts() {

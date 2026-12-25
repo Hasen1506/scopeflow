@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {useState, type FormEvent} from 'react';
 import {ArrowRight} from 'lucide-react';
-import {Brand} from './ui';
+import {Brand} from './ui-core';
 
 /** Footer receipt check: paste the link printed on a PDF receipt (or its QR target) to open /verify with it. */
 function ReceiptCheck() {
@@ -41,35 +41,35 @@ export function SiteFooter() {
       <div className="footer-band">
         <div className="footer-inner">
           <div className="footer-brand">
-            <Brand beta={false} />
+            <Brand prefetch={false} beta={false} />
             <p className="tagline">Agree the work and the price in writing, before the money moves.</p>
           </div>
           {!client && <nav className="footer-col" aria-label="Product">
             <h2>Product</h2>
             <ul>
-              <li><Link href="/">Agreements</Link></li>
-              <li><Link href="/templates">Templates</Link></li>
-              <li><Link href="/hub">Check a quote</Link></li>
-              <li><Link href="/vault">Private records</Link></li>
-              <li><Link href="/events">Events and vendors</Link></li>
-              <li><Link href="/check">Rent and vendor terms</Link></li>
-              <li><Link href="/msme-interest">Late payment interest (MSME)</Link></li>
-              <li><Link href="/connect">Assistants and API</Link></li>
-              <li><Link href="/plans">Plans</Link></li>
+              <li><Link prefetch={false} href="/">Agreements</Link></li>
+              <li><Link prefetch={false} href="/templates">Templates</Link></li>
+              <li><Link prefetch={false} href="/hub">Check a quote</Link></li>
+              <li><Link prefetch={false} href="/vault">Private records</Link></li>
+              <li><Link prefetch={false} href="/events">Events and vendors</Link></li>
+              <li><Link prefetch={false} href="/check">Rent and vendor terms</Link></li>
+              <li><Link prefetch={false} href="/msme-interest">Late payment interest (MSME)</Link></li>
+              <li><Link prefetch={false} href="/connect">Assistants and API</Link></li>
+              <li><Link prefetch={false} href="/plans">Plans</Link></li>
             </ul>
           </nav>}
           <nav className="footer-col" aria-label="Help">
             <h2>Help</h2>
             <ul>{client ? <>
-              <li><Link href="/verify">Verify a record</Link></li>
-              <li><Link href="/reviewer-guide">How it works</Link></li>
-              <li><Link href="/support">Help</Link></li>
+              <li><Link prefetch={false} href="/verify">Verify a record</Link></li>
+              <li><Link prefetch={false} href="/reviewer-guide">How it works</Link></li>
+              <li><Link prefetch={false} href="/support">Help</Link></li>
             </> : <>
-              <li><Link href="/reviewer-guide">How it works</Link></li>
-              <li><Link href="/verify">Verify a receipt</Link></li>
-              <li><Link href="/support">Help</Link></li>
-              <li><Link href="/contact">Contact us</Link></li>
-              <li><Link href="/auth/sign-in">Sign in</Link></li>
+              <li><Link prefetch={false} href="/reviewer-guide">How it works</Link></li>
+              <li><Link prefetch={false} href="/verify">Verify a receipt</Link></li>
+              <li><Link prefetch={false} href="/support">Help</Link></li>
+              <li><Link prefetch={false} href="/contact">Contact us</Link></li>
+              <li><Link prefetch={false} href="/auth/sign-in">Sign in</Link></li>
               <li><a href="/api/openapi">API description</a></li>
             </>}</ul>
           </nav>
@@ -81,7 +81,7 @@ export function SiteFooter() {
         </div>
         <div className="footer-legal">
           {!client && <span>ContractLock · Early access</span>}
-          <nav aria-label="Legal"><Link href="/about">About</Link><Link href="/contact">Contact</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/refund">Refunds</Link></nav>
+          <nav aria-label="Legal"><Link prefetch={false} href="/about">About</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link><Link prefetch={false} href="/refund">Refunds</Link></nav>
         </div>
       </div>
       <img className="footer-art" src="/art/survey-valley-1600.webp" srcSet="/art/survey-valley-800.webp 800w, /art/survey-valley-1600.webp 1600w" sizes="100vw" alt="" width={1600} height={522} loading="lazy" decoding="async" />

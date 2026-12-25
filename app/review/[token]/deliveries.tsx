@@ -6,7 +6,7 @@ import {formatDay} from '@/lib/time';
 import type {Scope} from '@/lib/scope';
 import type {Translate} from '@/lib/i18n';
 import {Checkbox} from '@/components/ui/checkbox';
-import {api, post} from '@/app/ui';
+import {api, post} from '@/app/ui-core';
 import {OtpGate} from './otp-gate';
 
 type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'} | null;
@@ -53,7 +53,7 @@ function DeliveryCard({d, token, scope, identity, readonly, t, onChanged}: Share
       {d.state === 'objected' && <p className="section-gap"><strong>{t('delivery.objected', {signer: d.by, date: formatDay(d.on), reason: d.reason})}</strong></p>}
       {d.state !== 'accepted' && !readonly && <div className="no-print">
         <p className="section-gap">{d.state === 'objected' ? t('delivery.fixed') : d.state === 'recorded' ? t('delivery.recorded', {date: formatDay(d.on)}) : t('delivery.ask')}</p>
-        {identity && <OtpGate token={token} to={identity.to} channel={identity.channel} session={session} onVerified={setSession} purpose={t('delivery.otp')} step="delivery" />}
+        {identity && <OtpGate t={t} token={token} to={identity.to} channel={identity.channel} session={session} onVerified={setSession} purpose={t('delivery.otp')} step="delivery" />}
         <label>{t('delivery.name')}<input autoComplete="name" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
         <label>{t('delivery.comment')} <span className="quiet">{t('delivery.commentHint')}</span><textarea rows={2} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} /></label>
         <label className="consent"><Checkbox checked={checked} onCheckedChange={v => { setChecked(v === true); setError(e => afterConsent(e, t('delivery.errConsent'), v === true)); }} />{t('delivery.consent', {date: formatDay(d.delivered)})}</label>

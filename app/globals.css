@@ -136,6 +136,7 @@ label.label-for{margin-bottom:7px}
 .secondary.selected{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent);background:var(--accent-soft)}
 .help-link,.link-button{background:none;border:0;padding:0;color:var(--accent);font-size:var(--fs-2);text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);transition:text-decoration-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease);font-family:inherit}
 .link-button{font-size:var(--fs-2)}
+.help-link svg,.link-button svg{display:inline-block;vertical-align:-2px;flex:none}
 .help-link:hover,.link-button:hover{text-decoration-color:currentColor}
 .icon{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--rule-strong);border-radius:var(--r-sm);background:transparent;color:var(--ink);padding:0;transition:background-color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease)}
 .icon:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
@@ -287,7 +288,7 @@ label.label-for{margin-bottom:7px}
 .scope-stats strong{display:block;font-family:var(--font-display);font-size:var(--fs-5);font-weight:var(--fw-1);font-variant-numeric:tabular-nums;line-height:var(--lh-5);margin-top:4px}
 /* Visual #2: a money figure never breaks mid-number ("₹1,00,000.0" / "0"), whatever overflow-wrap the page sets. */
 .scope-stats strong,.summary-strip strong,.pay-fig,.terms-line strong,.item-price,.agreement-grid strong.money-fig{white-space:nowrap;overflow-wrap:normal;word-break:normal}
-@media (max-width:420px){.scope-stats{grid-template-columns:1fr;gap:12px}.summary-strip strong{font-size:var(--fs-4);line-height:var(--lh-4)}}
+@media (max-width:420px){.scope-stats{grid-template-columns:1fr;gap:12px}}
 /* Visual #9: a unit price is labelled "each" (or a legacy line price "for all N") under the line total. */
 .item-price{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .item-price-note{font-size:var(--fs-1);line-height:var(--lh-1)}
@@ -390,6 +391,7 @@ label.label-for{margin-bottom:7px}
 .action-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .action-group+.action-group{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule)}
 .action-group .secondary{min-height:36px;padding:7px 13px;font-size:var(--fs-2)}
+.icon-label{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .action-label{font-family:var(--font-ui);font-size:var(--fs-1);letter-spacing:var(--label-track);text-transform:uppercase;color:var(--ink-2);margin-right:6px;min-width:64px}
 
 /* Notice dock: inline status that stays in view while the form scrolls (toast-like, not a toast) */
@@ -530,9 +532,7 @@ label.label-for{margin-bottom:7px}
 .footer-col ul{list-style:none;padding:0;margin:0;display:grid;gap:9px}
 .footer-col p{color:var(--on-band-2);font-family:var(--font-display);font-style:italic;font-size:var(--fs-3);line-height:var(--lh-2)}
 .footer-legal{position:relative;z-index:1;max-width:var(--maxw);margin:0 auto;padding:0 max(20px,3vw) 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--font-ui);font-size:var(--fs-2);color:var(--on-band-2)}
-.footer-legal nav{display:flex;gap:0;flex-wrap:wrap}
-.footer-legal nav a{padding:0 14px;border-left:1px solid var(--band-rule)}
-.footer-legal nav a:first-child{border-left:0;padding-left:0}
+.footer-legal nav{display:flex;gap:var(--s2) var(--s5);flex-wrap:wrap}
 .receipt-form{display:flex;margin-top:14px;border:1px solid var(--on-band);border-radius:var(--r-sm)}
 .receipt-form input{flex:1;min-width:0;border:0;border-radius:0;background:transparent;color:var(--on-band);font-family:var(--font-ui);font-size:var(--fs-2);padding:11px 14px;margin:0}
 .receipt-form input::placeholder{color:var(--on-band-2)!important}
@@ -561,6 +561,9 @@ label.label-for{margin-bottom:7px}
   .skeleton{animation:none;background:var(--surface-2)}
   .list-item:hover:not(:disabled){transform:none}
 }
+
+/* Tamil and Devanagari letters join; tracking meant for Latin capitals pulls them apart. */
+:lang(ta),:lang(hi){letter-spacing:normal!important}
 
 /* ---- Responsive --------------------------------------------------------------------------- */
 @media (max-width:1100px){.footer-inner{grid-template-columns:1fr 1fr}}
@@ -608,11 +611,6 @@ label.label-for{margin-bottom:7px}
 .list-tools label .kbd{margin-left:6px;vertical-align:1px}
 input:user-invalid~#password-hint{color:var(--bad)}
 @media (max-width:900px){
-  .topbar{padding:12px max(16px,3vw);flex-wrap:wrap;min-height:auto;row-gap:6px}
-  .nav-wrap{display:contents}
-  .topbar .brand{order:1}
-  .navlinks{order:3;width:100%;flex-wrap:wrap;row-gap:4px;margin:0;padding:0;white-space:nowrap}
-  .navlinks::-webkit-scrollbar{display:none}
   .auth-layout{justify-items:center}
 }
 @media (max-width:760px){
@@ -628,7 +626,8 @@ input:user-invalid~#password-hint{color:var(--bad)}
 .notice-dock .muted-box>span{flex:1}
 .dismiss{flex:0 0 auto;border:0;background:transparent;color:var(--ink-2);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;margin:-2px -4px 0 0;transition:background-color var(--dur-1) var(--ease)}
 .dismiss:hover{background:var(--accent-soft);color:var(--ink)}
-.review-shell{min-height:calc(100vh - 76px)}
+/* The page fills the window while it loads, so the footer never slides through it. */
+.shell,.review-shell{min-height:calc(100vh - 76px)}
 
 /* ---- Hero product vignette (signed-out workspace) ------------------------------------------
    Two columns: pitch on the left, a miniature client review on the right (~43%). Built from the
@@ -658,7 +657,7 @@ input:user-invalid~#password-hint{color:var(--bad)}
 .vc-total strong{font-family:var(--font-ui);font-size:var(--fs-5);font-weight:var(--fw-ui);letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:var(--lh-5);color:var(--paper-ink)}
 /* Approval seal: a rubber stamp in B (approved green), an engraved double ring in A */
 .vc-seal{--seal:var(--ok);position:absolute;right:24px;bottom:16px;width:100px;height:100px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--seal);border:2px solid currentColor;box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px currentColor;background:color-mix(in srgb,var(--seal) 6%,var(--paper));transform:rotate(-11deg);text-align:center;line-height:var(--lh-5)}
-.vc-seal-top{font-family:var(--font-ui);font-size:var(--fs-1);font-weight:var(--fw-ui);letter-spacing:.08em;text-transform:uppercase}
+.vc-seal-top{font-family:var(--font-ui);font-size:var(--fs-1);font-weight:var(--fw-ui);letter-spacing:0;text-transform:uppercase}
 .vc-seal-mid{font-family:var(--font-display);font-style:italic;font-size:var(--fs-2)}
 .vc-seal-date{font-family:var(--font-ui);font-size:var(--fs-1);font-weight:var(--fw-ui);letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:3px}
 /* Pinned change-order slip, overlapping the card's bottom-left edge */
@@ -687,7 +686,7 @@ input:user-invalid~#password-hint{color:var(--bad)}
   .vc-total{flex-direction:row;align-items:center;gap:8px;padding-top:6px;margin-top:3px;border-top:1px solid var(--paper-rule)}
   .vc-total strong{font-size:var(--fs-3)}
   .vc-seal{position:static;margin-left:auto;display:block;width:auto;height:auto;border-radius:4px;border-width:1.5px;padding:3px 8px 2px;box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 2.5px currentColor;transform:rotate(-4deg);text-align:center;line-height:var(--lh-5)}
-  .vc-seal-top{font-size:var(--fs-1);letter-spacing:.1em}
+  .vc-seal-top{font-size:var(--fs-1);letter-spacing:.02em}
   .vc-seal-mid{font-size:var(--fs-1)}
   .vc-seal-date{display:block;font-size:var(--fs-1);margin-top:0}
   .vc-slip{left:12px;width:auto;max-width:calc(100% - 24px);padding:5px 10px 4px;grid-template-columns:auto auto auto;gap:0 8px;transform:rotate(-1.5deg);white-space:nowrap}
@@ -781,6 +780,8 @@ label .fine{font-weight:var(--fw-1)}
 .summary-strip dt{font-family:var(--font-ui);font-size:var(--fs-1);line-height:var(--lh-1);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
 .summary-strip dd{margin:2px 0 0}
 .summary-strip strong{display:block;font-family:var(--font-display);font-size:var(--fs-5);line-height:var(--lh-5);font-weight:var(--fw-1);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media (max-width:420px){.summary-strip strong{font-size:var(--fs-4);line-height:var(--lh-4)}}
+@media (max-width:350px){.summary-strip>div{padding:var(--s3)}.summary-strip strong{font-size:var(--fs-3);line-height:var(--lh-3)}}
 .summary-strip span{display:block;font-size:var(--fs-1);line-height:var(--lh-1);color:var(--ink-2)}
 .home .list-tools{margin-bottom:var(--s2)}
 .project-grid{list-style:none;margin:var(--s3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:var(--s4)}
@@ -860,6 +861,8 @@ label .fine{font-weight:var(--fw-1)}
   .page-heading.compact .eyebrow{display:none}
   .page-heading.compact h1{font-size:var(--fs-4);line-height:var(--lh-4)}
   .page-heading.compact .actions{flex-wrap:nowrap}
+  /* Quick start is offered again in the editor's own start bar; two buttons here pushed "New scope" off a phone. */
+  .page-heading.compact .actions .quick-start,.page-heading.compact .actions .kbd-hint{display:none}
 }
 /* Stat grids: 2×2 in a card column, one row when there is room, never a half-empty row of filler.
    Queried against the card, not the viewport, because the card's width depends on the layout. */
@@ -1061,22 +1064,27 @@ h2[tabindex="-1"]:focus-visible{outline:2px solid var(--ring, currentColor);outl
 .theme-switch .swatch:hover>span{transform:scale(1.08)}
 .theme-switch .swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}
 @media (pointer:coarse){.theme-switch{gap:4px}.theme-switch .swatch{width:40px;height:40px}.theme-switch .swatch>span{width:24px;height:24px}}
-@media (max-width:900px){.theme-switch{order:2;margin-left:auto}}
 @media print{.theme-switch{display:none}}
 
-/* Responsive header: below ~720px the nav, Account menu and theme controls sit behind one Menu button. */
+/* Responsive header: the signed-in nav, language and theme controls need about 1140px on one line. Below
+   1240px they sit behind one Menu button, so the header never wraps onto a second row. */
 .menu-toggle{display:none}
+@media (min-width:1241px) and (max-width:1400px){.nav-wrap{gap:12px}.navlinks a,.navlinks .help-link{padding-inline:7px}}
 @media (max-width:720px){
-  .topbar{flex-wrap:wrap;gap:8px;row-gap:0;padding:10px 14px;min-height:56px}
-  .topbar .brand{order:1;font-size:var(--fs-4);gap:7px}
+  .topbar{gap:8px;padding:10px 14px;min-height:56px}
+  .topbar .brand{font-size:var(--fs-4);gap:7px}
   .topbar .mark{width:26px;height:26px}
+}
+@media (max-width:1240px){
+  .topbar{flex-wrap:wrap;row-gap:0;padding-block:10px}
+  .topbar .brand{order:1}
   .menu-toggle{order:2;margin-left:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;min-width:36px;padding:6px 8px;border:1px solid var(--rule-strong);border-radius:var(--r-sm);background:transparent;color:var(--ink);font-family:var(--font-ui);font-size:var(--fs-2);font-weight:var(--fw-ui)}
   .menu-toggle:hover,.menu-toggle[aria-expanded=true]{background:var(--accent-soft)}
   .topbar .nav-wrap{display:none}
   .topbar.menu-open .nav-wrap{order:3;display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%;padding:12px 0 6px;border-top:1px solid var(--rule);margin-top:10px}
-  .topbar.menu-open .navlinks{order:0;flex-direction:column;align-items:stretch;flex-wrap:nowrap;width:auto;margin:0;padding:0;overflow:visible;white-space:normal;-webkit-mask-image:none;mask-image:none;gap:2px}
+  .topbar.menu-open .navlinks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin:0;padding:0;gap:2px}
   .topbar.menu-open .navlinks a,.topbar.menu-open .navlinks .help-link,.topbar.menu-open .nav-menu{display:flex;width:100%;min-height:44px;align-items:center;text-align:left;justify-content:flex-start}
-  .topbar.menu-open .theme-switch{order:0;margin-left:0;align-self:flex-start}
+  .topbar.menu-open .theme-switch{align-self:flex-start}
 }
 @media print{.menu-toggle{display:none}}
 
@@ -1326,8 +1334,10 @@ main#content:focus{outline:none}
   .hero .actions{margin-top:18px;gap:10px}
   .landing{gap:var(--s6)}
   .lp-section h2{max-width:none;font-size:var(--fs-5)}
-  .lp-scenarios,.lp-ladder{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px;margin-top:var(--s4);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-  .lp-scenarios>.lp-card,.lp-ladder>.lp-ladder-item{flex:0 0 84%;max-width:310px;scroll-snap-align:start;padding:18px}
+  .lp-ladder{grid-template-columns:minmax(0,1fr);gap:var(--s3);margin-top:var(--s4)}
+  .lp-ladder-item{padding:18px}
+  .lp-scenarios{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px;margin-top:var(--s4);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .lp-scenarios>.lp-card{flex:0 0 84%;max-width:310px;scroll-snap-align:start;padding:18px}
   .footer-inner{grid-template-columns:1fr 1fr;gap:20px 16px;padding-top:28px;padding-bottom:20px}
   .footer-brand,.footer-inner>.footer-col:last-child{grid-column:1 / -1}
   .footer-col h2{margin-bottom:10px}
@@ -1372,6 +1382,8 @@ main#content:focus{outline:none}
 .hero-showcase{display:flex;flex-direction:column;gap:0;padding:0;max-width:540px}
 .hs-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px;margin-bottom:var(--s3);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--r)}
 .hs-tab{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 8px;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);font-family:var(--font-ui);font-size:var(--fs-1);line-height:var(--lh-1);font-weight:var(--fw-ui);white-space:nowrap;cursor:pointer;transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease)}
+/* One column: the sheet already follows the form, so there is nothing to split. */
+@media (max-width:900px){.ws-layout-tabs{display:none}}
 .hs-tab:hover{color:var(--ink)}
 .hs-tab.is-active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .hs-doc{overflow:hidden;padding:22px 24px 34px}
@@ -1572,11 +1584,11 @@ main#content:focus{outline:none}
 .events-chart-meta{font-family:var(--font-ui);font-size:var(--fs-1);line-height:var(--lh-1);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .events-chart-canvas{width:100%;min-height:200px;flex:1 1 auto}
 .events-chart-empty{display:flex;align-items:center;justify-content:center;min-height:190px;padding:var(--s4);border:1px dashed var(--rule-strong);border-radius:var(--r);background:var(--surface-2);text-align:center}
-.events-chart-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);margin:0;padding-top:var(--s2);border-top:1px solid var(--rule)}
+.events-chart-legend{list-style:none;padding-inline:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);margin:0;padding-top:var(--s2);border-top:1px solid var(--rule)}
 .events-chart-stat{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:var(--r-sm);background:var(--surface-2)}
 .events-chart-stat-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.events-chart-stat dt{margin:0;font-family:var(--font-ui);font-size:var(--fs-1);line-height:var(--lh-1);color:var(--ink-2)}
-.events-chart-stat dd{margin:0;font-family:var(--font-display);font-size:var(--fs-3);line-height:var(--lh-3);font-weight:var(--fw-1);color:var(--ink);font-variant-numeric:tabular-nums}
+.events-chart-stat-row span{margin:0;font-family:var(--font-ui);font-size:var(--fs-1);line-height:var(--lh-1);color:var(--ink-2)}
+.events-chart-stat-row strong{margin:0;font-family:var(--font-display);font-size:var(--fs-3);line-height:var(--lh-3);font-weight:var(--fw-1);color:var(--ink);font-variant-numeric:tabular-nums}
 .events-status-bar-track{position:relative;width:100%;height:5px;border-radius:3px;background:var(--rule);overflow:hidden}
 .events-status-bar-fill{display:block;width:100%;height:100%;border-radius:3px;transform-origin:left center;transition:transform 360ms cubic-bezier(.22,1,.36,1),background-color 220ms ease}
 .events-status-bar-fill.is-planning{background:var(--ink-2)}

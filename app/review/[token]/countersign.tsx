@@ -6,7 +6,8 @@ import {contentFingerprint} from '@/lib/evidence';
 import {formatInZone} from '@/lib/time';
 import {afterConsent} from '@/lib/a11y';
 import {Checkbox} from '@/components/ui/checkbox';
-import {api, post} from '@/app/ui';
+import {api, post} from '@/app/ui-core';
+import {tEn, type Translate} from '@/lib/i18n';
 import {OtpGate} from './otp-gate';
 
 const CONSENT_ERROR = 'Confirm that you reviewed this version before signing.';
@@ -15,23 +16,27 @@ export type CosignRole = {id: string; role: string; /** A countersignature is st
 export type CosignState = {roles: CosignRole[]; waiting: number; complete: boolean};
 type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'} | null;
 
-const signedLine = (r: CosignRole, timeZone: string) => r.cosign ? `${r.role}: countersigned by ${r.cosign.signer}${r.cosign.verified_to ? ` (code verified to ${r.cosign.verified_to})` : ''} · ${formatInZone(r.cosign.signed, timeZone)}${r.cosign.seal === 'unsigned' ? ' · not sealed' : ''}` : r.unverified ? `${r.role}: a stored countersignature does not verify. Do not rely on it.` : `${r.role}: waiting`;
+/** One role's state, in the reader's language. */
+const signedLine = (r: CosignRole, timeZone: string, t: Translate) => r.role + ': ' + (r.cosign
+  ? `${t('cosign.signed', {signer: r.cosign.signer})}${r.cosign.verified_to ? ` (${t('cosign.codeTo', {to: r.cosign.verified_to})})` : ''} · ${formatInZone(r.cosign.signed, timeZone)}${r.cosign.seal === 'unsigned' ? ` · ${t('cosign.unsealed')}` : ''}`
+  : t(r.unverified ? 'cosign.bad' : 'cosign.wait'));
 
 /**
  * Countersignatures on the client's page (WS-07 mounts it). H1: roles never sign through the
  * client link; each role signs on its own link with a code to its own address. The client page
  * only shows who signed and where their code went. The other props are kept for WS-07's mount.
  */
-export function Countersign({state, timeZone}: {
+export function Countersign({state, timeZone, t = tEn}: {
+  t?: Translate;
   token?: string; content?: Scope; version?: number; state: CosignState; timeZone: string;
   identity?: Identity; otpSession?: string; onOtpVerified?: (s: string) => void; onSigned?: () => Promise<void>;
 }) {
   return (
     <section className="editor no-print cosign-box" aria-labelledby="h-cosign">
-      <h2 id="h-cosign"><PenLine size={18} aria-hidden="true" /> Countersignatures</h2>
-      <p className="quiet section-gap">{state.complete ? 'Every role the creator asked for has countersigned this approved version.' : 'The creator asked these roles to countersign the approved version. Each one signs on their own link, with a code sent to their own address. The approval itself does not change.'}</p>
+      <h2 id="h-cosign"><PenLine size={18} aria-hidden="true" /> {t('cosign.title')}</h2>
+      <p className="quiet section-gap">{t(state.complete ? 'cosign.complete' : 'cosign.waiting')}</p>
       <ul className="cosign-list">
-        {state.roles.map(r => <li key={r.id} data-role={r.id}><strong>{r.role}</strong> <span className={'tag ' + (r.cosign ? 'status-approved' : r.unverified ? 'status-changes_requested' : 'status-pending')}>{signedLine(r, timeZone)}</span></li>)}
+        {state.roles.map(r => <li key={r.id} data-role={r.id}><span className={'tag ' + (r.cosign ? 'status-approved' : r.unverified ? 'status-changes_requested' : 'status-pending')}>{signedLine(r, timeZone, t)}</span></li>)}
       </ul>
     </section>
   );

@@ -8,7 +8,7 @@
 export type StageId = 'draft' | 'awaiting' | 'changes_requested' | 'approved' | 'change_pending' | 'archived';
 export type StepId = 'scope' | 'approval' | 'changes' | 'payment';
 export type StepState = 'done' | 'current' | 'todo' | 'attention';
-export type NextKind = 'save' | 'send' | 'copy_link' | 'replace_link' | 'revise' | 'change_order' | 'restore';
+export type NextKind = 'save' | 'send' | 'copy_link' | 'replace_link' | 'revise' | 'change_order' | 'restore' | 'confirm_payment' | 'fix_delivery';
 
 export type StageInput = {
   saved: boolean;
@@ -18,6 +18,10 @@ export type StageInput = {
   pendingChanges?: number;
   /** AGR-03: the approved version that still applies while the latest one is a draft, waiting or sent back. */
   inForce?: number | null;
+  /** What the client says they paid and the owner has not confirmed, already formatted ("₹5,000.00"). */
+  claimed?: string | null;
+  /** The client answered a delivery with "not accepted" and nothing newer replaced it. */
+  deliveryObjected?: boolean;
 };
 
 export const STAGE_LABEL: Record<StageId, string> = {
@@ -65,11 +69,14 @@ export type Next = {kind: NextKind; title: string; detail: string};
 /** The single most useful next step for a project, phrased for the freelancer. */
 export function nextStep(i: StageInput & {client?: string}): Next {
   const next = nextOf(i);
-  return i.inForce && !i.archived && i.status !== 'approved' ? {...next, detail: `${next.detail} Until they approve it, version ${i.inForce} is still your agreement.`} : next;
+  return i.inForce && !i.archived && i.status !== 'approved' && !i.claimed && !i.deliveryObjected ? {...next, detail: `${next.detail} Until they approve it, version ${i.inForce} is still your agreement.`} : next;
 }
 function nextOf(i: StageInput & {client?: string}): Next {
   const who = i.client?.trim() || 'your client';
   if (i.saved && i.archived) return {kind: 'restore', title: 'Archived', detail: 'The signed record and links are kept. Restore the project to add versions or change orders.'};
+  // The client did something and is waiting for the owner: that comes before anything the owner might start.
+  if (i.claimed) return {kind: 'confirm_payment', title: `${who} says they paid ${i.claimed}`, detail: 'Check that the money arrived, then confirm it. It counts, and goes on the signed record, only once you do.'};
+  if (i.deliveryObjected) return {kind: 'fix_delivery', title: `${who} did not accept a delivery`, detail: 'What they said is missing is on the record in step 3. Fix it, then record the delivery again.'};
   switch (baseStage(i)) {
     case 'draft': return i.saved
       ? {kind: 'replace_link', title: 'Make a new review link', detail: 'This version’s link is revoked, so nobody can approve it. Replace the link, then share it.'}

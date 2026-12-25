@@ -50,7 +50,7 @@ export function ClientNotice({email, ...share}: WhatsAppShareProps & {email: {st
   const sent = email && (email.status === 'sent' || email.status === 'dev_log');
   const note = !email ? null : sent ? 'Client emailed' : email.status === 'queued' ? 'Email queued' : email.status === 'skipped' ? 'Client emails off' : email.status === 'no_provider' ? 'Email not set up' : 'Email not sent';
   return <span className={styles.status} data-testid="client-notice">
-    {note && <span className={sent ? styles.ok : undefined}>{note}</span>}{note && <span aria-hidden="true">·</span>}
+    {note && <span className={sent ? styles.ok : undefined}>{note}</span>}
     <WhatsAppShare {...share} editable={share.editable ?? false} />
   </span>;
 }

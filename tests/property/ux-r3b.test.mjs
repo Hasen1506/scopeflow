@@ -108,5 +108,5 @@ test('visual #11/#20/#29, C11/C13: small layout and hierarchy fixes', () => {
   assert.match(read('app/workspace/shell.tsx'), /!active&&!coarse&&/);
   const ins = read('app/insights-panel.tsx');
   assert.ok(!/<h2/.test(ins), 'insights sit under the dashboard heading');
-  assert.match(read('app/review/[token]/review.tsx'), /<Link className="help-link" href="\/">\{t\('actions\.create'\)\}<\/Link>/);
+  assert.match(read('app/review/[token]/review.tsx'), /<Link (?:prefetch=\{false\} )?className="help-link" href="\/">\{t\('actions\.create'\)\}<\/Link>/);
 });

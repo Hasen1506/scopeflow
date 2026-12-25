@@ -88,6 +88,20 @@ test('MON-07: a price cut after full invoicing: the client is asked for the new 
   assert.equal((await invoicing(p)).invoiceable.over, 300, 'the owner is told to credit 300');
 });
 
+test('MON-16: an unpaid invoice stays on the client’s page after they agree a new version', async () => {
+  // By hand: 1,000 agreed, 400 invoiced, then the price becomes 1,500: 400 on the old invoice, 1,500 open in all.
+  const p = await agreed({fee: 1000});
+  const number = is(await invoice(p, {amount: 400}), 201).invoice.number;
+  const next = is(await call('/api/scopes/' + p.id, {cookie: p.cookie, body: {expected_version: 1, content: scope({fee: 1500}), supersede_agreement: true}}), 201).scope;
+  is(await call('/api/review/' + next.token, {body: await ack(base, next.token, {decision: 'approved', signer: 'Ada Client', comment: '', version: 2})}), 200);
+  const now = {...p, token: next.token}, shown = (await review(now)).ledger.invoices;
+  assert.deepEqual(shown.map(i => [i.number, i.open]), [[number, 400]]);
+  const targets = (await options(now)).targets;
+  assert.equal(targets.find(t => t.purpose === 'invoice').open_minor, 40000);
+  assert.equal(targets.find(t => t.purpose === 'balance').open_minor, 150000);
+  is(await call(`/api/review/${next.token}/invoices/${shown[0].seq}`), 200);
+});
+
 test('MON-03: the same bank reference twice is one payment until the owner says otherwise', async () => {
   const p = await agreed({fee: 1000}), reference = '412345678901';
   const seq = is(await pay(p, 500, {reference}), 201).seq;

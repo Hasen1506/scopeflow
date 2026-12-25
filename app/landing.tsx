@@ -15,7 +15,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import {UNIVERSAL_VERTICALS} from '@/lib/universal-verticals';
-import {ReviewVignette} from './ui';
+import {HeroShowcase} from './hero-showcase';
 import {useAppLang} from './components/app-lang-provider';
 
 const SCENARIO_META = [
@@ -68,7 +68,7 @@ export default function Landing({
             </p>
           )}
         </div>
-        <ReviewVignette />
+        <HeroShowcase />
       </section>
 
       <section className="lp-section" aria-labelledby="lp-ladder">
@@ -76,7 +76,7 @@ export default function Landing({
         <h2 id="lp-ladder">
           {L.ladderPre} <em>{L.ladderEm}</em>
         </h2>
-        <ol className="lp-ladder">
+        <ol className="lp-ladder" aria-labelledby="lp-ladder">
           {L.ladder.map((step, idx) => {
             const Icon = LADDER_ICONS[idx] ?? FileCheck2;
             return (
@@ -97,7 +97,7 @@ export default function Landing({
             {L.fallbackLink}
           </Link>
         </p>
-        <div className="actions">
+        <div className="actions section-gap">
           <Link className="secondary" href="/vault">
             <Lock size={15} aria-hidden="true" />
             {L.utilVault}
