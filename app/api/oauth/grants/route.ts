@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     if (request.headers.has('authorization')) return json({error: 'Sign in on the Scopeflow website.'}, 401);
-    const user = await getUser({fresh: false}); if (!user) return json({error: 'Sign in to manage connected apps.'}, 401);
+    const user = await getUser(); if (!user) return json({error: 'Sign in to manage connected apps.'}, 401);
     const grants = await listGrants(user.userId);
     // `apps` keeps the earlier shape (one name per entry) for older clients of this endpoint.
     return json({grants, apps: grants.map(g => ({name: g.name, tokens: 1}))});

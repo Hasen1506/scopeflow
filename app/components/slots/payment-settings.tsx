@@ -5,9 +5,10 @@
 // live, or their API keys meanwhile), their own Stripe, and a Route linked account when the server
 // enables Route; plus the inbox of clients' "I've paid" claims to confirm, and payment alerts.
 // ContractLock never holds client money: every rail here pays the freelancer directly.
+import {leaveTo} from '@/lib/navigate';
 import {useCallback, useEffect, useState} from 'react';
 import {api} from '@/app/ui';
-import {useAuth} from '@/src/lib/auth-context';
+import {useAuth} from '@/lib/auth/client';
 import {formatMoney} from '@/lib/currency';
 import {fromMinor} from '@/lib/minor';
 import styles from './payment-settings.module.css';
@@ -86,7 +87,7 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
     </section>
     <section className={styles.card} aria-labelledby="rz-h">
       <h3 id="rz-h">Your Razorpay account</h3>
-      {data.razorpay_oauth && <p><button type="button" className="primary" onClick={() => location.assign('/api/payment-accounts/razorpay/connect')}>Connect with Razorpay</button></p>}
+      {data.razorpay_oauth && <p><button type="button" className="primary" onClick={() => leaveTo('/api/payment-accounts/razorpay/connect')}>Connect with Razorpay</button></p>}
       <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'razorpay_keys', key_id: rz.key_id, key_secret: rz.key_secret, ...(rz.webhook_secret ? {webhook_secret: rz.webhook_secret} : {})})), 'Razorpay connected. Add the webhook URL shown above in your Razorpay dashboard.'); }}>
         <label>Key ID<input name="key_id" value={rz.key_id} onChange={e => setRz({...rz, key_id: e.target.value})} placeholder="rzp_live_…" autoComplete="off" required/></label>
         <label>Key secret<input name="key_secret" type="password" value={rz.key_secret} onChange={e => setRz({...rz, key_secret: e.target.value})} autoComplete="off" required/></label>

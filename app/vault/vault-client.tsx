@@ -46,6 +46,8 @@ import {
   type VerticalId,
 } from '@/lib/universal-verticals';
 import {classifyMediaKind, formatFileSize, loadMediaBlob, saveMediaBlob} from '@/lib/media-store';
+import {useAuth} from '@/lib/auth/client';
+import {readPrivate, writePrivate} from '@/lib/private-storage';
 import {useAppLang} from '@/app/components/app-lang-provider';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
 import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
@@ -156,6 +158,8 @@ function VaultAttachmentTile({att}: {att: EvidenceAttachment}) {
 }
 
 export default function EvidenceVaultClient() {
+  const {user, loading: authLoading} = useAuth();
+  const account = user?.uid ?? null;
   const {lang, strings} = useAppLang();
   const V = strings.vault;
 
@@ -192,13 +196,13 @@ export default function EvidenceVaultClient() {
   const [copiedStage, setCopiedStage] = useState<number | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
     let mounted = true;
     async function init() {
       try {
-        const raw = window.localStorage.getItem(VAULT_STORAGE_KEY);
-        if (raw) {
-          const parsed: VaultDeal[] = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+        const parsed = readPrivate<VaultDeal>(VAULT_STORAGE_KEY, account);
+        if (parsed) {
+          if (parsed.length > 0) {
             const normalized = parsed.map((d) => ({
               ...d,
               title: d.title.replace(/Apoorva/g, 'Apurva'),
@@ -225,7 +229,7 @@ export default function EvidenceVaultClient() {
         setSelectedId(seeded[0].id);
         setDisputeAmount(seeded[0].paidAmount || seeded[0].totalAmount);
         try {
-          window.localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(seeded));
+          writePrivate(VAULT_STORAGE_KEY, account, seeded);
         } catch {
           /* ignore */
         }
@@ -236,7 +240,7 @@ export default function EvidenceVaultClient() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [authLoading, account]);
 
   const selectedDeal = useMemo(
     () => deals.find((d) => d.id === selectedId) ?? deals[0] ?? null,
@@ -256,11 +260,7 @@ export default function EvidenceVaultClient() {
 
   function persistDeals(next: VaultDeal[]) {
     setDeals(next);
-    try {
-      window.localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
+    if (!writePrivate(VAULT_STORAGE_KEY, account, next)) toast.error('This browser’s storage is full, so that was not saved. Export a backup and remove files you don’t need.');
   }
 
   function updateSelectedDealField<K extends keyof VaultDeal>(field: K, value: VaultDeal[K]) {

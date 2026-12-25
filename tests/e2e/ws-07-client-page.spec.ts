@@ -1,4 +1,5 @@
 import {test, expect, type APIRequestContext, type Browser, type Page} from '@playwright/test';
+import {signInApi} from './session';
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 
@@ -23,8 +24,7 @@ async function ownerApi(browser: Browser, baseURL: string) {
   const request = context.request;
   const H = {Origin: baseURL};
   const email = `ws07-owner-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
-  const up = await request.post('/api/auth/sign-up/email', {headers: H, data: {name: 'TEST WS-07 Owner', email, password: 'Fictional-password-123'}});
-  expect(up.ok(), await up.text()).toBe(true);
+  await signInApi(request, baseURL, {name: 'TEST WS-07 Owner', email});
   const make = async (s: object): Promise<Made> => { const r = await request.post('/api/scopes', {headers: H, data: s}); expect(r.status(), await r.text()).toBe(201); return (await r.json()).scope; };
   const revise = async (projectId: string, expected: number, s: object): Promise<Made> => { const r = await request.post('/api/scopes/' + projectId, {headers: H, data: {expected_version: expected, content: s}}); expect(r.status(), await r.text()).toBe(201); return (await r.json()).scope; };
   const co = async (projectId: string, payload: Record<string, unknown>) => {

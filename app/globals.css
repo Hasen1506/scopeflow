@@ -1363,10 +1363,6 @@ main#content:focus{outline:none}
 .msme-table tbody tr:last-child td{border-bottom:0}
 .msme-table th.num,.msme-table td.num{text-align:right}
 
-/* Unconfigured auth fallback escape hatch */
-.auth-fallback-box{display:flex;flex-direction:column;gap:var(--s3);margin-top:var(--s4);padding:var(--s4);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--r)}
-.auth-fallback-box p{margin:0;color:var(--ink-2)}
-
 /* Interactive animated ContractLock Hero Showcase (replaces static Kavya Studio vignette) */
 .hero-showcase{display:flex;flex-direction:column;gap:0;padding:0;max-width:540px}
 .hs-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px;margin-bottom:var(--s3);background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--r)}
@@ -1417,23 +1413,11 @@ main#content:focus{outline:none}
 @media (max-width:760px){.templates-hub-banner{flex-direction:column;align-items:flex-start;gap:var(--s3)}}
 
 /* Sign-in / Sign-up OAuth + collapsible Email fallback + quiet guest strip */
-.auth-oauth-block{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s4)}
-.auth-google-btn{width:100%;min-height:46px;gap:10px}
-.auth-google-note{margin:2px 0 0;line-height:1.5;color:var(--ink-2)}
-.auth-google-note strong{color:var(--ink);font-weight:var(--fw-ui)}
-.auth-email-disclosure{margin-top:var(--s4)}
-.auth-email-body{padding-top:4px}
-.auth-email-hint{margin:0 0 var(--s3);line-height:1.45;color:var(--ink-2)}
-.auth-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:var(--s3);border:1px solid var(--rule);border-radius:var(--r);background:var(--surface)}
-.auth-mode-tab{min-height:36px;padding:6px 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);font-family:var(--font-ui);font-size:var(--fs-2);font-weight:var(--fw-2);cursor:pointer;transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
-.auth-mode-tab.is-active{background:var(--accent);color:var(--on-accent);font-weight:var(--fw-ui)}
+.auth-google-btn{width:100%;min-height:46px;gap:10px;margin-top:var(--s4)}
+.auth-or{display:flex;align-items:center;gap:var(--s3);margin:var(--s4) 0 var(--s2);color:var(--ink-2);font-size:var(--fs-1)}
+.auth-or::before,.auth-or::after{content:'';flex:1;height:1px;background:var(--rule)}
+.auth-switch{margin-top:var(--s4);display:grid;gap:var(--s2)}
 .auth-email-submit{width:100%;margin-top:var(--s4)}
-.auth-forgot-row{margin-top:var(--s2);text-align:right}
-.auth-explore-strip{display:flex;flex-direction:column;gap:6px;margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--rule);font-family:var(--font-ui);font-size:var(--fs-2);line-height:var(--lh-2);color:var(--ink-2)}
-.auth-explore-label{margin:0;font-size:var(--fs-1);line-height:var(--lh-1);font-weight:var(--fw-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
-.auth-explore-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-.auth-explore-links a{color:var(--accent);text-decoration:none;font-weight:var(--fw-2);white-space:nowrap}
-.auth-explore-links a:hover{text-decoration:underline}
 
 /* Marriage & Multi-Event Collections Hub (/events) */
 .events-shell{padding-bottom:96px}

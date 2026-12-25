@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 // every page to render dynamically). Framing, plugins, base-uri hijacking and
 // third-party script/connect origins are all blocked.
 const isProduction = process.env.NODE_ENV === "production";
+// The sign-in test double (tests/support/firebase-auth.mjs); only a localhost address is ever added.
+const authDouble = /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR ?? "") ? " " + process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR : "";
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"} https://checkout.razorpay.com https://apis.google.com`,
@@ -13,8 +15,11 @@ const csp = [
   "img-src 'self' data: blob: https://cdn.razorpay.com https://lh3.googleusercontent.com",
   "font-src 'self' data:",
   // PR F: Razorpay Checkout + Firebase Auth endpoints for Google & Email sign-in.
-  "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://www.googleapis.com",
+  `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://www.googleapis.com${authDouble}`,
   "frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.firebaseapp.com https://accounts.google.com",
+  // Nobody may frame the app: a page that can be framed can trick a client into pressing Approve
+  // (clickjacking). Only `next dev` allows it, for the AI Studio preview.
+  ...(isProduction ? ["frame-ancestors 'none'"] : []),
   "object-src 'none'",
   "base-uri 'self'",
   // The OAuth consent form redirects to the connecting app (https, or loopback for local clients).
@@ -25,9 +30,10 @@ const csp = [
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
+  ...(isProduction ? [{ key: "X-Frame-Options", value: "DENY" }] : []),
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ...(isProduction ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];

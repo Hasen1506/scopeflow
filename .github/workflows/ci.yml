@@ -19,9 +19,10 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/scopeflow_test
-      NEON_AUTH_BASE_URL: http://localhost:55433
-      NEON_AUTH_COOKIE_SECRET: ci-only-cookie-secret-0123456789abcdef0123
-      # Production builds no longer sign records with the cookie secret, so CI sets a dedicated one.
+      # Local stand-in for Firebase Authentication. The server accepts its unsigned tokens only because
+      # APP_URL is localhost; the browser bundle is pointed at it at build time.
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:55433
+      NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR: http://127.0.0.1:55433
       SCOPEFLOW_SIGNING_SECRET: ci-only-signing-secret-0123456789abcdef0123
       APP_URL: http://localhost:5173
       # PR F: test-only webhook secret so tests/payments.mjs exercises the verified webhook path.
@@ -80,7 +81,7 @@ jobs:
       - name: Start the local auth fixture and the production build
         run: |
           node tests/support/tsa-service.mjs > tsa.log 2>&1 &
-          node tests/support/auth-service.mjs > auth.log 2>&1 &
+          node tests/support/firebase-auth.mjs > auth.log 2>&1 &
           npx next start --hostname localhost --port 5173 > next.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5173/api/health && break; sleep 1; done
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:55433/ok && break; sleep 1; done

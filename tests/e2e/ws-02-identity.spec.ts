@@ -1,4 +1,5 @@
 import {test, expect, type APIRequestContext} from '@playwright/test';
+import {signInApi} from './session';
 import {readFileSync, existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
@@ -21,8 +22,7 @@ test('ws-02 receipt check: "not-a-receipt" gets an inline error and no navigatio
 async function owner(request: APIRequestContext, baseURL: string) {
   const headers = {Origin: baseURL};
   const who = {name: 'WS-02 Owner', email: `ws02-e2e-${stamp}@example.test`, password: 'Fictional-password-123'};
-  await request.post('/api/auth/sign-up/email', {headers, data: who});
-  expect((await request.post('/api/auth/sign-in/email', {headers, data: {email: who.email, password: who.password}})).status()).toBe(200);
+  await signInApi(request, baseURL, who);
   return headers;
 }
 

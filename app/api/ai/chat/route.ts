@@ -1,8 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
-import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyFirebaseRequest } from '@/src/lib/server-auth';
-import { appendAdvisorTurn, clearAdvisorMessages, listAdvisorMessages } from '@/src/db/events';
+import { aiFailure, aiGate, aiOff } from '@/lib/ai-gate';
+import { appendAdvisorTurn, clearAdvisorMessages, listAdvisorMessages } from '@/lib/events-store';
+import { failure, json, ownerAuth, readText, safeOrigin } from '@/lib/server';
+
+export const dynamic = 'force-dynamic';
+const MAX_BYTES = 160 * 1024;
 
 type PersonaId = 'wedding-planner' | 'rights-shield' | 'scope-coach';
 
@@ -52,79 +55,45 @@ function createGeminiClient() {
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
+    httpOptions: { timeout: 45_000 },
   });
 }
 
-export async function GET(req: NextRequest) {
-  const user = await verifyFirebaseRequest(req, { syncUser: false });
-  if (!user) {
-    return NextResponse.json({ messages: [] }, { headers: { 'Cache-Control': 'no-store' } });
-  }
+export async function GET(request: Request) {
   try {
-    const rows = await listAdvisorMessages(user.uid, 40);
-    return NextResponse.json(
-      {
-        messages: rows.map((r) => ({
-          id: String(r.id),
-          role: r.role === 'assistant' ? 'assistant' : 'user',
-          content: r.content,
-          persona: r.persona,
-          model: r.model,
-        })),
-      },
-      { headers: { 'Cache-Control': 'no-store' } },
-    );
-  } catch (error) {
-    console.error('GET /api/ai/chat failed:', error);
-    return NextResponse.json({ error: 'Could not load conversation history.' }, { status: 500 });
-  }
+    const auth = await ownerAuth(request);
+    if (auth?.via !== 'session') return json({ messages: [] });
+    const rows = await listAdvisorMessages(auth.user);
+    return json({
+      messages: rows.map((r) => ({ id: String(r.id), role: r.role === 'assistant' ? 'assistant' : 'user', content: r.content, persona: r.persona, model: r.model })),
+    });
+  } catch (e) { return failure(e); }
 }
 
-export async function DELETE(req: NextRequest) {
-  const user = await verifyFirebaseRequest(req, { syncUser: false });
-  if (!user) {
-    return NextResponse.json({ cleared: true });
-  }
+export async function DELETE(request: Request) {
   try {
-    await clearAdvisorMessages(user.uid);
-    return NextResponse.json({ cleared: true });
-  } catch (error) {
-    console.error('DELETE /api/ai/chat failed:', error);
-    return NextResponse.json({ error: 'Could not clear conversation history.' }, { status: 500 });
-  }
+    if (!safeOrigin(request)) return json({ error: 'Origin not allowed.' }, 403);
+    const auth = await ownerAuth(request);
+    if (auth?.via === 'session') await clearAdvisorMessages(auth.user);
+    return json({ cleared: true });
+  } catch (e) { return failure(e); }
 }
 
-export async function POST(req: NextRequest) {
-  const ai = createGeminiClient();
-  if (!ai) {
-    return NextResponse.json(
-      {
-        error:
-          'Gemini API key is not configured on the server yet. Add GEMINI_API_KEY in Settings → Secrets to enable live AI replies.',
-      },
-      { status: 503 },
-    );
-  }
-
+export async function POST(request: Request) {
+  let account: string;
   let raw: unknown;
   try {
-    raw = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
-  }
+    const gate = await aiGate(request);
+    if (typeof gate !== 'string') return gate;
+    account = gate;
+    const text = await readText(request, MAX_BYTES);
+    try { raw = JSON.parse(text); } catch { return json({ error: 'Send the message as JSON.' }, 400); }
+  } catch (e) { return failure(e); }
+  const ai = createGeminiClient();
+  if (!ai) return aiOff();
 
   const parsed = chatBodySchema.safeParse(raw);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || 'Invalid chat request.' },
-      { status: 400 },
-    );
-  }
+  if (!parsed.success) return json({ error: parsed.error.issues[0]?.message || 'Check your message.' }, 400);
 
   const { message, persona, speed, collectionId, contextSummary, history } = parsed.data;
   const model = speed === 'fast' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
@@ -157,44 +126,8 @@ Ensure the JSON is strictly valid (double quotes, no comments, no trailing comma
 
     const response = await chat.sendMessage({ message });
     const reply = (response.text ?? '').trim();
-    if (!reply) {
-      return NextResponse.json(
-        { error: 'The advisor returned an empty reply. Please rephrase and try again.' },
-        { status: 502 },
-      );
-    }
-
-    const user = await verifyFirebaseRequest(req);
-    if (user) {
-      await appendAdvisorTurn(user.uid, message, reply, {
-        persona,
-        model,
-        collectionId,
-      }).catch((err) => console.error('Non-fatal advisor persistence error:', err));
-    }
-
-    return NextResponse.json(
-      { reply, model, persona, persisted: Boolean(user) },
-      { headers: { 'Cache-Control': 'no-store' } },
-    );
-  } catch (error) {
-    console.error('POST /api/ai/chat Gemini error:', error);
-    const msg = error instanceof Error ? error.message : 'Unexpected Gemini API error.';
-    const status = /429|RESOURCE_EXHAUSTED/i.test(msg)
-      ? 429
-      : /403|PERMISSION_DENIED|API_KEY_INVALID/i.test(msg)
-        ? 403
-        : 502;
-    return NextResponse.json(
-      {
-        error:
-          status === 429
-            ? 'Gemini rate limit reached. Wait a moment or switch to Fast mode and try again.'
-            : status === 403
-              ? 'Gemini API key permission issue. Check your key in Settings → Secrets.'
-              : 'Could not reach the Gemini advisor right now. Please try again.',
-      },
-      { status },
-    );
-  }
+    if (!reply) return json({ error: 'The advisor had no answer to that. Try rephrasing it.', code: 'ai_empty' }, 502);
+    const persisted = await appendAdvisorTurn(account, message, reply, { persona, model, collectionId }).then(() => true, (e) => { console.error('Advisor history not saved:', e instanceof Error ? e.message : e); return false; });
+    return json({ reply, model, persona, persisted });
+  } catch (e) { return aiFailure(e, 'chat'); }
 }

@@ -29,9 +29,9 @@ const cookie = await signIn(base, `fixes-${Date.now()}@example.test`);
   const proxied = {'X-Forwarded-Host': 'scopeflow-public.example', 'X-Forwarded-Proto': 'https'};
   st(await call('/api/key', {method: 'POST', headers: {...proxied, Origin: 'https://scopeflow-public.example'}}), 401); // origin accepted, then "sign in"
   st(await call('/api/key', {method: 'POST', headers: {...proxied, Origin: 'https://evil.example'}}), 403);
-  const signup = await call('/api/auth/sign-up/email', {method: 'POST', headers: {...proxied, Origin: 'https://scopeflow-public.example'}, body: {name: 'Proxy QA', email: `proxy-${Date.now()}@example.test`, password: 'Fictional-password-123'}});
-  ok(signup.data?.message !== 'Origin not allowed.', 'auth proxy must not reject the forwarded same origin');
-  st(await call('/api/auth/sign-up/email', {method: 'POST', headers: {Origin: 'https://evil.example'}, body: {name: 'X', email: 'x@example.test', password: 'Fictional-password-123'}}), 403);
+  // A session exchange is judged the same way: a bad token from this site is 401, any token from another site 403.
+  st(await call('/api/auth/session', {method: 'POST', headers: {...proxied, Origin: 'https://scopeflow-public.example'}, body: {idToken: 'x'.repeat(40)}}), 401);
+  st(await call('/api/auth/session', {method: 'POST', headers: {Origin: 'https://evil.example'}, body: {idToken: 'x'.repeat(40)}}), 403);
 }
 
 // ---- SF-08: security headers ---------------------------------------------------------------

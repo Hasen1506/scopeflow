@@ -20,7 +20,7 @@ import AnalyticsToggle from './analytics-toggle';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {forgetDrafts} from '@/lib/editor';
 import {ACCOUNT_AUTOSAVE_DEBOUNCE_MS, shouldScheduleAutoSave, type AutoSaveStatus} from '@/lib/account-autosave';
-import {useAuth} from '@/src/lib/auth-context';
+import {useAuth} from '@/lib/auth/client';
 type Summary={projects:number;versions:number};
 type Settings={context_retention_days:number|null;email_subject:string;email_body:string;default_exclusions:string;default_terms:string;draft_expiry_days:number|null};
 type Me={defaults?:{mode:Mode;timezone:string|null;onboarded:boolean;plan:{id:string;name:string;status:string|null}}};

@@ -1,373 +1,109 @@
 'use client';
-
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
-import { Globe, Mail } from 'lucide-react';
-import { toast } from 'sonner';
-import { formatFirebaseAuthError, useAuth } from '@/src/lib/auth-context';
-import { safeReturnPath } from '@/lib/origin';
-import { rememberSession } from '@/lib/theme';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useAuth} from '@/lib/auth/client';
+import {AuthProblem, authProblem} from '@/lib/auth/problem';
+import {forgetOnSignOut} from '@/lib/private-storage';
+import {zoneToAdopt} from '@/lib/time';
 
-export default function AuthForm({
-  mode,
-  returnTo,
-}: {
-  mode: string;
-  returnTo: string;
-  token?: string;
-  configured?: boolean;
-  explicitReturn?: boolean;
-}) {
-  const router = useRouter();
-  const { user, signInWithGoogle, signInWithEmail, signUpWithEmail, requestPasswordReset, signOutUser } =
-    useAuth();
+type Mode = 'sign-in' | 'sign-up' | 'forgot-password' | 'confirm-email';
+const COPY: Record<Mode, {title: string; submit: string; busy: string}> = {
+  'sign-in': {title: 'Welcome back', submit: 'Sign in', busy: 'Signing in…'},
+  'sign-up': {title: 'Create your account', submit: 'Create account', busy: 'Creating your account…'},
+  'forgot-password': {title: 'Reset your password', submit: 'Send reset link', busy: 'Sending the link…'},
+  'confirm-email': {title: 'Confirm your email', submit: 'Send the link again', busy: 'Sending the link…'},
+};
+// The Firebase SDK is fetched when this page is idle or on the first press, never on other pages.
+const firebase = () => import('@/lib/auth/firebase-client');
 
-  const [busy, setBusy] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [attempted, setAttempted] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [emailMode, setEmailMode] = useState<'sign-in' | 'sign-up'>(
-    mode === 'sign-up' ? 'sign-up' : 'sign-in',
-  );
-  const passwordRef = useRef<HTMLInputElement>(null);
+/** New projects start in the browser's time zone unless the account already has one. Best effort. */
+async function adoptBrowserZone() {
+  try {
+    const me = await (await fetch('/api/me', {cache: 'no-store'})).json();
+    const timezone = me.defaults && zoneToAdopt(me.defaults.timezone, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (timezone) await fetch('/api/workspace/account', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({timezone})});
+  } catch { /* the account can set it in Settings */ }
+}
 
-  const currentEmail = user?.email ?? '';
-  const destination = safeReturnPath(returnTo || '/events');
-  const isResetFlow = mode === 'forgot-password' || mode === 'reset-password';
-  const title =
-    mode === 'forgot-password'
-      ? 'Reset your password'
-      : mode === 'reset-password'
-        ? 'Choose a new password'
-        : mode === 'sign-up'
-          ? 'Create your account'
-          : 'Sign in or create an account';
+export default function AuthForm({mode, returnTo, confirmed}: {mode: Mode; returnTo: string | null; confirmed: boolean}) {
+  const {user} = useAuth();
+  const [busy, setBusy] = useState<'google' | 'email' | null>(null), [error, setError] = useState(''), [message, setMessage] = useState('');
+  const [attempted, setAttempted] = useState(false), [showPassword, setShowPassword] = useState(false);
+  const password = useRef<HTMLInputElement>(null);
+  const copy = COPY[mode], reset = mode === 'forgot-password', confirming = mode === 'confirm-email';
+  // A new account without a page to go back to starts with the short set-up.
+  const destination = returnTo ?? (mode === 'sign-up' ? '/onboarding' : '/');
+  const other = (path: Mode) => `/auth/${path}` + (returnTo ? '?return_to=' + encodeURIComponent(returnTo) : '');
+  useEffect(() => { const t = setTimeout(() => { firebase().catch(() => {}); }, 400); return () => clearTimeout(t); }, []);
 
-  async function handleGoogle() {
-    if (googleBusy || busy) return;
-    setGoogleBusy(true);
-    setError('');
-    setMessage('');
+  async function run(kind: 'google' | 'email', work: (f: Awaited<ReturnType<typeof firebase>>) => Promise<boolean | void>) {
+    if (busy) return;
+    setBusy(kind); setError(''); setMessage('');
     try {
-      const signed = await signInWithGoogle();
-      rememberSession(true);
-      toast.success(`Signed in as ${signed.displayName}`);
-      router.push(destination === '/' ? '/events' : destination);
-      router.refresh();
-    } catch (err) {
-      setError(formatFirebaseAuthError(err));
-    } finally {
-      setGoogleBusy(false);
+      const already = await work(await firebase());
+      if (reset) { setMessage('If an account uses this email, a link to choose a new password is on its way.'); setBusy(null); return; }
+      if (confirming && !already) { setMessage('Sent. Open the link in that email, then sign in once more. It can take a minute; check spam too.'); setBusy(null); return; }
+      // Someone else was signed in here: what this browser kept for them goes first.
+      if (user) forgetOnSignOut(user.uid);
+      await adoptBrowserZone();
+      // A full page load, so nothing rendered for the previous session is left behind.
+      location.assign(destination);
+    } catch (thrown) {
+      const problem = authProblem(thrown, mode);
+      if (problem.credentials && password.current) { password.current.value = ''; password.current.focus(); }
+      setError(problem instanceof AuthProblem ? problem.message : 'Unable to sign in.');
+      setBusy(null);
     }
   }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const el = event.currentTarget;
-    for (const field of Array.from(el.elements) as HTMLInputElement[]) {
-      if (field.name) {
-        if (field.validity.valid) field.removeAttribute('aria-invalid');
-        else field.setAttribute('aria-invalid', 'true');
-      }
-    }
-    if (!el.checkValidity()) {
-      setAttempted(true);
-      setError('');
-      (el.querySelector(':invalid') as HTMLElement | null)?.focus();
-      return;
-    }
-
-    setBusy(true);
-    setError('');
-    setMessage('');
-    const form = new FormData(el);
-    const email = String(form.get('email') || '').trim();
-    const password = String(form.get('password') || '');
-    const name = String(form.get('name') || '').trim();
-
-    try {
-      if (mode === 'forgot-password') {
-        await requestPasswordReset(email);
-        setMessage('If an account exists for this email, a password reset link has been sent.');
-      } else if (emailMode === 'sign-up') {
-        if (currentEmail && currentEmail.toLowerCase() !== email.toLowerCase()) {
-          await signOutUser();
-        }
-        const signed = await signUpWithEmail(name, email, password);
-        rememberSession(true);
-        toast.success(`Welcome to ContractLock, ${signed.displayName}`);
-        router.push(destination === '/' ? '/events' : destination);
-        router.refresh();
-      } else {
-        if (currentEmail && currentEmail.toLowerCase() !== email.toLowerCase()) {
-          await signOutUser();
-        }
-        const signed = await signInWithEmail(email, password);
-        rememberSession(true);
-        toast.success(`Signed in as ${signed.displayName}`);
-        router.push(destination === '/' ? '/events' : destination);
-        router.refresh();
-      }
-    } catch (err) {
-      if (passwordRef.current) {
-        passwordRef.current.value = '';
-      }
-      setError(formatFirebaseAuthError(err));
-    } finally {
-      setBusy(false);
-    }
+    const form = event.currentTarget;
+    for (const field of Array.from(form.elements) as HTMLInputElement[]) if (field.name) { if (field.validity.valid) field.removeAttribute('aria-invalid'); else field.setAttribute('aria-invalid', 'true'); }
+    if (!form.checkValidity()) { setAttempted(true); setError(''); form.querySelector<HTMLElement>(':invalid')?.focus(); return; }
+    const data = new FormData(form), get = (k: string) => String(data.get(k) ?? '');
+    const email = get('email').trim();
+    void run('email', f => reset ? f.sendReset(email) : confirming ? f.resendConfirmation(email, get('password')) : mode === 'sign-up' ? f.createWithEmail(get('name').trim(), email, get('password')) : f.withEmail(email, get('password')));
   }
 
-  const busyLabel =
-    mode === 'forgot-password'
-      ? 'Sending link…'
-      : emailMode === 'sign-up'
-        ? 'Creating account…'
-        : 'Signing in…';
-
-  const renderEmailForm = () => (
-    <form
-      onSubmit={submit}
-      className="auth-email-form"
-      noValidate
-      data-attempted={attempted ? '' : undefined}
-      aria-busy={busy}
-    >
-      {!isResetFlow && (
-        <div className="auth-mode-switch" role="tablist" aria-label="Email account mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={emailMode === 'sign-in'}
-            className={emailMode === 'sign-in' ? 'auth-mode-tab is-active' : 'auth-mode-tab'}
-            onClick={() => {
-              setEmailMode('sign-in');
-              setError('');
-              setAttempted(false);
-            }}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={emailMode === 'sign-up'}
-            className={emailMode === 'sign-up' ? 'auth-mode-tab is-active' : 'auth-mode-tab'}
-            onClick={() => {
-              setEmailMode('sign-up');
-              setError('');
-              setAttempted(false);
-            }}
-          >
-            Create account
-          </button>
-        </div>
-      )}
-
-      {!isResetFlow && emailMode === 'sign-up' && (
-        <>
-          <label>
-            Your name
-            <input
-              name="name"
-              autoComplete="name"
-              required
-              minLength={2}
-              maxLength={120}
-              aria-describedby="name-hint"
-            />
-          </label>
-          <span id="name-hint" className="field-hint">
-            Enter at least 2 characters.
-          </span>
-        </>
-      )}
-
-      <label>
-        Email
-        <input
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          maxLength={254}
-          aria-describedby="email-hint"
-        />
-      </label>
-      <span id="email-hint" className="field-hint">
-        Enter a full email address, like name@example.com.
-      </span>
-
-      {mode !== 'forgot-password' && (
-        <>
-          <label className="password-label" htmlFor="auth-password">
-            Password
-          </label>
-          <div className="password-field">
-            <input
-              ref={passwordRef}
-              id="auth-password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete={emailMode === 'sign-in' ? 'current-password' : 'new-password'}
-              required
-              minLength={8}
-              maxLength={128}
-              aria-describedby={emailMode === 'sign-in' ? 'password-error' : 'password-hint'}
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              aria-controls="auth-password"
-              aria-pressed={showPassword}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              onClick={() => setShowPassword((v) => !v)}
-            >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </div>
-          {emailMode === 'sign-in' ? (
-            <span id="password-error" className="field-hint">
-              Enter your password (at least 8 characters).
-            </span>
-          ) : (
-            <span id="password-hint" className="fine block">
-              At least 8 characters. A longer passphrase is stronger.
-            </span>
-          )}
-        </>
-      )}
-
-      {!isResetFlow && emailMode === 'sign-up' && (
-        <p className="fine auth-consent">
-          By creating an account you agree to the{' '}
-          <Link className="help-link" href="/terms">
-            Terms of use
-          </Link>{' '}
-          and the{' '}
-          <Link className="help-link" href="/privacy">
-            Privacy notice
-          </Link>
-          .
-        </p>
-      )}
-
-      <button className="secondary section-gap auth-email-submit" disabled={busy || googleBusy}>
-        <Mail size={15} aria-hidden="true" />
-        <span>
-          {busy
-            ? busyLabel
-            : mode === 'forgot-password'
-              ? 'Send reset link'
-              : emailMode === 'sign-up'
-                ? 'Create account with email'
-                : 'Sign in with email'}
-        </span>
+  return <>
+    <h1>{copy.title}</h1>
+    {confirmed && !user?.emailVerified && <p className="muted-box" role="status">Your email is confirmed. Sign in {user ? 'once more ' : ''}to finish.</p>}
+    {confirming && <p className="quiet">We email a link to the address you signed up with. Once it is confirmed, ContractLock can email review links to your clients for you.</p>}
+    {user && !reset && !confirming && !(confirmed && !user.emailVerified) && <p className="muted-box auth-current" role="status">You are signed in as <b>{user.email}</b>. <Link className="help-link" href="/">Go to your projects</Link></p>}
+    {reset && <p className="quiet">Enter your account’s email. We’ll send you a link to choose a new password.</p>}
+    {!reset && !confirming && <>
+      <button type="button" className="secondary auth-google-btn" disabled={!!busy} onClick={() => void run('google', f => f.withGoogle())}>
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>
+        <span>{busy === 'google' ? 'Waiting for Google…' : 'Continue with Google'}</span>
       </button>
-
-      {!isResetFlow && emailMode === 'sign-in' && (
-        <p className="fine auth-forgot-row">
-          <Link className="help-link" href="/auth/forgot-password">
-            Forgot password?
-          </Link>
-        </p>
-      )}
-
-      <p className="sr-only" aria-live="polite">
-        {busy ? busyLabel : ''}
-      </p>
+      <p className="auth-or"><span>or use your email</span></p>
+    </>}
+    <form onSubmit={submit} className="auth-email-form" noValidate data-attempted={attempted ? '' : undefined} aria-busy={busy === 'email'}>
+      {mode === 'sign-up' && <>
+        <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={120} aria-describedby="name-hint"/></label>
+        <span id="name-hint" className="field-hint">Enter at least 2 characters.</span>
+      </>}
+      <label>Email<input key={confirming ? user?.email : ''} defaultValue={confirming ? user?.email : undefined} name="email" type="email" autoComplete="email" inputMode="email" required maxLength={254} aria-describedby="email-hint"/></label>
+      <span id="email-hint" className="field-hint">Enter a full email address, like name@example.com.</span>
+      {!reset && <>
+        <label className="password-label" htmlFor="auth-password">Password</label>
+        <div className="password-field">
+          <input ref={password} id="auth-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'} required minLength={mode === 'sign-up' ? 8 : 1} maxLength={128} aria-describedby="password-hint"/>
+          <button type="button" className="password-toggle" aria-controls="auth-password" aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(v => !v)}>{showPassword ? 'Hide' : 'Show'}</button>
+        </div>
+        {mode === 'sign-up' ? <span id="password-hint" className="fine block">At least 8 characters. A longer passphrase is stronger.</span> : <span id="password-hint" className="field-hint">Enter your password.</span>}
+      </>}
+      {mode === 'sign-up' && <p className="fine auth-consent">By creating an account you agree to the <Link className="help-link" href="/terms">Terms of use</Link> and the <Link className="help-link" href="/privacy">Privacy notice</Link>.</p>}
+      {error && <div className="error" role="alert">{error}</div>}
+      {message && <p className="muted-box" role="status">{message}</p>}
+      <button className="primary auth-email-submit" disabled={!!busy}>{busy === 'email' ? copy.busy : copy.submit}</button>
+      <p className="sr-only" aria-live="polite">{busy === 'email' ? copy.busy : ''}</p>
     </form>
-  );
-
-  return (
-    <>
-      <p className="eyebrow">YOUR CONTRACTLOCK ACCOUNT</p>
-      <h1>{title}</h1>
-
-      {currentEmail && !isResetFlow && (
-        <p className="muted-box auth-current" role="status">
-          You are signed in as <b>{currentEmail}</b>.{' '}
-          <Link className="help-link" href="/events">
-            Open Event Hub
-          </Link>
-        </p>
-      )}
-
-      {!isResetFlow && (
-        <div className="auth-oauth-block section-gap">
-          <button
-            type="button"
-            className="primary auth-google-btn"
-            disabled={googleBusy || busy}
-            onClick={() => void handleGoogle()}
-          >
-            <Globe size={17} aria-hidden="true" />
-            <span>{googleBusy ? 'Connecting Google…' : 'Continue with Google'}</span>
-          </button>
-          <p className="fine auth-google-note">
-            Works for both <strong>new</strong> and <strong>existing</strong> accounts — no separate signup
-            needed. Syncs your deals, events, and evidence vault across devices.
-          </p>
-        </div>
-      )}
-
-      {isResetFlow ? (
-        <div className="section-gap">{renderEmailForm()}</div>
-      ) : (
-        <details className="disclosure auth-email-disclosure">
-          <summary>
-            <Mail size={15} aria-hidden="true" />
-            <span>Use email &amp; password instead</span>
-          </summary>
-          <div className="auth-email-body">
-            <p className="fine auth-email-hint">
-              Email sign-in &amp; sign-up requires Email/Password to be turned on in Firebase Console →
-              Authentication → Sign-in method. Otherwise use Google above.
-            </p>
-            {renderEmailForm()}
-          </div>
-        </details>
-      )}
-
-      {error && (
-        <div className="error" role="alert">
-          {error}
-        </div>
-      )}
-      {message && (
-        <p className="muted-box" role="status">
-          {message}
-        </p>
-      )}
-
-      {isResetFlow && (
-        <p className="fine section-gap auth-switch">
-          Remembered it?{' '}
-          <Link className="help-link" href={'/auth/sign-in?return_to=' + encodeURIComponent(destination)}>
-            Back to sign in
-          </Link>
-        </p>
-      )}
-
-      <div className="auth-explore-strip">
-        <span className="auth-explore-label">Explore without an account</span>
-        <nav className="auth-explore-links" aria-label="Explore without signing in">
-          <Link className="help-link" href="/events">
-            Event Hub
-          </Link>
-          <span aria-hidden="true">·</span>
-          <Link className="help-link" href="/check">
-            Scan a clause
-          </Link>
-          <span aria-hidden="true">·</span>
-          <Link className="help-link" href="/templates">
-            Quick-Fill packs
-          </Link>
-        </nav>
-      </div>
-    </>
-  );
+    <div className="auth-switch">
+      {mode === 'sign-in' && <><p className="fine">New here? <Link className="help-link" href={other('sign-up')}>Create an account</Link></p><p className="fine"><Link className="help-link" href={other('forgot-password')}>Forgot your password?</Link></p></>}
+      {mode === 'sign-up' && <p className="fine">Already have an account? <Link className="help-link" href={other('sign-in')}>Sign in</Link></p>}
+      {confirming && <p className="fine">Opened the link already? <Link className="help-link" href={other('sign-in')}>Sign in once more</Link></p>}
+      {reset && <p className="fine">Remembered it? <Link className="help-link" href={other('sign-in')}>Back to sign in</Link></p>}
+    </div>
+  </>;
 }

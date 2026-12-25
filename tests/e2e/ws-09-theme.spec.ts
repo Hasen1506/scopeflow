@@ -21,14 +21,17 @@ const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.bod
 
 test('ws-09: theme A/B and dark mode switch, persist per account; client page follows the system', async ({page, browser, baseURL}) => {
   await signUp(page);
-  // Default: theme B light, exactly the original palette.
-  await expect(html(page)).toHaveAttribute('data-theme', 'b');
-  await expect(html(page)).toHaveAttribute('data-scheme', 'light');
-  expect(await bodyBg(page)).toBe('rgb(244, 238, 225)');
+  // Default: Etched, dark.
+  await expect(html(page)).toHaveAttribute('data-theme', 'a');
+  await expect(html(page)).toHaveAttribute('data-scheme', 'dark');
+  expect(await bodyBg(page)).toBe('rgb(15, 29, 85)');
 
   const switcher = page.getByRole('group', {name: 'Colours'});
   await expect(switcher.getByRole('button')).toHaveCount(4);
-  // Before any choice the square matching the device scheme is marked.
+  // Before any choice the default's square is marked.
+  await expect(switcher.getByRole('button', {name: 'Etched, dark'})).toHaveAttribute('aria-pressed', 'true');
+  await switcher.getByRole('button', {name: 'Original, light'}).click();
+  expect(await bodyBg(page)).toBe('rgb(244, 238, 225)');
   await expect(switcher.getByRole('button', {name: 'Original, light'})).toHaveAttribute('aria-pressed', 'true');
   await switcher.getByRole('button', {name: 'Etched, light'}).click();
   await expect(html(page)).toHaveAttribute('data-theme', 'a');
@@ -70,15 +73,15 @@ test('ws-09: theme A/B and dark mode switch, persist per account; client page fo
   const refused = await page.request.put('/api/theme', {headers: {Origin: baseURL!}, data: {theme: 'c', mode: 'dim'}});
   expect(refused.status()).toBe(400);
 
-  // Client page: follows prefers-color-scheme even if this browser stored a dark choice.
+  // Client page: always the default look, whatever this browser stored or the device prefers.
   const made = (await (await page.request.post('/api/scopes', {headers: {Origin: baseURL!}, data: scope})).json()).scope;
   for (const colorScheme of ['dark', 'light'] as const) {
     const client = await browser.newContext({colorScheme});
-    await client.addInitScript(() => { try { localStorage.setItem('scopeflow:mode', 'dark'); localStorage.setItem('scopeflow:theme', 'b'); } catch { /* none */ } });
+    await client.addInitScript(() => { try { localStorage.setItem('termslock:mode', 'light'); localStorage.setItem('termslock:theme', 'b'); } catch { /* none */ } });
     const cpage = await client.newPage();
     await cpage.goto('/review/' + made.token);
-    await expect(cpage.locator('html')).toHaveAttribute('data-mode', 'system');
-    await expect(cpage.locator('html')).toHaveAttribute('data-scheme', colorScheme);
+    await expect(cpage.locator('html')).toHaveAttribute('data-theme', 'a');
+    await expect(cpage.locator('html')).toHaveAttribute('data-scheme', 'dark');
     await client.close();
   }
 });

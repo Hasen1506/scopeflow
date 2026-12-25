@@ -16,7 +16,7 @@ Publisher: VijeyaHasen. Contact: the support address configured in NEXT_PUBLIC_S
 
 ## Authentication and runtime
 
-Render hosting uses Neon Auth for website sessions. Data-bearing MCP tools accept a verified website session or an account-scoped Scopeflow API token; discovery contains no private project data. API tokens expire in 30 days. Sites managed OAuth is not provided by this deployment. Only fictional data should be used in review.
+The website keeps its own session after Firebase sign-in. Data-bearing MCP tools accept a verified website session or an account-scoped Scopeflow API token; discovery contains no private project data. API tokens expire in 30 days. Sites managed OAuth is not provided by this deployment. Only fictional data should be used in review.
 
 ## Reviewer test cases
 

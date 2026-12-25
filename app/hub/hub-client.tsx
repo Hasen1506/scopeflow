@@ -47,12 +47,31 @@ import {
 } from '@/lib/evidence-vault';
 import {classifyMediaKind, formatFileSize, saveMediaBlob} from '@/lib/media-store';
 import {GUIDED_STASH_KEY} from '@/lib/protection-packs';
+import {useAuth} from '@/lib/auth/client';
+import {api} from '@/app/ui';
+import {readPrivate, writePrivate} from '@/lib/private-storage';
 import {useAppLang} from '@/app/components/app-lang-provider';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
 import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
 import type {Lang} from '@/lib/i18n/core';
 
 type CurrencyCode = 'INR' | 'USD';
+
+/** A JPEG small enough to upload (at most 1600 px on the long side), without its data-URL prefix. */
+async function scaledPhoto(dataUrl: string) {
+  const image = new Image();
+  image.src = dataUrl;
+  try { await image.decode(); } catch { throw new Error('This photo could not be read. Try a JPEG or PNG.'); }
+  const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.naturalWidth * scale); canvas.height = Math.round(image.naturalHeight * scale);
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.8, 0.6, 0.4]) {
+    const data = canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
+    if (data.length < 900_000) return data;
+  }
+  throw new Error('This photo is too large to read. Crop it to the quote and try again.');
+}
 
 type PendingMediaFile = {
   id: string;
@@ -120,6 +139,7 @@ const DEFAULT_HANDOVER_DATE = new Date(Date.now() + 14 * 86400_000).toISOString(
 
 export default function UniversalHubClient() {
   const router = useRouter();
+  const {user} = useAuth();
   const {lang, strings} = useAppLang();
   const H = strings.hub;
 
@@ -340,26 +360,22 @@ export default function UniversalHubClient() {
     setAiScanning(true);
     setAiNotes(null);
     try {
-      const res = await fetch('/api/ai/extract', {
+      const photo = uploadedPreview ? await scaledPhoto(uploadedPreview) : null;
+      const {extracted: found} = await api('/api/ai/extract', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          text: rawQuote,
-          imageDataUrl: uploadedPreview,
-          hintVertical: activeVertical.name,
-        }),
+        body: JSON.stringify({text: rawQuote.slice(0, 12000), ...(photo ? {imageBase64: photo, imageMimeType: 'image/jpeg'} : {})}),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Scan unavailable');
-      if (data.title) setDealTitle(String(data.title));
-      if (data.counterparty) setCounterparty(String(data.counterparty));
-      if (typeof data.amount === 'number' && data.amount > 0) setTotalAmount(data.amount);
-      if (data.currency === 'INR' || data.currency === 'USD') setCurrency(data.currency);
-      if (data.summary) setAiNotes(String(data.summary));
+      if (found.subject) setDealTitle(String(found.subject));
+      if (found.partyName) setCounterparty(String(found.partyName));
+      if (found.amount > 0) setTotalAmount(found.amount);
+      if (found.currency === 'INR' || found.currency === 'USD') setCurrency(found.currency);
+      if (found.aiSummary) setAiNotes(String(found.aiSummary));
       toast.success('Terms extracted and filled in below.');
-    } catch {
-      runDeterministicScan();
-      setAiNotes('Instant rule scan completed locally on your device.');
+    } catch (e) {
+      // The rule scan reads text only; say why the photo or message was not read by AI.
+      if (rawQuote.trim()) runDeterministicScan();
+      setAiNotes((e as Error).message + (rawQuote.trim() ? ' A simple rule check of your text ran on this device instead.' : ''));
     } finally {
       setAiScanning(false);
     }
@@ -382,8 +398,7 @@ export default function UniversalHubClient() {
    */
   async function persistDealToVault(proofState: ProofChannelState, navigateAfter: boolean) {
     try {
-      const existingRaw = window.localStorage.getItem(VAULT_STORAGE_KEY);
-      const existing: VaultDeal[] = existingRaw ? JSON.parse(existingRaw) : [];
+      const existing = readPrivate<VaultDeal>(VAULT_STORAGE_KEY, user?.uid) ?? [];
 
       const savedAttachments: EvidenceAttachment[] = [];
       for (const item of pendingMedia) {
@@ -433,7 +448,7 @@ export default function UniversalHubClient() {
       };
 
       const nextDeals = [newDeal, ...existing];
-      window.localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(nextDeals));
+      if (!writePrivate(VAULT_STORAGE_KEY, user?.uid, nextDeals)) throw new Error('storage');
       setLastTrackedState(proofState);
       if (navigateAfter) {
         toast.success(H.statusSavedMsg);

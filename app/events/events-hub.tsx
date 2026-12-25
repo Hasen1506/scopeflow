@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -24,7 +24,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useAuth } from '@/src/lib/auth-context';
+import { useAuth } from '@/lib/auth/client';
+import { privateStore, readPrivate, writePrivate } from '@/lib/private-storage';
 import { formatMoney } from '@/lib/currency';
 import { JURISDICTIONS, type JurisdictionId } from '@/lib/legal-shield';
 import { GUIDED_STASH_KEY } from '@/lib/protection-packs';
@@ -59,7 +60,7 @@ import { SubEventList, VendorList } from './event-lists';
 import { SubEventStatusChart } from './sub-event-status-chart';
 import { SubEventBudgetChart } from './sub-event-budget-chart';
 import { openAdvisorDrawer } from '@/app/components/advisor-chat';
-import { Skeleton } from '@/app/ui';
+import { api, Skeleton } from '@/app/ui';
 import { useAppLang } from '@/app/components/app-lang-provider';
 import { buildLocalizedRecap } from '@/lib/i18n/app-strings';
 import { VAULT_STORAGE_KEY, sealVaultEntry, type VaultDeal } from '@/lib/evidence-vault';
@@ -79,35 +80,16 @@ const SUB_STATUS_FILTER_OPTIONS: { value: SubEventStatusFilter; label: string; h
   { value: 'completed', label: 'Completed sub-events', hint: 'Finished functions only' },
 ];
 
-const CLOUD_EVENTS_CACHE_KEY = `${LOCAL_EVENTS_STORAGE_KEY}:cloud`;
-
-function readStoredCollections(key: string): EventCollection[] | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as EventCollection[];
-    if (Array.isArray(parsed)) {
-      return parsed.map((c) => cleanLegacyPhantomGuests(c));
-    }
-  } catch {
-    /* ignore corrupt storage */
-  }
-  return null;
-}
-
-function writeStoredCollections(key: string, cols: EventCollection[]) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(cols));
-  } catch {
-    /* ignore quota */
-  }
-}
+/** This browser's copy of the events, kept per account so no one sees the previous person's. */
+const readStored = (account: string | null) =>
+  readPrivate<EventCollection>(LOCAL_EVENTS_STORAGE_KEY, account)?.map((c) => cleanLegacyPhantomGuests(c)) ?? null;
+const writeStored = (account: string | null, cols: EventCollection[]) => writePrivate(LOCAL_EVENTS_STORAGE_KEY, account, cols);
 
 export default function EventsHub() {
   const router = useRouter();
-  const { user, loading: authLoading, getFreshToken } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const account = user?.uid ?? null;
+  const contactStore = useMemo(() => privateStore(account), [account]);
   const { lang, strings } = useAppLang();
   const E = strings.events;
 
@@ -150,28 +132,8 @@ export default function EventsHub() {
   const [newVendorUtr, setNewVendorUtr] = useState('');
   const [newVendorTerms, setNewVendorTerms] = useState('');
 
-  // Pre-paint local load on mount: signed-in users hydrate ONLY from their cloud cache
-  // (or show a clean skeleton until Cloud SQL answers) so demo collections never flash.
-  const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
-  useIsoLayoutEffect(() => {
-    const signedInHint = document.documentElement.dataset.auth === 'in';
-    if (signedInHint) {
-      const cachedCloud = readStoredCollections(CLOUD_EVENTS_CACHE_KEY);
-      if (cachedCloud !== null) {
-        setCollections(cachedCloud);
-        setActiveId((prev) => prev || cachedCloud[0]?.id || '');
-        setHydrated(true);
-      }
-      return;
-    }
-    const local = readStoredCollections(LOCAL_EVENTS_STORAGE_KEY);
-    const initial = local && local.length > 0 ? local : [createCollectionFromBlueprint('marriage')];
-    setCollections(initial);
-    setActiveId((prev) => prev || initial[0]?.id || '');
-    setHydrated(true);
-  }, []);
-
-  // Sync with Cloud SQL once signed-in user resolves
+  // Signed in, the server's copy is shown (this browser's only when it can't be reached); signed out,
+  // what this browser holds. Nothing is shown before we know which.
   useEffect(() => {
     if (authLoading) return;
     let cancelled = false;
@@ -179,20 +141,20 @@ export default function EventsHub() {
     const init = async () => {
       const syncDirectoryFromCollections = (cols: EventCollection[]) => {
         if (typeof window === 'undefined') return;
-        const stored = readContactsDirectory(window.localStorage);
+        const stored = readContactsDirectory(contactStore);
         const merged = harvestContactsFromCollections(stored, cols);
         if (merged.length !== stored.length) {
-          writeContactsDirectory(window.localStorage, merged);
+          writeContactsDirectory(contactStore, merged);
         }
         setDirectory(merged);
       };
 
       if (!user) {
         if (!cancelled) {
-          const local = readStoredCollections(LOCAL_EVENTS_STORAGE_KEY);
+          const local = readStored(null);
           const fallback = local && local.length > 0 ? local : [createCollectionFromBlueprint('marriage')];
-          setCollections((prev) => (prev.length > 0 ? prev : fallback));
-          setActiveId((prev) => prev || fallback[0]?.id || '');
+          setCollections(fallback);
+          setActiveId(fallback[0]?.id || '');
           syncDirectoryFromCollections(fallback);
           setSyncState('local');
           setHydrated(true);
@@ -200,17 +162,8 @@ export default function EventsHub() {
         return;
       }
 
-      const token = await getFreshToken();
-      if (!token || cancelled) {
-        if (!cancelled) setHydrated(true);
-        return;
-      }
       try {
-        const res = await fetch('/api/events', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error('Load failed');
-        const data = (await res.json()) as { collections?: EventCollection[] };
+        const data = (await api('/api/events')) as { collections?: EventCollection[] };
         if (cancelled) return;
 
         const cleaned = Array.isArray(data.collections)
@@ -222,15 +175,11 @@ export default function EventsHub() {
           prev && cleaned.some((c) => c.id === prev) ? prev : cleaned[0]?.id || '',
         );
         syncDirectoryFromCollections(cleaned);
-        writeStoredCollections(CLOUD_EVENTS_CACHE_KEY, cleaned);
-        writeStoredCollections(LOCAL_EVENTS_STORAGE_KEY, cleaned);
+        writeStored(user.uid, cleaned);
         setSyncState('synced');
       } catch {
         if (!cancelled) {
-          const cached =
-            readStoredCollections(CLOUD_EVENTS_CACHE_KEY) ??
-            readStoredCollections(LOCAL_EVENTS_STORAGE_KEY) ??
-            [];
+          const cached = readStored(user.uid) ?? [];
           setCollections(cached);
           setActiveId((prev) => prev || cached[0]?.id || '');
           syncDirectoryFromCollections(cached);
@@ -245,7 +194,7 @@ export default function EventsHub() {
     return () => {
       cancelled = true;
     };
-  }, [user, authLoading, getFreshToken]);
+  }, [user, authLoading, contactStore]);
 
   const active = useMemo(
     () => collections.find((c) => c.id === activeId) ?? collections[0],
@@ -275,34 +224,25 @@ export default function EventsHub() {
 
   const persistCollection = useCallback(
     async (nextCollection: EventCollection, allCollections: EventCollection[]) => {
-      writeStoredCollections(LOCAL_EVENTS_STORAGE_KEY, allCollections);
-      if (user) {
-        writeStoredCollections(CLOUD_EVENTS_CACHE_KEY, allCollections);
-      }
+      writeStored(account, allCollections);
       if (!user) {
         setSyncState('local');
         return;
       }
       setSyncState('saving');
       try {
-        const token = await getFreshToken();
-        if (!token) {
-          setSyncState('local');
-          return;
-        }
-        const res = await fetch(`/api/events/${encodeURIComponent(nextCollection.id)}`, {
+        await api(`/api/events/${encodeURIComponent(nextCollection.id)}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(nextCollection),
         });
-        if (!res.ok) throw new Error('Save failed');
         setSyncState('synced');
       } catch {
         setSyncState('error');
         toast.error('Saved locally — could not sync to cloud right now.');
       }
     },
-    [user, getFreshToken],
+    [user, account],
   );
 
   const updateActive = useCallback(
@@ -343,15 +283,17 @@ export default function EventsHub() {
     const remaining = collections.filter((c) => c.id !== active.id);
     setCollections(remaining);
     setActiveId(remaining[0]?.id || '');
-    writeStoredCollections(LOCAL_EVENTS_STORAGE_KEY, remaining);
+    writeStored(account, remaining);
     if (user) {
-      writeStoredCollections(CLOUD_EVENTS_CACHE_KEY, remaining);
-      const token = await getFreshToken();
-      if (token) {
-        await fetch(`/api/events/${encodeURIComponent(active.id)}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
-        }).catch(() => {});
+      try {
+        await api(`/api/events/${encodeURIComponent(active.id)}`, { method: 'DELETE' });
+      } catch {
+        // Put it back: it still exists on the server and would return on the next load anyway.
+        setCollections(collections);
+        setActiveId(active.id);
+        writeStored(account, collections);
+        toast.error('Could not delete that event. Check your connection and try again.');
+        return;
       }
     }
     toast('Removed event collection.');
@@ -443,7 +385,7 @@ export default function EventsHub() {
     };
     updateActive((prev) => ({ ...prev, vendors: [vendor, ...prev.vendors] }));
     if (typeof window !== 'undefined') {
-      const nextDir = upsertDirectoryContact(readContactsDirectory(window.localStorage), {
+      const nextDir = upsertDirectoryContact(readContactsDirectory(contactStore), {
         name: vendor.vendorName,
         contactPerson: vendor.contactPerson,
         category: vendor.category,
@@ -452,7 +394,7 @@ export default function EventsHub() {
         city: active.city,
         defaultTerms: vendor.clauseSummary,
       });
-      writeContactsDirectory(window.localStorage, nextDir);
+      writeContactsDirectory(contactStore, nextDir);
       setDirectory(nextDir);
     }
     setNewVendorName('');
@@ -568,8 +510,7 @@ export default function EventsHub() {
       const current = activeRef.current;
       if (!current) return;
       try {
-        const raw = window.localStorage.getItem(VAULT_STORAGE_KEY);
-        const existing: VaultDeal[] = raw ? JSON.parse(raw) : [];
+        const existing = readPrivate<VaultDeal>(VAULT_STORAGE_KEY, account) ?? [];
         const sub = vendor.subEventId
           ? current.subEvents.find((s) => s.id === vendor.subEventId)
           : undefined;
@@ -602,13 +543,13 @@ export default function EventsHub() {
           createdAt: new Date().toISOString(),
           entries: [entry],
         };
-        window.localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify([vaultDeal, ...existing]));
+        if (!writePrivate(VAULT_STORAGE_KEY, account, [vaultDeal, ...existing])) throw new Error('storage');
         toast.success(`Saved ${vendor.vendorName} to your Private Vault — add call recordings, photos, or escalate anytime.`);
       } catch {
         toast.error('Could not save vendor to Private Vault.');
       }
     },
-    [],
+    [account],
   );
 
   const askAdvisorAboutCollection = (prompt?: string) => {
@@ -1626,7 +1567,7 @@ export default function EventsHub() {
                             onClick={() => {
                               const next = removeDirectoryContact(directory, c.id);
                               setDirectory(next);
-                              if (typeof window !== 'undefined') writeContactsDirectory(window.localStorage, next);
+                              if (typeof window !== 'undefined') writeContactsDirectory(contactStore, next);
                               toast(`Removed “${c.name}” from saved directory.`);
                             }}
                           >

@@ -1,34 +1,18 @@
-import { authConfigured, getAuth } from '@/lib/auth/server';
-import { health } from '@/lib/readiness';
-import firebaseConfig from '@/firebase-applet-config.json';
+import {health} from '@/lib/readiness';
+import {emulatorMisused} from '@/lib/auth/firebase-admin';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-// Health check: 200 when auth (Firebase or Neon) and the PostgreSQL database answer.
-// Optional integrations (mail, payments, AI, dedicated signing secret) are reported in the body
-// and via /api/readiness rather than failing Cloud Run startup probes.
+// Health check: 200 only when the database answers and, in production, new records can be signed with
+// the dedicated key (C1). Without that key every send, approval and payment entry is refused, so an
+// "ok" here would hide an outage. Everything optional (mail, payments, AI) is in /api/readiness.
 export async function GET() {
-  const headers = { 'Cache-Control': 'no-store' };
+  const headers = {'Cache-Control': 'no-store'};
   try {
-    const hasNeonAuth = authConfigured();
-    const hasFirebaseAuth = Boolean(firebaseConfig?.projectId && firebaseConfig?.apiKey);
-    if (!hasNeonAuth && !hasFirebaseAuth) {
-      return Response.json({ status: 'unavailable', reason: 'auth_not_configured' }, { status: 503, headers });
-    }
-    if (hasNeonAuth) getAuth();
+    if (emulatorMisused()) return Response.json({status: 'unavailable', reason: 'auth_emulator_enabled'}, {status: 503, headers});
     const h = await health();
-    if (!h.database) {
-      return Response.json({ status: 'unavailable', reason: h.reason ?? 'database_unreachable', signing: h.signing }, { status: 503, headers });
-    }
-    return Response.json(
-      {
-        status: 'ok',
-        auth: hasNeonAuth ? 'neon' : 'firebase',
-        signing: h.signing,
-        ...(h.ok ? {} : { warning: h.reason }),
-      },
-      { headers },
-    );
+    if (!h.ok) return Response.json({status: 'unavailable', reason: h.reason, signing: h.signing}, {status: 503, headers});
+    return Response.json({status: 'ok', signing: h.signing}, {headers});
   } catch {
-    return Response.json({ status: 'unavailable', reason: 'configuration' }, { status: 503, headers });
+    return Response.json({status: 'unavailable', reason: 'configuration'}, {status: 503, headers});
   }
 }

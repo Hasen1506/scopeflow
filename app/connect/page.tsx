@@ -5,7 +5,7 @@ import {Check,Copy,Play,ShieldCheck,Zap} from 'lucide-react';
 import {Header,api} from '../ui';
 import {sample} from '@/lib/scope';
 import {NextStep} from '../workflow';
-import {useAuth} from '@/src/lib/auth-context';
+import {useAuth} from '@/lib/auth/client';
 import {useAppLang} from '../components/app-lang-provider';
 import styles from '../oauth/authorize/consent.module.css';
 

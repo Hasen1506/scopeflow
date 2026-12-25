@@ -6,7 +6,7 @@ import { SESSION_HINT_KEY, themeScript } from "@/lib/theme";
 import { configuredOrigin } from "@/lib/origin";
 import { SITE_ORIGIN_FALLBACK } from "@/config/site";
 import { ThemeProvider } from "./components/slots/theme-switcher";
-import { AuthProvider } from "@/src/lib/auth-context";
+import { AuthProvider } from "@/lib/auth/client";
 import { AppLangProvider } from "./components/app-lang-provider";
 import AdvisorChat from "./components/advisor-chat";
 import "./globals.css";

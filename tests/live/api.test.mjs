@@ -53,7 +53,7 @@ const ownerRoutes = () => [
 ];
 const carriers = {
   bearer: t => ({headers: {Authorization: 'Bearer ' + t}}),
-  cookie: t => ({headers: {cookie: `__Secure-neon-auth.session_token=${t}; neon-auth.session_token=${t}`}}),
+  cookie: t => ({headers: {cookie: `__Host-contractlock_session=${t}; contractlock_in=1`}}),
   query: t => ({query: '?token=' + t}),
   header: t => ({headers: {'X-Review-Token': t, 'X-Scopeflow-Token': t}}),
   referer: t => ({headers: {Referer: `${base}/review/${t}`}}),

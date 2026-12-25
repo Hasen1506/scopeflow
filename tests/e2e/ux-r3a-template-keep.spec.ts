@@ -26,6 +26,7 @@ test('ux-r3a: picking a template keeps the typed name and client; a kept draft d
   await page.getByRole('button', {name: 'New scope'}).first().click();
   await page.getByLabel('Project name').fill('Harbour rebrand');
   await page.getByLabel('Client', {exact: true}).fill('Harbour Dental');
+  await page.getByRole('button', {name: /^Business & saved templates/}).click();
   await page.getByRole('button', {name: 'Brand identity', exact: true}).click();
   await expect(page.getByText(/Starter template staged/)).toBeVisible();
   await expect(page.getByRole('dialog', {name: 'Replace this unsaved draft?'})).toHaveCount(0);

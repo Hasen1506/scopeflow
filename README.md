@@ -8,7 +8,7 @@ The app runs on Next.js with Cloud SQL (PostgreSQL) and Firebase Authentication.
 
 See [the deployment guide](docs/render-deployment.md) for the Render Blueprint
 (Starter web service, migrations in the pre-deploy step with the owner role, four
-recording cron services), Neon setup, required environment variables, and live
+recording cron services), database and Firebase setup, required environment variables, and live
 checks; [DEPLOY.md](docs/DEPLOY.md) for the release checklist and costs; and
 [docs/ws-10.md](docs/ws-10.md) for the platform hardening (trusted-proxy client IPs,
 in-memory read limits, error taxonomy and idempotency keys, database role split,
@@ -16,7 +16,7 @@ canonical host, health vs readiness, OAuth token families, analytics).
 
 ```sh
 npm ci --include=dev --include=optional
-# Copy .env.example to .env.local and configure a Neon development branch.
+# Copy .env.example to .env.local and fill in a development database.
 npm run db:migrate
 npm run dev
 ```
@@ -35,8 +35,8 @@ coverage gate (`node scripts/check-coverage.mjs`: every critique id of a landed 
 has a test tagged `@covers <ID>`) and a production build under a 460 MB heap
 (`npm run build:capped`). See [docs/testing.md](docs/testing.md) for every layer.
 `/api/health` reports the database and, in production, dedicated signing;
-`/api/readiness` (operator token) reports everything else. Billing remains disabled. Live Neon email
-verification/recovery, Render deployment, operational monitoring, and connector
+`/api/readiness` (operator token) reports everything else. Billing remains disabled. Live confirmation
+and reset emails, Render deployment, operational monitoring, and connector
 directory approval require external setup and verification.
 
 ## Storage and limits
@@ -65,8 +65,8 @@ tracks change orders, revision rounds, late client inputs, and goodwill. The
 client review page verifies the chain. The scope checker uses a transparent
 keyword heuristic; it does not call an AI model or collect payment.
 
-The REST API and `/mcp` accept account-scoped Scopeflow API tokens. Neon website
-sessions also authorize browser requests. Do not use trusted-user request headers as login.
+The REST API and `/mcp` accept account-scoped Scopeflow API tokens. The website's
+own session cookie authorizes browser requests. Do not use trusted-user request headers as login.
 
 `/mcp` is also an OAuth 2.1 protected resource for ChatGPT, Codex and other MCP
 clients: `/.well-known/oauth-protected-resource` (RFC 9728),

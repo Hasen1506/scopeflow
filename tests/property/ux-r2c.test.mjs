@@ -63,11 +63,10 @@ test('#3: sign-up keeps its own wording; never throws on any input', () => {
   }));
 });
 
-test('#3: the sign-in form wraps the SDK call so a thrown error is mapped too', () => {
+test('#3: every sign-in failure goes through authProblem, and wrong credentials clear the password', () => {
   const src = read('app/auth/[path]/auth-form.tsx');
-  assert.match(src, /catch \(thrown\) \{ throw authProblem\(thrown, mode\); \}/);
-  assert.match(src, /if \(result\.error\) throw authProblem\(result\.error, mode\)/);
-  assert.match(src, /error\.credentials && passwordRef\.current\) \{ passwordRef\.current\.value = ''/);
+  assert.match(src, /catch \(thrown\) \{\s+const problem = authProblem\(thrown, mode\);/);
+  assert.match(src, /problem\.credentials && password\.current\) \{ password\.current\.value = ''/);
 });
 
 test('#7: /plans tells one story about the free beta, in visitor words', () => {

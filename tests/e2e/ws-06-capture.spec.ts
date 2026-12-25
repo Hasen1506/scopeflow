@@ -1,4 +1,5 @@
 import {test, expect, type Page, type APIRequestContext} from '@playwright/test';
+import {signInApi} from './session';
 import {createHash, randomUUID} from 'node:crypto';
 
 // WS-06 in a real browser against the production build (CI: `next start` on :5173 with no mail
@@ -11,11 +12,8 @@ import {createHash, randomUUID} from 'node:crypto';
 
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 async function signUp(page: Page, baseURL: string, label: string) {
-  const H = {Origin: baseURL};
   const user = {name: 'TEST WS-06 ' + label, email: `ws06-e2e-${label}-${randomUUID()}@example.test`, password: 'Fictional-password-123'};
-  const up = await page.request.post('/api/auth/sign-up/email', {headers: H, data: user});
-  expect([200, 400, 422]).toContain(up.status());
-  expect((await page.request.post('/api/auth/sign-in/email', {headers: H, data: {email: user.email, password: user.password}})).status()).toBe(200);
+  await signInApi(page.request, baseURL, user);
 }
 async function approveToken(request: APIRequestContext, baseURL: string, token: string) {
   const {scope: shown} = await (await request.get('/api/review/' + token)).json();

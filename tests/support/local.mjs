@@ -7,19 +7,32 @@ export function requireLocalDatabase() {
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(destination.hostname), 'Tests must not modify a remote database');
   assert.equal(destination.pathname, '/scopeflow_test', 'Use the dedicated scopeflow_test database');
 }
-export async function signIn(base, email = 'scopeflow-qa@example.test', password = 'Fictional-password-123') {
+/** The local Firebase Auth double (tests/support/firebase-auth.mjs). */
+export async function firebase(path, body) {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST || '';
+  assert.ok(['localhost', '127.0.0.1'].includes(new URL('http://' + host).hostname), 'Use the local auth double, not real accounts');
+  const response = await fetch(`http://${host}${path.startsWith('/') ? path : '/identitytoolkit.googleapis.com/v1/' + path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { status: response.status, data: await response.json() };
+}
+/** A Firebase ID token for a new or existing account, as the browser SDK would hold after signing in. */
+export async function firebaseToken(email, password = 'Fictional-password-123', { name = 'Fictional QA', verified = true } = {}) {
+  const created = await firebase('accounts:signUp', { email, password });
+  if (created.status === 200) await firebase('accounts:update', { idToken: created.data.idToken, displayName: name });
+  if (verified) await firebase('/__test/verify', { email });
+  const { status, data } = await firebase('accounts:signInWithPassword', { email, password });
+  assert.equal(status, 200, JSON.stringify(data));
+  return data.idToken;
+}
+/** Exchanges an ID token for the app's session, exactly like the sign-in page. Returns the raw response. */
+export const exchange = (base, idToken, headers = {}) => fetch(base + '/api/auth/session', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base, ...headers }, body: JSON.stringify({ idToken }) });
+export const cookiesOf = response => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+/** Signs in (creating the account when needed) and returns the Cookie header. */
+export async function signIn(base, email = 'scopeflow-qa@example.test', password = 'Fictional-password-123', options) {
   assert.equal(new URL(base).hostname, 'localhost');
-  const config = new URL(process.env.NEON_AUTH_BASE_URL || '');
-  assert.ok(['localhost', '127.0.0.1'].includes(config.hostname), 'Use the local auth fixture, not real accounts');
-  const headers = { 'Content-Type': 'application/json', Origin: base };
-  const created = await fetch(base + '/api/auth/sign-up/email', {
-    method: 'POST', headers, body: JSON.stringify({ name: 'Fictional QA', email, password }),
-  });
-  assert.ok([200, 400, 422].includes(created.status), 'Auth fixture signup failed');
-  const response = await fetch(base + '/api/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password }) });
+  const response = await exchange(base, await firebaseToken(email, password, options));
   assert.equal(response.status, 200, await response.clone().text());
-  const cookie = response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
-  assert.ok(cookie.includes('session_token='));
+  const cookie = cookiesOf(response);
+  assert.ok(cookie.includes('__Host-contractlock_session='));
   return cookie;
 }
 export function localSql(command) {

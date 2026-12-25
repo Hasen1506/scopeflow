@@ -18,7 +18,8 @@ import {
   FileSignature,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAuth } from '@/src/lib/auth-context';
+import { useAuth } from '@/lib/auth/client';
+import { api } from '@/app/ui';
 import { extractAdvisorPatch, mergeDraftPatch, type EditorDraftPatch } from '@/lib/advisor-patch';
 import { blank } from '@/lib/scope';
 import { GUIDED_STASH_KEY } from '@/lib/protection-packs';
@@ -95,7 +96,7 @@ export function openAdvisorDrawer(detail?: OpenAdvisorDetail) {
 
 export default function AdvisorChat() {
   const router = useRouter();
-  const { user, getFreshToken } = useAuth();
+  const { user } = useAuth();
   const reduced = useReducedMotion();
 
   const [open, setOpen] = useState(false);
@@ -146,14 +147,8 @@ export default function AdvisorChat() {
     if (!open || !user || historyLoadedFor === user.uid) return;
     let cancelled = false;
     (async () => {
-      const token = await getFreshToken();
-      if (!token || cancelled) return;
       try {
-        const res = await fetch('/api/ai/chat', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { messages?: ChatMessage[] };
+        const data = (await api('/api/ai/chat')) as { messages?: ChatMessage[] };
         if (!cancelled && Array.isArray(data.messages) && data.messages.length > 0) {
           setMessages((prev) => (prev.length === 0 ? data.messages! : prev));
         }
@@ -165,7 +160,7 @@ export default function AdvisorChat() {
     return () => {
       cancelled = true;
     };
-  }, [open, user, historyLoadedFor, getFreshToken]);
+  }, [open, user, historyLoadedFor]);
 
   useEffect(() => {
     if (threadRef.current) {
@@ -213,13 +208,9 @@ export default function AdvisorChat() {
       setInput('');
 
       try {
-        const token = user ? await getFreshToken() : null;
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) headers.Authorization = `Bearer ${token}`;
-
-        const res = await fetch('/api/ai/chat', {
+        const data = (await api('/api/ai/chat', {
           method: 'POST',
-          headers,
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: trimmed,
             persona,
@@ -228,11 +219,7 @@ export default function AdvisorChat() {
             contextSummary,
             history: messages.slice(-16).map((m) => ({ role: m.role, content: m.content })),
           }),
-        });
-        const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; model?: string };
-        if (!res.ok || !data.reply) {
-          throw new Error(data.error || 'Could not get a reply from the advisor.');
-        }
+        })) as { reply?: string; model?: string };
         setMessages((prev) => [
           ...prev,
           {
@@ -249,7 +236,7 @@ export default function AdvisorChat() {
         window.setTimeout(() => inputRef.current?.focus(), 60);
       }
     },
-    [busy, messages, user, getFreshToken, persona, speed, collectionId, contextSummary],
+    [busy, messages, persona, speed, collectionId, contextSummary],
   );
 
   const onSubmit = (e: FormEvent) => {
@@ -269,13 +256,7 @@ export default function AdvisorChat() {
     setAppliedIds({});
     setError('');
     if (user) {
-      const token = await getFreshToken();
-      if (token) {
-        await fetch('/api/ai/chat', {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
-        }).catch(() => {});
-      }
+      await api('/api/ai/chat', { method: 'DELETE' }).catch(() => {});
     }
   };
 

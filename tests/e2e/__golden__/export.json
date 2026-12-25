@@ -14,7 +14,7 @@
         "deliverables": "Logo suite\nSocial launch templates\nBrand guidelines (12 pages)",
         "items": [
           {
-            "id": "i_64ebc901",
+            "id": "i_09442c09",
             "title": "Logo suite",
             "qty": 1,
             "unit": "",
@@ -22,7 +22,7 @@
             "acceptance": "SVG, PNG and PDF in colour and mono"
           },
           {
-            "id": "i_2a364a68",
+            "id": "i_6dd19b27",
             "title": "Social launch templates",
             "qty": 1,
             "unit": "",
@@ -30,7 +30,7 @@
             "acceptance": ""
           },
           {
-            "id": "i_d19b2738",
+            "id": "i_3c64ebc9",
             "title": "Brand guidelines",
             "qty": 12,
             "unit": "pages",
@@ -59,7 +59,7 @@
         "owner_session": false,
         "via_api": false,
         "acknowledged": true,
-        "content_sha256": "c698fe9bb92dabad7163423afb762585d0f622a09b954d91a20828ac9522acf3"
+        "content_sha256": "26b3e197810e7306b594d187a407e3859d59a051f173b5850bb043b752b74041"
       },
       "token": "<review-token>"
     }
@@ -78,7 +78,7 @@
         "request_quote": "Could you also design 6 Instagram templates?",
         "add_items": [
           {
-            "id": "i_b19326d8",
+            "id": "i_8c787e6e",
             "title": "Instagram templates",
             "qty": 6,
             "unit": "",
@@ -111,7 +111,7 @@
         "signer": "Ada Client",
         "comment": "",
         "acknowledged": true,
-        "co_sha256": "620e70e0dd39d613bb4b09c55cb2eade3d23f5f89e9c6964322ad6f5a891fd44",
+        "co_sha256": "cc818b3530b14c01eed5bf329077e692776fba34cfc64856fa0ce78c27fd9d63",
         "total_incl_tax_minor": 40000
       },
       "ref": "settle:1",

@@ -1,4 +1,5 @@
 import {test, expect, type APIRequestContext, type Browser, type BrowserContext, type Page} from '@playwright/test';
+import {signInApi} from './session';
 import {createHash} from 'node:crypto';
 import {existsSync, readdirSync} from 'node:fs';
 
@@ -44,8 +45,7 @@ async function owner(browser: Browser, baseURL: string, tag: string): Promise<Ow
   const context = await browser.newContext();
   const request = context.request, H = {Origin: baseURL};
   const email = `wsall-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
-  const up = await request.post('/api/auth/sign-up/email', {headers: H, data: {name: 'TEST Live Owner', email, password: 'Fictional-password-123'}});
-  expect(up.ok(), await up.text()).toBe(true);
+  await signInApi(request, baseURL, {name: 'TEST Live Owner', email});
   return {
     context, request, H,
     make: async s => { const r = await request.post('/api/scopes', {headers: H, data: s}); expect(r.status(), await r.text()).toBe(201); return (await r.json()).scope; },
