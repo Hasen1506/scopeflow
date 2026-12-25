@@ -1,3 +1,4 @@
+import {formatMoney} from './currency';
 import {blank, itemLine, type Item, type Scope} from './scope';
 
 export type VerticalCategory = 'Home & Life' | 'Money & Assets' | 'Work & Business' | 'Events & Travel';
@@ -821,7 +822,7 @@ export function classifyVertical(rawText: string): VerticalId {
 export type DealEvaluationInput = {
   verticalId: VerticalId;
   rawText: string;
-  currency: 'INR' | 'USD';
+  currency: string;
   amount: number;
   advancePct: number;
   partyName: string;
@@ -852,12 +853,8 @@ export type DealEvaluationResult = {
   unilateralRecord: string;
 };
 
-export function formatCurrencyAmount(amount: number, currency: 'INR' | 'USD'): string {
-  // Paise and cents are shown when there are any, and a negative amount stays negative.
-  const value = Math.round((Number(amount) || 0) * 100) / 100, digits = Number.isInteger(value) ? 0 : 2;
-  const text = Math.abs(value).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {minimumFractionDigits: digits, maximumFractionDigits: 2});
-  return (value < 0 ? '-' : '') + (currency === 'INR' ? '₹' : '$') + text;
-}
+/** Paise and cents are shown when there are any, and a negative amount stays negative. */
+export const formatCurrencyAmount = (amount: number, currency: string) => formatMoney(Math.round((Number(amount) || 0) * 100) / 100, currency).replace(/[.,]00(?=\D*$)/, '');
 
 export function evaluateDeal(input: DealEvaluationInput): DealEvaluationResult {
   const vertical = verticalById(input.verticalId);

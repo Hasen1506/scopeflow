@@ -19,7 +19,7 @@ import {useAppLang} from '@/app/components/app-lang-provider';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
 import WhatsAppShare from '@/app/components/slots/whatsapp-share';
 import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
-import type {Lang} from '@/lib/i18n/core';
+import type {AppLang as Lang} from '@/lib/i18n/core';
 
 const KINDS = UNIVERSAL_VERTICALS.map((v) => v.id);
 type StagedFile = EvidenceAttachment & {file: File};

@@ -23,7 +23,7 @@ import {tdsAmount, tdsInputSchema, tdsLabel, TDS_BANNER, type Tds} from './tds';
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export const invoiceRequestSchema = z.object({
-  amount: z.number().finite().positive().max(100000000).optional(),
+  amount: z.number().finite().positive().max(100000000000).optional(),
   /** WS-03: the amount already includes GST (inclusive entry). Default: the amount is the taxable value. */
   includes_tax: z.boolean().optional(),
   description: z.union([z.literal(''), z.string().trim().max(200)]).default(''),

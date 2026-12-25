@@ -1,5 +1,7 @@
 'use client';
 
+import {phoneExample} from '@/lib/places';
+import {usePlace} from '@/app/use-place';
 import { useMemo, useState } from 'react';
 import { BookUser, Check, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -57,6 +59,7 @@ export default function ContactDirectoryPicker({
   initialContacts,
   onDirectoryChange,
 }: Props) {
+  const place = usePlace();
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -204,7 +207,7 @@ export default function ContactDirectoryPicker({
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 98401 22110"
+                  placeholder={phoneExample(place.code)}
                 />
               </label>
             </div>

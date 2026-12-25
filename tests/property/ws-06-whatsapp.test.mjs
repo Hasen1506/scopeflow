@@ -8,6 +8,7 @@ import {fc, freezeClock} from '../support/property.mjs';
 
 freezeClock();
 const wa = await import('../../lib/whatsapp.ts');
+const {LANGS} = await import('../../lib/i18n/core.ts');
 const inbound = await import('../../lib/inbound.ts');
 const LINK = 'https://scopeflow.example/review/' + 'b'.repeat(64);
 
@@ -35,9 +36,9 @@ test('LT-03: waLink() encodes newlines, ₹ and emoji; strips + and spaces from 
 });
 
 // @covers LT-03 SF-01
-test('SF-01: polite prefilled messages for scope, change order, invoice and reminder in en/hi/ta', () => {
+test('SF-01: polite prefilled messages for scope, change order, invoice and reminder in every client language', () => {
   const v = {client: 'Ada\nBcc: x', title: 'Brand refresh', link: LINK, seller: 'Studio K', seq: 2, co_title: 'Extra reel', amount: '₹1,180.00', number: 'INV-7', due: '2026-11-01'};
-  for (const lang of ['en', 'hi', 'ta']) for (const kind of ['scope', 'change_order', 'invoice', 'reminder']) {
+  for (const lang of LANGS) for (const kind of ['scope', 'change_order', 'invoice', 'reminder']) {
     const m = wa.shareMessage(kind, v, lang);
     assert.ok(m.includes(LINK), `${lang}/${kind} carries the link`);
     assert.ok(m.includes('Brand refresh') || kind === 'reminder', `${lang}/${kind} names the project`);
@@ -45,8 +46,9 @@ test('SF-01: polite prefilled messages for scope, change order, invoice and remi
   }
   assert.match(wa.shareMessage('change_order', v, 'en'), /CO-2 "Extra reel".*₹1,180\.00/);
   assert.match(wa.shareMessage('scope', v, 'hi'), /नमस्ते/);
+  assert.match(wa.shareMessage('scope', v, 'de'), /Guten Tag|Hallo/);
   assert.match(wa.shareMessage('invoice', v, 'ta'), /வணக்கம்/);
-  assert.equal(wa.shareMessage('scope', v, 'fr'), wa.shareMessage('scope', v, 'en'), 'unknown languages fall back to English');
+  assert.equal(wa.shareMessage('scope', v, 'xx'), wa.shareMessage('scope', v, 'en'), 'unknown languages fall back to English');
 });
 
 // @covers SF-10 SF-04

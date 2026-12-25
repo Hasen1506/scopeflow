@@ -15,6 +15,9 @@ const byCode = new Map(currencyList.map(c => [c.code, c]));
 export const currencyCodes = currencyList.map(c => c.code) as [string, ...string[]];
 export function currencyInfo(code: string): CurrencyInfo | undefined { return byCode.get(code); }
 
+// "$2,400" on a contract between two countries is not an amount until you know whose dollar it is, and
+// the same goes for "kr" and "Rs". These currencies show a mark nobody else uses; only US dollars are a plain "$".
+const CLEAR_MARK: Record<string, string> = {AUD: 'A$', CAD: 'CA$', SGD: 'S$', NZD: 'NZ$', MXN: 'MX$', ARS: 'AR$', CLP: 'CL$', COP: 'CO$', SEK: 'SEK', NOK: 'NOK', DKK: 'DKK', PKR: 'PKR'};
 const formatters = new Map<string, Intl.NumberFormat>();
 /** Locale-aware money: the currency's configured locale unless one is given. Unknown codes fall back to plain numbers. */
 export function formatMoney(amount: number, currency: string, locale?: string) {
@@ -30,7 +33,13 @@ export function formatMoney(amount: number, currency: string, locale?: string) {
   // Round exactly first; Intl would otherwise round the binary value (1.005 → "1.00").
   let value = amount;
   try { value = fromMinor(toMinor(amount, currency), currency); } catch { /* not finite or out of range: let Intl format it */ }
-  return f.format(value);
+  const mark = CLEAR_MARK[currency];
+  return mark ? f.formatToParts(value).map(p => p.type === 'currency' ? mark : p.value).join('') : f.format(value);
+}
+/** The short mark shown beside an amount field: "₹", "$", "A$", or the code when the currency has no short mark. */
+export function currencyMark(currency: string): string {
+  if (CLEAR_MARK[currency]) return CLEAR_MARK[currency];
+  try { return new Intl.NumberFormat(byCode.get(currency)?.locale ?? 'en-US', {style: 'currency', currency}).formatToParts(0).find(p => p.type === 'currency')?.value ?? currency; } catch { return currency; }
 }
 /** An amount in minor units, formatted like formatMoney ("¥1,800", "₹29,500.00"). */
 export function formatMinor(minor: Minor, currency: string, locale?: string) {

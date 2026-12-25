@@ -31,8 +31,7 @@ function ReceiptCheck() {
   );
 }
 
-// Pages a client opens from a link (review, countersign, pay): no owner navigation (workspace, plans,
-// settings, API) and no beta label, only help for reviewers, the receipt check and the legal links.
+// Pages a client opens from a link (review, countersign, pay) carry no owner navigation at all.
 const CLIENT_PAGE = /^\/(review|cosign|pay)\//;
 
 const PUBLIC_PAGE = /^\/$|^\/(about|support|contact|plans|privacy|terms|refund|reviewer-guide|verify)(\/|$)/;
@@ -41,7 +40,8 @@ export function SiteFooter() {
   const path = usePathname() || '', client = CLIENT_PAGE.test(path);
   const {user} = useAuth();
   // The site map and the picture introduce the product. Signed in, or on a tool, one line of links is enough.
-  if (!client && (user || !PUBLIC_PAGE.test(path))) return (
+  if (client) return null; // these pages end with their own footer, in the client's language (client-footer.tsx)
+  if (user || !PUBLIC_PAGE.test(path)) return (
     <footer className="site-footer is-compact no-print">
       <nav aria-label="Help and legal"><Link prefetch={false} href="/support">Help</Link><Link prefetch={false} href="/verify">Verify a receipt</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link></nav>
     </footer>
@@ -54,7 +54,7 @@ export function SiteFooter() {
             <Brand prefetch={false} beta={false} />
             <p className="tagline">Agree the work and the price in writing, before the money moves.</p>
           </div>
-          {!client && <nav className="footer-col" aria-label="Product">
+          <nav className="footer-col" aria-label="Product">
             <h2>Product</h2>
             <ul>
               <li><Link prefetch={false} href="/">Agreements</Link></li>
@@ -67,21 +67,17 @@ export function SiteFooter() {
               <li><Link prefetch={false} href="/connect">Assistants and API</Link></li>
               <li><Link prefetch={false} href="/plans">Plans</Link></li>
             </ul>
-          </nav>}
+          </nav>
           <nav className="footer-col" aria-label="Help">
             <h2>Help</h2>
-            <ul>{client ? <>
-              <li><Link prefetch={false} href="/verify">Verify a record</Link></li>
-              <li><Link prefetch={false} href="/reviewer-guide">How it works</Link></li>
-              <li><Link prefetch={false} href="/support">Help</Link></li>
-            </> : <>
+            <ul>
               <li><Link prefetch={false} href="/reviewer-guide">How it works</Link></li>
               <li><Link prefetch={false} href="/verify">Verify a receipt</Link></li>
               <li><Link prefetch={false} href="/support">Help</Link></li>
               <li><Link prefetch={false} href="/contact">Contact us</Link></li>
               <li><Link prefetch={false} href="/auth/sign-in">Sign in</Link></li>
               <li><a href="/api/openapi">API description</a></li>
-            </>}</ul>
+            </ul>
           </nav>
           <div className="footer-col">
             <h2>Check a receipt</h2>
@@ -90,7 +86,7 @@ export function SiteFooter() {
           </div>
         </div>
         <div className="footer-legal">
-          {!client && <span>ContractLock · Early access</span>}
+          <span>ContractLock · Early access</span>
           <nav aria-label="Legal"><Link prefetch={false} href="/about">About</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link><Link prefetch={false} href="/refund">Refunds</Link></nav>
         </div>
       </div>

@@ -51,7 +51,7 @@ test('Scope: the new optional fields are accepted when present and validated', (
   const parsed = scopeSchema.parse(full);
   assert.equal(parsed.items[0].unit_price, 600);
   for (const k of ['client_country', 'engagement', 'retainer', 'tds', 'msmed', 'language']) assert.deepEqual(parsed[k], full[k], k);
-  for (const bad of [{client_country: 'india'}, {engagement: 'hourly'}, {language: 'fr'}, {msmed: {agreed_days: 46}}, {tds: {...full.tds, rate_pct: 101}}, {retainer: {...full.retainer, extra: 1}}])
+  for (const bad of [{client_country: 'india'}, {engagement: 'hourly'}, {language: 'xx'}, {msmed: {agreed_days: 46}}, {tds: {...full.tds, rate_pct: 101}}, {retainer: {...full.retainer, extra: 1}}])
     assert.equal(scopeSchema.safeParse({...base, ...bad}).success, false, JSON.stringify(bad));
   assert.equal(scopeSchema.safeParse({...base, items: [{id: 'i1', title: 'Posts', unit_price: -1}]}).success, false);
 });

@@ -41,9 +41,9 @@ test('LT-06 property: every schema issue for a random draft maps to a known fiel
 
 test('LT-07: amounts are explained, not coerced', () => {
   assert.equal(amountProblem(-500, 'INR'), "Price can't be negative");
-  assert.equal(amountProblem(99_999_999_999, 'INR'), 'Max ₹1,00,00,000');
-  assert.equal(maxAmountLabel('INR'), '₹1,00,00,000');
-  assert.equal(amountProblem(10_000_000, 'INR'), null);
+  assert.equal(amountProblem(99_999_999_999, 'INR'), 'Max ₹10,00,00,00,000');
+  assert.equal(maxAmountLabel('INR'), '₹10,00,00,00,000');
+  assert.equal(amountProblem(10_000_000_000, 'INR'), null);
   assert.equal(amountProblem(null, 'INR'), null);
   assert.equal(amountProblem(-1, 'USD', 'The fee'), "The fee can't be negative");
 });

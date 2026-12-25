@@ -41,7 +41,7 @@ test('L6 regression: AED → INR with ECB lacking it uses FBIL, and the source i
   for (const c of ['USD', 'GBP', 'EUR', 'JPY', 'AED', 'IDR']) assert.ok(FX.fxProviders(c, 'INR', {}).some(p => p.name === 'fbil'), c);
   // A custom primary (CI's local double) never pulls in the public FBIL default: localhost-only network.
   assert.deepEqual(FX.fxProviders('AED', 'INR', {SCOPEFLOW_FX_URL: 'http://127.0.0.1:55434/fx'}).map(p => p.name), ['primary']);
-  assert.equal(currencyList.length, 29, 'every currency is kept');
+  assert.equal(currencyList.length, 52, 'every currency is kept');
 });
 
 // @covers L6

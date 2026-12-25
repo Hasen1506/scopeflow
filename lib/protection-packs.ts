@@ -1,6 +1,6 @@
 import {blank, itemLine, type ClientInput, type Item, type Milestone, type Scope} from './scope';
 import {formatMoney} from './currency';
-import {jurisdictionById, type JurisdictionId, type ScenarioId, type ShieldCurrency} from './legal-shield';
+import {jurisdictionById, placeWords, type JurisdictionId, type ScenarioId, type ShieldCurrency} from './legal-shield';
 
 /**
  * 30-Second Guided Quick-Fill Packs (pure, isomorphic).
@@ -48,6 +48,8 @@ export type GuidedInputs = {
   amount: number;
   date: string;
   extra?: string;
+  /** The currency, when the place does not decide it ("Somewhere else"). */
+  currency?: string;
 };
 
 export const GUIDED_PACKS: readonly GuidedPack[] = [
@@ -190,7 +192,7 @@ function buildScope(
     items: base.items,
     client_inputs: base.client_inputs,
     exclusions: base.exclusions,
-    fee: Math.max(0, Math.min(10000000, Number.isFinite(base.fee) ? Math.round(base.fee * 100) / 100 : 0)),
+    fee: Math.max(0, Math.min(10000000000, Number.isFinite(base.fee) ? Math.round(base.fee * 100) / 100 : 0)),
     currency: base.currency,
     revisions: base.revisions,
     due: /^\d{4}-\d{2}-\d{2}$/.test(base.due) ? base.due : '',
@@ -209,7 +211,7 @@ function buildScope(
 export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappRecap: string} {
   const pack = guidedPackById(inputs.packId);
   const j = jurisdictionById(inputs.jurisdiction);
-  const currency: ShieldCurrency = j.currency;
+  const currency: ShieldCurrency = inputs.currency ?? j.currency;
   // What nobody typed stays empty. An example name or price must never reach a real agreement (PRD-01).
   const amount = inputs.amount > 0 ? inputs.amount : 0;
   const party = inputs.party.trim();
@@ -410,7 +412,7 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
     `Please reply "Confirmed" if this matches what we agreed!`,
   ].join('\n');
 
-  return {scope, whatsappRecap};
+  return placeWords({scope, whatsappRecap}, j.country);
 }
 
 /** Session storage key used to pass a guided/shield draft straight into the workspace editor. */

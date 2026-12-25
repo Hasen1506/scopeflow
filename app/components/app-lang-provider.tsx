@@ -1,7 +1,7 @@
 'use client';
 
 import {createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore} from 'react';
-import {DEFAULT_LANG, isLang, LANG_STORAGE_KEY, type Lang} from '@/lib/i18n/core';
+import {APP_LANGS, isAppLang, LANG_STORAGE_KEY, type AppLang as Lang} from '@/lib/i18n/core';
 import {getAppStrings, type AppStrings} from '@/lib/i18n/app-strings';
 
 interface AppLangContextValue {
@@ -11,9 +11,9 @@ interface AppLangContextValue {
 }
 
 const AppLangContext = createContext<AppLangContextValue>({
-  lang: DEFAULT_LANG,
+  lang: 'en',
   setLang: () => {},
-  strings: getAppStrings(DEFAULT_LANG),
+  strings: getAppStrings('en'),
 });
 
 const SHORT_LABELS: Record<Lang, string> = {
@@ -37,17 +37,17 @@ function subscribeLang(listener: () => void) {
 }
 
 function getClientLangSnapshot(): Lang {
-  if (typeof window === 'undefined') return DEFAULT_LANG;
+  if (typeof window === 'undefined') return 'en';
   try {
     const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
-    return isLang(saved) ? saved : DEFAULT_LANG;
+    return isAppLang(saved) ? saved : 'en';
   } catch {
-    return DEFAULT_LANG;
+    return 'en';
   }
 }
 
 function getServerLangSnapshot(): Lang {
-  return DEFAULT_LANG;
+  return 'en';
 }
 
 export function AppLangProvider({children}: {children: React.ReactNode}) {
@@ -93,7 +93,7 @@ export function LangSwitcher({compact = false}: {compact?: boolean}) {
       role="group"
       aria-label="Interface language"
     >
-      {(['en', 'ta', 'hi'] as const).map((code) => {
+      {APP_LANGS.map((code) => {
         const active = lang === code;
         return (
           <button

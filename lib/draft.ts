@@ -34,7 +34,7 @@ export function normalizeDraft(raw: unknown, currency: string): Scope {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const items = (Array.isArray(r.items) ? r.items : []).slice(0, 60).map((x, n) => {
     const i = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
-    return {id: 'ai_' + (n + 1), title: str(i.title, 200), qty: Math.round(num(i.qty, 1, 10000, 1)), unit: str(i.unit, 40), price: typeof i.price === 'number' && Number.isFinite(i.price) && i.price >= 0 ? Math.min(10000000, i.price) : null, acceptance: str(i.acceptance, 1000)};
+    return {id: 'ai_' + (n + 1), title: str(i.title, 200), qty: Math.round(num(i.qty, 1, 10000, 1)), unit: str(i.unit, 40), price: typeof i.price === 'number' && Number.isFinite(i.price) && i.price >= 0 ? Math.min(10000000000, i.price) : null, acceptance: str(i.acceptance, 1000)};
   }).filter(i => i.title.length >= 2);
   const inputs = (Array.isArray(r.client_inputs) ? r.client_inputs : []).slice(0, 20).map((x, n) => {
     const c = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
@@ -46,7 +46,7 @@ export function normalizeDraft(raw: unknown, currency: string): Scope {
   const candidate = {
     title: str(r.title, 160) || 'Untitled scope', client: str(r.client, 120) || 'Client',
     deliverables: '', items, client_inputs: inputs,
-    exclusions: str(r.exclusions, 3000), fee: num(r.fee, 0, 10000000, 0), currency: cur,
+    exclusions: str(r.exclusions, 3000), fee: num(r.fee, 0, 10000000000, 0), currency: cur,
     revisions: Math.round(num(r.revisions, 0, 50, 2)), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', notes: str(r.notes, 3000),
   };
   const parsed = scopeSchema.safeParse(candidate);

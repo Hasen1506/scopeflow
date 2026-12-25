@@ -1,5 +1,5 @@
 import {headers} from 'next/headers';
-import {isLang, parseAcceptLanguage} from '@/lib/i18n/core';
+import {firstLang} from '@/lib/i18n/server';
 import Pay from './pay';
 
 // WS-04: a page with only the PayBlock for a review link: what is open and how to pay the creator
@@ -8,6 +8,5 @@ import Pay from './pay';
 export const metadata = {title: 'Pay — ContractLock', robots: {index: false, follow: false}, referrer: 'no-referrer'};
 export default async function Page({params, searchParams}: {params: Promise<{token: string}>; searchParams: Promise<Record<string, string | string[] | undefined>>}) {
   const [{token}, query, h] = await Promise.all([params, searchParams, headers()]);
-  const lang = Array.isArray(query.lang) ? query.lang[0] : query.lang;
-  return <Pay token={token} queryLang={isLang(lang) ? lang : null} acceptLang={parseAcceptLanguage(h.get('accept-language'))} />;
+  return <Pay token={token} first={firstLang(query.lang, h.get('accept-language'))} />;
 }

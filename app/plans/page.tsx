@@ -1,10 +1,12 @@
 import type {Metadata} from 'next';
+import {headers} from 'next/headers';
 import Link from 'next/link';
 import {Header} from '../ui';
 import {ALL_PLANS_INCLUDE, activePlan, defaultPlanNote, planCards} from '@/lib/plans';
 import {billingStatus} from '@/lib/billing';
 import {formatMoney} from '@/lib/currency';
 import {getUser} from '@/lib/auth/server';
+import {db} from '@/lib/server';
 import Upgrade from './upgrade';
 
 export const metadata: Metadata = {title: 'Plans — ContractLock', description: 'What ContractLock costs: a free plan for your first agreements, and paid plans with more projects and history. Your clients never pay or need an account.'};
@@ -27,8 +29,20 @@ async function operatorView() {
  try { const user = await getUser(); return !!user?.emailVerified && admins.includes(user.email.toLowerCase()); } catch { return false; }
 }
 
+async function inIndia() {
+ try {
+  const user = await getUser();
+  const row = user && await db().prepare('SELECT country FROM account_settings WHERE owner=?').bind(user.userId).first<{country: string | null}>();
+  if (row?.country) return row.country === 'IN';
+ } catch { /* signed out, or no database: the browser says it */ }
+ const accept = (await headers()).get('accept-language') ?? '', first = accept.split(',')[0];
+ return /-IN\b/i.test(accept) || !/-[A-Z]{2}\b/i.test(first);
+}
+
 export default async function Plans({searchParams}: Props){
- const q = await searchParams, currency = q.currency?.toUpperCase() === 'USD' ? 'USD' : 'INR';
+ const q = await searchParams, asked = q.currency?.toUpperCase();
+ // Without a choice, prices follow the account's country, else the browser's region: rupees in India, dollars elsewhere.
+ const currency = asked === 'USD' || asked === 'INR' ? asked : await inIndia() ? 'INR' : 'USD';
  // #26: whole prices without paise/cents (₹299, not ₹299.00).
  const money = (n: number) => { const s = formatMoney(n, currency); return Number.isInteger(n) ? s.replace(/[.,]00(?=\D*$)/, '') : s; };
  const cards = planCards(currency, money), billing = billingStatus();
@@ -41,7 +55,7 @@ export default async function Plans({searchParams}: Props){
   {q.checkout === 'done' && <p className="muted-box" role="status">Payment received. Your plan updates as soon as the payment provider confirms it, usually within a minute.</p>}
   {q.checkout === 'cancelled' && <p className="muted-box" role="status">Checkout cancelled. Nothing was charged.</p>}
   <nav className="actions section-gap" aria-label="Show prices in">
-   <Link className={currency === 'INR' ? 'primary' : 'secondary'} href="/plans" aria-current={currency === 'INR' ? 'page' : undefined}>Indian rupees</Link>
+   <Link className={currency === 'INR' ? 'primary' : 'secondary'} href="/plans?currency=INR" aria-current={currency === 'INR' ? 'page' : undefined}>Indian rupees</Link>
    <Link className={currency === 'USD' ? 'primary' : 'secondary'} href="/plans?currency=USD" aria-current={currency === 'USD' ? 'page' : undefined}>US dollars</Link>
   </nav>
   {beta && <section className="muted-box section-gap" aria-labelledby="h-beta" data-testid="beta-note"><h2 id="h-beta" className="h-sub">{beta.title}</h2><p>{beta.body}</p></section>}

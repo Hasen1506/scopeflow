@@ -84,20 +84,40 @@ const SYMBOL: [RegExp, string][] = [
   [/^(?:₹|rs\.?|inr|rupees?|रुपये|रु\.?|ரூபாய்|ரூ\.?)$/i, 'INR'], [/^(?:us\$|usd|dollars?)$/i, 'USD'], [/^(?:€|eur|euros?)$/i, 'EUR'], [/^(?:£|gbp|pounds?|quid)$/i, 'GBP'],
   [/^(?:aed|dhs?|dirhams?)$/i, 'AED'], [/^(?:s\$|sgd)$/i, 'SGD'], [/^(?:a\$|aud)$/i, 'AUD'], [/^(?:c\$|cad)$/i, 'CAD'], [/^(?:nz\$|nzd)$/i, 'NZD'], [/^(?:¥|jpy|yen)$/i, 'JPY'],
   [/^(?:php|₱|pesos?)$/i, 'PHP'], [/^(?:ngn|₦|naira)$/i, 'NGN'], [/^(?:zar|rands?)$/i, 'ZAR'], [/^(?:brl|r\$|reais)$/i, 'BRL'], [/^(?:chf)$/i, 'CHF'], [/^(?:sar|riyals?)$/i, 'SAR'], [/^(?:kes|ksh)$/i, 'KES'], [/^(?:idr|rp)$/i, 'IDR'], [/^(?:myr|rm)$/i, 'MYR'],
+  [/^(?:hk\$|hkd)$/i, 'HKD'], [/^(?:mx\$|mxn)$/i, 'MXN'], [/^(?:nt\$|twd)$/i, 'TWD'], [/^(?:₺|try|tl|lira)$/i, 'TRY'], [/^(?:₪|ils|nis|shekels?)$/i, 'ILS'], [/^(?:₫|vnd|đ)$/i, 'VND'], [/^(?:₩|krw|won)$/i, 'KRW'], [/^(?:฿|thb|baht)$/i, 'THB'],
+  [/^(?:zł|pln|zloty)$/i, 'PLN'], [/^(?:kč|czk)$/i, 'CZK'], [/^(?:ft|huf)$/i, 'HUF'], [/^(?:ron|lei)$/i, 'RON'], [/^(?:sek)$/i, 'SEK'], [/^(?:nok)$/i, 'NOK'], [/^(?:dkk)$/i, 'DKK'], [/^(?:cny|rmb|yuan)$/i, 'CNY'],
+  [/^(?:pkr)$/i, 'PKR'], [/^(?:lkr)$/i, 'LKR'], [/^(?:npr)$/i, 'NPR'], [/^(?:bdt|৳|taka)$/i, 'BDT'], [/^(?:ghs|gh₵|₵|cedis?)$/i, 'GHS'], [/^(?:tzs|tsh)$/i, 'TZS'], [/^(?:ugx|ush)$/i, 'UGX'], [/^(?:egp)$/i, 'EGP'], [/^(?:mad)$/i, 'MAD'],
+  [/^(?:qar)$/i, 'QAR'], [/^(?:kwd)$/i, 'KWD'], [/^(?:bhd)$/i, 'BHD'], [/^(?:omr)$/i, 'OMR'], [/^(?:ars)$/i, 'ARS'], [/^(?:clp)$/i, 'CLP'], [/^(?:cop)$/i, 'COP'], [/^(?:pen|s\/)$/i, 'PEN'],
 ];
-const MARK = String.raw`us\$|a\$|c\$|s\$|nz\$|r\$|₹|\$|€|£|¥|₱|₦|rs\.?|inr|usd|eur|gbp|aed|dhs?|sgd|aud|cad|nzd|jpy|php|ngn|zar|brl|chf|sar|kes|ksh|idr|rp|myr|rm|रु\.?|ரூ\.?`;
-const AFTER = String.raw`rupees?|inr|usd|dollars?|eur|euros?|gbp|pounds?|aed|dirhams?|sgd|aud|cad|रुपये|ரூபாய்|€|₹|\$|£`;
-const MONEY = new RegExp(String.raw`(?<![\p{L}\p{M}\p{N}.,/])(${MARK})?\s?(\d[\d,]*(?:\.\d{1,2})?)\s?(k|l|lakhs?|lacs?|cr|crores?|thousand|हज़ार|हजार|लाख|ஆயிரம்|லட்சம்)?(?![\p{L}\p{M}\p{N}])\s?(\/-)?\s?(${AFTER})?(?![\p{L}\p{M}\p{N}])`, 'giu');
+// Words and signs several countries share mean the reader's own money when theirs is one of them.
+const SHARED: [RegExp, string[]][] = [
+  [/^\$$/, ['USD', 'CAD', 'AUD', 'SGD', 'NZD', 'HKD', 'TWD', 'MXN', 'ARS', 'CLP', 'COP']], [/^(?:rs\.?|rupees?)$/i, ['INR', 'PKR', 'LKR', 'NPR']], [/^pesos?$/i, ['PHP', 'MXN', 'ARS', 'CLP', 'COP']],
+  [/^kr\.?$/i, ['SEK', 'NOK', 'DKK']], [/^riyals?$/i, ['SAR', 'QAR']], [/^(?:dhs?|dirhams?)$/i, ['AED', 'MAD']], [/^¥$/, ['JPY', 'CNY']], [/^shillings?$/i, ['KES', 'TZS', 'UGX']],
+];
+const currencyOf = (mark: string, home: string): string | null => {
+  const shared = SHARED.find(([r]) => r.test(mark))?.[1];
+  return shared ? (shared.includes(home) ? home : shared[0]) : SYMBOL.find(([r]) => r.test(mark))?.[1] ?? null;
+};
+/** "1,200.50", "1.200,50", "1 200,50" and "1'200.50" are the same amount; "1,20,000" is lakh grouping. */
+const numberIn = (text: string) => {
+  const t = text.replace(/[\u00a0\u202f' ]/g, '');
+  if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(t) || /^\d+,\d{1,2}$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
+  return Number(t.replace(/,/g, ''));
+};
+// Codes that are also everyday words (try, pen, mad, won, ft) are left out: “try 3 options” is not Turkish lira.
+const MARK = String.raw`us\$|a\$|c\$|s\$|nz\$|r\$|₹|\$|€|£|¥|₱|₦|rs\.?|inr|usd|eur|gbp|aed|dhs?|sgd|aud|cad|nzd|jpy|php|ngn|zar|brl|chf|sar|kes|ksh|idr|rp|myr|rm|रु\.?|ரூ\.?|hk\$|mx\$|nt\$|₺|₪|₫|₩|฿|৳|gh₵|₵|hkd|mxn|twd|ils|vnd|krw|thb|pln|czk|huf|sek|nok|dkk|cny|pkr|lkr|npr|bdt|ghs|tzs|tsh|ugx|ush|egp|qar|kwd|bhd|omr|ars|clp|s\/|kr\.?`;
+const AFTER = String.raw`rupees?|inr|usd|dollars?|eur|euros?|gbp|pounds?|aed|dirhams?|sgd|aud|cad|रुपये|ரூபாய்|€|₹|\$|£|kr\.?|sek|nok|dkk|zł|pln|zloty|kč|czk|huf|₺|lira|₪|shekels?|₫|đ|vnd|₩|krw|฿|baht|thb|৳|taka|pesos?|mxn|php|reais|brl|naira|ngn|rands?|zar|cedis?|shillings?|kes|riyals?|sar|qar|egp|kwd|yen|jpy|yuan|rmb|chf|hkd|nzd|myr|idr|clp|ars`;
+const MONEY = new RegExp(String.raw`(?<![\p{L}\p{M}\p{N}.,/])(${MARK})?\s?(\d{1,3}(?:[.\u00a0\u202f']\d{3})+(?:,\d{1,2})?|\d+,\d{1,2}(?!\d|,)|\d[\d,]*(?:\.\d{1,2})?)\s?(k|l|lakhs?|lacs?|cr|crores?|thousand|mil|juta|jt|ribu|rb|million|mn|हज़ार|हजार|लाख|ஆயிரம்|லட்சம்)?(?![\p{L}\p{M}\p{N}])\s?(\/-)?\s?(${AFTER})?(?![\p{L}\p{M}\p{N}])`, 'giu');
 const PRICE_WORD = /price|cost|charge|budget|quote|quotation|fees?|total|final|only|rate|amount|pay|advance|deposit|upfront|token|balance|do it (?:for|in)|for all|package|kitna|paisa|पैसे|कीमत|விலை/i;
 type Money = {amount: number; currency: string | null; at: number; raw: string; marked: boolean};
-function moneyIn(text: string): Money[] {
+function moneyIn(text: string, home = 'INR'): Money[] {
   const out: Money[] = [];
   for (const m of text.matchAll(MONEY)) {
     const [raw, before, digits, scale, slash, after] = m, end = m.index + raw.length;
-    let amount = Number(digits.replace(/,/g, ''));
+    let amount = numberIn(digits);
     if (!Number.isFinite(amount) || amount <= 0) continue;
     const s = scale?.toLowerCase() ?? '';
-    if (/^(k|thousand|हज़ार|हजार|ஆயிரம்)$/.test(s)) amount *= 1000; else if (/^(l|la|लाख|லட்சம்)/.test(s)) amount *= 1e5; else if (/^cr/.test(s)) amount *= 1e7;
+    if (/^(k|thousand|mil|ribu|rb|हज़ार|हजार|ஆயிரம்)$/.test(s)) amount *= 1000; else if (/^(million|mn|juta|jt)$/.test(s)) amount *= 1e6; else if (/^(l|la|लाख|லட்சம்)/.test(s)) amount *= 1e5; else if (/^cr/.test(s)) amount *= 1e7;
     const marked = !!(before || after || slash);
     if (!marked && !scale) {
       // A bare number is money only when the words around it say so, and never a year, a phone number or a count.
@@ -109,7 +129,7 @@ function moneyIn(text: string): Money[] {
     }
     if (/^\s*%/.test(text.slice(end)) || /[/:.-]$/.test(text.slice(0, m.index))) continue;
     const mark = (before ?? after ?? '').trim();
-    out.push({amount: Math.round(amount * 100) / 100, currency: mark === '$' ? '$' : SYMBOL.find(([r]) => r.test(mark))?.[1] ?? (slash || /^(l|cr)/.test(s) ? 'INR' : null), at: m.index, raw: raw.trim(), marked});
+    out.push({amount: Math.round(amount * 100) / 100, currency: currencyOf(mark, home) ?? (slash || /^(l|cr)/.test(s) ? 'INR' : /^(jt|juta|rb|ribu)$/.test(s) ? 'IDR' : null), at: m.index, raw: raw.trim(), marked});
   }
   return out;
 }
@@ -213,7 +233,7 @@ export function draftFromChat(raw: string, {client: chosen, today = new Date().t
   let agreedAt = -1;
   const said = (i: number) => messages[i], quoteOf = (i: number) => short(said(i).text);
   messages.forEach((m, i) => {
-    const cash = moneyIn(m.text), rows = listItems(m.text), late = agreedAt >= 0 && EXTRA.test(m.text);
+    const cash = moneyIn(m.text, currency), rows = listItems(m.text), late = agreedAt >= 0 && EXTRA.test(m.text);
     if (cash.length && !late) {
       const summed = rows.length >= 2 && rows.every(r => r.price !== null) ? cash.filter(c => !rows.some(r => r.price === c.amount)) : cash;
       for (const c of summed) {
@@ -235,8 +255,7 @@ export function draftFromChat(raw: string, {client: chosen, today = new Date().t
   const lastI = before.at(-1)?.i, same = before.filter(t => t.i === lastI);
   const total = same.find(t => /total|final|all|overall|package/i.test(said(t.i).text.slice(Math.max(0, t.at - 18), t.at + t.raw.length + 14))) ?? same.reduce<Total | undefined>((a, b) => (!a || b.amount > a.amount ? b : a), undefined);
   const named = [total, ...totals, ...advances].map(x => x?.currency).find(Boolean) ?? null;
-  const money = named === '$' ? (['USD', 'CAD', 'AUD', 'SGD', 'NZD'].includes(currency) ? currency : 'USD') : named ?? currency;
-  const cur = (currencyCodes as readonly string[]).includes(money) ? money : currency;
+  const cur = (currencyCodes as readonly string[]).includes(named ?? currency) ? named ?? currency : currency;
 
   // What is asked for: a list wins, then the first request; the other side's own list of what they will do counts.
   let items: {title: string; price: number | null}[] = [], workAt = -1;

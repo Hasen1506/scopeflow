@@ -5,7 +5,7 @@ import {IN_FORCE, loadLedger} from './ledger-server';
 import {loadBrand} from './brand-server';
 import {totals} from './money';
 import {formatMoney, type Scope} from './scope';
-import {accountClosedEmail, brandEmail, changeOrderEmail, contactChangedEmail, cosignInviteEmail, invoiceIssuedEmail, invoiceReminderEmail, ownerAlertEmail, unsubscribeHeaders, type SignatureEmail} from './mail';
+import {accountClosedEmail, brandEmail, changeOrderEmail, contactChangedEmail, cosignInviteEmail, invoiceIssuedEmail, invoiceReminderEmail, localMail, ownerAlertEmail, unsubscribeHeaders, type SignatureEmail} from './mail';
 import {MailCapError, retryDue, sendViaOutbox} from './mail-outbox';
 import type {MailClass} from './mail-router';
 import {shareMessage, waLink, type ShareKind} from './whatsapp-share';
@@ -76,7 +76,7 @@ async function render(event: NotifyEvent, payload: NotifyPayload, project: Proje
     const t = totals(base, co.fee_delta);
     const amount = formatMoney(t.total, ledger.agreement!.currency);
     const taxNote = t.tax_pct ? `incl. ${t.tax_label} ${t.tax_pct}%` : t.fee ? 'no tax added' : 'no fee change';
-    const message = changeOrderEmail({title: base.title, client: base.client, seller: sender.seller, seq, coTitle: co.title, amount, taxNote, reviewUrl});
+    const message = localMail('change_order', base.language, {client: base.client, title: base.title, seq, co_title: co.title, amount, link: reviewUrl, seller: sender.seller ?? undefined}) ?? changeOrderEmail({title: base.title, client: base.client, seller: sender.seller, seq, coTitle: co.title, amount, taxNote, reviewUrl});
     return {to: clientTo, message, ref: String(seq), share: {kind: 'change_order', phone: project.client_phone, lang: base.language, values: {client: base.client, title: base.title, seq, co_title: co.title, amount, link: reviewUrl, seller: sender.seller}}};
   }
   if (event === 'invoice_issued' || event === 'payment_reminder') {
@@ -88,12 +88,12 @@ async function render(event: NotifyEvent, payload: NotifyPayload, project: Proje
     const number = inv?.number ?? str(data.number, 40), amount = inv ? formatMoney(Number(data.open ?? inv.amount), inv.currency) : str(data.amount, 60), due = ic.due ?? str(data.due, 40);
     if (!number) return {skip: 'invoice_not_found'};
     if (event === 'invoice_issued') {
-      return {to: clientTo, ref: String(seq || number), message: invoiceIssuedEmail({title: content.title, client: content.client, seller: sender.seller, number, amount, due, reviewUrl}),
+      return {to: clientTo, ref: String(seq || number), message: localMail('invoice', content.language, {client: content.client, title: content.title, number, amount, due, link: reviewUrl, seller: sender.seller ?? undefined}) ?? invoiceIssuedEmail({title: content.title, client: content.client, seller: sender.seller, number, amount, due, reviewUrl}),
         share: {kind: 'invoice', phone: project.client_phone, lang: content.language, values: {client: content.client, title: content.title, number, amount, due, link: reviewUrl, seller: sender.seller}}};
     }
     const days = Number(data.days) || 0;
     return {to: clientTo, ref: `${seq || number}:${str(data.n ?? data.sent ?? 1, 6)}`, headers: unsubscribeHeaders(unsubscribeUrl(clientTo, origin())),
-      message: invoiceReminderEmail({title: content.title, client: content.client, number, amount, due, days, reviewUrl, seller: sender.seller}),
+      message: localMail('reminder', content.language, {client: content.client, title: content.title, number, amount, link: reviewUrl, seller: sender.seller ?? undefined}) ?? invoiceReminderEmail({title: content.title, client: content.client, number, amount, due, days, reviewUrl, seller: sender.seller}),
       share: {kind: 'reminder', phone: project.client_phone, lang: content.language, values: {client: content.client, title: content.title, number, amount, link: reviewUrl, seller: sender.seller}}};
   }
   if (event === 'contact_changed_old_address') {

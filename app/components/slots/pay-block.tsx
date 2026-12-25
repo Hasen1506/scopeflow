@@ -9,8 +9,9 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import QRCode from 'qrcode';
 import {formatMoney} from '@/lib/currency';
 import {copyText} from '@/lib/clipboard';
-import {fromMinor} from '@/lib/minor';
-import {translator, type Lang, type Translate} from '@/lib/i18n';
+import {exponentOf, fromMinor} from '@/lib/minor';
+import {sayError, translator, type Lang, type Translate} from '@/lib/i18n';
+import {payLinkFor, payLinks} from '@/lib/pay-links';
 import styles from './pay-block.module.css';
 
 export type PayBlockProps = {token: string; purpose?: 'deposit' | 'invoice' | 'balance'; seq?: number; onPaid?: () => void; /** The reader's language (client page); English when unset. */ lang?: Lang};
@@ -73,10 +74,11 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
     return () => { live = false; };
   }, [uri]);
 
-  if (error) return <section className={styles.block} id="pay" aria-labelledby="pay-h"><h2 id="pay-h">{tr('pay.titlePlain')}</h2><p role="alert">{error}</p></section>;
+  if (error) return <section className={styles.block} id="pay" aria-labelledby="pay-h"><h2 id="pay-h">{tr('pay.titlePlain')}</h2><p role="alert">{sayError(error, tr)}</p></section>;
   if (!options) return <section className={styles.block} aria-busy="true"><p role="status">{tr('pay.loading')}</p></section>;
   const c = options.currency, payee = options.payee || tr('pay.creator');
   const pending = options.claims.filter(x => x.status === 'pending');
+  const links = payLinks(options.bank);
   const qrUrl = qr && qr.uri === uri ? qr.url : '';
 
   async function payOnline(t: Target) {
@@ -92,10 +94,10 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
         handler: async (r: {razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string}) => {
           setNote(tr('pay.confirming'));
           try { const v = await call(o.verify_path ?? options.paths.verify, postJson(r)); setNote(tr(v.pending ? 'pay.pending' : 'pay.done')); }
-          catch (e) { setNote((e as Error).message); }
+          catch (e) { setNote(sayError(e, tr)); }
           await load(); onPaid?.();
         }}).open();
-    } catch (e) { setNote((e as Error).message); }
+    } catch (e) { setNote(sayError(e, tr)); }
     finally { setBusy(false); }
   }
   async function claim(t: Target) {
@@ -104,7 +106,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
       await call(options!.paths.claim, postJson({purpose: t.purpose, ...(t.seq ? {invoice_seq: t.seq} : {}), amount_minor: t.open_minor, method, utr, payer_name: payer}));
       setUtr(''); setNote(tr('pay.thanks', {payee}));
       await load();
-    } catch (e) { setNote((e as Error).message); }
+    } catch (e) { setNote(sayError(e, tr)); }
     finally { setBusy(false); }
   }
 
@@ -130,8 +132,12 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
         </div>
       </div> : null}
       {options.bank && <div><p className={styles.fine}>{tr('pay.details', {payee})}</p><p className={styles.bank} data-testid="pay-bank">{options.bank}</p></div>}
+      {links.map((l, i) => <div key={l.url}>
+        <a className={i || options.online.enabled ? 'secondary' : 'primary'} href={payLinkFor(l, fromMinor(target.open_minor, c).toFixed(exponentOf(c)), c)} target="_blank" rel="noopener noreferrer nofollow" data-testid="pay-link">{tr('pay.link', {site: l.site})}</a>
+        <p className={styles.fine}>{tr('pay.linkHelp', {site: l.site, payee, amount: fmt(target.open_minor, c)})}</p>
+      </div>)}
       {options.online.enabled && target.purpose !== 'balance' && <div>
-        <button type="button" className="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void payOnline(target)} data-testid="pay-online">{busy ? tr('deposit.opening') : tr('pay.online', {amount: fmt(target.open_minor, c)})}</button>
+        <button type="button" className="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void payOnline(target)} data-testid="pay-online">{busy ? tr('deposit.opening') : tr(c === 'INR' ? 'pay.online' : 'pay.onlineCard', {amount: fmt(target.open_minor, c)})}</button>
         <p className={styles.fine}>{tr('pay.onlineVia', {payee, provider: options.online.provider === 'stripe' ? 'Stripe' : 'Razorpay'})}</p>
       </div>}
       {!(options.upi && uri) && !options.bank && !options.online.enabled && <p data-testid="pay-details-later">{tr('pay.noDetails', {payee: payee.charAt(0).toUpperCase() + payee.slice(1)})}</p>}
@@ -139,7 +145,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
         <strong id="claim-h">{tr('pay.already', {amount: fmt(target.open_minor, c)})}</strong>
         <div className={styles.claimRow}>
           <label>{tr('pay.how')}<select value={method} onChange={e => setMethod(e.target.value as 'upi' | 'bank_transfer')}>{c === 'INR' && <option value="upi">UPI</option>}<option value="bank_transfer">{tr('pay.transfer')}</option></select></label>
-          <label>{tr('pay.ref')}<input name="utr" inputMode={method === 'upi' ? 'numeric' : 'text'} autoComplete="off" required maxLength={40} value={utr} onChange={e => setUtr(e.target.value)} placeholder={tr(method === 'upi' ? 'pay.refUpi' : 'pay.refBank')}/></label>
+          <label>{tr(c === 'INR' ? 'pay.ref' : 'pay.refAny')}<input name="utr" inputMode={method === 'upi' ? 'numeric' : 'text'} autoComplete="off" required maxLength={40} value={utr} onChange={e => setUtr(e.target.value)} placeholder={tr(method === 'upi' ? 'pay.refUpi' : 'pay.refBank')}/></label>
           <label>{tr('decide.name')}<input name="payer" autoComplete="name" maxLength={120} value={payer} onChange={e => setPayer(e.target.value)}/></label>
           <button type="submit" className="secondary" disabled={busy || !utr.trim()} data-testid="claim-submit">{tr('pay.claim')}</button>
         </div>

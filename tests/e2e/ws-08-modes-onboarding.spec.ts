@@ -109,7 +109,7 @@ test('ws-08: switching modes reorders but never hides; every feature stays in Al
 test('ws-08: upgrade from /plans through checkout; the plan badge turns Pro', async ({page}) => {
   await signUp(page, who('upgrade'));
   await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
-  await page.goto('/plans');
+  await page.goto('/plans?currency=INR'); // this browser is not in India, so the page would start in dollars
   await expect(page.getByTestId('plan-badge')).toHaveText('Early access');
   await expect(page.locator('[data-plan="pro"]')).toContainText('₹299');
   await page.getByRole('button', {name: 'Upgrade to Pro'}).click();

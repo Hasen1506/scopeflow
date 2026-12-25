@@ -18,7 +18,7 @@ export function ClosedBanner({info, t, timeZone}: {info: ReadonlyInfo; t: Transl
     <section className={styles.banner + ' no-print'} role="status" aria-labelledby="closed-title" data-testid="readonly-banner">
       <h2 id="closed-title">{t(account ? 'closed.account.title' : 'closed.revoked.title')}</h2>
       <p>{t(account ? 'closed.account.body' : 'closed.revoked.body')}</p>
-      {account && info.keptUntil && <p>{t('closed.account.until', {date: formatInZone(info.keptUntil, timeZone)})}</p>}
+      {account && info.keptUntil && <p>{t('closed.account.until', {date: formatInZone(info.keptUntil, timeZone, t.lang)})}</p>}
     </section>
   );
 }

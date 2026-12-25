@@ -1,4 +1,4 @@
-import type {Lang} from './core';
+import type {AppLang as Lang} from './core';
 export type {Lang};
 
 export interface AppStrings {

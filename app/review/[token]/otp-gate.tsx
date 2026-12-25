@@ -1,7 +1,7 @@
 'use client';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import {api, post, type ApiError} from '@/app/ui-core';
-import type {Translate} from '@/lib/i18n';
+import {sayError, type Translate} from '@/lib/i18n';
 
 export type CodeCheck = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'} | null;
 const TITLE = {email: 'otp.titleEmail', sms: 'otp.titleSms', whatsapp: 'otp.titleWhatsapp'} as const;
@@ -39,14 +39,14 @@ export function OtpGate({token, check, onVerified, onCancel, endpoint, target, s
       const err = e as ApiError, retry = Number(err.data?.retry_after) || 0;
       if (retry) setWait(Math.min(900, retry));
       // Pressed again while the last code is still good: that code works, so the field opens for it.
-      if (err.code === 'otp_cooldown') { setReady(true); setNote(t('otp.prior')); } else setError(err.message);
+      if (err.code === 'otp_cooldown') { setReady(true); setNote(t('otp.prior')); } else setError(sayError(err, t));
     } finally { setBusy(null); }
   }, [path, step, target, t]);
   useEffect(() => { if (started.current) return; started.current = true; queueMicrotask(() => { void send(); }); }, [send]);
   async function verify(value: string) {
     setBusy('verify'); setError('');
     try { const r = await api(path, post({action: 'verify', code: value})); onVerified(r.otp_session); }
-    catch (e) { setError((e as Error).message); setBusy(null); requestAnimationFrame(() => input.current?.select()); }
+    catch (e) { setError(sayError(e, t)); setBusy(null); requestAnimationFrame(() => input.current?.select()); }
   }
   return (
     <div className="muted-box otp-step no-print" role="group" aria-labelledby={titleId}>

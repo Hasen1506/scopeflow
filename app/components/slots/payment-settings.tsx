@@ -5,6 +5,7 @@
 // live, or their API keys meanwhile), their own Stripe, and a Route linked account when the server
 // enables Route; plus the inbox of clients' "I've paid" claims to confirm, and payment alerts.
 // ContractLock never holds client money: every rail here pays the freelancer directly.
+import {usePlace} from '@/app/use-place';
 import {leaveTo} from '@/lib/navigate';
 import {useCallback, useEffect, useState} from 'react';
 import {api} from '@/app/ui';
@@ -68,22 +69,25 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
     catch (e) { const x = e as Error & {code?: string; data?: {seq?: number}}; if (x.code !== 'duplicate_reference' || !x.data?.seq) throw e; setSameAs(s => ({...s, [id]: {seq: x.data!.seq!, text: x.message}})); throw new Error('Not recorded yet: this reference is already on the record.'); }
   }, 'same_as' in extra ? 'Matched to the payment already on the record.' : 'Payment confirmed and recorded.');
 
+  const {india} = usePlace();
   if (authLoading) return <p role="status">Loading payment settings…</p>;
   if (error) return <p role="alert">{error}</p>;
   if (!data) return <p role="status">Loading payment settings…</p>;
   const active = data.accounts.filter(a => a.status === 'active');
+  // UPI and Razorpay only take Indian accounts: offered in India, and to anyone who already connected one.
+  const showIndia = india || active.some(a => a.kind !== 'stripe_keys');
   return <div className={styles.wrap} data-testid="payment-settings">
-    <p className={styles.fine}>Clients pay you directly: to your UPI ID or bank, or through your own Razorpay or Stripe account. ContractLock never holds the money.</p>
+    <p className={styles.fine}>{showIndia ? 'Clients pay you directly: to your UPI ID or bank, or through your own Razorpay or Stripe account.' : 'Clients pay you directly: with the bank details or payment link in your business details, or by card through your own Stripe account.'} ContractLock never holds the money.</p>
     {data.readiness.warnings.map(w => <p key={w} className={styles.warn} role="note">{w}</p>)}
-    {!data.readiness.encryption && <p className={styles.warn} role="note">This server cannot store payment keys yet (encryption key missing). A UPI ID still works.</p>}
+    {!data.readiness.encryption && <p className={styles.warn} role="note">This server cannot store payment keys yet (encryption key missing). {showIndia ? 'A UPI ID' : 'Your bank details and payment link'} still work{showIndia ? 's' : ''}.</p>}
     <section className={styles.card} aria-labelledby="pa-h">
       <h3 id="pa-h">Connected</h3>
       {active.length ? <ul className={styles.list}>{active.map(a => <li key={a.id} className={styles.item} data-testid={'account-' + a.kind}>
         <span><strong>{LABEL[a.kind] ?? a.kind}</strong> · {describe(a)}{a.webhook_url && <><br/><span className={styles.fine}>Webhook URL: <span className={styles.mono}>{a.webhook_url}</span></span></>}</span>
         <button type="button" className="secondary" onClick={() => void act(() => call('/api/payment-accounts/' + a.id, send('DELETE')), 'Disconnected.')}>Disconnect</button>
-      </li>)}</ul> : <p className={styles.fine}>Nothing connected yet. Add your UPI ID so clients can pay you from the review page.</p>}
+      </li>)}</ul> : <p className={styles.fine}>{showIndia ? 'Nothing connected yet. Add your UPI ID so clients can pay you from the review page.' : 'No card payments yet. Connect Stripe below if you want them.'}</p>}
     </section>
-    <section className={styles.card} aria-labelledby="upi-h">
+    {showIndia && <><section className={styles.card} aria-labelledby="upi-h">
       <h3 id="upi-h">UPI ID</h3>
       <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'upi', vpa, payee_name: payee})), 'UPI ID saved.'); }}>
         <label>UPI ID<input name="vpa" value={vpa} onChange={e => setVpa(e.target.value)} placeholder="name@bank" autoComplete="off" required/></label>
@@ -103,15 +107,16 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
       </form>
       <p className={styles.fine}>Card and netbanking payments settle to your own Razorpay account. Keys are encrypted at rest. Online payment turns on once the webhook secret is set.</p>
     </section>
+    </>}
     <section className={styles.card} aria-labelledby="st-h">
       <h3 id="st-h">Your Stripe account</h3>
       <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'stripe_keys', secret_key: st.secret_key, include_inr: st.include_inr, ...(st.webhook_secret ? {webhook_secret: st.webhook_secret} : {})})), 'Stripe connected. Add the webhook URL shown above in your Stripe dashboard.'); }}>
         <label>Secret or restricted key<input name="secret_key" type="password" value={st.secret_key} onChange={e => setSt({...st, secret_key: e.target.value})} placeholder="rk_live_…" autoComplete="off" required/></label>
         <label>Webhook signing secret<input name="stripe_webhook_secret" type="password" value={st.webhook_secret} onChange={e => setSt({...st, webhook_secret: e.target.value})} placeholder="whsec_…" autoComplete="off"/></label>
-        <label className="check-row">{/* R5: box beside its text */}<input type="checkbox" checked={st.include_inr} onChange={e => setSt({...st, include_inr: e.target.checked})}/><span>Also take INR</span></label>
+        {showIndia && <label className="check-row">{/* R5: box beside its text */}<input type="checkbox" checked={st.include_inr} onChange={e => setSt({...st, include_inr: e.target.checked})}/><span>Also take INR</span></label>}
         <button type="submit" className="secondary">Connect Stripe</button>
       </form>
-      <p className={styles.fine}>For clients paying in other currencies. Stripe is invite-only for new Indian accounts.</p>
+      <p className={styles.fine}>{showIndia ? 'For clients paying in other currencies. Stripe is invite-only for new Indian accounts.' : 'Clients pay by card on Stripe’s own page, and the money goes to your Stripe account. Keys are encrypted at rest.'}</p>
     </section>
     {data.route_enabled && <section className={styles.card} aria-labelledby="route-h">
       <h3 id="route-h">Razorpay Route</h3>

@@ -235,7 +235,7 @@ export interface CollectionTotals {
 /** A typed amount as it is kept: never negative, rounded to the currency's own smallest unit (MON-04). */
 export function eventAmount(value: unknown, currency: string): number {
   const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? roundMajor(Math.min(n, 100000000), currency) : 0;
+  return Number.isFinite(n) && n > 0 ? roundMajor(Math.min(n, 100000000000), currency) : 0;
 }
 
 /** Fee, advance, what is left and what was paid beyond the fee, worked out in minor units. */
@@ -459,8 +459,8 @@ export const eventVendorPayloadSchema = z.object({
   contactPhone: z.string().max(40).optional().default(''),
   contactEmail: z.string().max(160).optional().default(''),
   whatsappNumber: z.string().max(40).optional().default(''),
-  agreedFee: z.number().min(0).max(100000000).optional().default(0),
-  advancePaid: z.number().min(0).max(100000000).optional().default(0),
+  agreedFee: z.number().min(0).max(100000000000).optional().default(0),
+  advancePaid: z.number().min(0).max(100000000000).optional().default(0),
   paymentDueDate: z.string().max(40).optional().default(''),
   utrReference: z.string().max(80).optional().default(''),
   agreementStatus: z.enum(['draft', 'whatsapp-sent', 'confirmed', 'disputed']).optional().default('draft'),

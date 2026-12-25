@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {placeOf} from '@/lib/places';
 import {db, json, ownerAuth, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {currencyCodes} from '@/lib/currency';
 import {validTimeZone} from '@/lib/time';
@@ -26,6 +27,7 @@ const input = z.object({
   tax_label: opt(24),
   tax_pct: z.number().finite().min(0).max(100).nullable().optional().default(null),
   payment_terms: opt(500),
+  payment_details: opt(500),
 }).strict();
 export async function POST(request: Request) {
   try {
@@ -47,9 +49,9 @@ export async function POST(request: Request) {
     }
     if (o.udyam_number && o.country !== 'IN') return json({error: 'Udyam registration is for Indian enterprises; choose India or leave it empty.', field: 'udyam_number'}, 400);
     const now = new Date().toISOString(), orNull = (v: string) => v || null;
-    const row = await db().prepare(`INSERT INTO business_profiles (owner,business_name,tax_id,gst_state,upi_vpa,udyam_number,udyam_date,udyam_category,default_currency,default_tax_label,default_tax_pct,default_payment_terms,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT (owner) DO UPDATE SET business_name=coalesce(excluded.business_name,business_profiles.business_name),tax_id=coalesce(excluded.tax_id,business_profiles.tax_id),gst_state=coalesce(excluded.gst_state,business_profiles.gst_state),upi_vpa=coalesce(excluded.upi_vpa,business_profiles.upi_vpa),udyam_number=coalesce(excluded.udyam_number,business_profiles.udyam_number),udyam_date=coalesce(excluded.udyam_date,business_profiles.udyam_date),udyam_category=coalesce(excluded.udyam_category,business_profiles.udyam_category),default_currency=excluded.default_currency,default_tax_label=excluded.default_tax_label,default_tax_pct=excluded.default_tax_pct,default_payment_terms=coalesce(excluded.default_payment_terms,business_profiles.default_payment_terms),updated=excluded.updated RETURNING *`)
-      .bind(auth.user, orNull(o.business_name), orNull(gstin), orNull(gstState), orNull(o.upi_vpa), orNull(o.udyam_number), orNull(o.udyam_date), orNull(o.udyam_category), o.currency, orNull(o.tax_pct ? o.tax_label || 'GST' : ''), o.tax_pct || null, orNull(o.payment_terms), now).first<ProfileRow>();
+    const row = await db().prepare(`INSERT INTO business_profiles (owner,business_name,tax_id,gst_state,upi_vpa,udyam_number,udyam_date,udyam_category,default_currency,default_tax_label,default_tax_pct,default_payment_terms,updated,payment_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT (owner) DO UPDATE SET payment_details=coalesce(excluded.payment_details,business_profiles.payment_details),business_name=coalesce(excluded.business_name,business_profiles.business_name),tax_id=coalesce(excluded.tax_id,business_profiles.tax_id),gst_state=coalesce(excluded.gst_state,business_profiles.gst_state),upi_vpa=coalesce(excluded.upi_vpa,business_profiles.upi_vpa),udyam_number=coalesce(excluded.udyam_number,business_profiles.udyam_number),udyam_date=coalesce(excluded.udyam_date,business_profiles.udyam_date),udyam_category=coalesce(excluded.udyam_category,business_profiles.udyam_category),default_currency=excluded.default_currency,default_tax_label=excluded.default_tax_label,default_tax_pct=excluded.default_tax_pct,default_payment_terms=coalesce(excluded.default_payment_terms,business_profiles.default_payment_terms),updated=excluded.updated RETURNING *`)
+      .bind(auth.user, orNull(o.business_name), orNull(gstin), orNull(gstState), orNull(o.upi_vpa), orNull(o.udyam_number), orNull(o.udyam_date), orNull(o.udyam_category), o.currency, orNull(o.tax_pct ? o.tax_label || placeOf(o.country).tax : ''), o.tax_pct || null, orNull(o.payment_terms), now, orNull(o.payment_details)).first<ProfileRow>();
     const retention = modeDefaults(o.mode).retention_required ? DEFAULT_RETENTION_DAYS : null;
     await db().prepare(`INSERT INTO account_settings (owner,mode,country,timezone,onboarded,context_retention_days,updated) VALUES (?,?,?,?,?,?,?) ON CONFLICT (owner) DO UPDATE SET mode=excluded.mode,country=excluded.country,timezone=excluded.timezone,onboarded=coalesce(account_settings.onboarded,excluded.onboarded),context_retention_days=coalesce(account_settings.context_retention_days,excluded.context_retention_days),updated=excluded.updated`)
       .bind(auth.user, o.mode, o.country, o.timezone, now, retention, now).run();

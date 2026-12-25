@@ -1,5 +1,6 @@
 // Pure helpers for the scope editor (unit-tested in tests/unit.mjs).
 import type {Item, Scope} from './scope';
+import {formatMoney} from './currency';
 import {exactUnitPrice, itemsTotal, lineTotal} from './money';
 
 /** Number inputs: keep NaN (empty field) as-is, otherwise clamp into [min, max]. */
@@ -113,11 +114,10 @@ export function draftForStorage(input: unknown): Scope | null {
 
 // ---- WS-09 LT-06 / LT-07: field-level validation messages ---------------------------------------
 /** Largest fee or item price the scope schema accepts (lib/scope.ts). */
-export const MAX_AMOUNT = 10_000_000;
-/** "₹1,00,00,000" for INR, "$10,000,000" for USD: the amount cap in the scope's currency, no decimals. */
+export const MAX_AMOUNT = 10_000_000_000;
+/** "₹10,00,00,00,000" for INR, "$10,000,000,000" for USD: the amount cap in the scope's currency, no decimals. */
 export function maxAmountLabel(currency: string) {
-  try { return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {style: 'currency', currency, maximumFractionDigits: 0}).format(MAX_AMOUNT); }
-  catch { return MAX_AMOUNT.toLocaleString('en-US') + ' ' + currency; }
+  return formatMoney(MAX_AMOUNT, currency).replace(/[.,]0+(?=\D*$)/, '');
 }
 /** Inline problem for an item price or fee as typed: never coerced, just explained (LT-07). */
 export function amountProblem(value: number | null | undefined, currency: string, what = 'Price') {

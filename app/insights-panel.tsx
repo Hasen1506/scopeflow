@@ -1,4 +1,5 @@
 'use client';
+import {usePlace} from '@/app/use-place';
 import {useEffect, useState} from 'react';
 import {Download} from 'lucide-react';
 import type {Insights} from '@/lib/insights';
@@ -14,6 +15,8 @@ const money = (m: Record<string, number>) => Object.entries(m).filter(([, v]) =>
  * money and flow cards, a monthly series, filters and CSV export on top of every earlier card. */
 export function InsightsPanel({signedIn}: {signedIn: boolean}) {
   const [data, setData] = useState<Data | null>(null);
+  // The Indian figures belong to an Indian account, or to anyone with work in rupees.
+  const place = usePlace(), india = place.india || !!data?.options?.currencies.includes('INR');
   const [error, setError] = useState('');
   // SF-16: filters (period, client, currency) re-read the route; the CSV export uses the same query.
   const [period, setPeriod] = useState('all'), [client, setClient] = useState(''), [currency, setCurrency] = useState(''), [inr, setInr] = useState(false), [fx, setFx] = useState<Fx[]>([]);
@@ -73,8 +76,8 @@ export function InsightsPanel({signedIn}: {signedIn: boolean}) {
           <div><span>Received</span><strong className="money-fig money-pair">{money(m.received)}</strong><em>net of refunds</em></div>
           <div><span>Outstanding</span><strong className="money-fig money-pair">{money(m.outstanding)}</strong><em>agreed total not yet received</em></div>
           <div><span>Overdue</span><strong className="money-fig money-pair">{money(m.overdue)}</strong><em>{Object.keys(m.msmed_overdue).length ? `${money(m.msmed_overdue)} past the MSMED due date` : 'issued invoices past due'}</em></div>
-          <div><span>MSMED interest accrued</span><strong className="money-fig money-pair">{money(m.msmed_interest)}</strong><em>estimate · 3× RBI bank rate, monthly rests</em></div>
-          <div><span>TDS certificates pending</span><strong>{m.tds_pending}</strong><em>projects with TDS and money received</em></div>
+          {(india || Object.keys(m.msmed_interest).length > 0) && <div><span>MSMED interest accrued</span><strong className="money-fig money-pair">{money(m.msmed_interest)}</strong><em>estimate · 3× RBI bank rate, monthly rests</em></div>}
+          {(india || m.tds_pending > 0) && <div><span>TDS certificates pending</span><strong>{m.tds_pending}</strong><em>projects with TDS and money received</em></div>}
         </div>
         <h4 className="section-gap">Flow</h4>
         <div className="agreement-grid">

@@ -2,17 +2,22 @@
 // so node tests can import it directly. Only the page chrome is translated; the scope the client
 // approves (titles, deliverables, terms, comments, amounts) is always shown exactly as written.
 
-export const LANGS = ['en', 'hi', 'ta'] as const;
+export const LANGS = ['en', 'hi', 'ta', 'es', 'fr', 'de', 'pt'] as const;
 export type Lang = (typeof LANGS)[number];
 export const DEFAULT_LANG: Lang = 'en';
+/** The languages of the owner's side; the client's page speaks more. */
+export const APP_LANGS = ['en', 'ta', 'hi'] as const;
+export type AppLang = (typeof APP_LANGS)[number];
+export const isAppLang = (value: unknown): value is AppLang => typeof value === 'string' && (APP_LANGS as readonly string[]).includes(value);
 /** Each language named in its own script, for the picker. */
-export const LANG_NAMES: Record<Lang, string> = {en: 'English', hi: 'हिन्दी', ta: 'தமிழ்'};
+export const LANG_NAMES: Record<Lang, string> = {en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', es: 'Español', fr: 'Français', de: 'Deutsch', pt: 'Português'};
 /** Where the reader's own choice is remembered on this device. */
 export const LANG_STORAGE_KEY = 'scopeflow:client-lang';
 
 export type Catalog = Record<string, string>;
 export type Vars = Record<string, string | number>;
-export type Translate = (key: string, vars?: Vars) => string;
+/** `lang` is there so dates can follow the words around them. */
+export type Translate = ((key: string, vars?: Vars) => string) & {lang?: Lang};
 
 export function isLang(value: unknown): value is Lang {
   return typeof value === 'string' && (LANGS as readonly string[]).includes(value);
@@ -48,9 +53,9 @@ export function interpolate(template: string, vars?: Vars): string {
 }
 
 /** A translator for `lang`: falls back to English for a missing key, then to the key itself. */
-export function makeTranslator(catalogs: Record<Lang, Catalog>, lang: Lang): Translate {
+export function makeTranslator(catalogs: Partial<Record<Lang, Catalog>> & {en: Catalog}, lang: Lang): Translate {
   const own = catalogs[lang] ?? catalogs.en, en = catalogs.en;
-  return (key, vars) => interpolate(own[key] ?? en[key] ?? key, vars);
+  return Object.assign((key: string, vars?: Vars) => interpolate(own[key] ?? en[key] ?? key, vars), {lang});
 }
 
 /** Placeholder names used by a message, sorted (catalog parity checks these too). */

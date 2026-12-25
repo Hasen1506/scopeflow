@@ -25,7 +25,7 @@ export const changeOrderSchema = z.object({
   request_quote: z.string().trim().max(2000).default(''),
   add_items: z.array(itemSchema).max(20).default([]),
   remove_item_ids: z.array(z.string().min(1).max(40)).max(60).default([]),
-  fee_delta: z.number().finite().min(-10000000).max(10000000).default(0),
+  fee_delta: z.number().finite().min(-10000000000).max(10000000000).default(0),
   days_delta: z.number().int().min(-365).max(365).default(0),
   revisions_delta: z.number().int().min(-50).max(50).default(0),
   // Hours or money added to (or taken from) the revision bank. Optional, so older entries keep their exact payload.
@@ -56,7 +56,7 @@ export const settleSchema = z.object({
 }).strict();
 export const goodwillSchema = z.object({
   title: z.string().trim().min(3).max(160),
-  value: z.number().finite().min(0).max(10000000),
+  value: z.number().finite().min(0).max(10000000000),
   hours: z.number().finite().min(0).max(10000).default(0),
   note: z.string().trim().max(2000).default(''),
   visible: z.boolean().default(true),
@@ -98,7 +98,7 @@ export const paymentMethods = ['bank_transfer', 'upi', 'card', 'cash', 'cheque',
 export const PAYMENT_METHOD_LABEL: Record<(typeof paymentMethods)[number], string> = {bank_transfer: 'Bank transfer', upi: 'UPI', card: 'Card', cash: 'Cash', cheque: 'Cheque', other: 'Other'};
 const PAYMENT_METHOD_PHRASE: Record<(typeof paymentMethods)[number], string> = {bank_transfer: 'by bank transfer', upi: 'by UPI', card: 'by card', cash: 'in cash', cheque: 'by cheque', other: 'by another method'};
 export const paymentReceivedSchema = z.object({
-  amount: z.number().finite().positive().max(100000000),
+  amount: z.number().finite().positive().max(100000000000),
   method: z.enum(paymentMethods),
   received: dateString.refine(Boolean, 'Enter the date it arrived'),
   reference: z.string().trim().max(80).default(''),
@@ -109,7 +109,7 @@ export const paymentReceivedSchema = z.object({
 // through Razorpay or Stripe from the workspace (provider_refund_id is the provider's refund id).
 // It lowers the amount paid; refund_of is the ledger entry of the payment it reverses, when known.
 export const refundSchema = z.object({
-  amount: z.number().finite().positive().max(100000000),
+  amount: z.number().finite().positive().max(100000000000),
   method: z.enum([...paymentMethods, ...paymentProviders]),
   refunded: dateString.refine(Boolean, 'Enter the date of the refund'),
   reference: z.string().trim().max(80).default(''),

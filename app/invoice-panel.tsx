@@ -1,4 +1,5 @@
 'use client';
+import {usePlace} from '@/app/use-place';
 import Link from 'next/link';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {FilePlus2} from 'lucide-react';
@@ -104,6 +105,7 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
       setBilling({client_gstin: r.project.client_gstin, client_state: r.project.client_state, client_address: r.project.client_address}); setBillingOpen(false); toast.success('Client billing details saved. They are printed on new invoices.');
     } catch (err) { setBillingError((err as Error).message); } finally { setBusy(false); }
   }
+  const place = usePlace(), india = place.india || currency === 'INR', indiaBilling = india || !!billing?.client_gstin || !!billing?.client_state;
   const pos = billing ? (gstinState(billing.client_gstin) || billing.client_state) : '';
   // X5: the scope's own tax name (GST, VAT…), never a hard-coded GST.
   const taxName = data?.tax?.label?.trim() || 'tax';
@@ -129,7 +131,7 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
           <div className="two-col"><label>{includesTax ? `Amount, including tax (${currency})` : `Amount before tax, the taxable value (${currency})`}<input type="number" min={0.01} max={leftGross > 0 ? leftGross : undefined} step="0.01" inputMode="decimal" required value={amount} aria-invalid={overCap || undefined} aria-describedby={overCap ? 'invoice-amount-err' : undefined} onChange={e => setAmount(e.target.value)} />{overCap ? <span id="invoice-amount-err" className="error-text">At most {formatMoney(leftGross, currency)} is left to invoice on this agreement.</span> : <span className="fine block">Up to {formatMoney(left, currency)} with tax still to invoice.</span>}</label><label>Due in (days)<input type="number" min={0} max={120} step={1} required value={dueDays} onChange={e => setDueDays(e.target.value)} />{data?.net_days != null && <span className="fine block">Net {data.net_days} from the payment terms.</span>}</label></div>
           <label className="consent"><input type="checkbox" checked={includesTax} onChange={e => setIncludesTax(e.target.checked)} /> The amount includes {taxName}</label>
           <label>Description <span className="quiet">· optional</span><input maxLength={200} placeholder={milestone ? 'Milestone payment for the approved scope' : 'Balance for the approved scope'} value={description} onChange={e => setDescription(e.target.value)} /></label>
-          <TdsField value={tds} onChange={setTds} label="TDS on this invoice" />
+          {(india || !!tds) && <TdsField value={tds} onChange={setTds} label="TDS on this invoice" />}
           <p className="consequence">Invoices are numbered in order and cannot be edited or deleted once issued; cancel one with a credit note. Your business details from Settings are printed as the seller{pos ? `; place of supply ${stateName(pos)}` : ''}.</p>
           {error && <p className="error" role="alert">{error}{needsProfile && <> <Link className="help-link" href="/account#h-business">Add business details</Link></>}</p>}
           <div className="actions"><button type="submit" className="primary" disabled={busy || overCap}>{busy ? 'Issuing…' : 'Issue invoice'}</button><button type="button" className="secondary" disabled={busy} onClick={closeForm}>Cancel</button></div>
@@ -140,17 +142,17 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
         : invoices && !open && <p className="fine">{leftGross > 0 ? 'Create a numbered invoice for what is left to invoice, or part of it. Record the payment above when the money arrives.' : 'Everything agreed has been invoiced.'}</p>}
       {data && data.receipt_vouchers.length > 0 && <ul className="receipt-list payment-list" aria-label="Receipt vouchers">{data.receipt_vouchers.map(v => <li key={v.seq}><span><strong>{v.number}</strong> · {v.kind === 'receipt_voucher' ? 'receipt voucher' : 'payment receipt'} for an advance of {formatMoney(v.amount, currency)} received {formatDay(v.received)}{v.adjusted ? ' · adjusted' : ''}</span><a className="help-link" href={`/api/scopes/${projectId}/invoices/receipt-vouchers/${v.seq}`} download>PDF<span className="sr-only"> of {v.number}</span></a></li>)}</ul>}
       {data && data.credit_notes.length > 0 && <ul className="receipt-list payment-list" aria-label="Credit notes">{data.credit_notes.map(c => <li key={c.seq}><span><strong>{c.number}</strong> · against {c.invoice_number} · {formatMoney(c.amount, currency)}{c.full ? ' (full)' : ''} · {c.reason}</span><a className="help-link" href={`/api/scopes/${projectId}/credit-notes/${c.seq}`} download>PDF<span className="sr-only"> of {c.number}</span></a></li>)}</ul>}
-      <MsmedTerms projectId={projectId} disabled={archived} onChanged={() => void load()} />
+      {india && <MsmedTerms projectId={projectId} disabled={archived} onChanged={() => void load()} />}
       {billing && (
         <details className="disclosure" open={billingOpen || undefined} onToggle={e => setBillingOpen((e.target as HTMLDetailsElement).open)}>
-          <summary>Client billing details <span className="quiet">· {billing.client_gstin || (billing.client_state ? stateName(billing.client_state) : 'for tax invoices, optional')}</span></summary>
+          <summary>Client billing details <span className="quiet">· {billing.client_gstin || (billing.client_state ? stateName(billing.client_state) : india ? 'for tax invoices, optional' : 'optional')}</span></summary>
           <form className="ledger-form" aria-label="Client billing details" onSubmit={saveBilling}>
-            <div className="two-col">
+            {indiaBilling && <div className="two-col">
               <label>Client GSTIN <span className="quiet">· if registered</span><input maxLength={15} autoComplete="off" value={billing.client_gstin} aria-invalid={gstinBad || undefined} aria-describedby="client-gstin-hint" onChange={e => setBilling({...billing, client_gstin: e.target.value.toUpperCase().trim()})} /><span id="client-gstin-hint" className={gstinBad ? 'error-text' : 'fine block'}>{clientGstin ? (clientGstin.ok ? `Valid · registered in state ${clientGstin.state}` : clientGstin.message) : 'Leave empty if the client is not GST-registered.'}</span></label>
               <label>Client state<select value={billing.client_state} onChange={e => setBilling({...billing, client_state: e.target.value})}><option value="">{gstinState(billing.client_gstin) ? `From the GSTIN (${stateName(gstinState(billing.client_gstin))})` : 'Not set'}</option>{stateCodes.map(c => <option key={c} value={c}>{c === '96' ? stateName(c) : `${c} · ${stateName(c)}`}</option>)}</select></label>
-            </div>
-            <label>Billing address<textarea rows={2} maxLength={500} value={billing.client_address} onChange={e => setBilling({...billing, client_address: e.target.value})} /></label>
-            <p className="fine">Printed on new invoices. The place of supply is the client’s GSTIN state, else the state above; with neither, an Indian client is billed from your own state and a client billed in another currency is treated as an export.</p>
+            </div>}
+            <label>Billing address{!indiaBilling && <span className="quiet"> · with their tax number, if the invoice needs one</span>}<textarea rows={2} maxLength={500} value={billing.client_address} onChange={e => setBilling({...billing, client_address: e.target.value})} /></label>
+            <p className="fine">Printed on new invoices.{indiaBilling && <> The place of supply is the client’s GSTIN state, else the state above; with neither, an Indian client is billed from your own state and a client billed in another currency is treated as an export.</>}</p>
             {billingError && <p className="error" role="alert">{billingError}</p>}
             <div className="actions"><button type="submit" className="secondary" disabled={busy || gstinBad}>Save billing details</button></div>
           </form>

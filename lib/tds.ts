@@ -85,7 +85,7 @@ export function tdsLabel(t: Pick<Tds, 'section_2025' | 'legacy_label'>, day: str
 }
 
 export const tdsCreditSchema = z.object({
-  amount: z.number().finite().positive().max(100000000),
+  amount: z.number().finite().positive().max(100000000000),
   certificate_no: z.string().trim().min(3).max(40),
   form: z.enum(['16A', '131']).default('16A'),
   quarter: z.string().trim().regex(/^Q[1-4] FY \d{4}-\d{2}$/, 'Use a quarter like "Q2 FY 2026-27"'),

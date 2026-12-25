@@ -1,14 +1,15 @@
 'use client';
+import {sayChange, sayEntry, taxWord} from '@/lib/i18n/entries';
 import {useEffect, useState} from 'react';
 import {ShieldAlert, ShieldCheck} from 'lucide-react';
-import {coSha256, coSummary, computeAgreement, describeEntry, paymentsOf, requestsOf, type Agreement, type CoView, type LedgerEntry} from '@/lib/ledger';
+import {coSha256, computeAgreement, paymentsOf, requestsOf, type Agreement, type CoView, type LedgerEntry} from '@/lib/ledger';
 import {MONEY_KINDS} from '@/lib/money-ledger';
 import {checkClientRecord, type RecordCheck, type SealState} from '@/lib/record-check';
 import {formatMoney, senderPays, type Version} from '@/lib/scope';
 import {fromMinor} from '@/lib/minor';
 import type {InvoiceView} from '@/lib/invoice-server';
 import {formatInZone, formatDay} from '@/lib/time';
-import {tEn, type Translate} from '@/lib/i18n';
+import {sayError, tEn, type Translate} from '@/lib/i18n';
 import {api, post} from '@/app/ui-core';
 import RetainerCounter from '@/app/components/slots/retainer-counter';
 import type {RetainerView} from '@/lib/retainer'; // integration: WS-05's real RetainerCounter props replace the placeholder's Record<string, unknown>
@@ -32,7 +33,7 @@ export function useVerification(scope: Version | null, ledger: ClientLedger | nu
     checkClientRecord(scope, ledger).then(c => {
       if (!live) return;
       const seen = lastSeen(scope.project_id);
-      if (c.state === 'ok' && !stillContains(seen, ledger.entries)) { setCheck({state: 'failed', detail: t('check.shorter', {count: seen!.count, date: formatInZone(seen!.at, timeZone)})}); return; }
+      if (c.state === 'ok' && !stillContains(seen, ledger.entries)) { setCheck({state: 'failed', detail: t('check.shorter', {count: seen!.count, date: formatInZone(seen!.at, timeZone, t.lang)})}); return; }
       if (c.state === 'ok') rememberHead(scope.project_id, c.count, c.head);
       setCheck(c);
     }, () => { if (live) setCheck({state: 'failed', detail: t('check.browserFail')}); });
@@ -52,7 +53,7 @@ export function AgreementNowCard({now, t, toYou = false}: {now: AgreementNow; t:
       <p className="fine">{t('now.sub')}</p>
       <dl>
         <dt>{now.approved_cos === 0 ? t('now.fee') : now.approved_cos === 1 ? t('now.feeCo') : t('now.feeCos', {count: now.approved_cos})}</dt><dd data-row="fee">{fmt(now.fee, cur)}</dd>
-        {now.heads.map((h, i) => <FragmentRow key={h.label + i} label={t('now.tax', {label: h.label, rate: h.rate})} value={fmt(h.amount, cur)} row={'tax-' + h.label.toLowerCase()} />)}
+        {now.heads.map((h, i) => <FragmentRow key={h.label + i} label={t('now.tax', {label: taxWord(h.label, t), rate: h.rate})} value={fmt(h.amount, cur)} row={'tax-' + h.label.toLowerCase()} />)}
         <dt className={styles.total}>{now.heads.length ? t('now.total') : t('now.totalNoTax')}</dt><dd className={styles.total} data-row="total">{fmt(now.total, cur)}</dd>
         <dt>{t(toYou ? 'now.paidToYou' : 'now.paid')}</dt><dd data-row="paid">{fmt(now.paid, cur)}</dd>
         <dt className={styles.balance}>{t(toYou ? 'now.dueToYou' : 'now.balance')}</dt><dd className={styles.balance} data-row="balance">{now.balance > 0 ? fmt(now.balance, cur) : now.paid > now.total ? t('now.paidOver', {amount: fmt(now.paid - now.total, cur)}) : t('now.paidInFull')}</dd>
@@ -70,7 +71,7 @@ function ImpactLines({impact, t}: {impact: CoImpact; t: Translate}) {
   const cur = impact.currency, figs: string[] = [];
   const fig = (s: string) => `\uE000${figs.push(s) - 1}\uE001`;
   const sign = (n: number) => fig((n < 0 ? '−' : '+') + fmt(Math.abs(n), cur));
-  const price = impact.tax !== 0 ? t('co.priceLine', {fee: sign(impact.fee), label: impact.tax_label, tax: fig(fmt(Math.abs(impact.tax), cur)), total: fig((impact.total < 0 ? '−' : '') + fmt(Math.abs(impact.total), cur))}) : t('co.priceNoTax', {fee: sign(impact.fee)});
+  const price = impact.tax !== 0 ? t('co.priceLine', {fee: sign(impact.fee), label: taxWord(impact.tax_label, t), tax: fig(fmt(Math.abs(impact.tax), cur)), total: fig((impact.total < 0 ? '−' : '') + fmt(Math.abs(impact.total), cur))}) : t('co.priceNoTax', {fee: sign(impact.fee)});
   const total = t('co.totalLine', {before: fig(fmt(impact.total_before, cur)), after: fig(fmt(impact.total_after, cur))});
   const show = (text: string) => text.split(/\uE000(\d+)\uE001/).map((p, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{figs[Number(p)]}</span> : p));
   return (
@@ -116,7 +117,7 @@ function AskForMore({token, signer, t, onChanged}: {token: string; signer: strin
     if (name.trim().length < 2) return setError(t('co.errName'));
     setBusy(true);
     try { await api(`/api/review/${token}/request`, post({text: text.trim(), name: name.trim()})); setText(''); setOpen(false); setSent(true); await onChanged(); }
-    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+    catch (err) { setError(sayError(err, t)); } finally { setBusy(false); }
   }
   return <div className="no-print ask-more-client">
     {sent && !open && <p className="chain ok" role="status">{t('ask.sent')}</p>}
@@ -155,7 +156,7 @@ export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}:
       <AgreementNowCard now={now} t={t} toYou={senderPays(scope.content)} />
       <div className="agreement-grid">
         <div><span>{t('agreement.fee')}</span><strong className="money-fig">{formatMoney(a.fee, cur)}</strong>{a.fee !== a.fee_base && <em>{t('agreement.approvedAt', {amount: formatMoney(a.fee_base, cur)})}</em>}</div>
-        <div><span>{t('agreement.delivery')}</span><strong>{formatDay(a.due) || t('agreement.notSet')}</strong>{a.days_shift !== 0 && <em>{t('agreement.days', {days: (a.days_shift > 0 ? '+' : '') + a.days_shift})}</em>}</div>
+        <div><span>{t('agreement.delivery')}</span><strong>{formatDay(a.due, t.lang) || t('agreement.notSet')}</strong>{a.days_shift !== 0 && <em>{t('agreement.days', {days: (a.days_shift > 0 ? '+' : '') + a.days_shift})}</em>}</div>
         <div><span>{t('agreement.rounds')}</span><strong className={a.rounds_over ? 'over' : ''}>{t('agreement.roundsUsed', {used: a.revisions_used, allowed: a.revisions_allowed})}</strong></div>
         {a.bank && <div><span>{t(a.bank.unit === 'hours' ? 'agreement.revHours' : 'agreement.revBudget')}</span><strong className={(a.bank.over ? 'over ' : '') + (a.bank.unit === 'hours' ? '' : 'money-fig money-pair')}>{a.bank.unit === 'hours' ? t('agreement.hoursUsed', {used: a.bank.used, allowed: a.bank.allowed}) : t('agreement.budgetUsed', {used: formatMoney(a.bank.used, a.currency), allowed: formatMoney(a.bank.allowed, a.currency)})}</strong></div>}
         {a.goodwill_value > 0 && <div><span>{t('agreement.goodwill')}</span><strong className="money-fig">{formatMoney(a.goodwill_value, cur)}</strong></div>}
@@ -178,7 +179,7 @@ export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}:
         <>
           <h3 className="section-gap">{t('agreement.record')}</h3>
           <ol className="timeline">
-            {[...record].reverse().map(e => <li key={e.seq} className={'kind-' + e.kind}>{describeEntry(e, cur, allItems, scope.content.client_inputs ?? [])}<span className="fine">{t(e.baseline_version === scope.version ? 'agreement.entry' : 'agreement.entryEarlier', {seq: e.seq, date: formatInZone(e.created, timeZone), version: e.baseline_version})}</span></li>)}
+            {[...record].reverse().map(e => <li key={e.seq} className={'kind-' + e.kind}>{sayEntry(e, cur, allItems, scope.content.client_inputs ?? [], t)}<span className="fine">{t(e.baseline_version === scope.version ? 'agreement.entry' : 'agreement.entryEarlier', {seq: e.seq, date: formatInZone(e.created, timeZone, t.lang), version: e.baseline_version})}</span></li>)}
           </ol>
         </>
       )}
@@ -222,7 +223,7 @@ function PendingChangeOrder({token, co, agreement, scope, signer, impact, verifi
       // the acknowledgement; the hash is of the change order exactly as this card shows it (lib/ledger.ts coCanonical).
       const proof = {acknowledged: true, co_sha256: await coSha256(co, scope)};
       await api(`/api/review/${token}/change-order`, post({seq: co.seq, decision, signer: name, comment, ...proof, ...(otpSession ? {otp_session: otpSession} : {})})); await onChanged();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(sayError(e, t)); } finally { setBusy(false); }
   }
   const blocked = busy || !verified;
   const effect = t('co.ifApproved', {before: formatMoney(agreement.fee, cur), after: formatMoney(agreement.fee + co.fee_delta, cur)})
@@ -236,7 +237,7 @@ function PendingChangeOrder({token, co, agreement, scope, signer, impact, verifi
       {(co as CoShown).display && <p className="fine" data-testid="co-display">{(co as CoShown).display}</p>}
       {co.request_quote && <blockquote>“{co.request_quote}”</blockquote>}
       {co.reason && <p className="quiet">{co.reason}</p>}
-      <p className="section-gap"><strong>{coSummary(co, cur, agreement.items)}</strong></p>
+      <p className="section-gap"><strong>{sayChange(co, cur, agreement.items, t)}</strong></p>
       <ImpactLines impact={impact} t={t} />
       <p className="fine">{effect}</p>
       {!readonly && waiting !== null && <p className="muted-box" role="note">{t('co.waiting', {version: waiting})}</p>}

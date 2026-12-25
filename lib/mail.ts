@@ -1,4 +1,6 @@
 import type {OwnerNews} from './owner-news';
+import {LANGS, type Lang} from './i18n/core';
+import {shareMessage, type ShareKind, type ShareValues} from './whatsapp-share';
 import {createHash, createHmac} from 'node:crypto';
 import {z} from 'zod';
 
@@ -71,6 +73,27 @@ export type EmailTemplate = {subject?: string; body?: string};
 /** Fills {client} {title} {version} {link} in owner-written wording. */
 export function fillTemplate(template: string, values: {client: string; title: string; version: number; link: string}) {
   return template.replace(/\{(client|title|version|link)\}/g, (_, k: keyof typeof values) => String(values[k]));
+}
+
+const LOCAL: Record<Exclude<Lang, 'en'>, Record<ShareKind, string> & {note: string; open: string; sent: string}> = {
+  hi: {scope: 'कृपया देखें और स्वीकृत करें: {title}', change_order: 'बदलाव आदेश CO-{seq} आपकी स्वीकृति के लिए: {title}', invoice: 'इनवॉइस {number}: {title}', reminder: 'याद दिलाना: {title}', note: 'यह लिंक सिर्फ़ आपके लिए है। कृपया इसे आगे न भेजें।', open: 'खोलें', sent: 'ContractLock से भेजा गया'},
+  ta: {scope: 'பார்த்து ஒப்புதல் அளிக்கவும்: {title}', change_order: 'மாற்ற ஆணை CO-{seq} உங்கள் ஒப்புதலுக்கு: {title}', invoice: 'விலைப்பட்டியல் {number}: {title}', reminder: 'நினைவூட்டல்: {title}', note: 'இந்த இணைப்பு உங்களுக்கு மட்டுமானது. பிறருக்கு அனுப்ப வேண்டாம்.', open: 'திறக்கவும்', sent: 'ContractLock மூலம் அனுப்பப்பட்டது'},
+  es: {scope: 'Para revisar y aprobar: {title}', change_order: 'Cambio CO-{seq} para su aprobación: {title}', invoice: 'Factura {number}: {title}', reminder: 'Recordatorio: {title}', note: 'El enlace es privado. No lo reenvíe, por favor.', open: 'Abrir', sent: 'Enviado con ContractLock'},
+  fr: {scope: 'À relire et approuver : {title}', change_order: 'Modification CO-{seq} à approuver : {title}', invoice: 'Facture {number} : {title}', reminder: 'Rappel : {title}', note: 'Ce lien est privé. Merci de ne pas le transférer.', open: 'Ouvrir', sent: 'Envoyé avec ContractLock'},
+  de: {scope: 'Bitte prüfen und zustimmen: {title}', change_order: 'Änderung CO-{seq} zur Zustimmung: {title}', invoice: 'Rechnung {number}: {title}', reminder: 'Erinnerung: {title}', note: 'Dieser Link ist nur für Sie. Bitte leiten Sie ihn nicht weiter.', open: 'Öffnen', sent: 'Gesendet mit ContractLock'},
+  pt: {scope: 'Para revisar e aprovar: {title}', change_order: 'Alteração CO-{seq} para sua aprovação: {title}', invoice: 'Fatura {number}: {title}', reminder: 'Lembrete: {title}', note: 'O link é privado. Não encaminhe, por favor.', open: 'Abrir', sent: 'Enviado com ContractLock'},
+};
+/**
+ * The same messages in the client's language, when the owner set one on the agreement; null in English,
+ * where the fuller wording below is used. The words are those of the WhatsApp message (lib/whatsapp-share.ts).
+ */
+export function localMail(kind: ShareKind, lang: string | null | undefined, v: ShareValues): SignatureEmail | null {
+  if (!lang || lang === 'en' || !(LANGS as readonly string[]).includes(lang)) return null;
+  const w = LOCAL[lang as Exclude<Lang, 'en'>], safe = {...v, title: ownerLine(v.title ?? '', 160), client: ownerLine(v.client ?? '', 120), ...(v.seller ? {seller: ownerLine(v.seller, 120)} : {}), ...(v.co_title ? {co_title: ownerLine(v.co_title, 160)} : {})};
+  const body = shareMessage(kind, safe, lang) + '\n\n' + w.note;
+  const subject = oneLine(w[kind].replace('{title}', () => safe.title).replace('{seq}', String(v.seq ?? '')).replace('{number}', () => v.number ?? ''), 200);
+  const html = body.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replaceAll(escapeHtml(v.link), `<a href="${escapeHtml(v.link)}">${w.open}: ${escapeHtml(v.link)}</a>`).replace(/\n/g, '<br>')}</p>`).join('') + `<p style="color:#666;font-size:13px">${w.sent}</p>`;
+  return {subject, text: body + '\n\n' + w.sent, html};
 }
 
 /** The message sent to the client. Pure, so it is unit tested. Owner wording (account settings) replaces the defaults. */

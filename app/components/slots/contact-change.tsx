@@ -3,6 +3,8 @@
 // C5 (§6.2.3): once a version was sent the client contact is locked; this is the explicit two-step
 // change. The old address is told, the change is a signed record in the client's timeline, and it
 // needs a fresh sign-in (M16).
+import {phoneExample} from '@/lib/places';
+import {usePlace} from '@/app/use-place';
 import {useState} from 'react';
 import {api, post} from '@/app/ui';
 import styles from '../evidence/identity-slots.module.css';
@@ -17,6 +19,7 @@ export type ContactChangeProps = {
 };
 
 export default function ContactChange({projectId, clientEmail, clientPhone, locked, onChanged}: ContactChangeProps) {
+  const place = usePlace();
   const [field, setField] = useState<'email' | 'phone'>('email');
   const [value, setValue] = useState(''), [reason, setReason] = useState(''), [step, setStep] = useState<'edit' | 'confirm'>('edit');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState('');
@@ -41,7 +44,7 @@ export default function ContactChange({projectId, clientEmail, clientPhone, lock
       {step === 'edit' ? <>
         <label>Change<select value={field} onChange={e => setField(e.target.value as 'email' | 'phone')}><option value="email">Email</option><option value="phone">Phone</option></select></label>
         <p className="fine">{current ? <>Current: {current}</> : `No client ${field} on file yet.`}</p>
-        <label>New {field}<input value={value} onChange={e => setValue(e.target.value)} inputMode={field === 'phone' ? 'tel' : 'email'} placeholder={field === 'phone' ? '+919876543210' : 'client@example.com'} /></label>
+        <label>New {field}<input value={value} onChange={e => setValue(e.target.value)} inputMode={field === 'phone' ? 'tel' : 'email'} placeholder={field === 'phone' ? phoneExample(place.code) : 'client@example.com'} /></label>
         <label>Reason (the old address sees it)<input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
         <div className="actions"><button className="secondary" disabled={!value.trim() || reason.trim().length < 3} onClick={() => { setError(''); setStep('confirm'); }}>Review change</button></div>
       </> : <>

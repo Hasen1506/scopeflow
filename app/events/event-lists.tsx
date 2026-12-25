@@ -23,7 +23,7 @@ import {
   type VendorAgreementStatus,
 } from '@/lib/event-collections';
 import { buildLocalizedRecap, type AppStrings } from '@/lib/i18n/app-strings';
-import type { Lang } from '@/lib/i18n/core';
+import type {AppLang as Lang} from '@/lib/i18n/core';
 
 const VENDOR_STATUS_HINT: Record<VendorAgreementStatus, string> = {
   draft: 'Nothing sent to this vendor yet',

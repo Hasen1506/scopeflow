@@ -8,7 +8,7 @@ const nstr = {type: 'string', nullable: true};
 export const fragment: OpenApiFragment = {
   paths: {},
   schemas: {
-    ClientLanguage: {type: 'string', enum: ['en', 'hi', 'ta'], description: 'Client-page interface language (SF-09). Scope content is never translated.'},
+    ClientLanguage: {type: 'string', enum: ['en', 'hi', 'ta', 'es', 'fr', 'de', 'pt'], description: 'Client-page interface language (SF-09). Scope content is never translated.'},
     ClientReviewEvidence: {
       type: 'object', nullable: true, description: 'WS-02: how the decided version was evidenced.',
       properties: {

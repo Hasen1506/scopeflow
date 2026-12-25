@@ -78,12 +78,12 @@ for (const [name, device] of Object.entries(PHONES)) {
       await expect(page.getByTestId('co-decided-1')).toContainText('Approved');
       await expect(page.locator('[data-testid=agreement-now] [data-row="total"]')).toHaveText('₹38,350.59');
       await noHorizontalScroll(page);
-      // The language picker and the footer receipt check fit too.
+      // The language picker and the footer links fit too.
       await page.getByLabel('Language').scrollIntoViewIfNeeded();
       await expect(page.getByLabel('Language')).toBeInViewport();
-      await page.locator('#receipt-check').scrollIntoViewIfNeeded();
-      const receipt = (await page.locator('#receipt-check').boundingBox())!;
-      expect(receipt.x + receipt.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      const links = page.getByRole('navigation', {name: 'Help and legal'});
+      await links.scrollIntoViewIfNeeded();
+      for (const a of await links.getByRole('link').all()) { const b = (await a.boundingBox())!; expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width); }
       await owner.context.close();
     });
 
