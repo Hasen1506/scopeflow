@@ -5,7 +5,11 @@
 // QA-03. "Digital signature" is reserved for PAdES / Aadhaar eSign records (L2); everything else is
 // "electronic acceptance (typed name + click), recorded and sealed by ScopeFlow".
 
-export type SealStatus = 'dedicated' | 'legacy_key' | 'unsigned' | 'invalid';
+// `text_only`: a version 1 seal, which covers the agreed text, the name and the date but not whether
+// the answer was "approved" or "changes requested". `unknown_key`: sealed with a key this server does
+// not know, which is a missing key or a forgery; it is never shown as verified (LED-09).
+export type SealStatus = 'dedicated' | 'legacy_key' | 'text_only' | 'unsigned' | 'unknown_key' | 'invalid';
+export const sealHolds = (status: SealStatus | null | undefined) => status === 'dedicated' || status === 'legacy_key' || status === 'text_only';
 export type DocumentSeal = {pades?: boolean; esign?: {provider: string} | null};
 
 /** The canonical form of scope content whose SHA-256 is `content_sha256` (L1). Unchanged since SF-15: the stored key order. */
@@ -44,16 +48,18 @@ export function sealStatus(check: 'valid' | 'legacy_key' | 'unknown_key' | 'inva
   if (check === 'valid') return 'dedicated';
   if (check === 'legacy_key') return 'legacy_key';
   if (check === 'unsigned' || check == null) return 'unsigned';
-  return 'invalid';
+  return check === 'unknown_key' ? 'unknown_key' : 'invalid';
 }
 
 /** Status chip on the client page and the verify page (QA-03, §6.1). */
 export function chipWording(status: SealStatus, doc: DocumentSeal = {}): string {
   const base = status === 'dedicated' ? 'Verified · sealed by ScopeFlow'
     : status === 'legacy_key' ? 'Verified · older seal'
-    : status === 'unsigned' ? 'Record unchanged · saved before sealing was on'
+    : status === 'text_only' ? 'Agreed text verified · older seal'
+    : status === 'unsigned' ? 'Not sealed · changes to this record could not be detected'
+    : status === 'unknown_key' ? 'Not verified · sealed with a key we don’t recognise'
     : 'Not verified · the seal does not match this record';
-  if (status === 'invalid') return base;
+  if (!sealHolds(status) && status !== 'unsigned') return base;
   return base + (doc.esign ? ' · Aadhaar eSign' : '') + (doc.pades ? ' · Digitally signed PDF' : '');
 }
 
@@ -63,7 +69,9 @@ export function evidenceWording(status: SealStatus, o: {kid?: string | null; at?
   const extra = (doc.esign ? ` Aadhaar eSign through ${doc.esign.provider}.` : '') + (doc.pades ? ' The PDF carries a digital signature (PAdES).' : '');
   if (status === 'dedicated') return `Sealed by ScopeFlow (Ed25519, key ${o.kid ?? 'unknown'})${o.at ? ` at ${o.at}` : ''}${o.verifyUrl ? `; check at ${o.verifyUrl}` : ''}.` + extra;
   if (status === 'legacy_key') return `Sealed with an earlier ScopeFlow key (${o.kid ?? 'unknown'}).` + extra;
-  if (status === 'unsigned') return 'Recorded by ScopeFlow; not sealed (sealing was not configured when this was saved).' + extra;
+  if (status === 'text_only') return `Sealed by ScopeFlow (Ed25519, key ${o.kid ?? 'unknown'}). This older seal covers the agreed text, the name and the date. It does not cover the answer itself (approved or changes requested), the comment or the code check.` + extra;
+  if (status === 'unsigned') return 'Recorded by ScopeFlow without a seal, so we cannot prove that it was never changed.' + extra;
+  if (status === 'unknown_key') return `The seal was made with a key this server does not recognise (${o.kid ?? 'unknown'}). It may be an earlier key that is missing here, or a forgery: do not rely on this record until ContractLock support has confirmed the key.`;
   return 'The seal on this record does not verify: treat it as altered.';
 }
 

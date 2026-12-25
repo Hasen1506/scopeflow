@@ -105,7 +105,7 @@ try {
     ok(onMain.signature !== 'valid', 'not valid where the cookie key is not allow-listed');
     const listed = (await C(`/api/verify?p=${s.project_id}&v=1&a=${anchor}`)).data;
     eq([listed.record, listed.signature], ['match', 'legacy_key']);
-    eq(listed.evidence.chip, 'Verified · older seal');
+    eq([listed.covers, listed.evidence.chip], ['text', 'Agreed text verified · older seal']);
     ok((await C('/api/signing-key')).data.keys.some(k => k.kid === cookieKid && k.status === 'legacy'), 'the legacy key is published as legacy');
   }
 

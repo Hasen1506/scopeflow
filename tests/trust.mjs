@@ -127,7 +127,9 @@ let packProject, packToken;
     const rows = await waitFor(() => localSql(`SELECT subject,digest,token FROM scopeflow.timestamps WHERE project_id='${s.project_id}'`)[0].results.filter(r => r.subject === 'decision' || r.subject === 'cosign:finance').length === 2 ? localSql(`SELECT subject,digest,token FROM scopeflow.timestamps WHERE project_id='${s.project_id}'`)[0].results : null);
     ok(rows, 'decision and countersignature were timestamped');
     const decision = rows.find(r => r.subject === 'decision');
-    eq(decision.digest, decided.data.receipt.anchor);
+    // LED-02: the timestamp covers the sealed answer, not only the text.
+    const {anchor, decision: facts} = decided.data.receipt, sha = s => createHash('sha256').update(s).digest('hex');
+    eq(decision.digest, sha(`scopeflow-anchor-v2:${anchor}:${sha('scopeflow-decision-v2|' + JSON.stringify(facts))}`));
     eq(readToken(Buffer.from(decision.token, 'base64'), decision.digest).digest, decision.digest);
     const withStamp = (await call(`/api/review/${s.token}/receipt`, {raw: true})).bytes.toString('latin1');
     ok(withStamp.includes('RFC 3161 timestamp') && withStamp.includes('Decision timestamped'), 'receipt prints the timestamp');

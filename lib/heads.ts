@@ -29,6 +29,24 @@ export async function computeHeads(date: string): Promise<Head[]> {
   return rows.results.map(r => ({p: projectKey(r.project_id), seq: Number(r.seq), hash: r.hash}));
 }
 
+/**
+ * LED-05: a digest never goes backwards. When a ledger no longer contains the head published before
+ * (its newest entries were deleted, or it was rewritten), the earlier head is published again, so
+ * every later check still fails, and the project is reported. A deleted project simply drops out.
+ */
+export async function keepPublishedHeads(date: string, current: Head[]): Promise<{heads: Head[]; missing: Head[]}> {
+  const before = await db().prepare('SELECT heads FROM scopeflow.head_digests WHERE date<? ORDER BY date DESC LIMIT 1').bind(date).first<{heads: string}>();
+  const previous = before ? JSON.parse(before.heads) as Head[] : [];
+  if (!previous.length) return {heads: current, missing: []};
+  const ids = new Map((await db().prepare('SELECT id FROM projects').all<{id: string}>()).results.map(r => [projectKey(r.id), r.id]));
+  const wanted = previous.filter(h => ids.has(h.p)).map(h => ({id: ids.get(h.p)!, seq: h.seq, hash: h.hash}));
+  const kept = new Set((await db().prepare('SELECT l.project_id FROM jsonb_to_recordset(?::jsonb) AS x(id text, seq int, hash text) JOIN scopeflow.ledger_entries l ON l.project_id=x.id AND l.seq=x.seq AND l.hash=x.hash').bind(JSON.stringify(wanted)).all<{project_id: string}>()).results.map(r => projectKey(r.project_id)));
+  const missing = previous.filter(h => ids.has(h.p) && !kept.has(h.p));
+  if (!missing.length) return {heads: current, missing};
+  const lost = new Set(missing.map(h => h.p));
+  return {heads: [...current.filter(h => !lost.has(h.p)), ...missing], missing};
+}
+
 export type HeadDigest = {date: string; digest: string; projects: number; heads: Head[]; kid: string | null; signature: string | null; tsa: string | null; tsa_token: string | null; tsa_gen_time: string | null; published: boolean};
 
 type Row = {date: string; digest: string; heads: string; projects: number; kid: string | null; signature: string | null; tsa: string | null; tsa_token: string | null; tsa_gen_time: string | null};
@@ -41,7 +59,8 @@ export async function storedDigest(date: string) {
 
 /** The digest for `date` as it would be published now (signed, not stored, no timestamp). */
 export async function previewDigest(date: string): Promise<HeadDigest> {
-  const heads = await computeHeads(date);
+  const {heads, missing} = await keepPublishedHeads(date, await computeHeads(date));
+  if (missing.length) console.error(`ContractLock integrity: ${missing.length} ledger(s) no longer contain their last published head`, missing.map(h => h.p).join(','));
   const digest = digestOf(heads);
   const signature = signRecord(headsMessage(date, digest));
   return {date, digest, projects: heads.length, heads, kid: signature ? publicSigningKey()!.kid : null, signature, tsa: null, tsa_token: null, tsa_gen_time: null, published: false};

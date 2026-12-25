@@ -11,11 +11,11 @@ import {OtpGate} from './otp-gate';
 
 const CONSENT_ERROR = 'Confirm that you reviewed this version before signing.';
 
-export type CosignRole = {id: string; role: string; cosign: null | {signer: string; signed: string; signature: string | null; verified_to?: string | null}};
+export type CosignRole = {id: string; role: string; /** A countersignature is stored but its seal does not hold (LED-07). */ unverified?: boolean; cosign: null | {signer: string; signed: string; signature: string | null; seal?: string; verified_to?: string | null}};
 export type CosignState = {roles: CosignRole[]; waiting: number; complete: boolean};
 type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'} | null;
 
-const signedLine = (r: CosignRole, timeZone: string) => r.cosign ? `${r.role}: countersigned by ${r.cosign.signer}${r.cosign.verified_to ? ` (code verified to ${r.cosign.verified_to})` : ''} · ${formatInZone(r.cosign.signed, timeZone)}` : `${r.role}: waiting`;
+const signedLine = (r: CosignRole, timeZone: string) => r.cosign ? `${r.role}: countersigned by ${r.cosign.signer}${r.cosign.verified_to ? ` (code verified to ${r.cosign.verified_to})` : ''} · ${formatInZone(r.cosign.signed, timeZone)}${r.cosign.seal === 'unsigned' ? ' · not sealed' : ''}` : r.unverified ? `${r.role}: a stored countersignature does not verify. Do not rely on it.` : `${r.role}: waiting`;
 
 /**
  * Countersignatures on the client's page (WS-07 mounts it). H1: roles never sign through the
@@ -31,7 +31,7 @@ export function Countersign({state, timeZone}: {
       <h2 id="h-cosign"><PenLine size={18} aria-hidden="true" /> Countersignatures</h2>
       <p className="quiet section-gap">{state.complete ? 'Every role the creator asked for has countersigned this approved version.' : 'The creator asked these roles to countersign the approved version. Each one signs on their own link, with a code sent to their own address. The approval itself does not change.'}</p>
       <ul className="cosign-list">
-        {state.roles.map(r => <li key={r.id} data-role={r.id}><strong>{r.role}</strong> <span className={'tag ' + (r.cosign ? 'status-approved' : 'status-pending')}>{signedLine(r, timeZone)}</span></li>)}
+        {state.roles.map(r => <li key={r.id} data-role={r.id}><strong>{r.role}</strong> <span className={'tag ' + (r.cosign ? 'status-approved' : r.unverified ? 'status-changes_requested' : 'status-pending')}>{signedLine(r, timeZone)}</span></li>)}
       </ul>
     </section>
   );

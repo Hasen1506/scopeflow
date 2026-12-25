@@ -1,9 +1,10 @@
-import {PdfDocument, textWidth, wrap, type Font} from './pdf';
+import {PdfDocument, hasUnprintable, textWidth, UNPRINTABLE_NOTE, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
 import {paymentsOf, type Agreement, type LedgerEntry, type PaymentLine} from './ledger';
 import {fxLine, schedule, totals, type ScheduleLine} from './money';
 import {formatMoney, type Scope} from './scope';
 import {formatDay, stamp} from './time';
+import {recordWarning} from './receipt';
 import {gstFromExclusive, type HeadKind} from './invoice-gst';
 import {exponentOf} from './minor';
 
@@ -23,6 +24,8 @@ export type StatementModel = {
   fx: string; bank: Agreement['bank'];
   lines: PaymentLine[]; paid: number; balance: number; overpaid: number;
   head: string | null; entries: number;
+  /** LED-03: set when the ledger behind these figures was checked and does not fully verify. */
+  warning?: string;
   time_zone: string; generated: string;
   /** WS-03: the tax heads (CGST + SGST, IGST or one head), the same head logic as the project's invoices (§9.3). */
   heads?: {name: string; rate: number; amount: number}[];
@@ -39,7 +42,7 @@ export type StatementBilling = {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The statement for the approved baseline `content` (version `version`) and its ledger entries. Pure. */
-export function statementModel({project_id, version, content, agreement, entries, time_zone = 'UTC', generated, kind, billing}: {project_id: string; version: number; content: Scope; agreement: Agreement; entries: LedgerEntry[]; time_zone?: string; generated: string; kind?: HeadKind; billing?: StatementBilling}): StatementModel {
+export function statementModel({project_id, version, content, agreement, entries, time_zone = 'UTC', generated, kind, billing, integrity}: {integrity?: {state: string; reason: string | null}; project_id: string; version: number; content: Scope; agreement: Agreement; entries: LedgerEntry[]; time_zone?: string; generated: string; kind?: HeadKind; billing?: StatementBilling}): StatementModel {
   const own = entries.filter(e => e.baseline_version === version);
   const t = totals(content, agreement.fee), signed = totals(content);
   let heads: StatementModel['heads'];
@@ -55,6 +58,7 @@ export function statementModel({project_id, version, content, agreement, entries
   const extra: Partial<StatementModel> = {};
   if (heads) extra.heads = heads;
   if (billing) extra.billing = billing;
+  if (integrity && integrity.state !== 'valid' && (entries.length || integrity.state !== 'unsigned')) extra.warning = recordWarning(integrity);
   return {...extra,
     project_id, version, title: content.title, client: content.client, currency: agreement.currency,
     fee_base: agreement.fee_base, fee: agreement.fee, tax_label: t.tax_label, tax_pct: t.tax_pct, tax: t.tax, total: t.total,
@@ -107,6 +111,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   y -= Math.max(30, branded);
   para(m.title, {size: 18, font: 'bold', gap: 2});
   para(`Prepared for ${m.client} · Approved version ${m.version} · Issued ${stamp(m.generated, m.time_zone)}`, {size: 10, gray: 0.3, gap: 6});
+  if (m.warning) para(m.warning, {size: 10.5, font: 'bold', gap: 8});
 
   heading('What is owed');
   amount('Agreed fee', money(m.fee), {note: m.fee !== m.fee_base ? `Approved at ${money(m.fee_base)}; changed by approved change orders.` : ''});
@@ -150,7 +155,8 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   if (m.payment_terms) { heading('Payment terms'); para(m.payment_terms); }
 
   heading('About this statement');
-  if (m.head) para(`Built from the signed record of this project: ${m.entries} ${m.entries === 1 ? 'entry' : 'entries'}, latest entry fingerprint ${m.head}.`, {size: 8, gray: 0.35});
+  if (hasUnprintable(JSON.stringify([m.title, m.client, m.lines, m.payment_terms]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
+  if (m.head) para(`Built from the ${m.warning ? '' : 'signed '}record of this project: ${m.entries} ${m.entries === 1 ? 'entry' : 'entries'}, latest entry fingerprint ${m.head}.`, {size: 8, gray: 0.35});
   para('Payments marked "recorded by the creator" were entered by the creator after the money arrived outside Scopeflow; Scopeflow did not handle that money. This statement is not a tax invoice.', {size: 8, gray: 0.35});
   return doc.toBytes();
 }

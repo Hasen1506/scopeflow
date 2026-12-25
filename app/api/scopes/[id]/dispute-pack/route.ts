@@ -11,6 +11,10 @@ import {renderReceiptVoucherPdf} from '@/lib/receipt-voucher';
 import {publicSigningKey} from '@/lib/signing';
 import {maybeSignPdf} from '@/lib/pades';
 import {timestampRecord, timestampsFor} from '@/lib/timestamps';
+import {recordFile} from '@/lib/record-file';
+import {checkerSource} from '@/lib/record-checker-file';
+import {ledgerIntegrity} from '@/lib/ledger-integrity';
+import {decisionFacts} from '@/lib/decision-seal';
 import {consumerPackManifest, consumerSummary, csv, MSMED_PACK_FILES, packReadme, renderSection63Pdf, samadhaanFieldSheet, type PackFile, type PackVariant} from '@/lib/dispute';
 import {publicUrl} from '@/lib/origin';
 import {zip, type ZipEntry} from '@/lib/zip';
@@ -59,11 +63,15 @@ export async function GET(request: Request, ctx: Ctx) {
       if (v.status === 'pending' || !v.decided) continue;
       const pdf = await maybeSignPdf(renderReceiptPdf(await receiptModel(request, {...v, timezone: project.timezone})));
       files.push({name: `${receiptDir}receipt-v${v.version}.pdf`, data: pdf, description: `Decision receipt, version ${v.version} (${v.status})`});
+      // LED-06: the self-proving copy, checked by contractlock-verify.mjs without ContractLock.
+      files.push({name: `records/record-v${v.version}.json`, data: JSON.stringify(await recordFile(v, publicUrl(request, '/').replace(/\/$/, ''), {forClient: false}), null, 2), description: `Self-proving record of version ${v.version}: text, decision, seals and ledger`});
     }
+    const integrity = await ledgerIntegrity(id, ledger), checker = await checkerSource();
+    if (checker) files.push({name: 'contractlock-verify.mjs', data: checker, description: 'Checker for records/*.json; needs only Node, no internet'});
     if (ledger.baseline && ledger.content && ledger.agreement) {
       const billing = s.docs.invoices.length || s.docs.vouchers.length ? statementBilling(s) : undefined;
       const kind = s.agreement && s.agreement.kind !== 'single' ? s.agreement.kind : undefined;
-      const pdf = await maybeSignPdf(renderStatementPdf(statementModel({project_id: id, version: ledger.baseline.version, content: ledger.content, agreement: ledger.agreement, entries: ledger.entries, time_zone: receiptTimeZone(request, project.timezone), generated, kind, billing})));
+      const pdf = await maybeSignPdf(renderStatementPdf(statementModel({project_id: id, version: ledger.baseline.version, content: ledger.content, agreement: ledger.agreement, entries: ledger.entries, time_zone: receiptTimeZone(request, project.timezone), generated, kind, billing, integrity})));
       files.push({name: 'statement.pdf', data: pdf, description: 'Statement of account for the current agreement'});
     }
     for (const inv of s.docs.invoices)
@@ -117,8 +125,9 @@ export async function GET(request: Request, ctx: Ctx) {
     files.push({name: 'chain-proof.json', data: JSON.stringify({
       anchors, anchor_signatures: Object.fromEntries(versions.filter(v => v.status !== 'pending').map(v => [v.version, v.signature ?? null])),
       entries: ledger.entries.map(({seq, kind, baseline_version, actor, created, payload_hash, prev_hash, hash, signature}) => ({seq, kind, baseline_version, actor, created, payload_hash, prev_hash, hash, signature})),
-      verification: chain, seal: ledger.seal.state, public_key: publicSigningKey(),
-      formulas: {anchor: 'sha256("scopeflow-baseline-v1|" + project_id + "|" + version + "|" + JSON(content) + "|" + signer + "|" + decided)', entry: 'sha256("scopeflow-entry-v1|" + prev_hash + "|" + seq + "|" + kind + "|" + baseline_version + "|" + anchor + "|" + actor + "|" + created + "|" + payload_hash)', signatures: 'Ed25519 over "scopeflow-anchor-v1:" + anchor and "scopeflow-entry-v1:" + hash'},
+      decisions: Object.fromEntries(versions.filter(v => v.status !== 'pending').map(v => [v.version, decisionFacts(v)])),
+      verification: chain, seal: ledger.seal.state, integrity, public_key: publicSigningKey(),
+      formulas: {anchor: 'sha256("scopeflow-baseline-v1|" + project_id + "|" + version + "|" + JSON(content) + "|" + signer + "|" + decided)', entry: 'sha256("scopeflow-entry-v1|" + prev_hash + "|" + seq + "|" + kind + "|" + baseline_version + "|" + anchor + "|" + actor + "|" + created + "|" + payload_hash)', payload_hash: 'sha256(JSON.stringify(payload))', signatures: 'key_id + "." + base64url(Ed25519). Decisions: over "scopeflow-anchor-v2:" + anchor + ":" + sha256("scopeflow-decision-v2|" + JSON(decision)), or for older ones "scopeflow-anchor-v1:" + anchor. Entries: over "scopeflow-entry-v1:" + hash.'},
     }, null, 2), description: 'Fingerprints, signatures and the chain check'});
     const stamps = (await Promise.all(versions.map(v => timestampsFor(id, v.version)))).flat();
     for (const t of stamps) files.push({name: `timestamps/${t.subject.replace(/[^A-Za-z0-9_-]/g, '-')}-${t.digest.slice(0, 12)}.tst`, data: Buffer.from(t.token, 'base64'), description: `RFC 3161 token by ${t.tsa} at ${t.gen_time} over ${t.digest.slice(0, 16)}…`});

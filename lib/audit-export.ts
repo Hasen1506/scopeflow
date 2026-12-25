@@ -9,7 +9,7 @@
 export const AUDIT_FORMAT = 'scopeflow-audit-v1';
 export const auditSealMessage = (sha256: string) => `${AUDIT_FORMAT}:${sha256}`;
 
-export type DecisionRow = {project_id: string; version: number; status: string; signer: string | null; decided: string; signature: string | null; anchor: string};
+export type DecisionRow = {project_id: string; version: number; status: string; signer: string | null; decided: string; signature: string | null; anchor: string; /** SHA-256 of the sealed decision facts (docs/record-format.md). */ decision_sha256?: string};
 export type EntryRow = {project_id: string; seq: number; kind: string; baseline_version: number; actor: string; created: string; prev_hash: string; hash: string; signature: string | null; payload: string};
 export type CosignRow = {project_id: string; version: number; cosigner_id: string; role: string; signer: string; signed: string; signature: string | null};
 export type AccessRow = {project_id: string; version: number; first_viewed: string; last_viewed: string; views: number};
@@ -22,7 +22,7 @@ export type AuditMeta = {owner_ref: string; from: string; to: string; generated:
 export type AuditRecord =
   | {type: 'export'; format: typeof AUDIT_FORMAT; owner_ref: string; from: string; to: string; generated: string; mode: string; account_retention_days: number | null; key_id: string | null; counts: Record<string, number>}
   | {type: 'project'; project_id: string; title: string; created: string; archived: string | null; legal_hold: boolean; legal_hold_reason: string | null; legal_hold_set: string | null; retention_days: number | null; effective_retention_days: number | null; closed_account: boolean; owner_deleted: string | null; retain_until: string | null; ledger_head: string; ledger_count: number}
-  | {type: 'decision'; project_id: string; version: number; status: string; signer: string | null; at: string; anchor: string; signature: string | null; verify: string}
+  | {type: 'decision'; project_id: string; version: number; status: string; signer: string | null; at: string; anchor: string; decision_sha256?: string; signature: string | null; verify: string}
   | {type: 'ledger_entry'; project_id: string; seq: number; kind: string; baseline_version: number; actor: string; at: string; prev_hash: string; hash: string; signature: string | null; payload: unknown}
   | {type: 'cosign'; project_id: string; version: number; cosigner_id: string; role: string; signer: string; at: string; signature: string | null}
   | {type: 'contact_change'; project_id: string; at: string; detail: Record<string, unknown>}
@@ -43,7 +43,7 @@ export function buildAuditExport(rows: AuditRows, meta: AuditMeta, sha256: (s: s
     ...rows.projects.map(p => ({type: 'project' as const, project_id: p.id, title: p.title, created: p.created, archived: p.archived, legal_hold: !!p.legal_hold, legal_hold_reason: p.legal_hold_reason, legal_hold_set: p.legal_hold_set,
       retention_days: p.retention_days, effective_retention_days: p.retention_days ?? meta.account_retention_days, closed_account: !!p.owner_deleted, owner_deleted: p.owner_deleted, retain_until: p.retain_until,
       ledger_head: byProject.get(p.id)?.at(-1)?.hash ?? GENESIS, ledger_count: byProject.get(p.id)?.length ?? 0})),
-    ...rows.decisions.filter(d => r(d.decided)).map(d => ({type: 'decision' as const, project_id: d.project_id, version: d.version, status: d.status, signer: d.signer, at: d.decided, anchor: d.anchor, signature: d.signature,
+    ...rows.decisions.filter(d => r(d.decided)).map(d => ({type: 'decision' as const, project_id: d.project_id, version: d.version, status: d.status, signer: d.signer, at: d.decided, anchor: d.anchor, ...(d.decision_sha256 ? {decision_sha256: d.decision_sha256} : {}), signature: d.signature,
       verify: `/api/verify?p=${encodeURIComponent(d.project_id)}&v=${d.version}&a=${d.anchor}`})),
     ...rows.entries.filter(e => r(e.created)).map(e => ({type: 'ledger_entry' as const, project_id: e.project_id, seq: e.seq, kind: e.kind, baseline_version: e.baseline_version, actor: e.actor, at: e.created, prev_hash: e.prev_hash, hash: e.hash, signature: e.signature, payload: parse(e.payload)})),
     ...rows.cosigns.filter(c => r(c.signed)).map(c => ({type: 'cosign' as const, project_id: c.project_id, version: c.version, cosigner_id: c.cosigner_id, role: c.role, signer: c.signer, at: c.signed, signature: c.signature})),

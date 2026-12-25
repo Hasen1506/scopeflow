@@ -48,46 +48,12 @@ export function createPool(url = process.env.DATABASE_URL) {
   return pool;
 }
 
-function rewriteSchemaToPublic(text) {
-  // Rewrite scopeflow.<ident> -> public.<ident> ONLY outside single-quoted string literals
-  // (so set_config('scopeflow.allow_delete', ...) and GUC names remain untouched).
-  let out = '';
-  let i = 0;
-  let code = '';
-  const flush = () => {
-    if (code) {
-      out += code.replace(/\bscopeflow\./g, 'public.');
-      code = '';
-    }
-  };
-  while (i < text.length) {
-    const c = text[i];
-    if (c === "'") {
-      flush();
-      let j = i + 1;
-      while (j < text.length) {
-        if (text[j] === "'") {
-          if (text[j + 1] === "'") { j += 2; continue; }
-          j++;
-          break;
-        }
-        j++;
-      }
-      out += text.slice(i, j);
-      i = j;
-    } else {
-      code += c;
-      i++;
-    }
-  }
-  flush();
-  return out;
-}
-
-function executor(connection, pool, usePublicSchema = false) {
+// LED-01: both ways of connecting (DATABASE_URL, or the SQL_* variables Cloud Run provides) use the same
+// `scopeflow` schema. SQL_* used to rewrite every statement to `public`, which lost the triggers that
+// protect signed records. A database filled that way is moved by `npm run db:adopt-public`.
+function executor(connection, pool) {
   async function unsafe(text, values = []) {
-    const finalSql = usePublicSchema ? rewriteSchemaToPublic(text) : text;
-    const result = await connection.query(finalSql, values);
+    const result = await connection.query(text, values);
     if (Array.isArray(result)) return result.map(item => Object.assign(item.rows, { count: item.rowCount ?? 0 }));
     return Object.assign(result.rows, { count: result.rowCount ?? 0 });
   }
@@ -98,7 +64,7 @@ function executor(connection, pool, usePublicSchema = false) {
     const connection = await pool.connect();
     try {
       await connection.query(mode === 'ISOLATION LEVEL REPEATABLE READ READ ONLY' ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
-      const result = await callback(executor(connection, pool, usePublicSchema));
+      const result = await callback(executor(connection, pool));
       await connection.query('COMMIT');
       return result;
     } catch (error) {
@@ -108,16 +74,13 @@ function executor(connection, pool, usePublicSchema = false) {
   };
   return sql;
 }
-export function isCloudSqlPublicFallback(url = process.env.DATABASE_URL) {
-  return Boolean(!url && process.env.SQL_HOST && process.env.SQL_USER && process.env.SQL_DB_NAME);
-}
 export function createConnection(url = process.env.DATABASE_URL) {
   const pool = createPool(url);
-  return executor(pool, pool, isCloudSqlPublicFallback(url));
+  return executor(pool, pool);
 }
 const key = Symbol.for('scopeflow.postgres');
 export function getPool() {
   globalThis[key] ??= createPool();
   return globalThis[key];
 }
-export function getConnection() { return executor(getPool(), getPool(), isCloudSqlPublicFallback()); }
+export function getConnection() { return executor(getPool(), getPool()); }

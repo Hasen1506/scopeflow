@@ -2,6 +2,7 @@ import {db, json, ownerAuth} from './server';
 import {fromMinorOf, netDays} from './invoice';
 import {cachedPdf, invoicingState, msmedSummary, recordKey, streamPdf, tdsCertificatesPending, unadjustedAdvances, type InvoicingState, type ProjectRow} from './invoice-server';
 import {loadLedger} from './ledger-server';
+import {ledgerIntegrity} from './ledger-integrity';
 import {brandForProject} from './brand-server';
 import {pdfBrand} from './brand';
 import {receiptTimeZone} from './receipt-server';
@@ -57,12 +58,12 @@ export async function statementPdf(request: Request, project: ProjectRow, {versi
   const l = await loadLedger(project.id, {forClient: true});
   if (!l.baseline || !l.content || !l.agreement) return json({error: 'There is no approved agreement yet, so there is no statement.', code: 'not_approved'}, 409);
   if (version !== undefined && version !== l.baseline.version) return json({error: 'This link is for a version that is not the current agreement.', code: 'superseded'}, 409);
-  const s = await invoicingState(project, l);
+  const s = await invoicingState(project, l), integrity = await ledgerIntegrity(project.id, l);
   const zone = receiptTimeZone(request, project.timezone), brand = pdfBrand(await brandForProject(project.id));
   const billing = s.docs.invoices.length || s.docs.vouchers.length ? statementBilling(s) : undefined;
   const kind = s.agreement && s.agreement.kind !== 'single' ? s.agreement.kind : undefined;
   // The record hash: ledger head, documents and allocation. Same record, same bytes, served from cache.
-  const key = recordKey('statement', project.id, l.baseline.version, l.head, l.entries.length, billing ?? null, kind ?? null, zone, brand, s.today);
-  const bytes = await cachedPdf(key, () => renderStatementPdf(statementModel({project_id: project.id, version: l.baseline!.version, content: l.content!, agreement: l.agreement!, entries: l.entries, time_zone: zone, generated: new Date().toISOString(), kind, billing}), brand));
+  const key = recordKey('statement', project.id, l.baseline.version, l.head, l.entries.length, billing ?? null, kind ?? null, zone, brand, s.today, integrity.state, integrity.reason);
+  const bytes = await cachedPdf(key, () => renderStatementPdf(statementModel({project_id: project.id, version: l.baseline!.version, content: l.content!, agreement: l.agreement!, entries: l.entries, time_zone: zone, generated: new Date().toISOString(), kind, billing, integrity}), brand));
   return streamPdf(bytes, `scopeflow-statement-${project.id.slice(0, 12)}-v${l.baseline.version}.pdf`);
 }

@@ -63,14 +63,26 @@ export function winAnsi(text: string): number[] {
   return out;
 }
 
-/** Width of `text` in points at `size`. Bold is approximated conservatively for wrapping. */
-export function textWidth(text: string, size: number, font: Font = 'regular'): number {
-  if (shaper && [...text].some(ch => !encodable(ch))) {
-    return runs(text).reduce((w, r) => w + (r.font < 0 ? textWidth(r.text, size, font) : shaper!.shape(r.text, r.font).reduce((s, g) => s + g.adv, 0) / 1000 * size * (font === 'bold' ? 1.03 : 1)), 0);
-  }
+function standardWidth(text: string, size: number, font: Font): number {
   if (font === 'mono') return winAnsi(text).length * 0.6 * size;
   const units = winAnsi(text).reduce((sum, b) => sum + (b >= 32 && b <= 126 ? HELVETICA[b - 32] : 556), 0);
   return (units / 1000) * size * (font === 'bold' ? 1.08 : 1);
+}
+
+/** True when this PDF cannot show some character of `text`: it is printed as "?" and the reader is told. */
+export function hasUnprintable(text: string): boolean {
+  return [...text.normalize('NFC')].some(ch => ch.codePointAt(0)! >= 0x20 && !encodable(ch) && !/\p{Cc}|\p{Cf}|\p{Mn}/u.test(ch) && (!shaper || shaper.fontFor(ch.codePointAt(0)!) < 0));
+}
+export const UNPRINTABLE_NOTE = 'Some characters (for example emoji or Chinese) cannot be printed in this PDF and appear as "?". The page behind the verify link and the JSON copy of the record show the exact text.';
+
+/** Width of `text` in points at `size`. Bold is approximated conservatively for wrapping. */
+export function textWidth(text: string, size: number, font: Font = 'regular'): number {
+  if (shaper && [...text].some(ch => !encodable(ch))) {
+    // LED-08: a run no embedded font covers (emoji, Chinese) is drawn as "?" and measured as such.
+    // It used to be measured by calling this function again on the same text, without end.
+    return runs(text).reduce((w, r) => w + (r.font < 0 ? standardWidth(r.text, size, font) : shaper!.shape(r.text, r.font).reduce((s, g) => s + g.adv, 0) / 1000 * size * (font === 'bold' ? 1.03 : 1)), 0);
+  }
+  return standardWidth(text, size, font);
 }
 
 /** Greedy word wrap to `width` points; very long tokens (hashes, URLs) are hard-split. */

@@ -2,6 +2,7 @@ import {randomInt} from 'node:crypto';
 import {appendFileSync} from 'node:fs';
 import {mailConfig, sendMail, type SignatureEmail} from './mail';
 import {sha256} from './ledger';
+import {evidenceMessageSync, type IdentityEvidence} from './otp-evidence';
 import {signRecord, verifyRecord, type SignatureState} from './signing';
 import {maskPhone, otpSms, sendSms, smsChannels, smsConfig, SmsError, type SmsChannel} from './sms';
 
@@ -86,21 +87,8 @@ export async function deliverCode(to: string, message: SignatureEmail & {sms?: s
 }
 export class OtpDeliveryError extends Error {}
 
-/**
- * Identity evidence recorded with an OTP-verified decision. It is committed to by its own
- * Ed25519 signature over the decision's anchor, so it is part of the signed record without
- * changing the anchor format that existing receipts verify against.
- */
-export type IdentityEvidence =
-  | {method: 'email_otp'; email: string; verified_at: string; otp_id: string}
-  | {method: 'sms_otp' | 'whatsapp_otp'; phone: string; verified_at: string; otp_id: string};
-export async function evidenceMessage(anchor: string, evidence: IdentityEvidence) {
-  // The email form is unchanged since PR B, so receipts issued then still verify.
-  const canonical = evidence.method === 'email_otp'
-    ? JSON.stringify({method: evidence.method, email: evidence.email, verified_at: evidence.verified_at, otp_id: evidence.otp_id})
-    : JSON.stringify({method: evidence.method, phone: evidence.phone, verified_at: evidence.verified_at, otp_id: evidence.otp_id});
-  return `scopeflow-evidence-v1:${anchor}:${await sha256(canonical)}`;
-}
+export type {IdentityEvidence} from './otp-evidence';
+export async function evidenceMessage(anchor: string, evidence: IdentityEvidence) { return evidenceMessageSync(anchor, evidence); }
 export async function signEvidence(anchor: string, evidence: IdentityEvidence) { return signRecord(await evidenceMessage(anchor, evidence)); }
 export async function verifyEvidence(anchor: string, evidence: IdentityEvidence, signature: string | null | undefined): Promise<SignatureState> {
   return verifyRecord(await evidenceMessage(anchor, evidence), signature);

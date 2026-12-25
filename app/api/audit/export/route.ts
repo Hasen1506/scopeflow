@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {db, json, ownerAuth, allowRead, failure, hash} from '@/lib/server';
 import {anchorOf} from '@/lib/ledger-server';
 import {publicSigningKey, signRecord} from '@/lib/signing';
+import {decisionFacts, decisionHash} from '@/lib/decision-seal';
 import {buildAuditExport, toCsv, toJsonl, type AuditRows, type ContactRow} from '@/lib/audit-export';
 import {toAuditPdf} from '@/lib/audit-export-pdf';
 import {currentMode} from '@/lib/mode';
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     const mine = 'SELECT id FROM projects WHERE owner=?';
     const [projects, versions, entries, cosigns, access, admin, settings, contactTable] = await Promise.all([
       d.prepare("SELECT p.id,p.created,p.archived,p.legal_hold,p.legal_hold_reason,p.legal_hold_set,p.retention_days,p.owner_deleted,p.retain_until,(SELECT content::jsonb->>'title' FROM versions v WHERE v.project_id=p.id ORDER BY version DESC LIMIT 1) AS title FROM projects p WHERE p.owner=? ORDER BY p.created").bind(owner).all(),
-      d.prepare(`SELECT project_id,version,status,content,signer,decided,signature FROM versions WHERE status<>'pending' AND decided IS NOT NULL AND project_id IN (${mine}) ORDER BY project_id,version`).bind(owner).all<{project_id: string; version: number; status: string; content: string; signer: string | null; decided: string; signature: string | null}>(),
+      d.prepare(`SELECT project_id,version,status,content,signer,comment,decision_context,decided,signature FROM versions WHERE status<>'pending' AND decided IS NOT NULL AND project_id IN (${mine}) ORDER BY project_id,version`).bind(owner).all<{project_id: string; version: number; status: string; content: string; signer: string | null; decided: string; signature: string | null}>(),
       d.prepare(`SELECT project_id,seq,kind,baseline_version,actor,created,prev_hash,hash,signature,payload FROM ledger_entries WHERE project_id IN (${mine}) ORDER BY project_id,seq`).bind(owner).all(),
       d.prepare(`SELECT project_id,version,cosigner_id,role,signer,signed,signature FROM version_cosigns WHERE project_id IN (${mine}) ORDER BY signed`).bind(owner).all(),
       d.prepare(`SELECT project_id,version,first_viewed,last_viewed,views FROM review_views WHERE project_id IN (${mine}) ORDER BY last_viewed`).bind(owner).all(),
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
       const rows = await d.prepare(`SELECT project_id, row_to_json(c)::text AS detail FROM scopeflow.contact_history c WHERE project_id IN (${mine})`).bind(owner).all<{project_id: string; detail: string}>();
       contacts = rows.results.map(r => { const detail = JSON.parse(r.detail) as Record<string, unknown>; return {project_id: r.project_id, at: String(detail.at ?? detail.created ?? ''), detail}; });
     }
-    const decisions = await Promise.all(versions.results.map(async v => ({project_id: v.project_id, version: v.version, status: v.status, signer: v.signer, decided: v.decided, signature: v.signature, anchor: await anchorOf(v)})));
+    const decisions = await Promise.all(versions.results.map(async v => ({project_id: v.project_id, version: v.version, status: v.status, signer: v.signer, decided: v.decided, signature: v.signature, anchor: await anchorOf(v), decision_sha256: decisionHash(decisionFacts(v))})));
     const rows = {projects: projects.results, decisions, entries: entries.results, cosigns: cosigns.results, access: access.results, admin: admin.results, contacts} as unknown as AuditRows;
     const key = publicSigningKey();
     const records = buildAuditExport(rows, {owner_ref: (await hash('audit:' + owner)).slice(0, 24), from, to, generated: new Date().toISOString(), account_retention_days: effectiveRetentionDays(fromRow(settings)), mode: await currentMode(owner), key_id: key?.kid ?? null}, sha, signRecord);

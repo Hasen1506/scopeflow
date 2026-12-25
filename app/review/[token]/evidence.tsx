@@ -8,7 +8,7 @@ export type RecordEvidence = {
 };
 
 /** UX-C64: the seal chip uses the agreement's chain chip styles (ok / unsigned / bad) instead of an unstyled class. */
-const sealChain = (status?: string | null) => (status === 'dedicated' || status === 'legacy_key' ? 'ok' : status === 'invalid' ? 'bad' : 'unsigned');
+const sealChain = (status?: string | null) => (status === 'dedicated' || status === 'legacy_key' || status === 'text_only' ? 'ok' : status === 'invalid' || status === 'unknown_key' ? 'bad' : 'unsigned');
 
 /** Small, plain record of how the decision was evidenced: the seal, who held the link, where the code went. */
 /**

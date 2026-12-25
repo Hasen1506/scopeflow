@@ -78,7 +78,7 @@ let project, reviewToken;
   const keys = (await call('/api/signing-key')).data.keys;
   ok(keys.length === 1 && receipt.signature.startsWith(keys[0].kid + '.'), 'receipt is signed with the published key');
   const publicKey = createPublicKey({key: keys[0], format: 'jwk'});
-  ok(verify(null, Buffer.from('scopeflow-anchor-v1:' + receipt.anchor), publicKey, Buffer.from(receipt.signature.split('.')[1], 'base64url')), 'receipt signature verifies');
+  ok(verify(null, Buffer.from(`scopeflow-anchor-v2:${receipt.anchor}:${createHash('sha256').update('scopeflow-decision-v2|' + JSON.stringify(receipt.decision)).digest('hex')}`), publicKey, Buffer.from(receipt.signature.split('.')[1], 'base64url')), 'receipt signature verifies');
   const history = await call('/api/scopes/' + project, {cookie});
   eq(history.data.versions[0].decision_context.owner_session, true);
   eq(history.data.versions[0].decision_context.acknowledged, true);

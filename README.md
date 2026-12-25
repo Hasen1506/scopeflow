@@ -6,6 +6,9 @@ Check agreement traps, organize multi-event wedding and renovation vendor chains
 
 The app runs on Next.js with Cloud SQL (PostgreSQL) and Firebase Authentication. Clients review agreements using private links without creating accounts.
 
+A client or a court can check a signed record without ContractLock:
+[docs/record-format.md](docs/record-format.md) describes the format and `public/contractlock-verify.mjs` checks it.
+
 See [the deployment guide](docs/render-deployment.md) for the Render Blueprint
 (Starter web service, migrations in the pre-deploy step with the owner role, four
 recording cron services), database and Firebase setup, required environment variables, and live

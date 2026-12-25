@@ -7,13 +7,15 @@ import {timestampRecord} from '@/lib/timestamps';
 import {db, json, body, safeOrigin, allowWrite, allowRead, failure, ipKey} from '@/lib/server';
 import {loadLedger, anchorOf} from '@/lib/ledger-server';
 import {sha256} from '@/lib/ledger';
-import {anchorMessage, signRecord, publicSigningKey} from '@/lib/signing';
+import {publicSigningKey} from '@/lib/signing';
+import {decisionFacts, sealDecision} from '@/lib/decision-seal';
+import {checkedCosigns, decisionDigest} from '@/lib/record-proofs';
 import {decisionContext, isOwnerSession} from '@/lib/decision';
 import {depositView} from '@/lib/deposit-server';
 import {clientInvoices} from '@/lib/invoice-server';
 import {zoneOrUtc} from '@/lib/time';
 import {linkExpired, linkExpires} from '@/lib/link';
-import {cosignStatus, type Cosign} from '@/lib/cosign';
+import {cosignStatus} from '@/lib/cosign';
 import {signEvidence, type OtpChannel} from '@/lib/otp';
 import {checkDecisionProof, maskAddress, signingBlocked, signingUnavailable} from '@/lib/identity';
 import {canonical, formatExpiry} from '@/lib/evidence';
@@ -30,7 +32,7 @@ async function expiredReply(row: ReviewLink) {
   return json({error: `This review link expired on ${formatExpiry(at, row.timezone)}. Ask the creator for a new link.`, code: 'link_expired', expired: at, expired_text: formatExpiry(at, row.timezone), sender: await senderOf(row.project_id)}, 410);
 }
 const readonlyReply = (row: ReviewLink) => json({error: 'The creator closed this link for new changes. Your record, receipt and statement stay available here.', code: 'link_readonly', readonly_reason: row.readonly_reason}, 403);
-import {recordEvidence, parseContext} from '@/lib/record-evidence';
+import {recordEvidence} from '@/lib/record-evidence';
 
 export async function GET(request: Request, ctx: Ctx) {
   try {
@@ -67,10 +69,11 @@ export async function GET(request: Request, ctx: Ctx) {
     if (row.status === 'approved' && row.version === row.latest) {
       const required = await rolesFor(row.project_id, row.version, row.project_cosigners);
       if (required.length) {
-        const signed = await db().prepare('SELECT cosigner_id,role,signer,signed,signature,context FROM version_cosigns WHERE project_id=? AND version=?').bind(row.project_id, row.version).all<Cosign & {context: string | null}>();
-        const status = cosignStatus(required, signed.results.map(({context: _c, ...s}) => s));
-        const verified = new Map(signed.results.map(s => [s.cosigner_id, (parseContext(s.context).verified_to as string | undefined) ?? null]));
-        cosign = {...status, roles: status.roles.map(r => ({...r, cosign: r.cosign ? {signer: r.cosign.signer, signed: r.cosign.signed, signature: r.cosign.signature, verified_to: verified.get(r.id) ?? null} : null}))};
+        // LED-07: a stored countersignature counts only when its seal verifies for this version.
+        const stored = await checkedCosigns(row.project_id, row.version, await anchorOf(row));
+        const holds = (c: {seal: string}) => c.seal === 'valid' || c.seal === 'unsigned';
+        const status = cosignStatus(required, stored.filter(holds)), by = new Map(stored.map(c => [c.cosigner_id, c]));
+        cosign = {...status, roles: status.roles.map(r => ({id: r.id, role: r.role, unverified: !!by.get(r.id) && !holds(by.get(r.id)!), cosign: r.cosign ? {signer: r.cosign.signer, signed: r.cosign.signed, signature: r.cosign.signature, seal: by.get(r.id)!.seal, verified_to: by.get(r.id)!.verified_to} : null}))};
       }
     }
     const pendingCo = !!ledger && (ledger.agreement?.pending ?? 0) > 0;
@@ -147,10 +150,12 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
   const evidence = proof.evidence;
   const decided = new Date().toISOString();
   const anchor = await anchorOf({project_id: row.project_id, version: row.version, content: row.content, signer: input.data.signer, decided});
-  const signature = signRecord(anchorMessage(anchor));
-  if (!signature && signingBlocked()) return signingUnavailable();
   const evidenceSignature = evidence ? await signEvidence(anchor, evidence) : null;
   const context = await decisionContext(request, row.owner, {acknowledged: true, content_sha256: contentHash, ...(evidence ? {identity: evidence, identity_signature: evidenceSignature, contact_since: row.contact_since ?? null} : {})});
+  // LED-02/04: the seal covers the answer, the comment and how it was given, not only the text and the name.
+  const facts = decisionFacts({status: input.data.decision, comment: input.data.comment, decision_context: context});
+  const signature = sealDecision(anchor, facts);
+  if (!signature && signingBlocked()) return signingUnavailable();
   const before = await db().prepare("SELECT MAX(version) AS v FROM versions WHERE project_id=? AND status='approved'").bind(row.project_id).first<{v: number | null}>();
   const r = await db().prepare("UPDATE versions SET status=?,signer=?,comment=?,decided=?,signature=?,decision_context=? WHERE id=? AND token=? AND revoked=0 AND status='pending' AND version=(SELECT latest FROM projects WHERE id=versions.project_id)").bind(input.data.decision, input.data.signer, input.data.comment, decided, signature, JSON.stringify(context), row.id, token).lock('scopeflow:project:' + row.project_id).run();
   if (!r.meta.changes) return json({error: 'This version already has a decision or has been replaced. Ask the creator for the latest link.', code: 'already_decided'}, 409);
@@ -162,8 +167,8 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
     after(() => inviteCosigners(request, row.project_id, row.version, row.owner, (JSON.parse(row.content) as {title: string}).title));
   }
   // RFC 3161: an independent timestamp authority dates the decision's fingerprint (when configured), after the response.
-  after(() => timestampRecord(row.project_id, row.version, 'decision', anchor));
-  const recorded = {...row, status: input.data.decision, signer: input.data.signer, decided, signature, decision_context: JSON.stringify(context)};
+  after(() => timestampRecord(row.project_id, row.version, 'decision', decisionDigest(anchor, {status: facts.status, comment: facts.comment, decision_context: context})));
+  const recorded = {...row, status: input.data.decision, signer: input.data.signer, comment: input.data.comment, decided, signature, decision_context: JSON.stringify(context)};
   // SF-04: a receipt the client can keep; it lets them detect any later rewrite.
-  return json({status: input.data.decision, receipt: {project_id: row.project_id, version: row.version, signer: input.data.signer, decided, content_sha256: contentHash, anchor, signature, key: publicSigningKey(), ...(evidence ? {identity: evidence, identity_signature: evidenceSignature} : {})}, evidence: await recordEvidence(recorded)});
+  return json({status: input.data.decision, receipt: {project_id: row.project_id, version: row.version, signer: input.data.signer, decided, content_sha256: contentHash, anchor, seal_version: 2, decision: facts, signature, key: publicSigningKey(), ...(evidence ? {identity: evidence, identity_signature: evidenceSignature} : {})}, evidence: await recordEvidence(recorded)});
 }
