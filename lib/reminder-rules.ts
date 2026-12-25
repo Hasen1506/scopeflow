@@ -7,7 +7,8 @@
 // quarter of deduction is due, at most four in all. A payment reminder for a part-paid invoice
 // asks only for the cash part (open minus uncredited TDS).
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => Math.round(n * 100) / 100; // TDS is rupees
+const tidy = (n: number) => Math.round(n * 1e4) / 1e4 + 0; // what is open, in any currency (see tidy() in lib/minor.ts)
 
 /** TDS expected on an invoice, in major units, from its snapshot: `tds.amount` (WS-03) or rate x taxable value. */
 export function tdsExpected(content: unknown): number {
@@ -32,8 +33,8 @@ export function invoicePlan({open, tds, credited = 0, status}: {open: number; td
   if (status === 'paid' || status === 'tds_credited' || status === 'cancelled') return {kind: 'none'};
   const pending = round2(Math.max(0, tds - credited));
   if (open <= 0.005) return {kind: 'none'};
-  if (status === 'paid_net_of_tds' || (pending > 0 && open <= pending + 0.005)) return pending > 0 ? {kind: 'tds_certificate', tds: Math.min(pending, round2(open))} : {kind: 'none'};
-  return {kind: 'payment', chase: round2(open - pending)};
+  if (status === 'paid_net_of_tds' || (pending > 0 && open <= pending + 0.005)) return pending > 0 ? {kind: 'tds_certificate', tds: Math.min(pending, tidy(open))} : {kind: 'none'};
+  return {kind: 'payment', chase: tidy(open - pending)};
 }
 
 /** The Indian financial-year quarter of a date (YYYY-MM-DD), and when its Form 16A is due. */

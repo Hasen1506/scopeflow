@@ -206,7 +206,8 @@ function askedItems(text: string): string[] {
   const tail = phrase.match(/\s+(?:for (?:my|our|a|an|the) [^,]+)$/i)?.[0] ?? '';
   const parts = phrase.slice(0, phrase.length - tail.length).split(/\s*(?:,|;|\+|&|\band\b|\baur\b|(?<=\s)(?:और|மற்றும்)(?=\s))\s*/iu).map(tidy).filter(usefulItem);
   if (!parts.length) return [];
-  if (parts.length === 1) return [cap(tidy((verb ? verb + ' ' : '') + parts[0] + tail))];
+  // The client says "my boutique"; in an agreement written by someone else it is "the boutique".
+  if (parts.length === 1) return [cap(tidy((verb ? verb + ' ' : '') + parts[0] + tail.replace(/^(\s+for )(?:my|our) /i, '$1the ')))];
   return parts.map(cap);
 }
 
@@ -264,6 +265,12 @@ export function draftFromChat(raw: string, {client: chosen, today = new Date().t
   for (let i = 0; i < until && !items.length; i++) if (isClient(said(i)) !== false || people.length < 2) { const asked = askedItems(said(i).text); if (asked.length) { items = asked.map(title => ({title, price: null})); workAt = i; } }
   for (let i = 0; i < until && !items.length; i++) { const asked = askedItems(said(i).text); if (asked.length) { items = asked.map(title => ({title, price: null})); workAt = i; } }
   items = items.slice(0, 30);
+  const first = items[0]?.title ?? '';
+  // "₹18,000 for the logo, 2 concepts": how many the client gets to choose from is part of what was promised.
+  if (items.length === 1 && !/concept|option|variation/i.test(items[0].title)) for (let i = until - 1; i >= 0; i--) {
+    const many = said(i).text.match(/\b(\d{1,2}|two|three|four|five|six)\s+(?:(?:design|logo|initial|different)\s+)?(concepts?|options?|variations?)\b/i);
+    if (many) { items = [{...items[0], title: `${items[0].title}, ${WORDNUM[many[1].toLowerCase()] ?? many[1]} ${many[2].toLowerCase()}`}]; break; }
+  }
   const priced = items.length > 0 && items.every(i => i.price !== null);
   const sum = priced ? Math.round(items.reduce((n, i) => n + i.price!, 0) * 100) / 100 : null;
   const fee = total?.amount ?? sum ?? 0;
@@ -304,7 +311,7 @@ export function draftFromChat(raw: string, {client: chosen, today = new Date().t
   const later = agreedAt < 0 ? [] : messages.slice(agreedAt + 1).filter(m => isClient(m) !== false && EXTRA.test(m.text) && !YES.test(m.text)).map(m => ({text: short(m.text, 200), from: m.from}));
 
   const exclusions = [excluded?.value, ...later.map(l => `Asked for after the price was agreed, not in it: “${l.text}”`)].filter(Boolean).join('\n').slice(0, 3000);
-  const first = items[0]?.title ?? '', title = subject.length >= 3 ? subject : items.length > 2 ? `${first} and more` : items.length === 2 ? `${first} and ${items[1].title.charAt(0).toLowerCase() + items[1].title.slice(1)}` : first;
+  const title = subject.length >= 3 ? subject : items.length > 2 ? `${first} and more` : items.length === 2 ? `${first} and ${items[1].title.charAt(0).toLowerCase() + items[1].title.slice(1)}` : first;
   const scopeItems: Item[] = items.map((it, i) => ({id: 'i_chat' + (i + 1), title: it.title.slice(0, 200), qty: 1, unit: '', price: keep ? it.price : null, acceptance: ''}));
   const numberName = /^[+\d\s()-]+$/.test(client);
   const scope: Scope = {

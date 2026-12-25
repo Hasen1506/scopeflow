@@ -17,17 +17,18 @@
 export type InvoiceFigures = {seq: number; total: number; due: string; paid_before: number};
 export type InvoiceStatus = {seq: number; covered: number; open: number; status: 'paid' | 'part' | 'open'; overdue: boolean; days_overdue: number};
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+// Differences of recorded amounts: noise off, no minor unit lost (see tidy() in lib/minor.ts; kept here so the file has no imports).
+const tidy = (n: number) => Math.round(n * 1e4) / 1e4 + 0;
 export function invoiceStatuses(invoices: InvoiceFigures[], paid: number, today: string): InvoiceStatus[] {
   const sorted = [...invoices].sort((a, b) => a.seq - b.seq);
-  let left = round2(paid - (sorted[0]?.paid_before ?? 0));
+  let left = tidy(paid - (sorted[0]?.paid_before ?? 0));
   return sorted.map(i => {
-    const covered = round2(Math.min(i.total, Math.max(0, left)));
-    left = round2(left - covered);
-    const open = round2(i.total - covered);
+    const covered = tidy(Math.min(i.total, Math.max(0, left)));
+    left = tidy(left - covered);
+    const open = tidy(i.total - covered);
     const days = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(i.due + 'T00:00:00Z')) / 86400_000);
-    const overdue = open > 0.005 && days > 0;
-    return {seq: i.seq, covered, open, status: open <= 0.005 ? 'paid' : covered > 0 ? 'part' : 'open', overdue, days_overdue: overdue ? days : 0};
+    const overdue = open > 0 && days > 0;
+    return {seq: i.seq, covered, open, status: open <= 0 ? 'paid' : covered > 0 ? 'part' : 'open', overdue, days_overdue: overdue ? days : 0};
   });
 }
 

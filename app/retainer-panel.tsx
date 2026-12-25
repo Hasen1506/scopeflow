@@ -7,6 +7,7 @@ import RetainerCounter from './components/slots/retainer-counter';
 import type {RetainerStatement, RetainerView} from '@/lib/retainer';
 import type {Retainer} from '@/lib/scope';
 import {formatMoney} from '@/lib/scope';
+import {monthName} from '@/lib/time';
 import {fromMinor} from '@/lib/minor';
 import {api, post} from './ui';
 import {useConfirm} from './a11y';
@@ -43,11 +44,14 @@ export function RetainerPanel({projectId, items, onChanged}: {projectId: string;
       await load(); onChanged?.();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
+  // The next month nobody opened: this calendar month, once nothing before it is still open.
+  const thisMonth = today().slice(0, 7), canStart = !view.retainer.periods.some(p => !p.closed_seq || p.period >= thisMonth);
   const m = (n: number) => formatMoney(fromMinor(n, view.currency), view.currency);
   return (
     <section className={styles.card + ' retainer-panel'} aria-label="Retainer">
       <h3>Retainer</h3>
       <RetainerCounter retainer={view.retainer} />
+      <p className="fine">Each month you start adds the monthly fee to what is agreed. A change order is charged once.</p>
       <form className="ledger-form" aria-label="Log retainer usage" onSubmit={e => { e.preventDefault(); void act({action: 'usage', item_id: itemId || quotaItems[0]?.id, qty: Number(qty) || 0, date, note, request_id: requestId.current}, r => {
         const co = r.entries.find(x => x.kind === 'change_order');
         return co ? `Logged. ${r.overage?.qty} over quota: CO-${co.seq} proposed for the client${r.overage?.priced === 'unpriced' ? ' (no rate-card price found; set the fee before the client decides)' : ''}.` : 'Usage logged.';
@@ -60,14 +64,15 @@ export function RetainerPanel({projectId, items, onChanged}: {projectId: string;
           <button type="submit" className="primary" disabled={busy}>Log usage</button>
         </div>
       </form>
-      {current && !current.closed_seq && <div className="actions"><button className="secondary" disabled={busy} onClick={async () => { if (await confirm({title: `Close ${current.period}?`, consequence: 'Usage can no longer be logged against it.', confirmLabel: `Close ${current.period}`, cancelLabel: 'Keep it open'})) void act({action: 'close', period: current.period}, () => `${current.period} closed.`); }}>Close {current.period}</button></div>}
-      {view.retainer.periods.length > 0 && <div className="actions">{view.retainer.periods.map(p => <button key={p.period} className="link-button" onClick={() => api(`/api/scopes/${projectId}/periods?period=${p.period}`).then(r => setStatement(r.statement), e => setError((e as Error).message))}>Statement {p.period}</button>)}</div>}
+      {current && !current.closed_seq && <div className="actions"><button className="secondary" disabled={busy} onClick={async () => { if (await confirm({title: `Close ${monthName(current.period)}?`, consequence: 'Usage can no longer be logged against it.' + (view.terms.renewal === 'auto' ? ' The next month starts, and its fee is added to what your client owes.' : ''), confirmLabel: `Close ${monthName(current.period)}`, cancelLabel: 'Keep it open'})) void act({action: 'close', period: current.period}, () => `${monthName(current.period)} closed.`); }}>Close {monthName(current.period)}</button></div>}
+      {canStart && <div className="actions"><button className="secondary" disabled={busy} onClick={() => void act({action: 'open', period: thisMonth}, () => `${monthName(thisMonth)} started.`)}>Start {monthName(thisMonth)}</button></div>}
+      {view.retainer.periods.length > 0 && <div className="actions">{view.retainer.periods.map(p => <button key={p.period} className="link-button" onClick={() => api(`/api/scopes/${projectId}/periods?period=${p.period}`).then(r => setStatement(r.statement), e => setError((e as Error).message))}>Statement {monthName(p.period)}</button>)}</div>}
       {statement && (
         <table className={styles.table} aria-label={`Retainer statement ${statement.period}`}>
           <thead><tr><th>Item</th><th className="num">Quota</th><th className="num">Carried</th><th className="num">Used</th><th className="num">Over</th></tr></thead>
           <tbody>
             {statement.lines.map(l => <tr key={l.item_id}><td>{l.title}</td><td className="num">{l.quota}</td><td className="num">{l.carried}</td><td className="num">{l.used}</td><td className="num">{l.over}</td></tr>)}
-            <tr><td colSpan={4}>Retainer fee</td><td className="num">{m(statement.retainer_fee_minor)}</td></tr>
+            <tr><td colSpan={4}>Monthly fee</td><td className="num">{m(statement.retainer_fee_minor)}</td></tr>
             {statement.overage.map(o => <tr key={o.seq}><td colSpan={4}>CO-{o.seq} {o.title} ({o.status})</td><td className="num">{m(o.fee_delta_minor)}</td></tr>)}
             {statement.tax.pct > 0 && <tr><td colSpan={4}>{statement.tax.label} {statement.tax.pct}%</td><td className="num">{m(statement.tax.amount_minor)}</td></tr>}
             <tr><td colSpan={4}><strong>Total</strong></td><td className="num"><strong>{m(statement.total_incl_tax_minor)}</strong></td></tr>

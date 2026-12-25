@@ -1,3 +1,4 @@
+import {senderName} from './sender';
 import {db, secret} from './server';
 import {parseCosigners, type Cosigner} from './cosign';
 import {diffBaseVersion, type VersionHistory} from './diff';
@@ -143,7 +144,7 @@ export async function newerPointer(projectId: string, latest: number) {
 /** Who sent the link, for "ask for a new link" on a dead link (WS-07, 410). */
 export async function senderOf(projectId: string): Promise<{name: string | null; email: string | null}> {
   try {
-    const r = await db().prepare('SELECT p.owner,b.business_name,b.reply_to FROM projects p LEFT JOIN business_profiles b ON b.owner=p.owner WHERE p.id=?').bind(projectId).first<{owner: string; business_name: string | null; reply_to: string | null}>();
-    return {name: r?.business_name ?? null, email: r?.reply_to ?? null};
+    const r = await db().prepare('SELECT p.owner,b.reply_to FROM projects p LEFT JOIN business_profiles b ON b.owner=p.owner WHERE p.id=?').bind(projectId).first<{owner: string; reply_to: string | null}>();
+    return {name: r ? await senderName(r.owner) : null, email: r?.reply_to ?? null};
   } catch { return {name: null, email: null}; }
 }

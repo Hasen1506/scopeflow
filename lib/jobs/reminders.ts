@@ -23,7 +23,7 @@
 // no reminders.
 import type {Row, Sql} from './sql';
 import {formatMoney} from '../currency';
-import {exponentOf} from '../minor';
+import {exponentOf, tidy} from '../minor';
 import {autoReminderDue, brandEmail, invoiceReminderEmail, localMail, reminderEmail, tdsCertificateEmail, unsubscribeHeaders, type SignatureEmail} from '../mail';
 import {parseRoutes, providerConfigs, routeFor, routeMail} from '../mail-router';
 import {unsubscribeUrl} from '../unsubscribe';
@@ -157,7 +157,7 @@ async function overdueInvoices(sql: Sql, now: number, filter: string) {
     const paid = entries.filter(e => e.project_id === project_id && e.baseline_version === version).reduce((a, e) => { try { return a + (e.kind === 'refund' ? -1 : 1) * (Number(JSON.parse(e.payload).amount) || 0); } catch { return a; } }, 0);
     const today = new Intl.DateTimeFormat('en-CA', {timeZone: timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(now));
     const contents = new Map<number, Row>(list.map(i => [i.seq, JSON.parse(i.content) as Row]));
-    const statuses = invoiceStatuses(list.map(i => ({seq: i.seq, total: Number(i.amount), due: contents.get(i.seq)!.due, paid_before: contents.get(i.seq)!.agreement?.paid_before})), Math.round(paid * 100) / 100, today);
+    const statuses = invoiceStatuses(list.map(i => ({seq: i.seq, total: Number(i.amount), due: contents.get(i.seq)!.due, paid_before: contents.get(i.seq)!.agreement?.paid_before})), tidy(paid), today);
     for (const s of statuses) {
       const i = list.find(x => x.seq === s.seq)!, c = contents.get(s.seq)!;
       const minor = 10 ** exponentOf(i.currency);

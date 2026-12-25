@@ -1,5 +1,5 @@
 import {db, json, owner, failure} from '@/lib/server';
-import {computeAgreement, paymentsOf, type LedgerEntry} from '@/lib/ledger';
+import {computeAgreement, paymentsOf, type LedgerEntry, feeToDate} from '@/lib/ledger';
 import {computeInsights, filterOptions, filterProjects, insightsCsv, mergeBaselines, RBI_BANK_RATE_PCT, type InsightsFilter, type InvoiceFact, type ProjectAgreement} from '@/lib/insights';
 import {totals} from '@/lib/money';
 import {senderPays, type Scope} from '@/lib/scope';
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
       const content = folded[folded.length - 1].content, agreement = mergeBaselines(folded.map(f => f.agreement));
       return {
         project_id: projectId, title: content.title, client: content.client, agreement,
-        approved_at: versions[0].decided ?? undefined, tax_pct: content.tax_pct ?? 0, total: totals(content, agreement.fee).total,
+        approved_at: versions[0].decided ?? undefined, tax_pct: content.tax_pct ?? 0, total: totals(content, feeToDate(agreement)).total,
         payments: paymentsOf(entries).lines.map(l => ({date: l.received, amount: l.amount})),
         invoices: invoicesBy.get(projectId) ?? [],
         msmed_days: content.msmed ? content.msmed.agreed_days ?? 15 : null,

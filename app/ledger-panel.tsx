@@ -3,7 +3,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {FilePlus2, Gift, Inbox, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, PackageCheck} from 'lucide-react';
 import {coSummary, deliveriesOf, requestsOf, describeEntry, type Agreement, type ChangeOrder, type LedgerEntry} from '@/lib/ledger';
 import {formatMoney, label, type Item, type Scope} from '@/lib/scope';
-import {itemsTotal} from '@/lib/money';
+import {amountStep, itemsTotal} from '@/lib/money';
 import {formatInZone, formatDay} from '@/lib/time';
 import {ItemsEditor} from './items-editor';
 import {useChangeNotice} from './workspace/client-notices';
@@ -29,7 +29,7 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 /** The record starts with its latest entries; the rest is one press away. */
 const SHOWN_ENTRIES = 4;
 
-export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '', ai = null, onView, onLoadError, openChangeOrder = 0, reload = 0}: {projectId: string; client?: string; ai?: AiStatus | null; reviewUrl: string | null; timeZone?: string | null; onView?: (view: LedgerView) => void; onLoadError?: (message: string) => void; openChangeOrder?: number; reload?: number}) {
+export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '', ai = null, onView, onLoadError, openChangeOrder = 0, reload = 0, onMoney}: {/** What is owed changed here (a retainer's month started): the project's figures are read again. */ onMoney?: () => void; projectId: string; client?: string; ai?: AiStatus | null; reviewUrl: string | null; timeZone?: string | null; onView?: (view: LedgerView) => void; onLoadError?: (message: string) => void; openChangeOrder?: number; reload?: number}) {
   const [noticesAt, setNoticesAt] = useState(0), clientNotice = useChangeNotice(projectId, noticesAt + reload);
   const who = client.trim() || 'your client';
   const [view, setView] = useState<LedgerView | null>(null);
@@ -165,7 +165,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
           </li>)}</ul>}
           <h4 className="h-sub section-gap">The agreement now</h4>
           <div className="agreement-grid">
-            <div><span>Current fee</span><strong className="money-fig">{formatMoney(a.fee, cur)}</strong>{a.fee !== a.fee_base && <em>was {formatMoney(a.fee_base, cur)}</em>}</div>
+            <div><span>{a.months ? 'Monthly fee' : 'Current fee'}</span><strong className="money-fig">{formatMoney(a.months ? a.fee_base : a.fee, cur)}</strong>{!a.months && a.fee !== a.fee_base && <em>was {formatMoney(a.fee_base, cur)}</em>}</div>
             <div><span>Delivery</span><strong>{formatDay(a.due) || 'Not set'}</strong>{a.days_shift !== 0 && <em>{a.days_shift > 0 ? '+' : ''}{a.days_shift} days{a.due_base ? ` from ${formatDay(a.due_base)}` : ''}</em>}</div>
             <div><span>Revision rounds</span><strong className={a.rounds_over ? 'over' : ''}>{a.revisions_used} / {a.revisions_allowed}</strong><meter aria-label="Revision rounds used" aria-valuetext={`${a.revisions_used} of ${a.revisions_allowed}`} min={0} max={Math.max(1, a.revisions_allowed)} className={a.rounds_over || a.revisions_used >= a.revisions_allowed ? 'over' : undefined} value={Math.min(a.revisions_used, Math.max(1, a.revisions_allowed))} /></div>
             {a.bank && <div><span>Revision {a.bank.unit === 'hours' ? 'hours' : 'budget'}</span><strong className={(a.bank.over ? 'over ' : '') + (a.bank.unit === 'hours' ? '' : 'money-fig money-pair')}>{a.bank.unit === 'hours' ? `${a.bank.used}h / ${a.bank.allowed}h` : `${formatMoney(a.bank.used, cur)} / ${formatMoney(a.bank.allowed, cur)}`}</strong><meter aria-label={`Revision ${a.bank.unit === 'hours' ? 'hours' : 'budget'} used`} aria-valuetext={a.bank.unit === 'hours' ? `${a.bank.used} of ${a.bank.allowed} hours` : `${formatMoney(a.bank.used, cur)} of ${formatMoney(a.bank.allowed, cur)}`} min={0} max={Math.max(1, a.bank.allowed)} className={a.bank.over || a.bank.left === 0 ? 'over' : undefined} value={Math.min(a.bank.used, Math.max(1, a.bank.allowed))} />{a.bank.over > 0 && <em>{a.bank.unit === 'hours' ? `${a.bank.over}h over` : `${formatMoney(a.bank.over, cur)} over`}{a.bank.overage_value > 0 ? ` · ${formatMoney(a.bank.overage_value, cur)} billable` : ''}</em>}</div>}
@@ -183,7 +183,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
               <div className="actions gap-top"><button className="secondary" onClick={() => openForm('change_order', {title: 'Additional revision round', reason: 'All included revision rounds have been used.', revisions_delta: 1})}>Draft a change order for an extra round</button></div>
             </div>
           )}
-          {base.engagement === 'retainer' && base.retainer && <RetainerPanel projectId={projectId} items={a.items} onChanged={load} />}
+          {base.engagement === 'retainer' && base.retainer && <RetainerPanel projectId={projectId} items={a.items} onChanged={() => { void load(); onMoney?.(); }} />}
           {view.superseding && <p className="muted-box" role="note" data-testid="ledger-superseding">{view.change_orders_wait ? `Version ${view.baseline!.version} still applies. ${view.change_orders_wait}` : `Your client did not approve version ${view.superseding.version}, so version ${view.baseline!.version} still applies.`}</p>}
           {deliveries.length > 0 && <ul className="receipt-list section-gap" aria-label="Deliveries" data-testid="owner-deliveries">{deliveries.map(d => <li key={d.seq}>
             <span><strong>{base.milestones?.find(m => m.id === d.milestone_id)?.title ?? 'Delivery'}</strong> · {formatDay(d.delivered)}{d.state === 'objected' && <span className="quiet"> · “{d.reason}”</span>}</span>
@@ -217,7 +217,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
         <h4 className="h-sub">Signed record</h4>
         <span className="actions">
           {view.chain.intact
-            ? <span className="chain ok" title={`Chain head ${view.chain.head}`}><ShieldCheck size={14} />{view.chain.count} {view.chain.count === 1 ? 'entry' : 'entries'} · {view.chain.head.slice(0, 8)}</span>
+            ? view.chain.count > 0 && <span className="chain ok" title={`Chain head ${view.chain.head}`}><ShieldCheck size={14} />{view.chain.count} {view.chain.count === 1 ? 'entry' : 'entries'} · {view.chain.head.slice(0, 8)}</span>
             : <span className="chain bad"><ShieldAlert size={14} />Record check failed at entry {view.chain.at}</span>}
           <button className="icon" aria-label="Refresh the record" disabled={refreshing} aria-busy={refreshing || undefined} onClick={async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } }}><RefreshCw size={14} className={refreshing ? 'spin' : undefined} /></button>
         </span>
@@ -296,7 +296,7 @@ function ChangeOrderForm({seed, agreement, scope, projectId, busy, error, onInva
         </fieldset>
       )}
       <div className="three-col">
-        <label>Fee change ({cur})<input type="number" step="0.01" aria-describedby="co-minus-hint" value={fee} onChange={e => setFee(e.target.value)} /><span className="fine block">{signed(Number(fee) || 0, v => formatMoney(v, cur))}</span></label>
+        <label>Fee change ({cur})<input type="number" step={amountStep(cur)} aria-describedby="co-minus-hint" value={fee} onChange={e => setFee(e.target.value)} /><span className="fine block">{signed(Number(fee) || 0, v => formatMoney(v, cur))}</span></label>
         <label>Schedule change (days)<input type="number" step="1" aria-describedby="co-minus-hint" value={days} onChange={e => setDays(e.target.value)} /><span className="fine block">{signed(Math.round(Number(days) || 0), v => `${v} day${v === 1 ? '' : 's'}`)}</span></label>
         <label>Revision rounds change<input type="number" step="1" aria-describedby="co-minus-hint" value={rounds} onChange={e => setRounds(e.target.value)} /><span className="fine block">{signed(Math.round(Number(rounds) || 0), v => `${v} round${v === 1 ? '' : 's'}`)}</span></label>
       </div>
@@ -324,7 +324,7 @@ function RoundForm({busy, error, used, allowed, bank, currency, seedNote, onDirt
       {bank
         ? <p className="fine">{bank.unit === 'hours' ? `${bank.left}h of ${bank.allowed}h` : `${formatMoney(bank.left, currency)} of ${formatMoney(bank.allowed, currency)}`} left in the revision bank.</p>
         : <p className="fine">This will be round {used + 1} of {allowed} included.{used + 1 > allowed ? ' It is over the allowance, so consider a change order instead.' : ''}</p>}
-      {bank && <label>{bank.unit === 'hours' ? 'Hours this round took' : `Cost of this round (${currency})`}<input type="number" required min={0} step={bank.unit === 'hours' ? '0.25' : '0.01'} value={spent} onChange={e => setSpent(e.target.value)} /></label>}
+      {bank && <label>{bank.unit === 'hours' ? 'Hours this round took' : `Cost of this round (${currency})`}<input type="number" required min={0} step={bank.unit === 'hours' ? '0.25' : amountStep(currency)} value={spent} onChange={e => setSpent(e.target.value)} /></label>}
       <div className="two-col"><label>Feedback received<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label><label>Note <span className="quiet">· optional</span><input maxLength={2000} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Logo colour feedback" /></label></div>
       <InlineError error={error} />
       <div className="actions"><button type="submit" className="primary" disabled={busy}>Log revision round</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button></div>
@@ -392,7 +392,7 @@ function GoodwillForm({busy, error, currency, onDirty, onSubmit, onCancel}: {bus
     <form className="ledger-form" onSubmit={e => { e.preventDefault(); void onSubmit({title, value: Number(value) || 0, hours: Number(hours) || 0, note, visible}); }}>
       <p className="fine">Work you did outside the scope without charging. Logging it makes the generosity visible, and gives you a basis for the next conversation about fees.</p>
       <label>What you did<input required minLength={3} maxLength={160} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Extra logo concept" /></label>
-      <div className="two-col"><label>Value ({currency})<input type="number" min={0} step="0.01" required value={value} onChange={e => setValue(e.target.value)} /></label><label>Hours <span className="quiet">· optional</span><input type="number" min={0} step="0.25" value={hours} onChange={e => setHours(e.target.value)} /></label></div>
+      <div className="two-col"><label>Value ({currency})<input type="number" min={0} step={amountStep(currency)} required value={value} onChange={e => setValue(e.target.value)} /></label><label>Hours <span className="quiet">· optional</span><input type="number" min={0} step="0.25" value={hours} onChange={e => setHours(e.target.value)} /></label></div>
       <label>Note <span className="quiet">· optional</span><input maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></label>
       <label className="check-row"><input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)} />Show this to the client (unchecked entries stay private but still count in the record’s fingerprint)</label>
       <InlineError error={error} />

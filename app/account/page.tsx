@@ -1,5 +1,5 @@
 'use client';
-import {PLACES,placeOf} from '@/lib/places';
+import {PLACES,placeOf,payPlaceholder} from '@/lib/places';
 import {payLinks} from '@/lib/pay-links';
 import {rememberPlace,usePlace} from '@/app/use-place';
 import Link from 'next/link';
@@ -26,7 +26,6 @@ import {useAuth} from '@/lib/auth/client';
 type Summary={projects:number;versions:number};
 type Settings={context_retention_days:number|null;email_subject:string;email_body:string;default_exclusions:string;default_terms:string;draft_expiry_days:number|null};
 /** What bank details usually look like where the owner works. */
-const payPlaceholder=(code:string)=>code==='IN'?'Account name, account number, IFSC':code==='US'?'Account name, routing number, account number\nor https://paypal.me/yourname':code==='GB'?'Account name, sort code, account number\nor https://wise.com/pay/me/yourname':'Account name, IBAN or account number, SWIFT/BIC\nor https://wise.com/pay/me/yourname';
 type Me={defaults?:{mode:Mode;country?:string|null;timezone:string|null;onboarded:boolean;plan:{id:string;name:string;status:string|null}}};
 // LT-20: plain links and buttons only; this page never rewrites history, so Back always leaves it.
 export default function Account(){

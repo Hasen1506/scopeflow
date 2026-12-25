@@ -104,3 +104,11 @@ test('a very long paste is cut at the limit and read quickly', () => {
   read('a'.repeat(CHAT_MAX)); read('1 '.repeat(CHAT_MAX)); read('need ' + 'x '.repeat(CHAT_MAX));
   assert.ok(Date.now() - t < 1500, `${Date.now() - t} ms`);
 });
+
+test('one thing asked for: the number of concepts promised is part of it, and "my" becomes "the"', () => {
+  const d = read(`[12/12/26, 10:21:05 AM] Meena: Hi Karthik, need a logo for my boutique
+[12/12/26, 10:24:00 AM] Karthik: Sure! ₹18,000 for the logo, 2 concepts, 50% advance
+[12/12/26, 10:35:00 AM] Meena: done 👍`);
+  assert.equal(d.scope.items[0].title, 'Logo for the boutique, 2 concepts');
+  assert.equal(d.scope.fee, 18000); assert.equal(d.scope.deposit_pct, 50);
+});

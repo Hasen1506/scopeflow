@@ -5,6 +5,7 @@ import {useEffect, useState} from 'react';
 import {Plus, Trash2} from 'lucide-react';
 import type {Multiplier, RateCard, RateItem} from '@/lib/rate-card-core';
 import {currencies} from '@/lib/scope';
+import {amountStep} from '@/lib/money';
 import {fromMinor, toMinor} from '@/lib/minor';
 import {api} from './ui';
 import styles from './components/ws-05/ws-05.module.css';
@@ -38,7 +39,7 @@ export function RateCardSettings({defaultCurrency = 'INR'}: {defaultCurrency?: s
           <label>Id<input value={r.id} maxLength={40} onChange={e => set(n, {id: e.target.value})} /></label>
           <label>Title<input value={r.title} maxLength={160} onChange={e => set(n, {title: e.target.value})} /></label>
           <label>Unit<input value={r.unit} maxLength={40} onChange={e => set(n, {unit: e.target.value})} /></label>
-          <label>Price<input type="number" min={0} step="0.01" value={r.price} onChange={e => set(n, {price: e.target.value})} /></label>
+          <label>Price<input type="number" min={0} step={amountStep(r.currency)} value={r.price} onChange={e => set(n, {price: e.target.value})} /></label>
           <label>Currency<select value={r.currency} onChange={e => set(n, {currency: e.target.value})}>{currencies.map(c => <option key={c}>{c}</option>)}</select></label>
           <label>Tax %<input type="number" min={0} max={100} step="0.01" value={r.tax_pct} onChange={e => set(n, {tax_pct: Number(e.target.value)})} /></label>
           <label>Tags<input value={r.tags} onChange={e => set(n, {tags: e.target.value})} placeholder="video, item:posts" /></label>

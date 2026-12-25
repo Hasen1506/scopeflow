@@ -35,6 +35,10 @@ export function WaitingBanner({version, url, t}: {version: number; url: string |
 }
 
 /** L12: a newer version was shared after this one; the typed comment is kept on the device. */
+/** Whoever sent the link is reading it signed in: an answer from here would be marked as theirs on the record (SF-02). */
+export function OwnBanner({t}: {t: Translate}) {
+  return <section className={styles.banner + ' no-print'} role="note" data-testid="own-banner"><p><strong>{t('own.title')}</strong> {t('own.body')}</p></section>;
+}
 export function NewerBanner({version, url, t, hasDraft}: {version: number; url: string | null; t: Translate; hasDraft: boolean}) {
   return (
     <section className={styles.banner + ' ' + styles.bannerWarn + ' no-print'} role="status" aria-labelledby="newer-title" data-testid="newer-banner">

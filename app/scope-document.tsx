@@ -1,7 +1,7 @@
 'use client';
 import {taxWord} from '@/lib/i18n/entries';
 import {Check, FileText} from 'lucide-react';
-import {formatMoney, itemsOf, money, senderPays, type Scope} from '@/lib/scope';
+import {formatMoney, isMonthly, itemsOf, money, senderPays, type Scope} from '@/lib/scope';
 import type {SheetNow} from './scope-sheet';
 import {fxLine, itemPriceView, schedule, totals} from '@/lib/money';
 import {formatDay} from '@/lib/time';
@@ -30,7 +30,8 @@ export function ScopeDocument({scope, version = 1, status = 'pending', t = tEn, 
         </span>{pv && <span className="item-price"><span>{formatMoney(pv.line, scope.currency)}</span>{pv.each != null && <span className="item-price-note">{t('doc.priceEach', {amount: formatMoney(pv.each, scope.currency)})}</span>}{pv.forAll != null && <span className="item-price-note">{t('doc.priceForAll', {qty: pv.forAll})}</span>}</span>}</div>;
       })}
       {!!now?.removed.length && <p className="fine section-gap">{t('doc.takenOut', {items: now.removed.join(', ')})}</p>}
-      <div className="scope-stats"><div><span>{t(now ? 'doc.feeToday' : 'doc.projectFee')}</span><strong>{money(scope)}</strong>{now && now.signed.fee !== scope.fee && <span className="fine">{t('doc.feeWas', {amount: money(now.signed)})}</span>}</div>{scope.revisions > 0 && <div><span>{t('doc.revisions')}</span><strong>{rounds(scope.revisions)}</strong></div>}</div>
+      <div className="scope-stats"><div><span>{t(isMonthly(scope) ? 'doc.monthlyFee' : now ? 'doc.feeToday' : 'doc.projectFee')}</span><strong>{money(scope)}</strong>{now && now.signed.fee !== scope.fee && <span className="fine">{t('doc.feeWas', {amount: money(now.signed)})}</span>}</div>{scope.revisions > 0 && <div><span>{t('doc.revisions')}</span><strong>{rounds(scope.revisions)}</strong></div>}</div>
+      {isMonthly(scope) && <p className="fine section-gap" data-testid="per-month">{t(scope.retainer!.carry_over === 'cap' ? 'doc.perMonthCarry' : 'doc.perMonth')}</p>}
       {senderPays(scope) && <p className="fine section-gap" data-testid="sender-pays">{t('doc.senderPays')}</p>}
       {(tt.tax_pct > 0 || tt.deposit_pct > 0 || scope.payment_terms) && <div className="section-gap terms">
         {tt.tax_pct > 0 && <><p className="terms-line"><span>{t('doc.taxLine', {label: taxWord(tt.tax_label, t), rate: tt.tax_pct})}</span><strong>{formatMoney(tt.tax, scope.currency)}</strong></p><p className="terms-line"><span>{t('doc.totalIncl', {label: taxWord(tt.tax_label, t)})}</span><strong>{formatMoney(tt.total, scope.currency)}</strong></p></>}

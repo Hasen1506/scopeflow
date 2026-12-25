@@ -6,6 +6,8 @@ import {FilePlus2} from 'lucide-react';
 import {toast} from 'sonner';
 import {api, post, Skeleton, type ApiError} from './ui';
 import {formatMoney} from '@/lib/scope';
+import {tidy} from '@/lib/minor';
+import {amountStep} from '@/lib/money';
 import {formatDay} from '@/lib/time';
 import {gstinState, stateCodes, stateName} from '@/lib/gst';
 import {checkGstin} from '@/lib/gstin';
@@ -25,7 +27,6 @@ type Billing = {client_gstin: string; client_state: string; client_address: stri
 type Invoicing = {invoices: InvoiceView[]; schedule: ScheduleView[]; change_orders: CoView[]; net_days: number | null; invoiceable: {total: number; gross_total: number; advances: number; agreement_total: number; over: number} | null; receipt_vouchers: Voucher[]; credit_notes: Credit[]; tds: {terms: TdsValue}; msmed: {invoices: {seq: number; text: string}[]}; tax?: {rate: number; label: string; kind?: string} | null};
 
 const statusText = (i: InvoiceView) => i.status === 'cancelled' ? `Cancelled by ${i.cancelled_by.join(', ')}` : i.status === 'paid' ? 'Paid' : i.status === 'paid_net_of_tds' ? 'Paid net of TDS (certificate pending)' : i.status === 'tds_credited' ? 'Paid (TDS credited)' : i.overdue ? `Overdue ${i.days_overdue} day${i.days_overdue === 1 ? '' : 's'}` : i.status === 'part' ? `${formatMoney(i.open, i.currency)} open` : 'Open';
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Numbered invoices for the approved agreement: each is frozen when issued and downloads as a PDF. */
 export function InvoicePanel({projectId, currency, balance, archived}: {projectId: string; currency: string; balance: number; archived: boolean}) {
@@ -57,12 +58,12 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
   const left = data?.invoiceable ? data.invoiceable.total : balance;
   const leftGross = data?.invoiceable ? data.invoiceable.gross_total : balance;
   // A paisa per invoice is rounding, not a lower price.
-  const over = data?.invoiceable && data.invoiceable.over > 0.01 * (data.invoices.length + 1) ? data.invoiceable.over : 0;
+  const over = data?.invoiceable && data.invoiceable.over > Number(amountStep(currency)) * (data.invoices.length + 1) ? data.invoiceable.over : 0;
   const overTarget = over > 0 ? [...(data?.invoices ?? [])].reverse().find(i => i.status !== 'cancelled' && i.amount - i.credited > 0) ?? null : null;
-  const overPart = overTarget ? Math.min(over, r2(overTarget.amount - overTarget.credited)) : 0;
+  const overPart = overTarget ? Math.min(over, tidy(overTarget.amount - overTarget.credited)) : 0;
   // U7: the browser stops an amount above what is left to invoice before it reaches the server.
-  const overCap = leftGross > 0 && Number(amount) > leftGross + 0.004;
-  const openOf = (m: {amount?: number; total?: number; invoiced: number}) => Math.max(0, r2((m.amount ?? m.total ?? 0) - m.invoiced));
+  const overCap = leftGross > 0 && tidy(Number(amount) - leftGross) > 0;
+  const openOf = (m: {amount?: number; total?: number; invoiced: number}) => Math.max(0, tidy((m.amount ?? m.total ?? 0) - m.invoiced));
   function pick(id: string) {
     setMilestone(id); setCo('');
     const m = plan.find(x => x.id === id);
@@ -81,7 +82,7 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
   async function issue(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(''); setNeedsProfile(false);
     try {
-      const r = await api(`/api/scopes/${projectId}/invoices`, post({amount: r2(Number(amount)), includes_tax: includesTax, description, due_days: Number(dueDays) || 0, request_id: requestId, tds: tds && tds.rate_pct > 0 ? {section_2025: tds.section_2025, rate_pct: tds.rate_pct} : null, ...(milestone ? {milestone_id: milestone} : {}), ...(co ? {change_order_seq: Number(co)} : {})}));
+      const r = await api(`/api/scopes/${projectId}/invoices`, post({amount: tidy(Number(amount)), includes_tax: includesTax, description, due_days: Number(dueDays) || 0, request_id: requestId, tds: tds && tds.rate_pct > 0 ? {section_2025: tds.section_2025, rate_pct: tds.rate_pct} : null, ...(milestone ? {milestone_id: milestone} : {}), ...(co ? {change_order_seq: Number(co)} : {})}));
       toast.success(`Invoice ${r.invoice.number} issued.`); closeForm(); await load();
     } catch (err) { const x = err as ApiError; setNeedsProfile(x.code === 'profile_required'); setError(x.message); }
     finally { setBusy(false); }
@@ -128,7 +129,7 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
         <form ref={formRef} className="ledger-form" aria-label="Create invoice" onSubmit={issue}>
           {plan.length > 0 && <label>Milestone<select value={milestone} onChange={e => pick(e.target.value)}><option value="">No milestone (any amount)</option>{plan.map(m => <option key={m.id} value={m.id} disabled={openOf(m) <= 0}>{m.title} · {formatMoney(openOf(m), currency)} to invoice</option>)}</select></label>}
           {cos.length > 0 && <label>Change order<select value={co} onChange={e => pickCo(e.target.value)}><option value="">None</option>{cos.map(c => <option key={c.seq} value={c.seq} disabled={openOf(c) <= 0}>{c.title} · {formatMoney(openOf(c), currency)} to invoice</option>)}</select></label>}
-          <div className="two-col"><label>{includesTax ? `Amount, including tax (${currency})` : `Amount before tax, the taxable value (${currency})`}<input type="number" min={0.01} max={leftGross > 0 ? leftGross : undefined} step="0.01" inputMode="decimal" required value={amount} aria-invalid={overCap || undefined} aria-describedby={overCap ? 'invoice-amount-err' : undefined} onChange={e => setAmount(e.target.value)} />{overCap ? <span id="invoice-amount-err" className="error-text">At most {formatMoney(leftGross, currency)} is left to invoice on this agreement.</span> : <span className="fine block">Up to {formatMoney(left, currency)} with tax still to invoice.</span>}</label><label>Due in (days)<input type="number" min={0} max={120} step={1} required value={dueDays} onChange={e => setDueDays(e.target.value)} />{data?.net_days != null && <span className="fine block">Net {data.net_days} from the payment terms.</span>}</label></div>
+          <div className="two-col"><label>{includesTax ? `Amount, including tax (${currency})` : `Amount before tax, the taxable value (${currency})`}<input type="number" min={amountStep(currency)} max={leftGross > 0 ? leftGross : undefined} step={amountStep(currency)} inputMode="decimal" required value={amount} aria-invalid={overCap || undefined} aria-describedby={overCap ? 'invoice-amount-err' : undefined} onChange={e => setAmount(e.target.value)} />{overCap ? <span id="invoice-amount-err" className="error-text">At most {formatMoney(leftGross, currency)} is left to invoice on this agreement.</span> : <span className="fine block">Up to {formatMoney(left, currency)} with tax still to invoice.</span>}</label><label>Due in (days)<input type="number" min={0} max={120} step={1} required value={dueDays} onChange={e => setDueDays(e.target.value)} />{data?.net_days != null && <span className="fine block">Net {data.net_days} from the payment terms.</span>}</label></div>
           <label className="consent"><input type="checkbox" checked={includesTax} onChange={e => setIncludesTax(e.target.checked)} /> The amount includes {taxName}</label>
           <label>Description <span className="quiet">· optional</span><input maxLength={200} placeholder={milestone ? 'Milestone payment for the approved scope' : 'Balance for the approved scope'} value={description} onChange={e => setDescription(e.target.value)} /></label>
           {(india || !!tds) && <TdsField value={tds} onChange={setTds} label="TDS on this invoice" />}
@@ -174,7 +175,7 @@ function CreditNoteDialog({invoice, part, busy, onCancel, onIssue}: {invoice: In
   if (!!invoice !== wasOpen) setWasOpen(!!invoice);
   if (invoice && (invoice !== shown || !wasOpen)) { setShown(invoice); setReason(''); setTouched(false); setError(''); }
   const i = invoice ?? shown;
-  const problem = creditReasonProblem(reason), partial = !!i && part !== null && part < r2(i.amount - i.credited);
+  const problem = creditReasonProblem(reason), partial = !!i && part !== null && part < tidy(i.amount - i.credited);
   const showProblem = touched && problem;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setTouched(true);
@@ -188,7 +189,7 @@ function CreditNoteDialog({invoice, part, busy, onCancel, onIssue}: {invoice: In
       <DialogContent onEscapeKeyDown={e => { if (busy) e.preventDefault(); }} onInteractOutside={e => { if (busy) e.preventDefault(); }}>
         {i && <form onSubmit={submit} noValidate>
           <DialogTitle>{partial ? `Credit ${formatMoney(part ?? 0, i.currency)} on ${i.number}?` : `Cancel ${i.number} with a credit note?`}</DialogTitle>
-          <DialogDescription>A credit note for {formatMoney(partial ? part ?? 0 : Math.max(0, r2(i.amount - i.credited)), i.currency)} is issued against {i.number} and takes the next number in your credit-note series (CN-…).{partial ? ' The rest of the invoice stays.' : ' The amount can then be invoiced again.'}</DialogDescription>
+          <DialogDescription>A credit note for {formatMoney(partial ? part ?? 0 : Math.max(0, tidy(i.amount - i.credited)), i.currency)} is issued against {i.number} and takes the next number in your credit-note series (CN-…).{partial ? ' The rest of the invoice stays.' : ' The amount can then be invoiced again.'}</DialogDescription>
           <p className="consequence">Credit notes are permanent: once issued it cannot be edited or deleted.</p>
           <label>Reason <span className="quiet">· printed on the credit note</span>
             <textarea rows={3} required minLength={3} maxLength={CREDIT_REASON_MAX} value={reason} autoFocus

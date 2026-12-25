@@ -152,6 +152,15 @@ export function roundMajor(amount: number | string, currency: string): number {
 }
 
 /**
+ * A sum or difference of recorded amounts without binary noise (0.1 + 0.2 is 0.3), whatever the currency: no
+ * currency has more than four decimals, so nothing a person recorded is rounded away (a dinar has 1000 fils).
+ * For a figure that was calculated (a percentage, a rate) use roundMajor() with the currency.
+ */
+export function tidy(amount: number): number {
+  return Math.round(amount * 1e4) / 1e4 + 0; // + 0: never minus zero
+}
+
+/**
  * Transitional shim for consumers that still keep decimal amounts (WS-03/04/05 read paths). Exact
  * half-up to 2 decimals, so it never has the float-multiply-then-round drift (1.005 → 1.01).
  * @deprecated Compute in minor units; the owning workstreams delete their uses in their PRs.

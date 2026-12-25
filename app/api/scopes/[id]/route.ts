@@ -39,7 +39,7 @@ export async function POST(request:Request,ctx:Ctx){try{
  if(!await allowWrite('owner:'+user))return json({error:'Write limit reached. Try again in a minute.'},429);
  let raw;try{raw=await body(request);}catch{return json({error:'Provide valid JSON under 24 KB.'},400);}
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return json({error:'Provide a revision object.'},400);
- if(raw.expected_version!==p.latest)return json({error:'A newer version exists. Refresh the project before revising.'},409);
+ if(raw.expected_version!==p.latest)return json({error:'A newer version exists. Refresh the project before revising.',code:'newer_version'},409);
  if(raw.supersede_agreement!==undefined&&typeof raw.supersede_agreement!=='boolean')return json({error:'supersede_agreement must be true or false.'},400);
  const input=scopeSchema.safeParse(raw.content);if(!input.success)return json({error:input.error.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join('; ')},400);
  // R4-01: the version cap is the owner's own plan (limitsFor), like the project cap, not the server default.

@@ -123,7 +123,7 @@ export async function POST(request: Request, ctx: Ctx) {
       if (r.method === 'razorpay' || r.method === 'stripe' || r.provider_refund_id) return json({error: 'Refund an online payment with Refund on that payment, so the provider returns the money.'}, 400);
       // AGR-02: money belongs to the project; what was paid under an earlier version can be refunded under this one.
       const {paid} = paymentsOf(ledger.entries);
-      if (r.amount > paid + 0.005) return json({error: `A refund cannot be more than the ${paid.toFixed(2)} paid so far.`, code: 'refund_exceeds_paid'}, 400);
+      if (r.amount > paid) return json({error: `A refund cannot be more than the ${formatMoney(paid, ledger.content.currency)} paid so far.`, code: 'refund_exceeds_paid'}, 400);
     }
     try {
       if (revises !== undefined) {

@@ -8,7 +8,7 @@
 export type StageId = 'draft' | 'awaiting' | 'changes_requested' | 'approved' | 'change_pending' | 'archived';
 export type StepId = 'scope' | 'approval' | 'changes' | 'payment';
 export type StepState = 'done' | 'current' | 'todo' | 'attention';
-export type NextKind = 'save' | 'send' | 'copy_link' | 'replace_link' | 'revise' | 'change_order' | 'restore' | 'confirm_payment' | 'fix_delivery' | 'answer_request' | 'check_payment';
+export type NextKind = 'save' | 'send' | 'copy_link' | 'replace_link' | 'revise' | 'change_order' | 'restore' | 'confirm_payment' | 'fix_delivery' | 'answer_request' | 'check_payment' | 'pay_details' | 'countersign';
 
 export type StageInput = {
   saved: boolean;
@@ -26,7 +26,18 @@ export type StageInput = {
   deliveryObjected?: boolean;
   /** Things the client asked for on their link that have no answer yet. */
   openRequests?: number;
+  /** The client owes money and their page shows no way to pay it. */
+  noPayDetails?: boolean;
+  /** Every rupee, dollar or euro agreed has been received. */
+  paidInFull?: boolean;
+  /** Roles asked to countersign the approved version that have not signed yet. */
+  toSign?: string[];
+  /** What the client wrote when they sent the scope back. */
+  said?: string | null;
 };
+
+const listOf = (names: string[]) => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+const short = (s: string) => s.length > 280 ? s.slice(0, 279).trimEnd() + '…' : s;
 
 export const STAGE_LABEL: Record<StageId, string> = {
   draft: 'Draft',
@@ -66,7 +77,7 @@ function stepsOf(i: StageInput): Step[] {
     case 'awaiting': return [step('scope', 'Scope', 'done', 'Saved'), step('approval', 'Approval', 'current', 'Awaiting client'), step('changes', 'Changes', 'todo', 'After approval'), step('payment', 'Payment', 'todo', 'After approval')];
     case 'changes_requested': return [step('scope', 'Scope', 'current', 'Revise it'), step('approval', 'Approval', 'attention', 'Changes requested'), step('changes', 'Changes', 'todo', 'After approval'), step('payment', 'Payment', 'todo', 'After approval')];
     case 'change_pending': return [step('scope', 'Scope', 'done', 'Saved'), step('approval', 'Approval', 'done', 'Approved'), step('changes', 'Changes', 'current', `${pending} awaiting client`), step('payment', 'Payment', 'todo', 'Agreement settling')];
-    case 'approved': return [step('scope', 'Scope', 'done', 'Saved'), step('approval', 'Approval', 'done', 'Approved'), step('changes', 'Changes', 'done', 'None pending'), step('payment', 'Payment', 'current', 'Receipt ready')];
+    case 'approved': return [step('scope', 'Scope', 'done', 'Saved'), step('approval', 'Approval', 'done', 'Approved'), step('changes', 'Changes', 'done', 'None pending'), i.paidInFull ? step('payment', 'Payment', 'done', 'Paid in full') : step('payment', 'Payment', 'current', i.noPayDetails ? 'Say how to pay you' : 'Receipt ready')];
   }
 }
 
@@ -89,8 +100,10 @@ function nextOf(i: StageInput & {client?: string}): Next {
       ? {kind: 'replace_link', title: 'Make a new review link', detail: 'This version’s link is revoked, so nobody can approve it. Replace the link, then share it.'}
       : {kind: 'save', title: 'Write the scope, then save it', detail: 'Saving locks this version and creates the review link your client approves.'};
     case 'awaiting': return {kind: 'send', title: `Waiting for ${who} to approve`, detail: 'Send the review link, or copy it into your own message. The decision appears here as soon as it is made.'};
-    case 'changes_requested': return {kind: 'revise', title: `${who} asked for changes`, detail: 'Edit the scope and save a new version. The new version gets its own review link.'};
+    case 'changes_requested': return {kind: 'revise', title: `${who} asked for changes`, detail: (i.said?.trim() ? `They wrote: “${short(i.said.trim())}” ` : '') + 'Edit the scope and save a new version, then send its link. Their old link leads to it.'};
     case 'change_pending': return {kind: 'copy_link', title: `Change order awaiting ${who}`, detail: 'Your client approves it on the same review link. The fee changes only once they approve.'};
-    case 'approved': return {kind: 'change_order', title: 'Approved: the agreement is on record', detail: 'Download the signed receipt for your invoice. If your client asks for more, put a price on it under Changes and they can say yes on their link.'};
+    case 'approved': if (i.toSign?.length) return {kind: 'countersign', title: `${listOf(i.toSign)} still ${i.toSign.length === 1 ? 'has' : 'have'} to sign`, detail: `${who} approved it. ${i.toSign.length === 1 ? 'Send the signer their own link. They get' : 'Send each signer their own link. They get'} a code by email or phone and sign there, without an account.`};
+      if (i.noPayDetails) return {kind: 'pay_details', title: `${who} agreed. Say how to pay you`, detail: 'Their page shows the amount but no way to pay it. Add your bank or UPI details once, and every client link shows them.'};
+      return i.paidInFull ? {kind: 'change_order', title: 'Paid in full', detail: 'Everything agreed so far has been paid. The signed record stays here, and on your client’s link.'} : {kind: 'change_order', title: 'Approved: the agreement is on record', detail: 'Download the signed receipt for your invoice. If your client asks for more, put a price on it under Changes and they can say yes on their link.'};
   }
 }

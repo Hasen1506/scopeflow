@@ -1,10 +1,12 @@
 import {IN_FORCE} from '@/lib/ledger-server';
 import {db, json, owner, failure} from '@/lib/server';
-import {computeAgreement, deliveriesOf, openRequests, paymentAnswers, paymentsOf, refusedDelivery, type LedgerEntry} from '@/lib/ledger';
+import {computeAgreement, deliveriesOf, openRequests, paymentAnswers, paymentsOf, refusedDelivery, type LedgerEntry, feeToDate} from '@/lib/ledger';
 import {computeInsights} from '@/lib/insights';
 import {totals} from '@/lib/money';
-import {fromMinor} from '@/lib/minor';
-import {paymentsStatus} from '@/lib/razorpay';
+import {fromMinor, tidy} from '@/lib/minor';
+import {paymentsStatus, routeStatus} from '@/lib/razorpay';
+import {chooseRoute} from '@/lib/payment-accounts';
+import {ownerAccounts} from '@/lib/payment-accounts-server';
 import {senderPays, type Scope} from '@/lib/scope';
 
 // The Projects home in one read: per project, the numbers its status card shows (agreed fee with approved
@@ -15,7 +17,6 @@ type Row = {project_id: string; in_force: number | null; in_force_content: strin
 type EntryRow = {project_id: string; seq: number; kind: LedgerEntry['kind']; baseline_version: number; actor: LedgerEntry['actor']; payload: string; created: string};
 /** As many projects as the workspace loads (app/workspace/load-scopes.ts). */
 const MAX_PROJECTS = 1000;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function GET(request: Request) {
   try {
@@ -28,6 +29,9 @@ export async function GET(request: Request) {
       // Money a client says they sent, waiting for the owner to confirm it arrived.
       database.prepare("SELECT c.project_id,c.currency,COUNT(*) AS n,SUM(c.amount_minor) AS amount FROM scopeflow.payment_claims c JOIN projects p ON p.id=c.project_id WHERE p.owner=? AND c.status='pending' GROUP BY c.project_id,c.currency").bind(user).all<{project_id: string; currency: string; n: number | string; amount: number | string}>(),
     ]);
+    // Whether a client's page shows any way to pay: details written in the profile, a UPI ID, or online payment in that currency.
+    const profile = await database.prepare('SELECT payment_details FROM business_profiles WHERE owner=?').bind(user).first<{payment_details: string | null}>(), accounts = await ownerAccounts(user);
+    const canPay = (currency: string) => { if (profile?.payment_details?.trim()) return true; const r = chooseRoute(accounts, currency); return !!r.upi || routeStatus(r).enabled; };
     const byProject = new Map<string, LedgerEntry[]>();
     for (const r of rows.results) {
       const list = byProject.get(r.project_id) ?? [];
@@ -49,7 +53,7 @@ export async function GET(request: Request) {
       const signed = row.in_force === row.version ? content : JSON.parse(row.in_force_content) as Scope;
       const agreement = computeAgreement(signed, row.in_force, entries);
       if (!senderPays(signed)) agreements.push({project_id: row.project_id, title: signed.title, client: signed.client, agreement});
-      const agreed = totals(signed, agreement.fee), atSignature = totals(signed);
+      const agreed = totals(signed, feeToDate(agreement)), atSignature = totals(signed);
       const proposed = agreement.change_orders.filter(c => c.status === 'proposed');
       // integration: C4 (WS-04) — money belongs to the project, so payments recorded against an earlier, superseded
       // baseline still count (WS-05 supersede); the agreement itself is still the current version's.
@@ -58,15 +62,16 @@ export async function GET(request: Request) {
         project_id: row.project_id, version: row.version, in_force: row.in_force, currency: agreement.currency,
         ...(senderPays(signed) ? {sender_pays: true, payment_missing: paymentAnswers(byProject.get(row.project_id) ?? []).some(p => p.state === 'missing')} : {}),
         quoted_fee: content.fee, quoted_total: quoted.total,
-        agreed_fee: agreement.fee, agreed_total: agreed.total,
-        pending_changes: agreement.pending, pending_value: round2(proposed.reduce((s, c) => s + c.fee_delta, 0)),
+        agreed_fee: feeToDate(agreement), agreed_total: agreed.total,
+        pending_changes: agreement.pending, pending_value: tidy(proposed.reduce((s, c) => s + c.fee_delta, 0)),
         approved_changes: agreement.change_orders.filter(c => c.status === 'approved').length,
         // The deposit is on the signed version (as on the review page), not on later change orders.
         deposit_due: atSignature.deposit_pct > 0 ? atSignature.deposit : null,
         claims: claims.get(row.project_id) ?? null,
         delivery_objected: refusedDelivery(deliveriesOf(entries)),
         open_requests: openRequests(entries),
-        paid, balance: round2(Math.max(0, agreed.total - paid)), ...sent,
+        ...(!senderPays(signed) && agreed.total > paid && !canPay(agreement.currency) ? {no_pay_details: true} : {}),
+        paid, balance: tidy(Math.max(0, agreed.total - paid)), ...sent,
       };
     });
     return json({projects, insights: computeInsights(agreements), online_deposits: paymentsStatus().enabled});

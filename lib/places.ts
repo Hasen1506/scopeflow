@@ -106,3 +106,6 @@ export function taxNameFor(currency: string, country?: string | null): string {
   if (currency === 'USD') return 'Sales tax';
   return PLACES.find(p => p.currency === currency)?.tax ?? 'Tax';
 }
+
+/** What someone in this country usually writes so a client can pay them. */
+export const payPlaceholder=(code:string)=>code==='IN'?'Account name, account number, IFSC':code==='US'?'Account name, routing number, account number\nor https://paypal.me/yourname':code==='GB'?'Account name, sort code, account number\nor https://wise.com/pay/me/yourname':'Account name, IBAN or account number, SWIFT/BIC\nor https://wise.com/pay/me/yourname';

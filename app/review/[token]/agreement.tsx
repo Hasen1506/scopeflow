@@ -52,7 +52,7 @@ export function AgreementNowCard({now, t, toYou = false}: {now: AgreementNow; t:
       <h3 id="agreement-now-title">{t('now.title')}</h3>
       <p className="fine">{t('now.sub')}</p>
       <dl>
-        <dt>{now.approved_cos === 0 ? t('now.fee') : now.approved_cos === 1 ? t('now.feeCo') : t('now.feeCos', {count: now.approved_cos})}</dt><dd data-row="fee">{fmt(now.fee, cur)}</dd>
+        <dt>{now.months ? t(now.months === 1 ? 'now.feeMonth' : 'now.feeMonths', {count: now.months, amount: fmt(now.month_fee!, cur)}) : now.approved_cos === 0 ? t('now.fee') : now.approved_cos === 1 ? t('now.feeCo') : t('now.feeCos', {count: now.approved_cos})}</dt><dd data-row="fee">{fmt(now.fee, cur)}</dd>
         {now.heads.map((h, i) => <FragmentRow key={h.label + i} label={t('now.tax', {label: taxWord(h.label, t), rate: h.rate})} value={fmt(h.amount, cur)} row={'tax-' + h.label.toLowerCase()} />)}
         <dt className={styles.total}>{now.heads.length ? t('now.total') : t('now.totalNoTax')}</dt><dd className={styles.total} data-row="total">{fmt(now.total, cur)}</dd>
         <dt>{t(toYou ? 'now.paidToYou' : 'now.paid')}</dt><dd data-row="paid">{fmt(now.paid, cur)}</dd>
@@ -155,13 +155,13 @@ export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}:
       <p className="quiet section-gap">{t('agreement.intro', {version: scope.version})}</p>
       <AgreementNowCard now={now} t={t} toYou={senderPays(scope.content)} />
       <div className="agreement-grid">
-        <div><span>{t('agreement.fee')}</span><strong className="money-fig">{formatMoney(a.fee, cur)}</strong>{a.fee !== a.fee_base && <em>{t('agreement.approvedAt', {amount: formatMoney(a.fee_base, cur)})}</em>}</div>
+        <div><span>{t(a.months ? 'doc.monthlyFee' : 'agreement.fee')}</span><strong className="money-fig">{formatMoney(a.months ? a.fee_base : a.fee, cur)}</strong>{!a.months && a.fee !== a.fee_base && <em>{t('agreement.approvedAt', {amount: formatMoney(a.fee_base, cur)})}</em>}</div>
         <div><span>{t('agreement.delivery')}</span><strong>{formatDay(a.due, t.lang) || t('agreement.notSet')}</strong>{a.days_shift !== 0 && <em>{t('agreement.days', {days: (a.days_shift > 0 ? '+' : '') + a.days_shift})}</em>}</div>
         <div><span>{t('agreement.rounds')}</span><strong className={a.rounds_over ? 'over' : ''}>{t('agreement.roundsUsed', {used: a.revisions_used, allowed: a.revisions_allowed})}</strong></div>
         {a.bank && <div><span>{t(a.bank.unit === 'hours' ? 'agreement.revHours' : 'agreement.revBudget')}</span><strong className={(a.bank.over ? 'over ' : '') + (a.bank.unit === 'hours' ? '' : 'money-fig money-pair')}>{a.bank.unit === 'hours' ? t('agreement.hoursUsed', {used: a.bank.used, allowed: a.bank.allowed}) : t('agreement.budgetUsed', {used: formatMoney(a.bank.used, a.currency), allowed: formatMoney(a.bank.allowed, a.currency)})}</strong></div>}
         {a.goodwill_value > 0 && <div><span>{t('agreement.goodwill')}</span><strong className="money-fig">{formatMoney(a.goodwill_value, cur)}</strong></div>}
       </div>
-      {ledger.retainer !== undefined && ledger.retainer !== null && <SlotOr name="retainer-counter"><RetainerCounter retainer={ledger.retainer} /></SlotOr>}
+      {ledger.retainer !== undefined && ledger.retainer !== null && <SlotOr name="retainer-counter"><RetainerCounter retainer={ledger.retainer} t={t} /></SlotOr>}
       {decided.length > 0 && <>
         <h3 className="section-gap">{t('co.history')}</h3>
         <ul className={styles.coList}>
@@ -184,7 +184,7 @@ export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}:
         </>
       )}
       <p className="fine">
-        {check.state === 'ok' && <>{t(check.count === 1 ? 'check.okOne' : 'check.ok', {code: check.head.slice(0, 16), count: check.count})} {t(check.signed ? 'check.sealed' : 'check.unsealed')} {t('check.keep')}</>}
+        {check.state === 'ok' && check.count > 0 && <>{t(check.count === 1 ? 'check.okOne' : 'check.ok', {code: check.head.slice(0, 16), count: check.count})} {t(check.signed ? 'check.sealed' : 'check.unsealed')} {t('check.keep')}</>}
         {check.state === 'failed' && <>{check.detail} {t('check.failedAsk')}</>}
         {check.state === 'checking' && t('check.checking')}
       </p>

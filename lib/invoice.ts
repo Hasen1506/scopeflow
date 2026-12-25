@@ -5,7 +5,7 @@ import {drawPdfBrand, type PdfBrand} from './brand';
 import {formatMoney} from './currency';
 import {formatDay} from './time';
 import {EXPORT_STATE, gstSplit, isGstLabel, placeOfSupply, rupeesInWords, stateName, type GstSplit} from './gst';
-import {exponentOf} from './minor';
+import {exponentOf, roundMajor, tidy} from './minor';
 import {capTotal, gstFromExclusive, gstFromInclusive, taxOf, type HeadKind} from './invoice-gst';
 import {tdsAmount, tdsInputSchema, tdsLabel, TDS_BANNER, type Tds} from './tds';
 
@@ -20,7 +20,6 @@ import {tdsAmount, tdsInputSchema, tdsLabel, TDS_BANNER, type Tds} from './tds';
 // adjusted, GST rule 50), `tds` (expected deduction, plan §9.4) and `change_order`. Snapshots issued
 // before WS-03 have none of these and render exactly as before.
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export const invoiceRequestSchema = z.object({
   amount: z.number().finite().positive().max(100000000000).optional(),
@@ -241,14 +240,14 @@ export function invoiceContent(input: InvoiceInput): InvoiceContent {
     breakdown = {...rest, round_off: target - rest.taxable - taxOf(rest), total: target};
   }
   const total = M(breakdown.total), taxable = M(breakdown.taxable), tax = M(taxOf(breakdown));
-  const balance_before = round2(Math.max(0, input.agreed_total - input.paid));
+  const balance_before = tidy(Math.max(0, input.agreed_total - input.paid));
   const out: InvoiceContent = {
     number: input.number, issued: input.issued, due: addDays(input.issued, input.due_days),
     seller: input.seller, client: input.client, project: input.project, currency: cur,
     line: {description: input.description || `${(input.cap ? input.cap.gross_total - gross.total <= 0 : total >= balance_before) ? 'Balance' : 'Part payment'} for ${input.project.title} (approved scope, version ${input.project.version})`, amount: M(gross.taxable)},
     tax: input.tax_pct > 0 ? {label: input.tax_label || 'Tax', pct: input.tax_pct, taxable, amount: tax} : null,
     total,
-    agreement: {total: input.agreed_total, paid_before: input.paid, balance_before, balance_after: round2(Math.max(0, balance_before - total))},
+    agreement: {total: input.agreed_total, paid_before: input.paid, balance_before, balance_after: tidy(Math.max(0, balance_before - total))},
     payment_terms: input.payment_terms,
     entry: input.includes_tax !== false ? 'inclusive' : 'exclusive',
     gross_taxable: gross.taxable,
@@ -264,7 +263,7 @@ export function invoiceContent(input: InvoiceInput): InvoiceContent {
     out.change_order = input.change_order;
     if (!input.description) out.line.description = `Change order: ${input.change_order.title} (approved), ${input.project.title}`;
   }
-  if (input.fx) out.fx = {...input.fx, total: round2(total * input.fx.rate)};
+  if (input.fx) out.fx = {...input.fx, total: roundMajor(total * input.fx.rate, input.fx.currency)};
   if (input.tds && input.tds.rate_pct > 0) {
     const amount = tdsAmount(breakdown.taxable, input.tds.rate_pct, cur);
     out.tds = {...input.tds, amount, net_receivable: Math.max(0, breakdown.total - amount), label: tdsLabel(input.tds, input.issued)};

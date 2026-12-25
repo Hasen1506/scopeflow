@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {json, ownerAuth, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {publicUrl} from '@/lib/origin';
 import {EncryptionUnavailable, ROUTE_ACCOUNT, RAZORPAY_KEY_ID, STRIPE_KEY, STRIPE_WEBHOOK, chooseRoute, encryptionKey, keyHint, partnerConfig, routeEnabled, type PaymentAccount} from '@/lib/payment-accounts';
-import {ownerAccounts, saveAccount} from '@/lib/payment-accounts-server';
+import {ownerAccounts, saveAccount, setProfileUpi} from '@/lib/payment-accounts-server';
 import {RazorpayError, checkRazorpayKeys} from '@/lib/razorpay';
 import {StripeError, checkStripeKey} from '@/lib/stripe';
 import {isValidVpa} from '@/lib/upi';
@@ -59,7 +59,9 @@ export async function POST(request: Request) {
     try {
       if (d.kind === 'upi') {
         if (!isValidVpa(d.vpa)) return json({error: 'Enter a UPI ID like name@bank.', fields: {vpa: 'Enter a UPI ID like name@bank.'}}, 400);
-        return json({account: view(request, await saveAccount(auth.user, 'upi', {vpa: d.vpa.trim(), payee_name: d.payee_name}, null))}, 201);
+        const account = await saveAccount(auth.user, 'upi', {vpa: d.vpa.trim(), payee_name: d.payee_name}, null);
+        await setProfileUpi(auth.user, d.vpa.trim());
+        return json({account: view(request, account)}, 201);
       }
       if (d.kind === 'razorpay_keys') {
         try { await checkRazorpayKeys({keyId: d.key_id, keySecret: d.key_secret}); }

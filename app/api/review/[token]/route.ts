@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {after} from 'next/server';
 import {paymentsStatus} from '@/lib/razorpay';
 import {loadBrand} from '@/lib/brand-server';
+import {senderName} from '@/lib/sender';
 import {textSafe} from '@/lib/brand';
 import {notify} from '@/lib/notify';
 import {timestampRecord} from '@/lib/timestamps';
@@ -43,7 +44,8 @@ export async function GET(request: Request, ctx: Ctx) {
     if (!row) return notFound();
     if (!row.readonly && linkExpired(linkStateOf(row))) return expiredReply(row);
     // Owner-private "opened" log for this version; the creator previewing their own link does not count.
-    if (!await isOwnerSession(request, row.owner)) {
+    const own = await isOwnerSession(request, row.owner);
+    if (!own) {
       const now = new Date().toISOString();
       await db().prepare('INSERT INTO review_views (project_id,version,first_viewed,last_viewed,views) VALUES (?,?,?,?,1) ON CONFLICT (project_id,version) DO UPDATE SET last_viewed=excluded.last_viewed,views=review_views.views+1').bind(row.project_id, row.version, now, now).run().catch(() => {/* never block the review on the log */});
     }
@@ -101,7 +103,7 @@ export async function GET(request: Request, ctx: Ctx) {
     const contactHistory = (await db().prepare('SELECT field,from_masked,to_masked,reason,at FROM scopeflow.contact_history WHERE project_id=? ORDER BY at').bind(row.project_id).all<{field: string; from_masked: string | null; to_masked: string | null; reason: string; at: string}>()).results;
     const newer = row.version < row.latest ? await newerPointer(row.project_id, row.latest) : null;
     return json({
-      scope, ...(brand ? {brand} : {}),
+      scope, ...(brand ? {brand} : {}), sender: await senderName(row.owner), ...(own ? {own: true} : {}),
       previous: base.previous, previous_version: base.previous_version, compare_versions: base.compare_versions,
       ledger, signing_key: publicSigningKey(), ...(deposit ? {deposit} : {}), ...(replaces ? {replaces} : {}), time_zone: zoneOrUtc(timezone),
       ...(expires ? {link_expires: expires, link_expires_text: formatExpiry(expires, timezone)} : {}),
@@ -120,9 +122,10 @@ export async function GET(request: Request, ctx: Ctx) {
 
 const decisionInput = z.object({
   decision: z.enum(['approved', 'changes_requested']), signer: z.string().trim().min(2).max(120), comment: z.string().trim().max(3000),
-  version: z.number().int(), acknowledged: z.literal(true), content_sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  version: z.number().int(), acknowledged: z.boolean(), content_sha256: z.string().regex(/^[a-f0-9]{64}$/),
   otp_session: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-}).strict();
+// Having read all of it is part of saying yes. Asking for a change is not, so it is recorded without that.
+}).strict().refine(d => d.acknowledged || d.decision === 'changes_requested');
 
 export async function POST(request: Request, ctx: Ctx) {
   try {
@@ -164,7 +167,7 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
   const decided = new Date().toISOString();
   const anchor = await anchorOf({project_id: row.project_id, version: row.version, content: row.content, signer: input.data.signer, decided});
   const evidenceSignature = evidence ? await signEvidence(anchor, evidence) : null;
-  const context = await decisionContext(request, row.owner, {acknowledged: true, content_sha256: contentHash, ...(evidence ? {identity: evidence, identity_signature: evidenceSignature, contact_since: row.contact_since ?? null} : {})});
+  const context = await decisionContext(request, row.owner, {acknowledged: input.data.acknowledged, content_sha256: contentHash, ...(evidence ? {identity: evidence, identity_signature: evidenceSignature, contact_since: row.contact_since ?? null} : {})});
   // LED-02/04: the seal covers the answer, the comment and how it was given, not only the text and the name.
   const facts = decisionFacts({status: input.data.decision, comment: input.data.comment, decision_context: context});
   const signature = await sealDecision(anchor, facts);

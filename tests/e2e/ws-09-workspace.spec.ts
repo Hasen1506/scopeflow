@@ -67,6 +67,8 @@ test('ws-09: approval appears without reload; field errors; amounts are not coer
   await expect(page.getByText("Price can't be negative")).toBeVisible();
   await expect(price).toHaveValue('-500');
   await price.fill('99999999999');
-  await expect(page.getByText('Max ₹10,00,00,00,000')).toBeVisible();
+  // The fee follows the price of the items, so both fields say what is wrong.
+  await expect(page.locator('[id^=err-price]')).toHaveText('Max ₹10,00,00,00,000');
+  await expect(page.locator('#err-fee')).toHaveText('Max ₹10,00,00,00,000');
   await expect(price).toHaveValue('99999999999');
 });

@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {changeOrderSchema, coSummary, type Agreement} from './ledger';
+import {changeOrderSchema, coSummary, type Agreement, feeToDate} from './ledger';
 import {exclusionClauses} from './check';
 import {keywordRadar} from './radar';
 import type {Scope} from './scope';
@@ -42,7 +42,7 @@ function compact(view: LedgerResponse) {
   if (!a || !s || !view.baseline) return {open: false, reason: view.reason};
   return {
     open: true, baseline_version: view.baseline.version, title: s.title, client: s.client, currency: a.currency,
-    fee: a.fee, fee_at_approval: a.fee_base, due: a.due, days_shifted: a.days_shift,
+    fee: a.fee, ...(a.months ? {fee_is_per: 'month', months_started: a.months, fee_to_date: feeToDate(a)} : {}), fee_at_approval: a.fee_base, due: a.due, days_shifted: a.days_shift,
     deliverables: a.items.map(i => ({id: i.id, title: i.title, qty: i.qty, unit: i.unit, acceptance: i.acceptance, added_by: i.source === 'baseline' ? 'baseline' : 'CO-' + i.source})),
     exclusions: exclusionClauses(s.exclusions), client_inputs: s.client_inputs ?? [], working_terms: s.notes,
     revision_rounds: {included: a.revisions_allowed, used: a.revisions_used, left: Math.max(0, a.revisions_allowed - a.revisions_used)},

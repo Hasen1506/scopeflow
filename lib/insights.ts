@@ -1,5 +1,6 @@
-import type {Agreement} from './ledger';
+import {feeToDate, type Agreement} from './ledger';
 import {formatMoney} from './currency';
+import {roundMajor, tidy} from './minor';
 import {invoiceStatuses, type InvoiceFigures} from './invoice-status';
 
 // Cross-project patterns from the creator's own records. Money is grouped by
@@ -53,7 +54,7 @@ export type InsightsOptions = {today?: string; bankRatePct?: number};
 /** RBI Bank Rate (per cent) from 7 Oct 2026; MSMED Act s.16 interest is three times it, compounded monthly. */
 export const RBI_BANK_RATE_PCT = 5.75;
 
-const add = (m: Money, currency: string, n: number) => { m[currency] = Math.round(((m[currency] ?? 0) + n) * 100) / 100; };
+const add = (m: Money, currency: string, n: number) => { m[currency] = tidy((m[currency] ?? 0) + n); };
 
 export function computeInsights(rows: ProjectAgreement[], opts: InsightsOptions = {}): Insights {
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
@@ -71,7 +72,7 @@ export function computeInsights(rows: ProjectAgreement[], opts: InsightsOptions 
   for (const {client, agreement: a} of rows) {
     const c = a.currency;
     add(out.fee_at_approval, c, a.fee_base);
-    add(out.fee_now, c, a.fee);
+    add(out.fee_now, c, feeToDate(a));
     add(out.goodwill_value, c, a.goodwill_value);
     out.goodwill_hours += a.goodwill_hours;
     const key = client.trim().toLowerCase();
@@ -123,7 +124,7 @@ export function computeInsights(rows: ProjectAgreement[], opts: InsightsOptions 
 // ---------------------------------------------------------------------------------------------------
 // SF-16 (WS-09): money, flow and time. Pure; the route gathers the facts.
 // ---------------------------------------------------------------------------------------------------
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const r2 = (n: number) => Math.round(n * 100) / 100; // rupees
 const dayMs = 86400_000;
 const days = (from: string, to: string) => (Date.parse(to.slice(0, 10) + 'T00:00:00Z') - Date.parse(from.slice(0, 10) + 'T00:00:00Z')) / dayMs;
 /** The 12 months ending with `today`'s, oldest first, as YYYY-MM. */
@@ -140,19 +141,19 @@ const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs
  */
 export function recoveredOf(p: Pick<ProjectAgreement, 'agreement' | 'payments' | 'tax_pct'>): {events: {date: string; value: number}[]; total: number; change_orders: number} {
   const cos = p.agreement.change_orders.filter(c => c.status === 'approved' && c.fee_delta > 0).sort((a, b) => (a.settled_at ?? a.created).localeCompare(b.settled_at ?? b.created) || a.seq - b.seq);
-  const coSum = r2(cos.reduce((t, c) => t + c.fee_delta, 0));
+  const coSum = tidy(cos.reduce((t, c) => t + c.fee_delta, 0));
   if (!coSum || !p.payments?.length) return {events: [], total: 0, change_orders: 0};
-  const base = r2(p.agreement.fee - coSum), div = 1 + (p.tax_pct ?? 0) / 100;
+  const base = tidy(feeToDate(p.agreement) - coSum), div = 1 + (p.tax_pct ?? 0) / 100;
   let cum = 0, prev = 0;
   const events: {date: string; value: number}[] = [];
   for (const pay of [...p.payments].sort((a, b) => a.date.localeCompare(b.date))) {
     cum += pay.amount / div;
-    const rec = r2(Math.min(coSum, Math.max(0, cum - base)));
-    if (rec !== prev) events.push({date: pay.date, value: r2(rec - prev)});
+    const rec = roundMajor(Math.min(coSum, Math.max(0, cum - base)), p.agreement.currency);
+    if (rec !== prev) events.push({date: pay.date, value: tidy(rec - prev)});
     prev = rec;
   }
   let covered = 0, count = 0;
-  for (const c of cos) { covered = r2(covered + c.fee_delta); if (covered <= prev + 0.005) count++; }
+  for (const c of cos) { covered = tidy(covered + c.fee_delta); if (covered <= prev) count++; }
   return {events, total: prev, change_orders: count};
 }
 
@@ -189,9 +190,9 @@ function extend(out: Insights, rows: ProjectAgreement[], today: string, bankRate
     }
     for (const g of a.goodwill) { const s = series.get(g.created.slice(0, 7)); if (s) add(s.goodwill, c, g.value); }
 
-    const received = r2((p.payments ?? []).reduce((t, x) => t + x.amount, 0));
+    const received = tidy((p.payments ?? []).reduce((t, x) => t + x.amount, 0));
     if (p.payments?.length) add(out.money.received, c, received);
-    if (p.total !== undefined) { const left = r2(Math.max(0, p.total - received)); if (left) add(out.money.outstanding, c, left); }
+    if (p.total !== undefined) { const left = tidy(Math.max(0, p.total - received)); if (left) add(out.money.outstanding, c, left); }
     if (p.invoices?.length) {
       const msmed = p.msmed_days ?? null;
       const figures = p.invoices.map(i => {
@@ -227,7 +228,7 @@ export function mergeBaselines(baselines: Agreement[]): Agreement {
     ...last,
     fee_base: first.fee_base,
     change_orders: baselines.flatMap(a => a.change_orders), pending: sum(a => a.pending),
-    goodwill: baselines.flatMap(a => a.goodwill), goodwill_value: r2(sum(a => a.goodwill_value)), goodwill_hours: sum(a => a.goodwill_hours),
+    goodwill: baselines.flatMap(a => a.goodwill), goodwill_value: tidy(sum(a => a.goodwill_value)), goodwill_hours: sum(a => a.goodwill_hours),
     revisions_allowed: sum(a => a.revisions_allowed), revisions_used: sum(a => a.revisions_used), rounds_over: sum(a => a.rounds_over),
     delays: baselines.flatMap(a => a.delays),
   };

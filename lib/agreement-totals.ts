@@ -27,8 +27,10 @@ export type AgreementTaxHead = {
 export type AgreementMilestone = {id: string; title: string; pct: number; due: string; amount: Minor};
 export type AgreementTotals = {
   currency: string;
-  /** Fee after approved change orders, before tax. */
+  /** Fee after approved change orders, before tax; for a retainer, every month started so far. */
   fee: Minor;
+  /** Retainers only: months started so far. */
+  months?: number;
   heads: AgreementTaxHead[];
   tax: Minor;
   total: Minor;
@@ -65,7 +67,7 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
   const agreement = computeAgreement(content, version, own);
   const baseFee = toMinor(content.fee, currency);
   const change_orders = sumMinor(agreement.change_orders.filter(c => c.status === 'approved').map(c => toMinor(c.fee_delta, currency)));
-  const fee = baseFee + change_orders;
+  const fee = baseFee * (agreement.months ?? 1) + change_orders; // MON-18: a retainer's fee is per month started
 
   const place = opts.place?.seller_state ? placeOfSupply(opts.place) : null;
   const supply: SupplyType = opts.supply ?? place?.supply ?? 'none';
@@ -83,7 +85,7 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
   const total = fee + tax, baseTotal = baseFee + baseTax;
   const milestones = scheduleMinor(content, baseTotal);
   return {
-    currency, fee, heads: now.heads, tax, total,
+    currency, fee, ...(agreement.months ? {months: agreement.months} : {}), heads: now.heads, tax, total,
     deposit: mulPct(baseTotal, content.deposit_pct ?? 0),
     milestones,
     baseline: {fee: baseFee, tax: baseTax, total: baseTotal},

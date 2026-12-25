@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {deliveriesOf, paymentAnswers, type DeliveryView, type LedgerEntry, type PaymentAnswerView} from '@/lib/ledger';
+import {deliveredAgain, deliveriesOf, paymentAnswers, type DeliveryView, type LedgerEntry, type PaymentAnswerView} from '@/lib/ledger';
 import {afterConsent} from '@/lib/a11y';
 import {formatDay} from '@/lib/time';
 import {formatMoney, type Scope} from '@/lib/scope';
@@ -18,12 +18,12 @@ export function Deliveries({entries, ...shared}: Shared & {entries: LedgerEntry[
   return (
     <section className="editor" aria-labelledby="h-delivery" id="delivery" data-testid="deliveries">
       <h2 id="h-delivery">{shared.t('delivery.title')}</h2>
-      {[...all].reverse().map(d => <DeliveryCard key={d.seq + d.state} d={d} {...shared} />)}
+      {[...all].reverse().map(d => <DeliveryCard key={d.seq + d.state} d={d} replaced={deliveredAgain(d, all)} {...shared} />)}
     </section>
   );
 }
 
-function DeliveryCard({d, token, signer, scope, identity, readonly, t, onChanged}: Shared & {d: DeliveryView}) {
+function DeliveryCard({d, token, signer, scope, identity, readonly, t, onChanged, replaced}: Shared & {d: DeliveryView; /** A later delivery took its place: this one keeps what was said, and asks nothing. */ replaced: boolean}) {
   const [name, setName] = useState(signer);
   const [comment, setComment] = useState('');
   const [checked, setChecked] = useState(false);
@@ -51,7 +51,7 @@ function DeliveryCard({d, token, signer, scope, identity, readonly, t, onChanged
       {d.note && <p className="quiet">{d.note}</p>}
       {d.state === 'accepted' && <p className="chain ok" role="status">{t('delivery.accepted', {signer: d.by, date: formatDay(d.on, t.lang)})}</p>}
       {d.state === 'objected' && <p className="section-gap"><strong>{t('delivery.objected', {signer: d.by, date: formatDay(d.on, t.lang), reason: d.reason})}</strong></p>}
-      {d.state !== 'accepted' && !readonly && <div className="no-print">
+      {d.state !== 'accepted' && !(replaced && d.state === 'objected') && !readonly && <div className="no-print">
         <p className="section-gap">{d.state === 'objected' ? t('delivery.fixed') : d.state === 'recorded' ? t('delivery.recorded', {date: formatDay(d.on, t.lang)}) : t('delivery.ask')}</p>
         <label>{t('delivery.name')}<input autoComplete="name" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
         <label>{t('delivery.comment')} <span className="quiet">{t('delivery.commentHint')}</span><textarea rows={2} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} /></label>
