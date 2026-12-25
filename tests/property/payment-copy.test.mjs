@@ -1,6 +1,6 @@
 // Payment copy regression (pure, no server). Razorpay and Stripe payments are built, so no page
-// may still claim that Scopeflow takes no payments, and the pages that describe money must say what
-// the code does: Scopeflow charges creators nothing; a client can pay a creator-set deposit on the
+// may still claim that ContractLock takes no payments, and the pages that describe money must say what
+// the code does: ContractLock charges creators nothing; a client can pay a creator-set deposit on the
 // review link (and open invoices), after approving, through Razorpay or Stripe Checkout, into the
 // account configured by the server operator (lib/razorpay.ts, lib/stripe.ts), with no payouts to creators.
 import {test} from 'node:test';
@@ -19,7 +19,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-// Phrases that say Scopeflow does not take payments at all ("does not collect payment",
+// Phrases that say ContractLock does not take payments at all ("does not collect payment",
 // "process payments" in a list of things it does not do, "no ... payment collection").
 export const FORBIDDEN = [
   /\b(?:does not|doesn['’]t|do not|never|no|not)\b[^.'"`]{0,80}?\b(?:collects?|collecting|process(?:es)?|processing|takes?|accepts?)\s+payments?\b/i,
@@ -27,7 +27,7 @@ export const FORBIDDEN = [
 ];
 const offending = text => FORBIDDEN.map(re => re.exec(text)?.[0]).filter(Boolean);
 
-test('no page, component or API description says Scopeflow takes no payments', () => {
+test('no page, component or API description says ContractLock takes no payments', () => {
   const files = [...walk('app'), ...walk('components')];
   assert.ok(files.some(f => f.endsWith('terms/page.tsx')) && files.some(f => f.endsWith('review.tsx')), 'scans the pages');
   const hits = files.flatMap(f => offending(read(f)).map(m => `${relative(root, join(root, f))}: “${m}”`));
@@ -41,7 +41,7 @@ test('the patterns catch the old wording', () => {
     'This link does not verify your identity and does not collect payment.',
     'There is no automatic renewal or payment collection.',
   ]) assert.notDeepEqual(offending(old), [], old);
-  for (const fine of ['Saving or approving a scope never charges anyone by itself.', 'Do not include passwords, payment card details', 'Scopeflow does not see or store card, UPI or bank details.'])
+  for (const fine of ['Saving or approving a scope never charges anyone by itself.', 'Do not include passwords, payment card details', 'ContractLock does not see or store card, UPI or bank details.'])
     assert.deepEqual(offending(fine), [], fine);
 });
 
@@ -51,7 +51,7 @@ test('terms: paid plans exist; client payments go to an account the creator owns
   const terms = read('app/terms/page.tsx');
   assert.doesNotMatch(terms, /does not charge you, sell subscriptions, or renew anything/);
   assert.doesNotMatch(terms, /merchant account the server operator configured/);
-  assert.match(terms, /paid subscription plans \(Pro and Agency/);
+  assert.match(terms, /paid subscription plans \(Pro and Studio &amp; Agency/);
   assert.match(terms, /renews automatically each period until it is cancelled/);
   assert.match(terms, /href="\/refund"/);
   assert.match(terms, /<h2>Client payments<\/h2>/);

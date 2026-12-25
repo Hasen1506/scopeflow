@@ -57,7 +57,7 @@ export function appOrigin(request: Request) {
     const seen = requestOrigin(request);
     if (seen !== configured && !/^https?:\/\/(?:0\.0\.0\.0|127\.0\.0\.1|localhost)(?::\d+)?$/.test(seen)) {
       warned = true;
-      console.warn(`Scopeflow APP_URL (${configured}) does not match the public origin of incoming requests (${seen}). Set APP_URL to the exact public origin.`);
+      console.warn(`ContractLock APP_URL (${configured}) does not match the public origin of incoming requests (${seen}). Set APP_URL to the exact public origin.`);
     }
   }
   return configured;

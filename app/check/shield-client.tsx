@@ -45,13 +45,6 @@ const SCENARIO_TO_PACK: Record<ScenarioId, GuidedPackId> = {
   freelance: 'website-build',
 };
 
-const DEFAULT_DEFAULTS: Record<ScenarioId, {party: string; subject: string; amountIN: number; amountUS: number}> = {
-  rental: {party: 'Rajesh Sharma', subject: 'Flat 402, Palm Grove Apartments', amountIN: 150000, amountUS: 2800},
-  catering: {party: 'Saffron Kitchen Catering', subject: 'Reception Dinner — 250 Guests', amountIN: 225000, amountUS: 6500},
-  renovation: {party: 'Studio Craft Interiors', subject: '2BHK Modular Kitchen & Wardrobes', amountIN: 450000, amountUS: 18000},
-  'event-vendor': {party: 'Frame & Light Studio', subject: 'Wedding Decor & Full-Day Photo', amountIN: 95000, amountUS: 3500},
-  freelance: {party: 'Northstar Clinic', subject: '5-Page Website Redesign', amountIN: 120000, amountUS: 4500},
-};
 
 
 
@@ -59,14 +52,14 @@ export default function ShieldClient() {
   const router = useRouter();
   const [scenario, setScenario] = useState<ScenarioId>('rental');
   const [jurisdiction, setJurisdiction] = useState<JurisdictionId>('IN-KA');
-  const [clauseText, setClauseText] = useState<string>(SCENARIOS[0].sampleClause);
+  const [clauseText, setClauseText] = useState('');
 
   // Escalation ladder personalization
   const [yourName, setYourName] = useState('');
-  const [partyName, setPartyName] = useState(DEFAULT_DEFAULTS.rental.party);
-  const [subject, setSubject] = useState(DEFAULT_DEFAULTS.rental.subject);
-  const [amount, setAmount] = useState<string>(String(DEFAULT_DEFAULTS.rental.amountIN));
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [partyName, setPartyName] = useState('');
+  const [subject, setSubject] = useState('');
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState('');
   const [notes, setNotes] = useState('');
   const [sealed, setSealed] = useState<{hash: string; timestamp: string; record: string} | null>(null);
   const [sealing, setSealing] = useState(false);
@@ -95,24 +88,14 @@ export default function ShieldClient() {
   );
 
   function selectScenario(next: ScenarioId) {
-    const meta = scenarioById(next);
-    const defs = DEFAULT_DEFAULTS[next];
+    // The example text belongs to its own kind of deal; anything the person pasted stays.
+    if (clauseText === scenarioById(scenario).sampleClause) setClauseText(scenarioById(next).sampleClause);
     setScenario(next);
-    setClauseText(meta.sampleClause);
-    setPartyName(defs.party);
-    setSubject(defs.subject);
-    setAmount(String(jRule.country === 'IN' ? defs.amountIN : defs.amountUS));
     setSealed(null);
   }
 
   function selectJurisdiction(next: JurisdictionId) {
-    const prevCountry = jurisdictionById(jurisdiction).country;
-    const nextRule = jurisdictionById(next);
     setJurisdiction(next);
-    if (prevCountry !== nextRule.country) {
-      const defs = DEFAULT_DEFAULTS[scenario];
-      setAmount(String(nextRule.country === 'IN' ? defs.amountIN : defs.amountUS));
-    }
     setSealed(null);
   }
 
@@ -157,7 +140,7 @@ export default function ShieldClient() {
     try {
       const result = await sealEvidenceText(ladder.level3Unilateral.noticeTemplate);
       setSealed(result);
-      toast.success('Timestamped evidence fingerprint created locally.');
+      toast.success('Date and fingerprint added. The date comes from this device.');
     } catch {
       toast.error('Could not compute SHA-256 in this browser.');
     } finally {
@@ -165,12 +148,13 @@ export default function ShieldClient() {
     }
   }
 
+  const hasText = clauseText.trim().length > 0;
   const riskLabel =
     report.riskLevel === 'high'
-      ? 'High dispute risk'
+      ? 'Risky wording'
       : report.riskLevel === 'moderate'
-        ? 'Needs tighter terms'
-        : 'Well protected';
+        ? 'Some gaps'
+        : 'Nothing risky found';
 
   return (
     <>
@@ -178,18 +162,18 @@ export default function ShieldClient() {
       <main id="content" tabIndex={-1} className="shell shield-page">
         <div className="page-heading">
           <div>
-            <p className="eyebrow ruled">Rights &amp; Deposit Shield · No account needed</p>
+            <p className="eyebrow ruled">No account needed</p>
             <h1>
-              Check traps <em>before</em> you pay — even if they won’t sign.
+              Check the terms <em>before</em> you pay.
             </h1>
             <p className="tagline">
-              Paste a rental clause, WhatsApp catering quote, contractor estimate, or freelance brief. Spot unfair
-              deductions under India or US rules, then use the 3-level ladder to lock proof without starting a fight.
+              Paste a rental clause, a catering quote, a contractor’s estimate or a freelance brief. You’ll see wording
+              that often causes disputes, the rules that apply in your state, and three ways to get the terms in writing.
             </p>
           </div>
           <div className="actions no-print">
             <button type="button" className="primary" onClick={openInEditor}>
-              Build full agreement
+              Write it as an agreement
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
@@ -252,7 +236,7 @@ export default function ShieldClient() {
               <h2 id="scanner-heading" className="h-sub">
                 Paste what they sent you
               </h2>
-              <span
+              {hasText && <span
                 className={`stage-chip ${
                   report.riskLevel === 'high'
                     ? 'stage-changes_requested'
@@ -261,8 +245,8 @@ export default function ShieldClient() {
                       : 'stage-approved'
                 }`}
               >
-                {riskLabel} · {report.score}/100
-              </span>
+                {riskLabel}
+              </span>}
             </div>
 
             <label>
@@ -282,7 +266,7 @@ export default function ShieldClient() {
                 onClick={() => setClauseText(report.scenario.sampleClause)}
               >
                 <Sparkles size={15} aria-hidden="true" />
-                Load risky example
+                Try an example
               </button>
               <button type="button" className="help-link" onClick={() => setClauseText('')}>
                 Clear text
@@ -290,10 +274,10 @@ export default function ShieldClient() {
             </div>
 
             {/* Findings */}
-            {report.findings.length > 0 ? (
+            {!hasText ? null : report.findings.length > 0 ? (
               <div className="section-gap" aria-live="polite">
                 <p className="eyebrow">
-                  {report.findings.length} trap{report.findings.length === 1 ? '' : 's'} flagged
+                  {report.findings.length} phrase{report.findings.length === 1 ? '' : 's'} to look at
                 </p>
                 <ul className="shield-findings">
                   {report.findings.map(f => (
@@ -339,17 +323,17 @@ export default function ShieldClient() {
               <div className="muted-box section-gap shield-clean" role="status">
                 <ShieldCheck size={20} aria-hidden="true" />
                 <div>
-                  <strong>No obvious predatory trap phrases found in this excerpt.</strong>
+                  <strong>No risky phrases that this check knows were found.</strong>
                   <p className="fine flush">
-                    Check the missing protections and statutory deadlines on the right before transferring money.
+                    This check only knows common phrases. Read the whole document, and look at what is missing below.
                   </p>
                 </div>
               </div>
             )}
 
-            {report.missingProtections.length > 0 && (
+            {hasText && report.missingProtections.length > 0 && (
               <div className="section-gap">
-                <p className="eyebrow">Missing protections to add</p>
+                <p className="eyebrow">Not mentioned in this text</p>
                 <ul className="shield-missing">
                   {report.missingProtections.map(m => (
                     <li key={m.id}>
@@ -438,8 +422,7 @@ export default function ShieldClient() {
             </h2>
           </div>
           <p className="quiet">
-            Most landlords, caterers, and local contractors refuse to sign a 6-page PDF from an unfamiliar app. Use
-            the lowest-friction level they will actually accept — every level gives you real leverage later.
+            Use the strongest of these that they will accept. Fill in what you know; the rest stays marked for you to add.
           </p>
 
           <div className="three-col section-gap no-print">
@@ -451,7 +434,7 @@ export default function ShieldClient() {
                   setSubject(e.target.value);
                   setSealed(null);
                 }}
-                placeholder="Flat 402, Palm Grove"
+                placeholder="e.g. flat and street"
               />
             </label>
             <label>
@@ -462,7 +445,7 @@ export default function ShieldClient() {
                   setPartyName(e.target.value);
                   setSealed(null);
                 }}
-                placeholder="Rajesh Sharma"
+                placeholder="Name"
               />
             </label>
             <label>
@@ -554,13 +537,13 @@ export default function ShieldClient() {
               <p className="fine">{ladder.level2Link.whyItWorks}</p>
               <ul className="ladder-bullets">
                 <li>
-                  <Check size={14} aria-hidden="true" /> Pre-filled with {jRule.label} return window &amp; exclusions
+                  <Check size={14} aria-hidden="true" /> Starts with the return period and exclusions for {jRule.label}
                 </li>
                 <li>
-                  <Check size={14} aria-hidden="true" /> Zero signup required for the landlord, caterer, or client
+                  <Check size={14} aria-hidden="true" /> They don’t need an account
                 </li>
                 <li>
-                  <Check size={14} aria-hidden="true" /> Version-locked receipt with tamper-evident verification
+                  <Check size={14} aria-hidden="true" /> Both of you can check later that nothing was changed
                 </li>
               </ul>
               <div className="actions gap-top no-print">
@@ -569,7 +552,7 @@ export default function ShieldClient() {
                   <ArrowRight size={15} aria-hidden="true" />
                 </button>
                 <Link className="secondary" href="/templates">
-                  Browse 30-sec packs
+                  See templates
                 </Link>
               </div>
             </article>
@@ -584,7 +567,7 @@ export default function ShieldClient() {
 
               <div className="two-col gap-top">
                 <div>
-                  <p className="eyebrow flush">Day-1 / Handover Evidence Checklist</p>
+                  <p className="eyebrow flush">What to keep</p>
                   <ul className="ladder-bullets">
                     {ladder.level3Unilateral.checklist.map(step => (
                       <li key={step}>
@@ -595,7 +578,7 @@ export default function ShieldClient() {
                   </ul>
                 </div>
                 <div>
-                  <p className="eyebrow flush">Timestamped Notice / Record</p>
+                  <p className="eyebrow flush">Your record</p>
                   <pre className="ladder-pre">{sealed ? sealed.record : ladder.level3Unilateral.noticeTemplate}</pre>
                 </div>
               </div>
@@ -604,7 +587,7 @@ export default function ShieldClient() {
                 <div className="muted-box section-gap shield-clean" role="status">
                   <ShieldCheck size={18} aria-hidden="true" />
                   <div>
-                    <strong>SHA-256 fingerprint sealed locally</strong>
+                    <strong>Fingerprint added</strong>
                     <p className="fine flush mono">
                       {sealed.hash} · {sealed.timestamp}
                     </p>
@@ -620,7 +603,7 @@ export default function ShieldClient() {
                   onClick={() => void sealUnilateralRecord()}
                 >
                   <Fingerprint size={15} aria-hidden="true" />
-                  {sealing ? 'Sealing…' : sealed ? 'Re-seal SHA-256 record' : 'Seal SHA-256 evidence record'}
+                  {sealing ? 'Adding…' : 'Add a date and fingerprint'}
                 </button>
                 <button
                   type="button"
@@ -640,7 +623,7 @@ export default function ShieldClient() {
                   Print / Save PDF
                 </button>
                 <Link className="help-link" href="/verify#evidence-check">
-                  Verify a sealed record
+                  Check a record
                 </Link>
               </div>
             </article>

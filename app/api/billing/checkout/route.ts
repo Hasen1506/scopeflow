@@ -8,7 +8,7 @@ import {PURCHASABLE, type PlanId} from '@/lib/plans';
 const input = z.object({plan: z.enum(PURCHASABLE as unknown as [PlanId, ...PlanId[]]), interval: z.enum(['month', 'year']).default('month'), currency: z.enum(['INR', 'USD']).default('INR')}).strict();
 export async function POST(request: Request) {
   try {
-    if (!safeOrigin(request) || !request.headers.get('origin')) return json({error: 'Start checkout from the ScopeFlow website.'}, 403);
+    if (!safeOrigin(request) || !request.headers.get('origin')) return json({error: 'Start checkout from the ContractLock website.'}, 403);
     const auth = await ownerAuth(request);
     if (!auth) return json({error: 'Sign in to upgrade.'}, 401);
     if (auth.via !== 'session') return json({error: 'Upgrade from the Plans page in your browser.'}, 403);

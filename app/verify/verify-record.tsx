@@ -110,15 +110,16 @@ export function VerifyRecord() {
     <CheckSavedCopy />
 
     <section id="evidence-check" className="editor section-gap" aria-labelledby="evidence-check-heading">
-      <p className="eyebrow">LOCAL SHA-256 EVIDENCE CHECK · WORKS OFFLINE</p>
-      <h2 id="evidence-check-heading" className="h-sub">Verify a sealed Private Vault or WhatsApp record</h2>
+      <p className="eyebrow">PRIVATE NOTES · CHECKED ON THIS DEVICE</p>
+      <h2 id="evidence-check-heading" className="h-sub">Check a private record you exported</h2>
       <p className="quiet">
-        Paste any timestamped record exported from your Private Evidence Vault or All Deals (including its{' '}
-        <span className="mono">SHA-256 Fingerprint:</span> line). Your browser recomputes the cryptographic hash
-        locally — even a single edited digit or word breaks the seal.
+        Paste a record made on the Rights Check page, with its{' '}
+        <span className="mono">SHA-256 Fingerprint:</span> line. This shows whether the text still matches its
+        fingerprint. It doesn’t show who wrote it or when: anyone can make a new fingerprint for changed text. Only
+        agreements sent by link are signed.
       </p>
       <label>
-        Sealed evidence record
+        Record text
         <textarea
           rows={6}
           value={evidenceText}
@@ -126,7 +127,7 @@ export function VerifyRecord() {
             setEvidenceText(e.target.value);
             setEvidenceVerdict(null);
           }}
-          placeholder="Paste the complete sealed record text (including Timestamp (UTC) and SHA-256 Fingerprint lines)…"
+          placeholder="Paste the whole record, including the Timestamp and SHA-256 Fingerprint lines"
         />
       </label>
       <div className="actions">
@@ -137,7 +138,7 @@ export function VerifyRecord() {
           onClick={() => void checkSealedEvidence()}
         >
           <Fingerprint size={15} aria-hidden="true" />
-          {checkingEvidence ? 'Verifying…' : 'Verify SHA-256 integrity'}
+          {checkingEvidence ? 'Verifying…' : 'Check the text'}
         </button>
         {evidenceText && (
           <button
@@ -161,9 +162,9 @@ export function VerifyRecord() {
           {evidenceVerdict.status === 'valid' ? (
             <>
               <p className="chain ok">
-                <ShieldCheck size={16} aria-hidden="true" /> Exact match — record is unchanged since it was sealed.
+                <ShieldCheck size={16} aria-hidden="true" /> The text matches its fingerprint.
               </p>
-              <p className="fine mono flush">Verified SHA-256: {evidenceVerdict.computedHash}</p>
+              <p className="fine mono flush">SHA-256: {evidenceVerdict.computedHash}</p>
             </>
           ) : evidenceVerdict.status === 'tampered' ? (
             <>
@@ -171,10 +172,10 @@ export function VerifyRecord() {
                 <ShieldAlert size={16} aria-hidden="true" /> Record modified — fingerprint mismatch detected.
               </p>
               <p className="fine flush">
-                At least one character, amount, or date was altered after this record was sealed.
+                The text or its fingerprint was changed after it was made.
               </p>
               <dl className="verify-details">
-                <dt>Sealed fingerprint</dt>
+                <dt>Fingerprint in the record</dt>
                 <dd className="mono">{evidenceVerdict.expectedHash}</dd>
                 <dt>Recomputed hash</dt>
                 <dd className="mono">{evidenceVerdict.computedHash}</dd>

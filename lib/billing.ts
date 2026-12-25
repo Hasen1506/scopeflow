@@ -2,12 +2,12 @@ import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
 import {GRACE_DAYS, PLANS, isPlanId, resolvePlan, type Limits, type PlanId, type PlanRow, type PlanState} from './plans';
 import {checkGstin} from './gstin';
 
-// ScopeFlow's own subscription billing (M13/SF-12, WS-08). ScopeFlow sells its own service, so
+// ContractLock's own subscription billing (M13/SF-12, WS-08). ContractLock sells its own service, so
 // the operator's billing keys are legitimate here (unlike client payments, C3/WS-04):
-//  * INR: Razorpay Subscriptions on ScopeFlow's account (RAZORPAY_BILLING_KEY_ID/_SECRET, a plan
+//  * INR: Razorpay Subscriptions on ContractLock's account (RAZORPAY_BILLING_KEY_ID/_SECRET, a plan
 //    id per plan and interval in RAZORPAY_BILLING_PLAN_<PLAN>_<MONTH|YEAR>, webhook secret
 //    RAZORPAY_BILLING_WEBHOOK_SECRET). Webhooks subscription.activated / charged / halted /
-//    cancelled / completed move the account's plan; charged issues ScopeFlow's GST invoice.
+//    cancelled / completed move the account's plan; charged issues ContractLock's GST invoice.
 //  * Other currencies: Stripe Billing (STRIPE_BILLING_SECRET_KEY, STRIPE_BILLING_PRICE_<PLAN>_<MONTH|YEAR>,
 //    STRIPE_BILLING_WEBHOOK_SECRET).
 //  * Local double: on a localhost APP_URL outside Render with neither provider configured, a
@@ -143,11 +143,11 @@ export function isStaleSubscriptionEvent(row: {status: string; provider_subscrip
   return !!row?.provider_subscription && row.provider_subscription !== u.subscription && row.status === 'active' && u.status !== 'active';
 }
 
-// ---- ScopeFlow's own GST invoice for a subscription payment (pure) ----------------------------
+// ---- ContractLock's own GST invoice for a subscription payment (pure) ----------------------------
 export type BillingSeller = {name: string; address: string; gstin: string | null; state: string | null; sac: string; lut: string | null};
 export function billingSeller(env: Env = process.env): BillingSeller {
   const gstin = str(env.SCOPEFLOW_BILLING_SELLER_GSTIN), g = gstin ? checkGstin(gstin) : null;
-  return {name: str(env.SCOPEFLOW_BILLING_SELLER_NAME) ?? 'ScopeFlow', address: str(env.SCOPEFLOW_BILLING_SELLER_ADDRESS) ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : null, sac: str(env.SCOPEFLOW_BILLING_SAC) ?? '998315', lut: str(env.SCOPEFLOW_BILLING_LUT_ARN)};
+  return {name: str(env.SCOPEFLOW_BILLING_SELLER_NAME) ?? 'ContractLock', address: str(env.SCOPEFLOW_BILLING_SELLER_ADDRESS) ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : null, sac: str(env.SCOPEFLOW_BILLING_SAC) ?? '998315', lut: str(env.SCOPEFLOW_BILLING_LUT_ARN)};
 }
 export type BillingBuyer = {name: string; address: string; gstin: string | null; state: string | null};
 export type BillingTax = {kind: 'intra' | 'inter' | 'export' | 'unregistered'; rate: number; taxable_minor: number; cgst_minor: number; sgst_minor: number; igst_minor: number};
@@ -190,7 +190,7 @@ export async function limitsFor(owner: string, now = Date.now()): Promise<Limits
 /** Records an admin event for the audit export (SF-25). Never throws. */
 export async function auditEvent(owner: string, kind: string, detail: Record<string, unknown>, actor = 'owner') {
   try { await (await database()).prepare('INSERT INTO scopeflow.audit_events (id,owner,kind,detail,actor,created) VALUES (?,?,?,?,?,?)').bind(randomUUID(), owner, kind, JSON.stringify(detail), actor, new Date().toISOString()).run(); }
-  catch { console.error('Scopeflow audit event not recorded:', kind); }
+  catch { console.error('ContractLock audit event not recorded:', kind); }
 }
 
 export class BillingError extends Error {
@@ -247,7 +247,7 @@ export async function startCheckout(owner: string, plan: PlanId, interval: Inter
 
 /**
  * Applies one verified webhook event once (billing_events dedupes by provider event id). Returns
- * what changed. Issues ScopeFlow's invoice for a payment. Unknown subscriptions are ignored.
+ * what changed. Issues ContractLock's invoice for a payment. Unknown subscriptions are ignored.
  */
 export async function applyPlanUpdate(provider: BillingProvider, eventId: string, kind: string, u: PlanUpdate, now = Date.now()) {
   const db = await database(), at = new Date(now).toISOString();
@@ -292,8 +292,8 @@ export async function applyPlanUpdate(provider: BillingProvider, eventId: string
 }
 
 /**
- * N2: the year in ScopeFlow's `SF-YYYY-nnnnn` invoice number is the year of the issue date in India
- * (Asia/Kolkata), where ScopeFlow is registered, not the UTC year: an invoice issued 00:00-05:30 IST
+ * N2: the year in ContractLock's `SF-YYYY-nnnnn` invoice number is the year of the issue date in India
+ * (Asia/Kolkata), where ContractLock is registered, not the UTC year: an invoice issued 00:00-05:30 IST
  * on 1 January carries the new year. Format and sequence are unchanged. Pure.
  */
 export function billingInvoiceYear(issued: string): string {
@@ -306,7 +306,7 @@ async function issueBillingInvoice(owner: string, provider: BillingProvider, pla
   const db = await database();
   const profile = await db.prepare('SELECT business_name,business_address,tax_id,gst_state FROM business_profiles WHERE owner=?').bind(owner).first<{business_name: string | null; business_address: string | null; tax_id: string | null; gst_state: string | null}>();
   const g = profile?.tax_id ? checkGstin(profile.tax_id) : null;
-  const buyer: BillingBuyer = {name: profile?.business_name || 'ScopeFlow customer', address: profile?.business_address ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : profile?.gst_state || null};
+  const buyer: BillingBuyer = {name: profile?.business_name || 'ContractLock customer', address: profile?.business_address ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : profile?.gst_state || null};
   const year = billingInvoiceYear(issued), id = randomUUID();
   // Numbers are taken and the invoice inserted in one statement under a lock, so they have no gaps.
   const contentFor = (number: string) => JSON.stringify(billingInvoiceContent({number, issued, seller: billingSeller(), buyer, plan, interval, period: {start: payment.period_start ?? null, end: payment.period_end ?? null}, currency: payment.currency, total_minor: payment.amount_minor, provider, payment: payment.id}));

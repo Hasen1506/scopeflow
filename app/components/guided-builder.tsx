@@ -34,26 +34,17 @@ export default function GuidedBuilder({
 
   const [subject, setSubject] = useState('');
   const [party, setParty] = useState('');
-  const [amount, setAmount] = useState<string>(String(pack.defaultAmountINR));
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState('');
   const [extra, setExtra] = useState('');
 
   function pickPack(nextId: GuidedPackId) {
-    const nextPack = guidedPackById(nextId);
     setPackId(nextId);
-    setAmount(String(jRule.country === 'IN' ? nextPack.defaultAmountINR : nextPack.defaultAmountUSD));
-    setSubject('');
-    setParty('');
     setExtra('');
   }
 
   function pickJurisdiction(nextJ: JurisdictionId) {
-    const prevCountry = jRule.country;
-    const nextRule = jurisdictionById(nextJ);
     setJurisdiction(nextJ);
-    if (prevCountry !== nextRule.country) {
-      setAmount(String(nextRule.country === 'IN' ? pack.defaultAmountINR : pack.defaultAmountUSD));
-    }
   }
 
   const built = useMemo(
@@ -61,13 +52,13 @@ export default function GuidedBuilder({
       buildGuidedScope({
         packId,
         jurisdiction,
-        subject: subject.trim() || pack.subjectPlaceholder.replace(/^e\.g\.\s*/i, ''),
-        party: party.trim() || pack.partyPlaceholder.replace(/^e\.g\.\s*/i, ''),
-        amount: Number(amount) || (jRule.country === 'IN' ? pack.defaultAmountINR : pack.defaultAmountUSD),
+        subject: subject.trim(),
+        party: party.trim(),
+        amount: Number(amount) || 0,
         date,
         extra: extra.trim() || undefined,
       }),
-    [packId, jurisdiction, subject, party, amount, date, extra, jRule.country, pack],
+    [packId, jurisdiction, subject, party, amount, date, extra],
   );
 
   function handleBuild() {
@@ -99,9 +90,9 @@ export default function GuidedBuilder({
     >
       <div className="guided-head">
         <div>
-          <p className="eyebrow flush">30-second Quick-Fill · Zero blank-page friction</p>
+          <p className="eyebrow flush">Quick start</p>
           <h2 id="guided-builder-heading" className="h-sub">
-            Answer 4 quick questions — get a protective agreement &amp; WhatsApp confirm
+            Answer four questions to get a first draft
           </h2>
         </div>
         <label className="guided-region">
@@ -156,7 +147,7 @@ export default function GuidedBuilder({
       </div>
 
       <div className="guided-active-bar gap-top" aria-live="polite">
-        <span className="eyebrow flush">Active pack</span>
+        <span className="eyebrow flush">Your draft</span>
         <strong>{pack.title}</strong>
         <span className="fine flush">· {jRule.label} ({jRule.currency})</span>
       </div>
@@ -210,22 +201,22 @@ export default function GuidedBuilder({
 
       <div className="guided-summary gap-top">
         <div className="guided-summary-info">
-          <p className="eyebrow flush">Included automatically</p>
+          <p className="eyebrow flush">In the draft</p>
           <p className="fine flush">
-            <Check size={14} aria-hidden="true" /> {built.scope.items?.length ?? 0} concrete deliverables with
-            acceptance checks · explicit exclusions · {jRule.label} protection note
+            <Check size={14} aria-hidden="true" /> {built.scope.items?.length ?? 0} items to check, what is not
+            included, and a note on the rules in {jRule.label}. Change anything before you send it.
           </p>
           <p className="fine flush">{pack.lowFrictionTip}</p>
         </div>
         <div className="actions">
           <button type="button" className="primary" onClick={handleBuild}>
             <Zap size={15} aria-hidden="true" />
-            {onBuild ? 'Fill editor now' : 'Open in editor'}
+            {onBuild ? 'Use this draft' : 'Open in editor'}
             <ArrowRight size={15} aria-hidden="true" />
           </button>
           <button type="button" className="secondary" onClick={() => void copyWhatsApp()}>
             <Copy size={14} aria-hidden="true" />
-            Copy WhatsApp confirm
+            Copy WhatsApp message
           </button>
           <a
             className="help-link"

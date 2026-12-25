@@ -89,8 +89,12 @@ export type EscalationPack = {
   stages: EscalationStage[];
 };
 
+/** K8: what a vault check code can and can't show. It has no key and no outside clock. */
+export const VAULT_CHECK_LIMIT =
+  'A check code shows an entry was not changed by accident. It can’t prove when it was written, or that it was never rewritten on this device. Agreements sent by link are signed and timestamped; these private notes are not.';
+
 export const EVIDENCE_KIND_LABELS: Record<EvidenceKind, string> = {
-  'agreement-snapshot': 'Locked terms snapshot',
+  'agreement-snapshot': 'Terms as I saved them',
   'whatsapp-confirm': 'WhatsApp confirmation',
   'payment-utr': 'Payment UTR / receipt',
   'photo-baseline': 'Photo / file baseline',
@@ -218,8 +222,7 @@ export function buildDisputeEscalationPack(
   const formattedClaim = formatCurrencyAmount(claimAmount, deal.currency);
   const formattedTotal = formatCurrencyAmount(deal.totalAmount, deal.currency);
   const headHash = deal.entries[deal.entries.length - 1]?.entryHash ?? GENESIS_HASH;
-  const shortHash = headHash.slice(0, 16);
-  const utrs = deal.entries.map((e) => e.utrOrRef).filter(Boolean).join(', ') || 'Recorded in attached ledger';
+  const utrs = deal.entries.map((e) => e.utrOrRef).filter(Boolean).join(', ') || 'none recorded';
 
   const legalBasis =
     jurisdiction === 'IN'
@@ -228,7 +231,7 @@ export function buildDisputeEscalationPack(
         : 'Consumer Protection Act, 2019 (e-Daakhil portal), Indian Contract Act, 1872 s.74 (no arbitrary forfeiture), and Bharatiya Sakshya Adhiniyam s.63.'
       : jurisdiction === 'US'
         ? 'Applicable State Small Claims & Consumer Protection statutes, UCC/Contract remedies, and Federal/State Electronic Signatures (E-SIGN).'
-        : 'Written contract law, unjust enrichment & consumer protection principles, supported by cryptographic SHA-256 timestamped digital records.';
+        : 'Written contract law, unjust enrichment & consumer protection principles, supported by written records.';
 
   const exhibitLines = deal.entries
     .map(
@@ -240,36 +243,36 @@ export function buildDisputeEscalationPack(
   const stages: EscalationStage[] = [
     {
       stage: 1,
-      title: 'Calm WhatsApp Nudge (Relationship-Safe)',
+      title: 'Friendly reminder',
       channel: 'WhatsApp / SMS',
-      tone: 'Polite, factual, zero-ego',
+      tone: 'Polite and factual',
       timing: 'Day 1 of delay or dispute',
       body: [
         `Hi ${deal.counterparty}, hope you’re doing well.`,
         `Following up on ${deal.title} regarding ${breachMeta.label.toLowerCase()}.`,
-        `Per our written terms (${formattedTotal}; Ref/UTR: ${utrs}), ${formattedClaim} is pending resolution.`,
+        `By my record the total was ${formattedTotal} (payment ref: ${utrs}) and ${formattedClaim} is still open.`,
         `Could you confirm by tomorrow evening when this will be settled so we can close everything smoothly? Thank you — ${deal.yourName}.`,
       ].join('\n'),
     },
     {
       stage: 2,
-      title: 'Firm 48-Hour Written Final Notice',
+      title: 'Firm reminder, 48 hours',
       channel: 'WhatsApp + Email',
-      tone: 'Firm, deadline-bound, evidence-backed',
+      tone: 'Firm, with a deadline',
       timing: '48 hours after Stage 1 if unresolved',
       body: [
         `FINAL REMINDER — ${deal.title}`,
         `Dear ${deal.counterparty},`,
-        `Despite our earlier follow-up, ${breachMeta.label.toLowerCase()} remains unresolved. The agreed amount in question is ${formattedClaim} (Total deal: ${formattedTotal}; Payment Ref/UTR: ${utrs}).`,
-        `All written confirmations, payment receipts, and timestamped photo/delivery records are preserved in a tamper-evident ContractLock chain (Head SHA-256: ${shortHash}…).`,
+        `Despite my earlier message, this is still open: ${breachMeta.label.toLowerCase()}. The amount in question is ${formattedClaim} (total deal: ${formattedTotal}; payment ref: ${utrs}).`,
+        `I have kept my records of our messages and payments.`,
         `Please resolve or transfer ${formattedClaim} within 48 hours so we avoid escalating to formal consumer/legal notice. — ${deal.yourName}`,
       ].join('\n'),
     },
     {
       stage: 3,
-      title: 'Formal Pre-Litigation Demand Notice',
+      title: 'Formal demand letter (draft)',
       channel: 'Email + Registered Post / Speed Post',
-      tone: 'Formal legal notice',
+      tone: 'Formal; have a lawyer read it first',
       timing: 'Day 4–7 after breach',
       body: [
         `WITHOUT PREJUDICE — FORMAL DEMAND NOTICE`,
@@ -278,32 +281,32 @@ export function buildDisputeEscalationPack(
         `From: ${deal.yourName}`,
         `Subject: Demand for ${formattedClaim} — ${deal.title} (${vertical.name})`,
         ``,
-        `1. Background: On ${deal.createdAt.slice(0, 10)}, the parties entered into clear documented terms for "${deal.title}" valued at ${formattedTotal}.`,
-        `2. Breach: ${breachMeta.label}. Amount wrongfully withheld / unpaid / demanded: ${formattedClaim}.`,
-        `3. Preserved Electronic Evidence (Chain Head ${headHash}):`,
-        exhibitLines || 'No exhibits attached yet.',
-        `4. Legal Framework: ${legalBasis}`,
+        `1. Background: this concerns "${deal.title}", valued at ${formattedTotal}. My record of it dates from ${deal.createdAt.slice(0, 10)}. [Add how and when you both agreed.]`,
+        `2. What went wrong: ${breachMeta.label}. Amount in question: ${formattedClaim}.`,
+        `3. My records:`,
+        exhibitLines || 'None added yet.',
+        `4. Law that may apply (check with a lawyer): ${legalBasis}`,
         `5. Demand: You are hereby called upon to settle ${formattedClaim} (or perform the contracted obligation) within 7 calendar days of receipt of this notice, failing which I shall file a formal complaint via ${jurisdiction === 'IN' ? 'e-Daakhil / Consumer Commission / Civil Recovery' : jurisdiction === 'US' ? 'Small Claims Court & State Attorney General' : 'Small Claims / Consumer Ombudsman'} seeking principal, interest, and filing costs.`,
       ].join('\n'),
     },
     {
       stage: 4,
-      title: jurisdiction === 'IN' ? 'e-Daakhil / Consumer Court Exhibit Dossier' : 'Small Claims Court Exhibit Dossier',
-      channel: 'Printable A4 PDF Filing Pack',
+      title: jurisdiction === 'IN' ? 'Record summary for a consumer complaint' : 'Record summary for small claims',
+      channel: 'Attach to your complaint',
       tone: 'Structured chronological index',
       timing: 'Ready to file if Stage 3 deadline lapses',
       body: [
-        `CHRONOLOGICAL EVIDENCE DOSSIER — CONTRACTLOCK VERIFIED VAULT`,
+        `RECORDS IN DATE ORDER`,
         `Matter: ${deal.title} (${vertical.name})`,
         `Claimant: ${deal.yourName} | Respondent: ${deal.counterparty}`,
         `Claim Value: ${formattedClaim} (Contract Value: ${formattedTotal})`,
-        `Evidence Chain Integrity: ${deal.entries.length} SHA-256 linked records | Chain Head: ${headHash}`,
+        `${deal.entries.length} ${deal.entries.length === 1 ? 'entry' : 'entries'}, each with a SHA-256 check code. Last code: ${headHash}`,
         ``,
         `INDEX OF EXHIBITS:`,
         exhibitLines || 'Add entries to your Evidence Vault to populate exhibits.',
         ``,
-        `VERIFICATION CERTIFICATE NOTE:`,
-        `Each entry hash commits to the previous entry hash plus exact UTC timestamp, payment reference, and attachment SHA-256 digest, demonstrating zero post-hoc tampering.`,
+        `WHAT THE CHECK CODES SHOW:`,
+        VAULT_CHECK_LIMIT,
       ].join('\n'),
     },
     {
@@ -312,7 +315,7 @@ export function buildDisputeEscalationPack(
       channel: 'NPCI UPI Dispute / Card Chargeback / Marketplace Support',
       tone: 'Concise 1-paragraph grievance',
       timing: 'Parallel escalation for paid transactions',
-      body: `Dispute regarding "${deal.title}" with ${deal.counterparty}. Paid reference(s): ${utrs}. Disputed amount: ${formattedClaim}. Issue: ${breachMeta.label}. Contemporaneous written agreement, payment receipts, and SHA-256 timestamped proof chain (Head: ${shortHash}…, ${deal.entries.length} exhibits) are attached for immediate grievance review and reversal/intervention.`,
+      body: `Dispute regarding "${deal.title}" with ${deal.counterparty}. Paid reference(s): ${utrs}. Disputed amount: ${formattedClaim}. Issue: ${breachMeta.label}. I can share my records of the deal and the payment (${deal.entries.length} ${deal.entries.length === 1 ? 'entry' : 'entries'}).`,
     },
   ];
 
@@ -324,131 +327,4 @@ export function buildDisputeEscalationPack(
     headHash,
     stages,
   };
-}
-
-export async function createSeedVaultDeals(): Promise<VaultDeal[]> {
-  // Seed 1: Apartment Move-In Deposit Vault
-  const d1Entries: EvidenceEntry[] = [];
-  d1Entries.push(
-    await sealVaultEntry(d1Entries, {
-      id: 'ev_seed_1a',
-      createdAt: '2026-08-01T09:15:00.000Z',
-      kind: 'agreement-snapshot',
-      title: '11-Month Leave & License Terms Locked',
-      summary: 'Rent ₹28,000/mo, Security Deposit ₹1,50,000. Normal wear excluded; itemized bills required; 14-day refund deadline on key return.',
-      amount: 150000,
-    }),
-  );
-  d1Entries.push(
-    await sealVaultEntry(d1Entries, {
-      id: 'ev_seed_1b',
-      createdAt: '2026-08-01T09:42:00.000Z',
-      kind: 'payment-utr',
-      title: 'Security Deposit NEFT/UPI Transfer',
-      summary: 'Transferred ₹1,50,000 security deposit directly to landlord Rajesh Sharma HDFC account.',
-      utrOrRef: 'UTR421488901234',
-      amount: 150000,
-    }),
-  );
-  d1Entries.push(
-    await sealVaultEntry(d1Entries, {
-      id: 'ev_seed_1c',
-      createdAt: '2026-08-01T11:05:00.000Z',
-      kind: 'photo-baseline',
-      title: 'Day-1 Move-In Walls, Kitchen & Electricity Meter Photos',
-      summary: '14 timestamped photos sealed: hairline crack in master bedroom wall, kitchen chimney grease noted, BESCOM meter reading 4812 kWh.',
-      attachmentName: 'flat-402-day1-baseline.zip',
-      attachmentHash: await sha256Hex('flat-402-day1-baseline-photos-2026-08-01'),
-    }),
-  );
-
-  // Seed 2: Packers & Movers Vault
-  const d2Entries: EvidenceEntry[] = [];
-  d2Entries.push(
-    await sealVaultEntry(d2Entries, {
-      id: 'ev_seed_2a',
-      createdAt: '2026-10-14T08:10:00.000Z',
-      kind: 'whatsapp-confirm',
-      title: 'All-Inclusive ₹34,000 Door-to-Door Ceiling Confirmed',
-      summary: 'SwiftLine supervisor replied "Confirmed" to fixed ₹34,000 ceiling including GST, tolls, unloading, and 28 listed cartons — no post-load hike.',
-      amount: 34000,
-    }),
-  );
-  d2Entries.push(
-    await sealVaultEntry(d2Entries, {
-      id: 'ev_seed_2b',
-      createdAt: '2026-10-14T10:30:00.000Z',
-      kind: 'payment-utr',
-      title: '25% Loading Advance Paid via UPI',
-      summary: 'Paid ₹8,500 loading advance; remaining ₹25,500 strictly payable after intact unloading in Pune.',
-      utrOrRef: 'UPI628811009451',
-      amount: 8500,
-    }),
-  );
-
-  // Seed 3: Wedding Photography Vault
-  const d3Entries: EvidenceEntry[] = [];
-  d3Entries.push(
-    await sealVaultEntry(d3Entries, {
-      id: 'ev_seed_3a',
-      createdAt: '2026-11-02T14:20:00.000Z',
-      kind: 'agreement-snapshot',
-      title: '3-Day Wedding Coverage & 6-Week Album SLA Locked',
-      summary: 'Total ₹1,65,000 for Haldi, Sangeet & Muhurtham. 400 edited photos + 30-spread album within 45 days. 20% held back until album delivery.',
-      amount: 165000,
-    }),
-  );
-  d3Entries.push(
-    await sealVaultEntry(d3Entries, {
-      id: 'ev_seed_3b',
-      createdAt: '2026-11-02T14:35:00.000Z',
-      kind: 'payment-utr',
-      title: '30% Date-Lock Booking Advance',
-      summary: 'Paid ₹49,500 booking advance to Frame & Light Studio.',
-      utrOrRef: 'UTR630677120089',
-      amount: 49500,
-    }),
-  );
-
-  return [
-    {
-      id: 'vault_seed_rent',
-      title: 'Flat 402, Palm Grove — Security Deposit Shield',
-      verticalId: 'housing-rent',
-      counterparty: 'Rajesh Sharma (Landlord)',
-      yourName: 'Aarav Nair',
-      currency: 'INR',
-      totalAmount: 150000,
-      paidAmount: 150000,
-      status: 'active',
-      createdAt: '2026-08-01T09:15:00.000Z',
-      entries: d1Entries,
-    },
-    {
-      id: 'vault_seed_movers',
-      title: '2BHK Relocation — Bengaluru to Pune',
-      verticalId: 'packers-movers',
-      counterparty: 'SwiftLine Packers & Movers',
-      yourName: 'Aarav Nair',
-      currency: 'INR',
-      totalAmount: 34000,
-      paidAmount: 8500,
-      status: 'at-risk',
-      createdAt: '2026-10-14T08:10:00.000Z',
-      entries: d2Entries,
-    },
-    {
-      id: 'vault_seed_wedding',
-      title: 'Eashwaren Apurva — Wedding Photography',
-      verticalId: 'weddings-events',
-      counterparty: 'Frame & Light Studio',
-      yourName: 'Eashwaren Apurva Family',
-      currency: 'INR',
-      totalAmount: 165000,
-      paidAmount: 49500,
-      status: 'active',
-      createdAt: '2026-11-02T14:20:00.000Z',
-      entries: d3Entries,
-    },
-  ];
 }

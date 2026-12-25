@@ -7,7 +7,7 @@
 // address, user agent or free text. Owners opt out per account; SCOPEFLOW_ANALYTICS=off stops the
 // export and the counts, and `ALTER ROLE ... SET scopeflow.analytics='off'` stops collection.
 // Optional export to PostHog (EU) with POSTHOG_KEY / POSTHOG_HOST: the distinct id is a salted hash
-// of the owner id, so PostHog never sees Scopeflow account ids either.
+// of the owner id, so PostHog never sees ContractLock account ids either.
 import {createHash} from 'node:crypto';
 
 type Env = Record<string, string | undefined>;

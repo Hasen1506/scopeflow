@@ -13,7 +13,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
     const auth = await ownerAuth(request);
     if (!auth) return json({error: 'Sign in required.'}, 401);
-    if (auth.via !== 'session') return json({error: 'Request an Aadhaar eSign from the ScopeFlow website.', code: 'session_required'}, 403);
+    if (auth.via !== 'session') return json({error: 'Request an Aadhaar eSign from the ContractLock website.', code: 'session_required'}, 403);
     const {id} = await ctx.params;
     if (!await allowWrite('owner:' + auth.user)) return json({error: 'Write limit reached. Try again in a minute.'}, 429);
     let raw;

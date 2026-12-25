@@ -1,5 +1,5 @@
 import {db, json, ownerAuth, allowRead, failure} from '@/lib/server';
-// One of ScopeFlow's own invoices to this account (the subscription GST invoice), as JSON. The
+// One of ContractLock's own invoices to this account (the subscription GST invoice), as JSON. The
 // printable copy is /plans/invoices/<id>.
 type Ctx = {params: Promise<{id: string}>};
 export async function GET(request: Request, ctx: Ctx) {

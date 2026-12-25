@@ -20,7 +20,7 @@ export async function timestampRecord(project_id: string, version: number, subje
       .bind(crypto.randomUUID(), project_id, version, subject, digest, row.tsa, row.token, row.gen_time, new Date().toISOString()).run();
     return row;
   } catch (e) {
-    console.warn('Scopeflow timestamp failed', e instanceof TsaError ? e.message : String(e));
+    console.warn('ContractLock timestamp failed', e instanceof TsaError ? e.message : String(e));
     return null;
   }
 }

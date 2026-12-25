@@ -2,7 +2,7 @@ import {z} from 'zod';
 import type {Minor} from './contracts';
 
 // WS-03 (H19 / SF-08): TDS the client is expected to deduct, plan §9.4. TDS is always an explicit
-// input of the owner (section + rate), set per project or per invoice. Scopeflow never picks a
+// input of the owner (section + rate), set per project or per invoice. ContractLock never picks a
 // section or a rate for anyone: the table below is shown for reference only, with the CA banner.
 //
 // Income-tax Act 2025 (in force 1 Apr 2026) s.393(1) Table Sl. 6 replaces the 1961 Act's 194C/194J/194M.

@@ -47,20 +47,20 @@ test('mail: provider chosen from the environment; nothing without a sender', () 
 });
 
 test('mail: each provider gets its own request shape, with the branded sender and reply-to', () => {
-  const base = {from: 'Scopeflow <scopes@example.com>', replyTo: null, apiUrl: null};
+  const base = {from: 'ContractLock <scopes@example.com>', replyTo: null, apiUrl: null};
   const r = mail.mailRequest({...base, provider: 'resend', apiKey: 're_1'}, 'c@x.co', message, {idempotencyKey: 'k1', fromName: 'Asha Design', replyTo: 'asha@studio.in'});
   assert.equal(r.url, 'https://api.resend.com/emails');
   assert.equal(r.headers['Idempotency-Key'], 'k1');
-  assert.deepEqual(JSON.parse(r.body), {from: '"Asha Design via Scopeflow" <scopes@example.com>', to: ['c@x.co'], subject: 'Please review', text: 'Hi', html: '<p>Hi</p>', reply_to: 'asha@studio.in'});
+  assert.deepEqual(JSON.parse(r.body), {from: '"Asha Design via ContractLock" <scopes@example.com>', to: ['c@x.co'], subject: 'Please review', text: 'Hi', html: '<p>Hi</p>', reply_to: 'asha@studio.in'});
   const p = mail.mailRequest({...base, provider: 'postmark', apiKey: 'pm', stream: 'outbound'}, 'c@x.co', message);
   assert.equal(p.headers['X-Postmark-Server-Token'], 'pm');
-  assert.deepEqual(JSON.parse(p.body), {From: 'Scopeflow <scopes@example.com>', To: 'c@x.co', Subject: 'Please review', TextBody: 'Hi', HtmlBody: '<p>Hi</p>', MessageStream: 'outbound'});
+  assert.deepEqual(JSON.parse(p.body), {From: 'ContractLock <scopes@example.com>', To: 'c@x.co', Subject: 'Please review', TextBody: 'Hi', HtmlBody: '<p>Hi</p>', MessageStream: 'outbound'});
   const s = mail.mailRequest({...base, provider: 'ses', apiKey: 'AKID', secretKey: 'secret', region: 'ap-south-1', sessionToken: null}, 'c@x.co', message, {now: new Date('2026-10-09T10:00:00Z')});
   assert.equal(s.url, 'https://email.ap-south-1.amazonaws.com/v2/email/outbound-emails');
   assert.match(s.headers.Authorization, /^AWS4-HMAC-SHA256 Credential=AKID\/20261009\/ap-south-1\/ses\/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=[0-9a-f]{64}$/);
   assert.equal(JSON.parse(s.body).Content.Simple.Body.Html.Data, '<p>Hi</p>');
   // Header injection: names with quotes, angle brackets or newlines cannot break the From header.
-  assert.equal(mail.brandedFrom('scopes@example.com', 'Evil"\r\nBcc: x@y <z>'), '"Evil Bcc: x@y z via Scopeflow" <scopes@example.com>');
+  assert.equal(mail.brandedFrom('scopes@example.com', 'Evil"\r\nBcc: x@y <z>'), '"Evil Bcc: x@y z via ContractLock" <scopes@example.com>');
   assert.equal(mail.brandedFrom('scopes@example.com', ''), 'scopes@example.com');
 });
 

@@ -66,5 +66,5 @@ eq((await call('/api/draft', {method: 'POST', body: {brief: 'A five page website
 
 // The privacy notice says when an AI provider is called.
 const privacy = await (await fetch(base + '/privacy')).text();
-ok(/OpenAI or Anthropic/.test(privacy) && !/does not currently call an AI model/.test(privacy), 'privacy notice updated');
+ok(/Gemini/.test(privacy) && /Anthropic or OpenAI/.test(privacy) && !/does not currently call an AI model/.test(privacy), 'privacy notice updated');
 console.log(`templates: ${passed} checks passed`);

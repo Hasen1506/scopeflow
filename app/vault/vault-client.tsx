@@ -28,7 +28,6 @@ import {toast} from 'sonner';
 import {
   VAULT_STORAGE_KEY,
   buildDisputeEscalationPack,
-  createSeedVaultDeals,
   sealVaultEntry,
   sha256Hex,
   verifyVaultChain,
@@ -38,6 +37,7 @@ import {
   type EvidenceKind,
   type ProofChannelState,
   type VaultDeal,
+  VAULT_CHECK_LIMIT,
 } from '@/lib/evidence-vault';
 import {
   UNIVERSAL_VERTICALS,
@@ -185,7 +185,7 @@ export default function EvidenceVaultClient() {
   const [newVertical, setNewVertical] = useState<VerticalId>('housing-rent');
   const [newCounterparty, setNewCounterparty] = useState('');
   const [newYourName, setNewYourName] = useState('');
-  const [newTotal, setNewTotal] = useState<number>(50000);
+  const [newTotal, setNewTotal] = useState<number>(0);
   const [newCurrency, setNewCurrency] = useState<'INR' | 'USD'>('INR');
 
   // Dispute escalator state
@@ -198,43 +198,16 @@ export default function EvidenceVaultClient() {
   useEffect(() => {
     if (authLoading) return;
     let mounted = true;
-    async function init() {
-      try {
-        const parsed = readPrivate<VaultDeal>(VAULT_STORAGE_KEY, account);
-        if (parsed) {
-          if (parsed.length > 0) {
-            const normalized = parsed.map((d) => ({
-              ...d,
-              title: d.title.replace(/Apoorva/g, 'Apurva'),
-              yourName: d.yourName.replace(/Apoorva/g, 'Apurva'),
-            }));
-            if (mounted) {
-              setDeals(normalized);
-              setSelectedId(normalized[0].id);
-              setDisputeAmount(normalized[0].paidAmount || normalized[0].totalAmount);
-              setLoading(false);
-            }
-            return;
-          }
-        }
-      } catch {
-        /* fall back to seed */
-      }
-      const seeded = (await createSeedVaultDeals()).map((d, idx) => ({
-        ...d,
-        proofState: (idx === 0 ? 'confirmed' : idx === 1 ? 'whatsapp_sent' : 'link_sent') as ProofChannelState,
-      }));
-      if (mounted) {
-        setDeals(seeded);
-        setSelectedId(seeded[0].id);
-        setDisputeAmount(seeded[0].paidAmount || seeded[0].totalAmount);
-        try {
-          writePrivate(VAULT_STORAGE_KEY, account, seeded);
-        } catch {
-          /* ignore */
-        }
-        setLoading(false);
-      }
+    function init() {
+      // K9: older versions put three invented deals here. Ones the user never added to are left out.
+      const kept = (readPrivate<VaultDeal>(VAULT_STORAGE_KEY, account) ?? []).filter(
+        (d) => !(d.id.startsWith('vault_seed_') && d.entries.every((e) => e.id.startsWith('ev_seed_'))),
+      );
+      if (!mounted) return;
+      setDeals(kept);
+      setSelectedId(kept[0]?.id ?? '');
+      setDisputeAmount(kept[0]?.paidAmount || kept[0]?.totalAmount || 0);
+      setLoading(false);
     }
     init();
     return () => {
@@ -354,9 +327,9 @@ export default function EvidenceVaultClient() {
       setEntryAmount('');
       setStagedFiles([]);
       setActiveTab('timeline');
-      toast.success('Evidence sealed & added to your timeline.');
+      toast.success('Saved to the timeline.');
     } catch {
-      toast.error('Failed to seal evidence entry.');
+      toast.error('That was not saved. Try again.');
     } finally {
       setSealing(false);
     }
@@ -371,8 +344,8 @@ export default function EvidenceVaultClient() {
     const v = verticalById(newVertical);
     const genesis = await sealVaultEntry([], {
       kind: 'agreement-snapshot',
-      title: `${v.shortName} — Initial Terms Locked`,
-      summary: `Created private evidence vault for ${newTitle.trim()} with ${newCounterparty.trim()}. Agreed total: ${formatCurrencyAmount(newTotal, newCurrency)}.`,
+      title: `${v.shortName}: terms saved`,
+      summary: `${newTitle.trim()} with ${newCounterparty.trim()}. Agreed total: ${newTotal > 0 ? formatCurrencyAmount(newTotal, newCurrency) : 'not set'}.`,
       amount: newTotal,
     });
     const created: VaultDeal = {
@@ -396,7 +369,7 @@ export default function EvidenceVaultClient() {
     setShowNewDeal(false);
     setNewTitle('');
     setNewCounterparty('');
-    toast.success('Private Deal Vault created with genesis SHA-256 hash.');
+    toast.success('Deal saved on this device.');
   }
 
   function handleFallbackWhatsAppFromVault() {
@@ -422,7 +395,7 @@ export default function EvidenceVaultClient() {
     });
     updateSelectedDealField('proofState', 'whatsapp_sent');
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
-    toast.success('WhatsApp fallback opened & confirmation state updated.');
+    toast.success('WhatsApp is open with your message. Send it there; this deal now waits for their reply.');
   }
 
   function handleMarkNoReplyEscalate() {
@@ -432,7 +405,7 @@ export default function EvidenceVaultClient() {
     );
     persistDeals(next);
     setActiveTab('dispute');
-    toast.success('Marked unresponsive — 5-Stage Dispute Escalator ready.');
+    toast.success('Marked as no reply. The follow-up messages are ready.');
   }
 
   const disputeStages = useMemo(() => {
@@ -467,7 +440,7 @@ export default function EvidenceVaultClient() {
   function exportDossier() {
     if (!selectedDeal || !verification) return;
     const lines = [
-      `# ContractLock Tamper-Evident Evidence Dossier`,
+      `# Private record of a deal`,
       ``,
       `- **Deal:** ${selectedDeal.title}`,
       `- **Vertical:** ${verticalById(selectedDeal.verticalId).name}`,
@@ -475,16 +448,17 @@ export default function EvidenceVaultClient() {
       `- **Your Party:** ${selectedDeal.yourName}`,
       `- **Total Value:** ${formatCurrencyAmount(selectedDeal.totalAmount, selectedDeal.currency)}`,
       `- **Paid to Date:** ${formatCurrencyAmount(selectedDeal.paidAmount, selectedDeal.currency)}`,
-      `- **Chain Integrity:** ${verification.valid ? 'VERIFIED INTACT' : 'TAMPER DETECTED'} (${verification.totalEntries} linked records)`,
-      `- **Chain Head SHA-256:** \`${verification.headHash}\``,
+      `- **Check codes:** ${verification.valid ? 'every entry matches' : 'an entry does not match its code'} (${verification.totalEntries} entries)`,
+      `- **Last check code (SHA-256):** \`${verification.headHash}\``,
+      `- **What this shows:** ${VAULT_CHECK_LIMIT}`,
       ``,
-      `## Chronological Evidence Exhibits`,
+      `## Entries in order`,
       ...selectedDeal.entries.map(
         (e, i) =>
-          `\n### Exhibit #${String(i + 1).padStart(2, '0')} — ${e.title}\n- Date (UTC): ${e.createdAt}\n- Category: ${EVIDENCE_KIND_LABELS[e.kind]}\n- Summary: ${e.summary}${e.utrOrRef ? `\n- UTR / Ref: ${e.utrOrRef}` : ''}${e.attachmentName ? `\n- Attachment: ${e.attachmentName} (SHA-256: ${e.attachmentHash ?? 'n/a'})` : ''}\n- Prev Hash: \`${e.prevHash}\`\n- Entry SHA-256: \`${e.entryHash}\``,
+          `\n### Entry ${String(i + 1).padStart(2, '0')} — ${e.title}\n- Date (UTC): ${e.createdAt}\n- Category: ${EVIDENCE_KIND_LABELS[e.kind]}\n- Summary: ${e.summary}${e.utrOrRef ? `\n- UTR / Ref: ${e.utrOrRef}` : ''}${e.attachmentName ? `\n- Attachment: ${e.attachmentName} (SHA-256: ${e.attachmentHash ?? 'n/a'})` : ''}\n- Prev Hash: \`${e.prevHash}\`\n- Entry SHA-256: \`${e.entryHash}\``,
       ),
       ``,
-      `## 5-Stage Dispute Escalation Notices`,
+      `## Draft follow-up messages (read and correct before sending; not legal advice)`,
       ...disputeStages.map(
         (st) =>
           `\n### Stage ${st.stage}: ${st.title}\n- Channel: ${st.channel} | Timing: ${st.timing}\n\n\`\`\`\n${st.body}\n\`\`\``,
@@ -495,10 +469,10 @@ export default function EvidenceVaultClient() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `contractlock-evidence-dossier-${selectedDeal.id}.md`;
+    a.download = `contractlock-private-record-${selectedDeal.id}.md`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('Tamper-evident SHA-256 dossier downloaded.');
+    toast.success('Record downloaded.');
   }
 
   const totalEntriesCount = useMemo(() => deals.reduce((sum, d) => sum + d.entries.length, 0), [deals]);
@@ -537,7 +511,7 @@ export default function EvidenceVaultClient() {
           className="mt-4 rounded-[var(--r)] border border-[var(--accent)] bg-[var(--surface)] p-4 md:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[18px]">Create Private Deal Vault</h2>
+            <h2 className="text-[18px]">Add a deal</h2>
             <button
               type="button"
               onClick={() => setShowNewDeal(false)}
@@ -598,7 +572,7 @@ export default function EvidenceVaultClient() {
               <input
                 type="number"
                 min={0}
-                value={newTotal}
+                value={newTotal || ''}
                 onChange={(e) => setNewTotal(Math.max(0, Number(e.target.value) || 0))}
                 className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] tabular-nums text-[var(--ink)]"
               />
@@ -618,7 +592,7 @@ export default function EvidenceVaultClient() {
           <div className="mt-4 flex justify-end">
             <button type="submit" className="primary !min-h-[40px] !px-5 text-[14px]">
               <Lock size={14} aria-hidden="true" />
-              Initialize SHA-256 Vault
+              Save deal
             </button>
           </div>
         </form>
@@ -626,8 +600,13 @@ export default function EvidenceVaultClient() {
 
       {loading ? (
         <div className="mt-6 rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-8 text-center text-[14px] text-[var(--ink-2)]">
-          Verifying SHA-256 evidence chains…
+          Opening your vault…
         </div>
+      ) : deals.length === 0 ? (
+        <section className="mt-6 rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-6 md:p-8" aria-labelledby="vault-empty">
+          <h2 id="vault-empty" className="text-[20px]">{V.emptyTitle}</h2>
+          <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed text-[var(--ink-2)]">{V.emptyBody}</p>
+        </section>
       ) : (
         <div className="mt-5 grid gap-5 lg:grid-cols-12">
           {/* Deal Vault Switcher: Compact horizontal swipeable strip on mobile, sidebar on desktop */}
@@ -731,7 +710,7 @@ export default function EvidenceVaultClient() {
                         onClick={async () => {
                           const res = await verifyVaultChain(selectedDeal.entries);
                           setVerification(res);
-                          toast.success(res.valid ? 'Chain verified intact.' : 'Chain mismatch detected!');
+                          toast.success(res.valid ? 'Every entry matches its check code.' : 'An entry no longer matches its check code.');
                         }}
                         className={`!min-h-[34px] !px-3 inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border text-[12px] font-medium ${
                           verification?.valid
@@ -774,7 +753,7 @@ export default function EvidenceVaultClient() {
                         type="button"
                         onClick={() => {
                           updateSelectedDealField('proofState', 'confirmed');
-                          toast.success('Deal marked as mutually confirmed.');
+                          toast.success('Marked as agreed. This is your own note; add their reply as proof.');
                         }}
                         className="primary !min-h-[34px] !px-3 text-[12px]"
                       >
@@ -809,7 +788,7 @@ export default function EvidenceVaultClient() {
                 {editingDeal && (
                   <div className="mt-4 rounded-[var(--r-sm)] border border-[var(--accent)] bg-[var(--bg)] p-4">
                     <p className="text-[12px] text-[var(--ink-3)]">
-                      Edits save immediately and sync into all 5 Dispute Escalation notices.
+                      Changes are saved as you type and used in the messages below.
                     </p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)] sm:col-span-2">
@@ -966,12 +945,13 @@ export default function EvidenceVaultClient() {
                       <details className="mt-3 border-t border-[var(--rule)] pt-2 text-[11px] text-[var(--ink-3)]">
                         <summary className="cursor-pointer select-none list-none inline-flex items-center gap-1 hover:text-[var(--ink-2)]">
                           <Link2 size={11} aria-hidden="true" />
-                          <span>{V.proofCodeToggle} · Tamper-checked</span>
+                          <span>{V.proofCodeToggle}</span>
                         </summary>
                         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px]">
                           <span>Prev: {entry.prevHash.slice(0, 12)}…</span>
-                          <span>Seal: {entry.entryHash.slice(0, 20)}…</span>
+                          <span>Code: {entry.entryHash.slice(0, 20)}…</span>
                         </div>
+                        <p className="mt-1.5">{VAULT_CHECK_LIMIT}</p>
                       </details>
                     </article>
                   ))}

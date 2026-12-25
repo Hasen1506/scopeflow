@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     if (!safeOrigin(request)) return json({ error: 'Origin not allowed.' }, 403);
-    const auth = await ownerAuth(request); if (!auth || auth.via !== 'session') return json({ error: 'Sign in on the Scopeflow website.' }, 401);
+    const auth = await ownerAuth(request); if (!auth || auth.via !== 'session') return json({ error: 'Sign in on the ContractLock website.' }, 401);
     let raw: unknown; try { raw = await body(request); } catch { return json({ error: 'Provide valid JSON.' }, 400); }
     const optOut = (raw as { opt_out?: unknown })?.opt_out;
     if (typeof optOut !== 'boolean') return json({ error: 'Send {"opt_out": true} or {"opt_out": false}.', code: 'invalid_input', fields: { opt_out: 'Choose on or off.' } }, 400);

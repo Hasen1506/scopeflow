@@ -90,11 +90,11 @@ export function coverSchedule(lines: ScheduleLine[], paid: number): StatementMod
 
 const MARGIN = 48;
 export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = null): Uint8Array {
-  const doc = new PdfDocument({info: {Title: `Scopeflow statement: ${m.title} v${m.version}`, Producer: 'Scopeflow'}});
+  const doc = new PdfDocument({info: {Title: `ContractLock statement: ${m.title} v${m.version}`, Producer: 'ContractLock'}});
   const W = doc.width - MARGIN * 2;
   const money = (v: number) => formatMoney(v, m.currency);
   let y = 0;
-  const page = () => { doc.addPage(); y = doc.height - MARGIN; doc.text(MARGIN, 28, `Scopeflow statement · ${m.title.slice(0, 60)} · version ${m.version} · ${m.project_id}`, {size: 7, gray: 0.45}); };
+  const page = () => { doc.addPage(); y = doc.height - MARGIN; doc.text(MARGIN, 28, `ContractLock statement · ${m.title.slice(0, 60)} · version ${m.version} · ${m.project_id}`, {size: 7, gray: 0.45}); };
   const need = (h: number) => { if (y - h < 60) page(); };
   const para = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, gap = 3} = {}) => {
     for (const line of wrap(text, W, size, font)) { need(size + 3); doc.text(MARGIN, y - size, line, {size, font, gray}); y -= size + 3; }
@@ -166,7 +166,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   heading('About this statement');
   if (hasUnprintable(JSON.stringify([m.title, m.client, m.lines, m.payment_terms]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
   if (m.head) para(`Built from the ${m.warning ? '' : 'signed '}record of this project: ${m.entries} ${m.entries === 1 ? 'entry' : 'entries'}, latest entry fingerprint ${m.head}.`, {size: 8, gray: 0.35});
-  para('Payments marked "recorded by the creator" were entered by the creator after the money arrived outside Scopeflow; Scopeflow did not handle that money. This statement is not a tax invoice.', {size: 8, gray: 0.35});
+  para('Payments marked "recorded by the creator" were entered by the creator after the money arrived outside ContractLock; ContractLock did not handle that money. This statement is not a tax invoice.', {size: 8, gray: 0.35});
   return doc.toBytes();
 }
 

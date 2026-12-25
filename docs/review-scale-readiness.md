@@ -1,4 +1,4 @@
-# Scopeflow: review and scale readiness
+# ContractLock: review and scale readiness
 
 Updated 1 October 2026. This is an early beta, not a production capacity certification.
 

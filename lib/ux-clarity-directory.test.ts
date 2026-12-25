@@ -11,7 +11,7 @@ import {
   type SavedContact,
 } from './contacts-directory';
 import { blank, scopeSchema, type Scope } from './scope';
-import { createCollectionFromBlueprint } from './event-collections';
+import { exampleCollection } from '../tests/support/example-events';
 import { fxLine, inFx } from './money';
 import { buildUniversalScope } from './universal-verticals';
 import { getAppStrings } from './i18n/app-strings';
@@ -178,7 +178,7 @@ test('contacts-directory supports upsert deduplication, search, removal, and col
   assert.equal(list[0].defaultTerms, '+10% buffer at same rate');
 
   // Harvest from wedding blueprint adds remaining vendors without duplicating Saffron Kitchen
-  const wedding = createCollectionFromBlueprint('marriage');
+  const wedding = exampleCollection('marriage');
   const harvested = harvestContactsFromCollections(list, [wedding]);
   assert.ok(harvested.length >= wedding.vendors.length);
 

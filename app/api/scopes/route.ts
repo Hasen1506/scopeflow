@@ -6,7 +6,7 @@ import {otpAvailable} from '@/lib/otp';
 import {serverProjectZone,validTimeZone} from '@/lib/time';
 import { lockKey } from '@/db/client';
 import { db,json,ownerAuth,body,safeOrigin,allowWrite,allowRead,parseRow,secret,hash,failure } from '@/lib/server';
-const LINK_HINT='Review links are shown only in the signed-in Scopeflow workspace, so an API token or connector can never act as the client.';
+const LINK_HINT='Review links are shown only in the signed-in ContractLock workspace, so an API token or connector can never act as the client.';
 // M26b (WS-08): listing projects never writes. Retention redaction runs only in the daily job
 // (scripts/redact-expired.mjs) and when the owner saves a new retention period.
 // H10: projects of a closed account (owner_deleted) are not listed.

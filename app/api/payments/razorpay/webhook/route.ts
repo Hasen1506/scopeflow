@@ -4,7 +4,7 @@ import {partnerConfig} from '@/lib/payment-accounts';
 import {eventIdOf, handleVerifiedEvent} from '@/lib/payment-record';
 
 // Razorpay platform webhook (payment.captured / order.paid), signed with either
-//  - RAZORPAY_WEBHOOK_SECRET (ScopeFlow's own Razorpay account): orders created on the operator's
+//  - RAZORPAY_WEBHOOK_SECRET (ContractLock's own Razorpay account): orders created on the operator's
 //    keys before payment accounts existed, and Route orders (split to a linked account); or
 //  - RAZORPAY_PARTNER_WEBHOOK_SECRET (Technology Partner): events of freelancers' accounts connected
 //    by OAuth; Razorpay names the account in `account_id`, and only that account's orders match.

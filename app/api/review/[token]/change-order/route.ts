@@ -1,4 +1,6 @@
 import {z} from 'zod';
+import {after} from 'next/server';
+import {notify} from '@/lib/notify';
 import {db, json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {settleSchema, checkEntry, coSha256, coTotals} from '@/lib/ledger';
 import {changeBlocked, loadLedger, appendEntry, LedgerConflict} from '@/lib/ledger-server';
@@ -76,6 +78,7 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     try {
       const entry = await appendEntry({baseline: ledger.baseline, expectedHead: ledger.head, kind: 'settle', payload, actor: 'client', ref: 'settle:' + payload.ref_seq, context: await decisionContext(request, row.owner, identity)});
+      after(() => notify('client_answered', {project_id: row.project_id, owner: row.owner, data: {answer: input.data.decision === 'approved' ? 'co_approved' : 'co_declined', what: `Change order CO-${payload.ref_seq}${co ? ` “${co.title}”` : ''}`, signer: input.data.signer, comment: input.data.comment, ref: `e${entry.seq}`}}));
       return json({status: input.data.decision, seq: input.data.seq, receipt: {entry_seq: entry.seq, hash: entry.hash, signature: entry.signature, change_order: `CO-${payload.ref_seq}`, co_sha256: proof?.co_sha256, total_incl_tax_minor: proof?.total_incl_tax_minor, proof_recorded: proofSent, ...identity}});
     } catch (e) {
       if (e instanceof LedgerConflict) return json({error: e.message}, 409);

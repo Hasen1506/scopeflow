@@ -34,7 +34,7 @@ test('golden: masked-address receipt', async () => {
   };
   const bytes = renderReceiptPdf(model);
   const t = drawn(Buffer.from(bytes).toString('latin1'));
-  for (const needle of ['code verified to s***@e***.com (the address on file since 3 Oct 2026)', 'Approved by whoever held this link, after entering a code sent to s***@e***.com, the address on file for this client since 3 Oct 2026.', 'Warning: Submitted from a browser signed in to the creator', 'Finance approver: Fin Ance (code verified to f***@e***.com)', `Sealed by ScopeFlow (Ed25519, key ${key.kid})`]) assert.ok(t.includes(needle), 'missing: ' + needle);
+  for (const needle of ['code verified to s***@e***.com (the address on file since 3 Oct 2026)', 'Approved by whoever held this link, after entering a code sent to s***@e***.com, the address on file for this client since 3 Oct 2026.', 'Warning: Submitted from a browser signed in to the creator', 'Finance approver: Fin Ance (code verified to f***@e***.com)', `Sealed by ContractLock (Ed25519, key ${key.kid})`]) assert.ok(t.includes(needle), 'missing: ' + needle);
   assert.ok(!t.includes('sam@example.com'), 'never the full address');
   const file = new URL('./ws-02-receipt-masked.golden.json', import.meta.url);
   const value = JSON.stringify({sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length}, null, 2) + '\n';

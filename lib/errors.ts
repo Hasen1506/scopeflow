@@ -89,7 +89,7 @@ export function errorId() {
 }
 
 /** The HTTP response for any error a route throws. `log` receives unexpected failures only. */
-export function errorResponse(e: unknown, log: (id: string, e: unknown) => void = (id, err) => console.error('Scopeflow request failed', id, err instanceof Error ? (err.stack ?? err.message) : String(err))): Response {
+export function errorResponse(e: unknown, log: (id: string, e: unknown) => void = (id, err) => console.error('ContractLock request failed', id, err instanceof Error ? (err.stack ?? err.message) : String(err))): Response {
   const typed = toResponse(e);
   if (typed) return typed;
   switch (classify(e)) {
@@ -100,8 +100,8 @@ export function errorResponse(e: unknown, log: (id: string, e: unknown) => void 
     case 'immutable':
       return json({error: 'This record is final and cannot be changed.', code: 'immutable'}, 409);
     case 'dependency':
-      console.error('Scopeflow dependency unavailable', messageOf(e));
-      return json({error: 'Scopeflow cannot reach its database right now. Your input is preserved; try again in a moment.', code: 'unavailable', dependency: 'database'}, 503, {'Retry-After': '5'});
+      console.error('ContractLock dependency unavailable', messageOf(e));
+      return json({error: 'ContractLock cannot reach its database right now. Your input is preserved; try again in a moment.', code: 'unavailable', dependency: 'database'}, 503, {'Retry-After': '5'});
     default: {
       const id = errorId();
       log(id, e);

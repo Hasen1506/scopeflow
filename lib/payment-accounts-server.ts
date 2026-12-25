@@ -122,11 +122,11 @@ export async function raiseAlert(a: {project_id: string | null; kind: string; de
     const owner = a.project_id ? await projectOwner(a.project_id) : null;
     const row = await db().prepare('INSERT INTO scopeflow.payment_alerts (id,project_id,owner,kind,dedupe,detail,created) VALUES (?,?,?,?,?,?,?) ON CONFLICT (dedupe) WHERE dedupe IS NOT NULL DO NOTHING RETURNING id')
       .bind(crypto.randomUUID(), a.project_id, owner, a.kind, a.dedupe ?? null, JSON.stringify(a.detail), new Date().toISOString()).first<{id: string}>();
-    if (row) await notify('payment_alert', {project_id: a.project_id ?? undefined, owner: owner ?? undefined, data: {kind: a.kind, ...a.detail}});
-    console.warn('Scopeflow payment alert', JSON.stringify({kind: a.kind, project: a.project_id, ...a.detail}));
+    if (row) await notify('payment_alert', {project_id: a.project_id ?? undefined, owner: owner ?? undefined, data: {...a.detail, kind: a.kind, ref: row.id}});
+    console.warn('ContractLock payment alert', JSON.stringify({kind: a.kind, project: a.project_id, ...a.detail}));
     return row?.id ?? null;
   } catch (e) {
-    console.error('Scopeflow payment alert could not be stored', JSON.stringify({kind: a.kind, project: a.project_id, error: String(e)}));
+    console.error('ContractLock payment alert could not be stored', JSON.stringify({kind: a.kind, project: a.project_id, error: String(e)}));
     return null;
   }
 }

@@ -3,7 +3,7 @@ import {createCipheriv, createDecipheriv, hkdfSync, randomBytes} from 'node:cryp
 // Payment routing without custody (C3, SF-20; IMPLEMENTATION_PLAN §11). Pure: no database.
 //
 // Every online charge names a destination the FREELANCER owns, so client money settles to the
-// freelancer and never to ScopeFlow (RBI PA Master Direction: a sole proprietorship cannot collect
+// freelancer and never to ContractLock (RBI PA Master Direction: a sole proprietorship cannot collect
 // and pass on other people's money):
 //   upi            the freelancer's UPI ID: QR / intent, paid bank to bank (INR only)
 //   razorpay_oauth the freelancer's own Razorpay account connected through Razorpay's Technology
@@ -11,12 +11,12 @@ import {createCipheriv, createDecipheriv, hkdfSync, randomBytes} from 'node:cryp
 //   razorpay_keys  interim: the freelancer's own Razorpay API keys, sealed at rest
 //   stripe_keys    the freelancer's own Stripe account (secret or restricted key), mainly for
 //                  export clients paying in other currencies
-//   razorpay_route a Razorpay Route linked account (split settlement through ScopeFlow's own
-//                  Razorpay account). Only when SCOPEFLOW_ROUTE_ENABLED=1, which needs ScopeFlow's
+//   razorpay_route a Razorpay Route linked account (split settlement through ContractLock's own
+//                  Razorpay account). Only when SCOPEFLOW_ROUTE_ENABLED=1, which needs ContractLock's
 //                  turnover above Rs 40 lakh and Razorpay's payer-payee declaration.
 // The operator's own keys (RAZORPAY_KEY_ID/SECRET, STRIPE_SECRET_KEY) are refused for client
 // charges in production unless SCOPEFLOW_ALLOW_OPERATOR_COLLECTION=1 (test and dev only); they
-// stay for ScopeFlow's own subscription billing and for refunds/lookups of payments they took.
+// stay for ContractLock's own subscription billing and for refunds/lookups of payments they took.
 
 type Env = Record<string, string | undefined>;
 export const ACCOUNT_KINDS = ['upi', 'razorpay_keys', 'razorpay_oauth', 'razorpay_route', 'stripe_keys'] as const;
@@ -103,7 +103,7 @@ export function chooseRoute(accounts: Pick<PaymentAccount, 'id' | 'kind' | 'stat
     if (currency !== 'INR' || !routeEnabled(env)) return null;
     const a = find('razorpay_route');
     if (!a?.public.linked_account_id) return null;
-    if (!operatorRazorpay(env) || !env.RAZORPAY_WEBHOOK_SECRET?.trim()) { warnings.push('Route is on but ScopeFlow’s Razorpay keys or webhook secret are missing.'); return null; }
+    if (!operatorRazorpay(env) || !env.RAZORPAY_WEBHOOK_SECRET?.trim()) { warnings.push('Route is on but ContractLock’s Razorpay keys or webhook secret are missing.'); return null; }
     return {provider: 'razorpay' as const, via: 'route' as const, account_id: a.id};
   };
   if (currency === 'INR') candidates.push(oauth, keys, stripe, route); else candidates.push(stripe, oauth, keys);

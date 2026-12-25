@@ -61,7 +61,7 @@ import { buildSubEventsCsv, buildSubEventsCsvFilename } from '@/lib/event-csv';
 import { SubEventList, VendorList } from './event-lists';
 import { SubEventStatusChart } from './sub-event-status-chart';
 import { SubEventBudgetChart } from './sub-event-budget-chart';
-import { openAdvisorDrawer } from '@/app/components/advisor-chat';
+import { openAdvisorDrawer, useAdvisorAvailable } from '@/app/components/advisor-chat';
 import { api, Skeleton } from '@/app/ui';
 import { useAppLang } from '@/app/components/app-lang-provider';
 import { buildLocalizedRecap } from '@/lib/i18n/app-strings';
@@ -95,7 +95,7 @@ export default function EventsHub() {
   const { lang, strings } = useAppLang();
   const E = strings.events;
 
-  // Start empty on SSR so signed-in users NEVER see a phantom "Eashwaren–Apurva Wedding" flash.
+  // Starts empty, and stays empty until the user picks a plan: no invented event is ever shown as theirs (PRD-01).
   const [collections, setCollections] = useState<EventCollection[]>([]);
   const [activeId, setActiveId] = useState<string>('');
   const [selectedSubId, setSelectedSubId] = useState<string>('all');
@@ -153,8 +153,7 @@ export default function EventsHub() {
 
       if (!user) {
         if (!cancelled) {
-          const local = readStored(null);
-          const fallback = local && local.length > 0 ? local : [createCollectionFromBlueprint('marriage')];
+          const fallback = readStored(null) ?? [];
           setCollections(fallback);
           setActiveId(fallback[0]?.id || '');
           syncDirectoryFromCollections(fallback);
@@ -241,7 +240,7 @@ export default function EventsHub() {
         setSyncState('synced');
       } catch {
         setSyncState('error');
-        toast.error('Saved locally — could not sync to cloud right now.');
+        toast.error('Saved in this browser only. We could not reach your account; it is tried again on your next change.');
       }
     },
     [user, account],
@@ -278,10 +277,6 @@ export default function EventsHub() {
 
   const deleteActiveCollection = async () => {
     if (!active) return;
-    if (!user && collections.length <= 1) {
-      toast.info('Keep at least one event collection, or create a new one first.');
-      return;
-    }
     const remaining = collections.filter((c) => c.id !== active.id);
     setCollections(remaining);
     setActiveId(remaining[0]?.id || '');
@@ -553,6 +548,7 @@ export default function EventsHub() {
     [account],
   );
 
+  const aiOn = useAdvisorAvailable();
   const askAdvisorAboutCollection = (prompt?: string) => {
     if (!active) return;
     openAdvisorDrawer({
@@ -694,9 +690,9 @@ export default function EventsHub() {
       <div className="events-page">
         <div className="events-top-bar">
           <div>
-            <p className="eyebrow">EVENT &amp; WEDDING COLLECTIONS HUB</p>
+            <p className="eyebrow">EVENTS AND VENDORS</p>
             <h1>
-              One hub for <em>every sub-event</em> &amp; vendor lock.
+              One place for <em>every event</em> and vendor.
             </h1>
           </div>
         </div>
@@ -710,20 +706,20 @@ export default function EventsHub() {
       <div className="events-page">
         <div className="events-top-bar">
           <div>
-            <p className="eyebrow">EVENT &amp; WEDDING COLLECTIONS HUB</p>
+            <p className="eyebrow">EVENTS AND VENDORS</p>
             <h1>
-              One hub for <em>every sub-event</em> &amp; vendor lock.
+              One place for <em>every event</em> and vendor.
             </h1>
             <p className="quiet">
-              1. Pick a blueprint or start blank → 2. Add vendors &amp; advances → 3. Lock each vendor via WhatsApp or Full Agreement.
+              Pick a plan or start blank, add each vendor with what you agreed and paid, then send each one the terms to confirm.
             </p>
           </div>
         </div>
         <section className="events-blueprint-panel" aria-label="Start your first event collection">
           <div className="events-panel-head">
             <div>
-              <p className="eyebrow flush">START YOUR FIRST COLLECTION</p>
-              <h2>Pick a prefilled chain or start blank</h2>
+              <p className="eyebrow flush">YOUR FIRST EVENT</p>
+              <h2>What are you planning?</h2>
             </div>
           </div>
           <div className="events-blueprint-grid">
@@ -872,17 +868,17 @@ export default function EventsHub() {
             <span className="events-sync-badge is-cloud">
               <Cloud size={14} aria-hidden="true" />
               {syncState === 'saving'
-                ? 'Saving to cloud…'
+                ? 'Saving to your account…'
                 : syncState === 'error'
-                  ? 'Saved locally (retry on edit)'
-                  : `Synced as ${user.email}`}
+                  ? 'Saved in this browser only'
+                  : `Saved to ${user.email}`}
             </span>
           ) : (
             <span className="events-sync-badge">
               <HardDrive size={14} aria-hidden="true" />
               <span>{hydrated ? 'Saved in this browser' : 'Ready'} ·</span>
               <Link className="help-link" href="/auth/sign-in?return_to=%2Fevents">
-                Sign in with Google to sync
+                Sign in to keep it in your account
               </Link>
             </span>
           )}
@@ -894,8 +890,8 @@ export default function EventsHub() {
         <section className="events-blueprint-panel" aria-label="Choose an event collection blueprint">
           <div className="events-panel-head">
             <div>
-              <p className="eyebrow flush">START FROM A MULTI-EVENT BLUEPRINT</p>
-              <h2>Pick a prefilled chain — then customize any sub-event</h2>
+              <p className="eyebrow flush">NEW EVENT</p>
+              <h2>What are you planning?</h2>
             </div>
             <button
               type="button"
@@ -942,7 +938,7 @@ export default function EventsHub() {
             </p>
           </div>
           <div className="events-summary-actions">
-            <button
+            {aiOn && <button
               type="button"
               className="help-link"
               onClick={() =>
@@ -952,7 +948,7 @@ export default function EventsHub() {
               }
             >
               Review with AI
-            </button>
+            </button>}
             <button
               type="button"
               className="secondary events-compact-btn"
@@ -972,7 +968,7 @@ export default function EventsHub() {
                 <input
                   value={active.title}
                   onChange={(e) => updateActive((prev) => ({ ...prev, title: e.target.value }))}
-                  placeholder="e.g. Eashwaren–Apurva Wedding or 3BHK Renovation"
+                  placeholder="e.g. Our wedding, or 3BHK renovation"
                 />
               </label>
               <label>
@@ -1011,7 +1007,7 @@ export default function EventsHub() {
                   onChange={(e) =>
                     updateActive((prev) => ({ ...prev, primaryContactName: e.target.value }))
                   }
-                  placeholder="e.g. Arvind Eashwaren"
+                  placeholder="Name"
                 />
               </label>
               <label>

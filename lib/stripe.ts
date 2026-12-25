@@ -5,7 +5,7 @@ import {createHmac, timingSafeEqual} from 'node:crypto';
 // the charge settles to them. Stripe is invite-only for new Indian accounts and India platforms
 // cannot use destination charges, so this is for freelancers who already have Stripe (export
 // clients, non-INR). The operator's STRIPE_SECRET_KEY is refused for client charges in production;
-// it remains for ScopeFlow's own billing and for lookups/refunds of sessions it created earlier.
+// it remains for ContractLock's own billing and for lookups/refunds of sessions it created earlier.
 // Only the verified webhook, the return page's server-side session lookup or the reconciliation
 // job marks a session paid, and each payment is appended once to the signed ledger.
 // STRIPE_API_URL replaces https://api.stripe.com (test doubles).

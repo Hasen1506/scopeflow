@@ -184,7 +184,7 @@ export async function completeJson(prompt: {system: string; user: string; maxTok
     try { return await completeOnce(prompt, {...options, config: chain[i]}); }
     catch (e) {
       if (!(e instanceof ModelGone) || i === chain.length - 1) throw e instanceof ModelGone ? new LlmError(e.message) : e;
-      recordModelWarning(`model:${chain[i].provider}:${chain[i].model}`, `The ${chain[i].tier ?? 'fast'} model ${chain[i].model} (${chain[i].provider}) is not served any more; ScopeFlow fell back to ${chain[i + 1].model} (${chain[i + 1].provider}). Update SCOPEFLOW_MODELS.`);
+      recordModelWarning(`model:${chain[i].provider}:${chain[i].model}`, `The ${chain[i].tier ?? 'fast'} model ${chain[i].model} (${chain[i].provider}) is not served any more; ContractLock fell back to ${chain[i + 1].model} (${chain[i + 1].provider}). Update SCOPEFLOW_MODELS.`);
     }
   }
   throw new LlmError('AI is not configured on this server.');

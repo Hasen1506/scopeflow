@@ -1,4 +1,4 @@
-// WS-09 L9 / LT-18 / SF-21 pure checks: both themes (A Etched, B ScopeFlow original) in light and dark keep
+// WS-09 L9 / LT-18 / SF-21 pure checks: both themes (A Etched, B ContractLock original) in light and dark keep
 // every token text/background pair at WCAG AA (>= 4.5:1), cross-family pairs (text on paper, text on cards and
 // callouts, every rule that sets colour + background) too, field/button edges >= 3:1, nested panels distinct, theme B light (the default) is the untouched :root
 // block, the theme blocks only re-point tokens (no fonts), and the theme preference parses strictly.

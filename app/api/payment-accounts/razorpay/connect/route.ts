@@ -4,7 +4,7 @@ import {partnerConfig} from '@/lib/payment-accounts';
 import {authorizeUrl} from '@/lib/razorpay';
 
 // SF-20: connect the freelancer's OWN Razorpay account through Razorpay's Technology Partner
-// OAuth. Needs ScopeFlow's Partner credentials (RAZORPAY_PARTNER_CLIENT_ID/SECRET, after Razorpay
+// OAuth. Needs ContractLock's Partner credentials (RAZORPAY_PARTNER_CLIENT_ID/SECRET, after Razorpay
 // approves the Partner account); until then owners connect their API keys instead (BYO keys).
 export async function GET(request: Request) {
   try {

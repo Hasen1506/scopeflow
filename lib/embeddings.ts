@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 //   openai  OPENAI_API_KEY   model SCOPEFLOW_EMBEDDING_MODEL or text-embedding-3-small (multilingual)
 //   voyage  VOYAGE_API_KEY   model SCOPEFLOW_EMBEDDING_MODEL or voyage-3.5 (multilingual)
 // SCOPEFLOW_EMBEDDINGS_URL replaces the endpoint (the suites use a local stub). The request text and
-// clauses go to that provider, like the AI radar; nothing is stored there by Scopeflow.
+// clauses go to that provider, like the AI radar; nothing is stored there by ContractLock.
 
 type Env = Record<string, string | undefined>;
 export type EmbeddingConfig = {provider: 'openai' | 'voyage'; apiKey: string; model: string; url: string};

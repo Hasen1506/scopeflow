@@ -60,10 +60,10 @@ export const FEATURES: readonly Feature[] = [
   {id: 'timezone', title: 'Time zone', href: '/account#h-timezone', group: 'Account', description: 'The zone new projects start in.'},
   {id: 'mode', title: 'Workspace mode', href: '/account#h-mode', group: 'Account', description: 'Freelancer, Agency, Consumer or Enterprise.'},
   {id: 'onboarding', title: 'Setup', href: '/onboarding', group: 'Account', description: 'Mode, country, currency and business details.'},
-  {id: 'plans', title: 'Plans and billing', href: '/plans', group: 'Account', description: 'Your plan, upgrade and ScopeFlow invoices.'},
+  {id: 'plans', title: 'Plans and billing', href: '/plans', group: 'Account', description: 'Your plan, upgrade and ContractLock invoices.'},
   {id: 'api', title: 'API and connectors', href: '/connect', group: 'Account', description: 'API tokens, MCP and the ChatGPT connector.'},
   {id: 'reviewer_guide', title: 'Reviewer guide', href: '/reviewer-guide', group: 'Help', description: 'What your client sees.'},
-  {id: 'privacy', title: 'Privacy', href: '/privacy', group: 'Help', description: 'What ScopeFlow records and for how long.'},
+  {id: 'privacy', title: 'Privacy', href: '/privacy', group: 'Help', description: 'What ContractLock records and for how long.'},
   {id: 'terms', title: 'Terms', href: '/terms', group: 'Help', description: 'The terms of service.'},
   {id: 'support', title: 'Support', href: '/support', group: 'Help', description: 'Corrections and help.'},
 ];
@@ -119,7 +119,7 @@ const BASE: Omit<ModeDefaults, 'mode'> = {
   order: ALL, copy: {party: 'client', document: 'scope', send: 'Send for signature'},
 };
 
-export const DATA_RESIDENCY_NOTE = 'Records are stored in the ScopeFlow database region chosen by the operator (see the privacy page). ScopeFlow does not yet offer a per-account data region; ask support before relying on a specific location.';
+export const DATA_RESIDENCY_NOTE = 'Records are stored in the ContractLock database region chosen by the operator (see the privacy page). ContractLock does not yet offer a per-account data region; ask support before relying on a specific location.';
 
 /** Defaults a mode sets (plan §7). Pure. */
 export function modeDefaults(mode: Mode): ModeDefaults {

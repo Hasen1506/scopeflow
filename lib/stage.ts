@@ -1,7 +1,7 @@
 // Where a project stands, from real records only (latest version status, its review link, the archive flag
 // and the ledger's pending change orders). Pure: shared by the Projects home, the project view and the tests.
 //
-// Scopeflow does not track whether a review link was actually delivered to the client, so a saved, pending
+// ContractLock does not track whether a review link was actually delivered to the client, so a saved, pending
 // version with a working link is "Awaiting review", never "Sent". A pending version whose link is revoked is
 // back to "Draft": nobody can approve it until a new link is made.
 

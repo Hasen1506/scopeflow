@@ -55,7 +55,7 @@ const {anchor, signature, content_sha256} = decision.data.receipt;
   const r = await call(`/api/review/${token}/receipt?tz=Asia/Kolkata`);
   eq(r.status, 200);
   eq(r.headers.get('content-type'), 'application/pdf');
-  ok(/^attachment; filename="scopeflow-receipt-[A-Za-z0-9-]+-v1\.pdf"$/.test(r.headers.get('content-disposition')), r.headers.get('content-disposition'));
+  ok(/^attachment; filename="contractlock-receipt-[A-Za-z0-9-]+-v1\.pdf"$/.test(r.headers.get('content-disposition')), r.headers.get('content-disposition'));
   eq(r.headers.get('cache-control'), 'no-store');
   const pdf = r.data.toString('latin1');
   ok(pdf.startsWith('%PDF-1.4') && pdf.endsWith('%%EOF\n'), 'a complete PDF');

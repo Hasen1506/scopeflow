@@ -8,7 +8,7 @@ import {fc} from '../support/property.mjs';
 
 const mail = await import('../../lib/mail.ts');
 const text = fc.string({maxLength: 200, unit: fc.oneof(fc.constantFrom('\r', '\n', '\t', '<', '>', '&', '"', "'", 'é', '🎨'), fc.string({minLength: 1, maxLength: 1}))});
-const config = {apiKey: 're_test', from: 'Scopeflow <scopes@example.test>', replyTo: null};
+const config = {apiKey: 're_test', from: 'ContractLock <scopes@example.test>', replyTo: null};
 
 test('provider request: header-safe subject, escaped HTML, link intact, idempotency key passed', async () => {
   await fc.assert(fc.asyncProperty(text, text, fc.integer({min: 1, max: 100}), fc.emailAddress(), async (title, client, version, to) => {

@@ -8,7 +8,7 @@ revocable session cookie. Clients use their private review links and have no acc
 
 ## Prepare Neon
 
-1. Select the Neon project and branch you want to use for Scopeflow. Prefer a
+1. Select the Neon project and branch you want to use for ContractLock. Prefer a
    separate branch/database for development and testing.
 2. From **Connect**, copy the pooled PostgreSQL connection string, including its
    database role and password. Store it as `DATABASE_URL` in Render's secret
@@ -110,7 +110,7 @@ Set these values securely in the Render service:
 | `OAUTH_CIMD_HOSTS` | Optional. Comma-separated hosts whose OAuth Client ID Metadata Documents are trusted (default `chatgpt.com`). Set to an empty string to rely on dynamic client registration only. |
 | `NODE_ENV` | `production`; set by the Blueprint |
 | `RESEND_API_KEY` | Optional. A [Resend](https://resend.com) API key (secret). Together with `SCOPEFLOW_MAIL_FROM` it lets **Send for signature** email the review link to the client email saved on a project. Without both, nothing is emailed and the workspace offers **Copy link** and **Open in mail app** (`mailto:`) instead. |
-| `SCOPEFLOW_MAIL_FROM` | Optional. The sender, on a domain verified in Resend, for example `Scopeflow <scopes@your-domain>`. Required with `RESEND_API_KEY`. |
+| `SCOPEFLOW_MAIL_FROM` | Optional. The sender, on a domain verified in Resend, for example `ContractLock <scopes@your-domain>`. Required with `RESEND_API_KEY`. |
 | `SCOPEFLOW_MAIL_REPLY_TO` | Optional. Reply-To address for those emails (for example your own inbox), so client replies reach you. |
 
 ### Why APP_URL matters (the "Origin not allowed" outage)
@@ -182,7 +182,7 @@ that has been applied (their checksums are recorded).
 4. Sign in with a second account and confirm it cannot read the first account's
    projects. Sign out and verify protected requests reject the old session.
 5. Create/revoke an account API token from `/connect`. The REST API and `/mcp`
-   accept `Authorization: Bearer <your Scopeflow token>`. Never give a connector
+   accept `Authorization: Bearer <your ContractLock token>`. Never give a connector
    your database password or signing secret.
 6. Connect ChatGPT (or MCP Inspector) to `https://<your origin>/mcp`. It discovers
    `/.well-known/oauth-protected-resource`, registers itself (DCR, or CIMD for

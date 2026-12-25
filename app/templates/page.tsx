@@ -46,12 +46,12 @@ export default function Templates() {
     </li>;
   };
   return <><Header /><main id="content" tabIndex={-1} className="shell">
-    <div className="page-heading"><div><p className="eyebrow">TEMPLATES &amp; QUICK-FILL</p><h1>Templates</h1></div><div className="actions"><Link className="secondary" href="/check">Check a clause for traps</Link></div></div>
+    <div className="page-heading"><div><p className="eyebrow">START FROM A DRAFT</p><h1>Templates</h1></div><div className="actions"><Link className="secondary" href="/check">Check a clause</Link></div></div>
     <section className="templates-hub-banner" aria-label="Marriage and multi-event collections">
       <div className="templates-hub-copy">
         <p className="eyebrow">MULTI-EVENT WORKSPACE</p>
         <strong>Planning a full wedding or multi-stage project?</strong>
-        <p className="fine">Capture Engagement, Mehendi, Haldi, Sangeet, Ceremony &amp; Reception together — with every vendor&apos;s contact person, phone number, WhatsApp, advance paid, and 1-click full agreement.</p>
+        <p className="fine">Capture Engagement, Mehendi, Haldi, Sangeet, Ceremony &amp; Reception in one place, with each vendor&apos;s contact person, phone number, WhatsApp and advance paid. Any of them can become an agreement.</p>
       </div>
       <Link className="primary templates-hub-cta" href="/events">Open Event Hub<ArrowRight size={15} aria-hidden="true" /></Link>
     </section>

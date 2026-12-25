@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     const projects = latest.results.map(row => {
       const content = JSON.parse(row.content) as Scope;
       const quoted = totals(content);
-      // When this version's link was last emailed (null if never through Scopeflow) and the reminders since.
+      // When this version's link was last emailed (null if never through ContractLock) and the reminders since.
       const sent = {...(row.sent_version === row.version ? {last_sent: row.last_sent, reminders: row.reminders ?? 0} : {last_sent: null, reminders: 0}),
         // When the client (anyone but the owner) opened this version's review link.
         viewed: row.views ? {first: row.first_viewed, last: row.last_viewed, count: row.views} : null};

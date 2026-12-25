@@ -74,7 +74,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (entries.length) {
       try { await appendEntries({baseline: l.baseline, expectedHead: l.head, entries}); }
       catch (e) {
-        if (!(e instanceof LedgerConflict)) { console.error('Scopeflow delivery_accepted ledger write failed', JSON.stringify({project_id: id, error: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200)})); throw e; }
+        if (!(e instanceof LedgerConflict)) { console.error('ContractLock delivery_accepted ledger write failed', JSON.stringify({project_id: id, error: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200)})); throw e; }
         return json({error: e.message}, e.message.includes('supports') ? 429 : 409);
       }
     }

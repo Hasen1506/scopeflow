@@ -3,6 +3,7 @@ import {after} from 'next/server';
 import {paymentsStatus} from '@/lib/razorpay';
 import {loadBrand} from '@/lib/brand-server';
 import {textSafe} from '@/lib/brand';
+import {notify} from '@/lib/notify';
 import {timestampRecord} from '@/lib/timestamps';
 import {db, json, body, safeOrigin, allowWrite, allowRead, failure, ipKey} from '@/lib/server';
 import {loadLedger, anchorOf} from '@/lib/ledger-server';
@@ -137,7 +138,7 @@ export async function POST(request: Request, ctx: Ctx) {
     // M28 (WS-10): a retried decision with the same Idempotency-Key gets the original answer.
     return await withIdempotency(request, 'decision:' + row.id, raw, () => decide(request, row, token, raw));
   } catch (e) {
-    if (String(e).includes('closed this account')) return json({error: 'The creator closed their ScopeFlow account; this record is read-only.', code: 'account_closed'}, 409);
+    if (String(e).includes('closed this account')) return json({error: 'The creator closed their ContractLock account; this record is read-only.', code: 'account_closed'}, 409);
     return toResponse(e) ?? failure(e);
   }
 }
@@ -173,9 +174,10 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
   await markSent(row.project_id, row.version, 'decision', decided);
   if (input.data.decision === 'approved') {
     // WS-05: the new baseline replaces the previous approved one (baseline_superseded).
-    try { await onBaselineApproved(row.project_id, before?.v ?? null, row.version); } catch (e) { console.error('Scopeflow onBaselineApproved failed', e instanceof Error ? e.message : 'unknown'); }
+    try { await onBaselineApproved(row.project_id, before?.v ?? null, row.version); } catch (e) { console.error('ContractLock onBaselineApproved failed', e instanceof Error ? e.message : 'unknown'); }
     after(() => inviteCosigners(request, row.project_id, row.version, row.owner, (JSON.parse(row.content) as {title: string}).title));
   }
+  after(() => notify('client_answered', {project_id: row.project_id, owner: row.owner, data: {answer: input.data.decision, signer: input.data.signer, comment: input.data.comment, ref: `v${row.version}`}}));
   // RFC 3161: an independent timestamp authority dates the decision's fingerprint (when configured), after the response.
   after(() => timestampRecord(row.project_id, row.version, 'decision', decisionDigest(anchor, {status: facts.status, comment: facts.comment, decision_context: context})));
   const recorded = {...row, status: input.data.decision, signer: input.data.signer, comment: input.data.comment, decided, signature, decision_context: JSON.stringify(context)};

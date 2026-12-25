@@ -2,7 +2,7 @@ import {db, json, ownerAuth, allowRead, failure} from '@/lib/server';
 import {billingStatus, planRowFor, planStateFor} from '@/lib/billing';
 import {PLANS, PURCHASABLE, projectCapLine} from '@/lib/plans';
 // M13/SF-12: this account's plan, what it allows, whether paid plans can be bought here, and
-// ScopeFlow's invoices to this account.
+// ContractLock's invoices to this account.
 export async function GET(request: Request) {
   try {
     const auth = await ownerAuth(request);

@@ -1,4 +1,4 @@
-# Deploying Scopeflow: what each feature needs
+# Deploying ContractLock: what each feature needs
 
 The base set-up (Render, PostgreSQL, Firebase sign-in) is in [render-deployment.md](render-deployment.md); this page adds what the features need. Every variable
 below is also listed, with comments, in [`.env.example`](../.env.example), and `render.yaml` declares them.
@@ -21,7 +21,7 @@ HSM needs that service's account and its signing API (AWS KMS, Google Cloud KMS 
 
 ## Email: Send for signature, one-time codes, reminders
 
-Set `SCOPEFLOW_MAIL_FROM` (a sender on a domain verified with the provider, e.g. `Scopeflow <scopes@your-domain>`)
+Set `SCOPEFLOW_MAIL_FROM` (a sender on a domain verified with the provider, e.g. `ContractLock <scopes@your-domain>`)
 and one provider:
 
 | Provider | Variables |
@@ -31,7 +31,7 @@ and one provider:
 | Amazon SES (v2 API, signed with AWS Signature V4) | `SCOPEFLOW_SES_ACCESS_KEY_ID`, `SCOPEFLOW_SES_SECRET_ACCESS_KEY`, `SCOPEFLOW_SES_REGION` (optional `SCOPEFLOW_SES_SESSION_TOKEN`). The IAM user needs `ses:SendEmail`. |
 
 `SCOPEFLOW_MAIL_PROVIDER` picks one when several are set. `SCOPEFLOW_MAIL_REPLY_TO` is the default reply-to.
-Emails go out as "<business name> via Scopeflow" with the owner's reply-to address and logo when the owner
+Emails go out as "<business name> via ContractLock" with the owner's reply-to address and logo when the owner
 set branding. Without a provider, Send for signature falls back to copy link / mail app, and the email-code
 check cannot be turned on.
 
@@ -84,11 +84,11 @@ whichever is configured. Clients pay the deposit and what is still open on each 
 payment of the balance) from the review link. Only the verified webhook, or the daily reconciliation that
 asks the provider about unpaid orders from the last 30 days, marks a payment paid and appends the signed
 `payment` entry. Owners refund online payments (full or partial) through the same provider from the
-workspace, or record refunds made outside Scopeflow; both appear on the client's record and statement.
+workspace, or record refunds made outside ContractLock; both appear on the client's record and statement.
 
 Money goes to the merchant account that owns these keys. **Paying each freelancer directly** (Razorpay Route
 or Stripe Connect) needs a linked account per freelancer with that freelancer's own KYC, which is a contract
-between the freelancer and the provider; Scopeflow does not do this.
+between the freelancer and the provider; ContractLock does not do this.
 
 ## Evidence: timestamps, signed PDFs, fonts
 

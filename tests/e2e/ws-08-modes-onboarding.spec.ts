@@ -145,7 +145,7 @@ test('ws-08: deleting the account in Data controls keeps the client’s record r
   await cpage.goto('/review/' + token);
   await expect(cpage.locator('.error[role=alert]')).toHaveCount(0);
   const closed = await (await cpage.request.get('/api/account/notice/' + token)).json();
-  expect(closed.closed.message).toMatch(/^The creator closed their ScopeFlow account; this record is kept for you until /);
+  expect(closed.closed.message).toMatch(/^The creator closed their ContractLock account; this record is kept for you until /);
   const receipt = await cpage.request.get(`/api/review/${token}/receipt`);
   expect(receipt.status()).toBe(200);
   expect(receipt.headers()['content-type']).toBe('application/pdf');

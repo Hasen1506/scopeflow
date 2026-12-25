@@ -3,15 +3,14 @@
 import Link from 'next/link';
 import {
   ArrowRight,
-  ArrowUpRight,
   Building2,
   Calculator,
   FileCheck2,
   Fingerprint,
   Home,
   Lock,
-  MessageCircle,
   Scale,
+  Send,
   ShieldCheck,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -20,13 +19,13 @@ import {ReviewVignette} from './ui';
 import {useAppLang} from './components/app-lang-provider';
 
 const SCENARIO_META = [
+  {icon: Building2, href: '/templates'},
   {icon: Home, href: '/check'},
   {icon: UtensilsCrossed, href: '/events'},
-  {icon: Building2, href: '/hub'},
-  {icon: Scale, href: '/vault'},
+  {icon: Scale, href: '/hub'},
 ];
 
-const LADDER_ICONS = [FileCheck2, MessageCircle, Fingerprint];
+const LADDER_ICONS = [FileCheck2, Send, Fingerprint];
 
 export default function Landing({
   onTry,
@@ -51,29 +50,12 @@ export default function Landing({
           </h1>
           <p className="tagline">{L.tagline}</p>
           <div className="actions">
-            {signedIn ? (
-              <button type="button" className="primary" onClick={openPrimaryWorkspace}>
-                {L.ctaPrimarySignedIn}
-                <ArrowRight size={17} aria-hidden="true" />
-              </button>
-            ) : (
-              <Link className="primary" href="/hub">
-                {L.ctaPrimarySignedOut}
-                <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-            )}
-            {signedIn ? (
-              <Link className="secondary" href="/hub">
-                {L.ctaAllVerticals}
-              </Link>
-            ) : (
-              <button type="button" className="secondary" onClick={onTry}>
-                {L.ctaDraft}
-              </button>
-            )}
-            <Link className="secondary" href="/vault">
-              <Lock size={15} aria-hidden="true" />
-              {L.ctaVault}
+            <button type="button" className="primary" onClick={openPrimaryWorkspace}>
+              {signedIn ? L.ctaPrimarySignedIn : L.ctaPrimarySignedOut}
+              <ArrowRight size={17} aria-hidden="true" />
+            </button>
+            <Link className="secondary" href="/hub">
+              {L.ctaCheckQuote}
             </Link>
           </div>
           {!signedIn && (
@@ -87,6 +69,48 @@ export default function Landing({
           )}
         </div>
         <ReviewVignette />
+      </section>
+
+      <section className="lp-section" aria-labelledby="lp-ladder">
+        <p className="eyebrow ruled">{L.ladderEyebrow}</p>
+        <h2 id="lp-ladder">
+          {L.ladderPre} <em>{L.ladderEm}</em>
+        </h2>
+        <ol className="lp-ladder">
+          {L.ladder.map((step, idx) => {
+            const Icon = LADDER_ICONS[idx] ?? FileCheck2;
+            return (
+              <li key={step.rank} className="lp-ladder-item">
+                <div className="lp-ladder-head">
+                  <span className="eyebrow flush">{step.rank}</span>
+                  <Icon size={18} aria-hidden="true" />
+                </div>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="fine section-gap">
+          {L.fallbackNote}{' '}
+          <Link className="help-link" href="/hub">
+            {L.fallbackLink}
+          </Link>
+        </p>
+        <div className="actions">
+          <Link className="secondary" href="/vault">
+            <Lock size={15} aria-hidden="true" />
+            {L.utilVault}
+          </Link>
+          <Link className="secondary" href="/msme-interest">
+            <Calculator size={15} aria-hidden="true" />
+            {L.utilMsme}
+          </Link>
+          <Link className="secondary" href="/verify">
+            <ShieldCheck size={15} aria-hidden="true" />
+            {L.utilVerify}
+          </Link>
+        </div>
       </section>
 
       <section className="lp-section" aria-labelledby="lp-scenarios">
@@ -131,7 +155,7 @@ export default function Landing({
             {UNIVERSAL_VERTICALS.map((v) => (
               <Link
                 key={v.id}
-                href="/hub"
+                href={`/hub?deal=${v.id}`}
                 className="group flex shrink-0 flex-col rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-left no-underline transition hover:border-[var(--rule-strong)] md:border-0 md:bg-transparent md:px-0 md:py-1"
               >
                 <span className="whitespace-nowrap text-[13px] font-medium text-[var(--ink)] group-hover:underline md:text-[14px]">
@@ -144,42 +168,6 @@ export default function Landing({
         </div>
       </section>
 
-      <section className="lp-section" aria-labelledby="lp-ladder">
-        <p className="eyebrow ruled">{L.ladderEyebrow}</p>
-        <h2 id="lp-ladder">
-          {L.ladderPre} <em>{L.ladderEm}</em>
-        </h2>
-        <ol className="lp-ladder">
-          {L.ladder.map((step, idx) => {
-            const Icon = LADDER_ICONS[idx] ?? FileCheck2;
-            return (
-              <li key={step.rank} className="lp-ladder-item">
-                <div className="lp-ladder-head">
-                  <span className="eyebrow flush">{step.rank}</span>
-                  <Icon size={18} aria-hidden="true" />
-                </div>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-              </li>
-            );
-          })}
-        </ol>
-        <div className="actions section-gap">
-          <Link className="secondary" href="/vault">
-            <Scale size={15} aria-hidden="true" />
-            {L.utilVault}
-          </Link>
-          <Link className="secondary" href="/msme-interest">
-            <Calculator size={15} aria-hidden="true" />
-            {L.utilMsme}
-          </Link>
-          <Link className="secondary" href="/verify">
-            <ShieldCheck size={15} aria-hidden="true" />
-            {L.utilVerify}
-          </Link>
-        </div>
-      </section>
-
       <section className="lp-cta" aria-labelledby="lp-start">
         <div>
           <h2 id="lp-start">
@@ -188,12 +176,9 @@ export default function Landing({
           <p>{L.ctaEndSub}</p>
         </div>
         <div className="actions">
-          <Link className="primary" href="/hub">
-            {L.ctaEndBtn}
-            <ArrowUpRight size={17} aria-hidden="true" />
-          </Link>
-          <button type="button" className="secondary" onClick={openPrimaryWorkspace}>
-            {signedIn ? L.ctaPrimarySignedIn : L.ctaDraft}
+          <button type="button" className="primary" onClick={openPrimaryWorkspace}>
+            {signedIn ? L.ctaPrimarySignedIn : L.ctaEndBtn}
+            <ArrowRight size={17} aria-hidden="true" />
           </button>
         </div>
       </section>

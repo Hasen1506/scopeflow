@@ -166,7 +166,7 @@ test('billing config: the local double only on a localhost APP_URL outside Rende
 });
 
 // @covers SF-12
-test('property: ScopeFlow’s subscription GST invoice parts always add up to the amount paid', () => {
+test('property: ContractLock’s subscription GST invoice parts always add up to the amount paid', () => {
   const seller = {gstin: '33ABCDE1234F1Z7', state: '33'};
   fc.assert(fc.property(fc.integer({min: 1, max: 10_000_000}), fc.constantFrom('', '33', '29', '07'), fc.constantFrom('INR', 'USD'), (total, state, currency) => {
     const t = B.billingTax(total, currency, seller, {state: state || null});
@@ -177,7 +177,7 @@ test('property: ScopeFlow’s subscription GST invoice parts always add up to th
   }));
   assert.deepEqual(B.billingTax(49900, 'INR', seller, {state: '33'}), {kind: 'intra', rate: 18, taxable_minor: 42288, cgst_minor: 3806, sgst_minor: 3806, igst_minor: 0});
   assert.equal(B.billingTax(49900, 'INR', {gstin: null, state: null}, {state: '33'}).kind, 'unregistered');
-  const inv = B.billingInvoiceContent({number: 'SF-2026-00001', issued: '2026-10-07T09:00:00.000Z', seller: B.billingSeller({SCOPEFLOW_BILLING_SELLER_GSTIN: '33ABCDE1234F1Z7', SCOPEFLOW_BILLING_SELLER_NAME: 'ScopeFlow'}), buyer: {name: 'Ada Studio', address: '', gstin: null, state: '29'}, plan: 'pro', interval: 'month', period: {start: null, end: null}, currency: 'INR', total_minor: 49900, provider: 'razorpay', payment: 'pay_1'});
+  const inv = B.billingInvoiceContent({number: 'SF-2026-00001', issued: '2026-10-07T09:00:00.000Z', seller: B.billingSeller({SCOPEFLOW_BILLING_SELLER_GSTIN: '33ABCDE1234F1Z7', SCOPEFLOW_BILLING_SELLER_NAME: 'ContractLock'}), buyer: {name: 'Ada Studio', address: '', gstin: null, state: '29'}, plan: 'pro', interval: 'month', period: {start: null, end: null}, currency: 'INR', total_minor: 49900, provider: 'razorpay', payment: 'pay_1'});
   assert.equal(inv.title, 'Tax invoice'); assert.equal(inv.tax.kind, 'inter'); assert.equal(inv.tax.igst_minor, 7612);
 });
 

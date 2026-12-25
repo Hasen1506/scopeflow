@@ -14,7 +14,7 @@ test('ws-02 receipt check: "not-a-receipt" gets an inline error and no navigatio
   await page.goto('/verify');
   await page.getByLabel('Paste a receipt').fill('not-a-receipt');
   await page.getByRole('button', {name: 'Check receipt'}).click();
-  await expect(page.getByRole('alert').filter({hasText: 'That doesn’t look like a ScopeFlow receipt'})).toBeVisible();
+  await expect(page.getByRole('alert').filter({hasText: 'That doesn’t look like a ContractLock receipt'})).toBeVisible();
   await expect(page).toHaveURL(/\/verify$/);
   await expect(page.getByText(/Enter the project id printed on the receipt/)).toBeVisible(); // the disabled Verify button says why
 });
@@ -65,6 +65,6 @@ test('ws-02 countersigner: own link, code to finance@, signed with the masked ad
   expect(fingerprint).toMatch(/^[a-f0-9]{64}$/);
   await page.getByRole('link', {name: 'Verify this record'}).click();
   await expect(page).toHaveURL(new RegExp(`/verify\\?p=${projectId}&v=1&a=${fingerprint}$`));
-  await expect(page.locator('[data-verdict="valid"]')).toContainText('Verified · sealed by ScopeFlow');
+  await expect(page.locator('[data-verdict="valid"]')).toContainText('Verified · sealed by ContractLock');
   await ownerApi.dispose(); await clientApi.dispose();
 });

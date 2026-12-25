@@ -4,9 +4,9 @@ import {Header, Skeleton} from '@/app/ui';
 import VaultClient from './vault-client';
 
 export const metadata: Metadata = {
-  title: 'Private Evidence Vault & Dispute Escalator — ContractLock',
+  title: 'Private Vault: your own notes on a deal — ContractLock',
   description:
-    'Save photos, videos, call recordings, voice notes, and payment UTRs privately on your device with silent tamper-checking and 5-stage dispute notices for Small Claims or e-Daakhil.',
+    'Keep photos, recordings, payment references and replies for a deal in this browser, and write a follow-up message when a promise is not kept.',
 };
 
 export default function VaultPage() {

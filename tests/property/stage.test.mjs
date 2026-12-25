@@ -38,7 +38,7 @@ test('property: every stage has a label and a next step, and it never claims a l
     const stage = stageOf(i), next = nextStep(i);
     assert.ok(STAGE_LABEL[stage]);
     assert.ok(next.title && next.detail);
-    assert.doesNotMatch(next.title + next.detail + STAGE_LABEL[stage], /\bsent\b/i, 'Scopeflow does not know whether a link was delivered');
+    assert.doesNotMatch(next.title + next.detail + STAGE_LABEL[stage], /\bsent\b/i, 'ContractLock does not know whether a link was delivered');
     if (i.saved && i.archived) assert.equal(next.kind, 'restore');
     if (stage === 'change_pending') assert.equal(next.kind, 'copy_link');
     if (stage === 'changes_requested') assert.equal(next.kind, 'revise');

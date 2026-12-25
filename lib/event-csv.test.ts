@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCollectionFromBlueprint } from './event-collections';
+import { exampleCollection } from '../tests/support/example-events';
 import {
   buildSubEventsCsv,
   buildSubEventsCsvFilename,
@@ -19,7 +19,7 @@ test('csvEscapeCell escapes commas, quotes, newlines, and spreadsheet formulas',
 });
 
 test('buildSubEventsCsv exports header row and accurate financial rollups per sub-event', () => {
-  const wedding = createCollectionFromBlueprint('marriage');
+  const wedding = exampleCollection('marriage');
   const csv = buildSubEventsCsv(wedding);
   const lines = csv.split('\r\n');
 
@@ -35,7 +35,7 @@ test('buildSubEventsCsv exports header row and accurate financial rollups per su
 });
 
 test('buildSubEventsCsv respects a filtered subset of sub-events', () => {
-  const wedding = createCollectionFromBlueprint('marriage');
+  const wedding = exampleCollection('marriage');
   const onlyHaldi = wedding.subEvents.filter((s) => s.title.includes('Haldi'));
   const csv = buildSubEventsCsv(wedding, onlyHaldi);
   const lines = csv.split('\r\n');

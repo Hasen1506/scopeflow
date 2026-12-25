@@ -65,5 +65,5 @@ export async function statementPdf(request: Request, project: ProjectRow, {versi
   // The record hash: ledger head, documents and allocation. Same record, same bytes, served from cache.
   const key = recordKey('statement', project.id, l.baseline.version, l.head, l.entries.length, billing ?? null, kind ?? null, zone, brand, s.today, integrity.state, integrity.reason);
   const bytes = await cachedPdf(key, () => renderStatementPdf(statementModel({project_id: project.id, version: l.baseline!.version, content: l.content!, agreement: l.agreement!, entries: l.entries, time_zone: zone, generated: new Date().toISOString(), kind, billing, integrity}), brand));
-  return streamPdf(bytes, `scopeflow-statement-${project.id.slice(0, 12)}-v${l.baseline.version}.pdf`);
+  return streamPdf(bytes, `contractlock-statement-${project.id.slice(0, 12)}-v${l.baseline.version}.pdf`);
 }

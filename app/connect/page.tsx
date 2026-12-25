@@ -109,7 +109,7 @@ export default function Connect(){
        amount:34000,
        advance_pct:30,
        party_name:'SwiftLine Packers & Movers',
-       your_name:'Apurva',
+       your_name:'Asha',
        lang,
       },
      },

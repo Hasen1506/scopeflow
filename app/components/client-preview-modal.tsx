@@ -32,14 +32,6 @@ type Props = {
   version?: number;
 };
 
-async function sha256Hex(payload: string): Promise<string> {
-  const bytes = new TextEncoder().encode(payload);
-  const buf = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(buf))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
 function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
   const {lang} = useAppLang();
   const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
@@ -48,10 +40,9 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
   const [changeNote, setChangeNote] = useState('');
   const [decision, setDecision] = useState<
     | null
-    | {kind: 'approved'; by: string; at: string; fingerprint: string}
-    | {kind: 'changes_requested'; by: string; at: string; note: string}
+    | {kind: 'approved'; by: string}
+    | {kind: 'changes_requested'; by: string; note: string}
   >(null);
-  const [busy, setBusy] = useState(false);
 
   const safeScope = useMemo(() => computable(scope), [scope]);
   const moneyTotals = useMemo(() => totals(safeScope), [safeScope]);
@@ -81,32 +72,25 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
     });
   }, [lang, safeScope, moneyTotals]);
 
-  async function simulateApprove() {
+  // Nothing here is sent or saved: it shows the owner what the other person will go through.
+  function simulateApprove() {
     const name = reviewerName.trim();
     if (name.length < 2) {
-      toast.error('Enter a reviewer name (at least 2 characters) to test approval.');
+      toast.error('Your client has to type their name first. Try it.');
       return;
     }
     if (!consent) {
-      toast.error('Check the confirmation box first.');
+      toast.error('Your client has to tick the box first. Try it.');
       return;
     }
-    setBusy(true);
-    try {
-      const at = new Date().toISOString();
-      const fingerprint = await sha256Hex(JSON.stringify({scope: safeScope, version, approved_by: name, at}));
-      setDecision({kind: 'approved', by: name, at, fingerprint});
-      toast.success('Demo approval recorded — this is the receipt both sides see.');
-    } finally {
-      setBusy(false);
-    }
+    setDecision({kind: 'approved', by: name});
   }
 
   function simulateRequestChanges() {
     const name = reviewerName.trim() || safeScope.client || 'Reviewer';
-    const note = changeNote.trim() || 'Please clarify the delivery date and add an itemized bill clause.';
-    setDecision({kind: 'changes_requested', by: name, at: new Date().toISOString(), note});
-    toast('Demo change request recorded.');
+    const note = changeNote.trim();
+    if (!note) { toast.error('Your client has to say what to change first. Try it.'); return; }
+    setDecision({kind: 'changes_requested', by: name, note});
   }
 
   async function copyWhatsApp() {
@@ -122,8 +106,8 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
     <Tabs defaultValue="review" className="preview-modal-tabs">
       <div className="preview-modal-controls">
         <TabsList variant="line">
-          <TabsTrigger value="review">Live review link (no login)</TabsTrigger>
-          <TabsTrigger value="whatsapp">WhatsApp quick confirm</TabsTrigger>
+          <TabsTrigger value="review">Their page</TabsTrigger>
+          <TabsTrigger value="whatsapp">WhatsApp message</TabsTrigger>
         </TabsList>
         <div className="preview-viewport-switch" role="group" aria-label="Preview screen width">
           <button
@@ -151,7 +135,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
         <div className="preview-sim-banner">
           <Lock size={14} aria-hidden="true" />
           <span>
-            Interactive test · Version {version} · What your vendor or client sees when they tap your review link (no account needed)
+            Preview of version {version}. Nothing you do here is sent or saved.
           </span>
         </div>
 
@@ -168,15 +152,11 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
             <div className="preview-decision-box is-approved" role="status">
               <div className="preview-decision-head">
                 <CheckCircle2 size={20} aria-hidden="true" />
-                <strong>Approved by {decision.by}</strong>
+                <strong>{decision.by} would see “Approved”</strong>
               </div>
               <p className="fine flush">
-                Recorded at {new Date(decision.at).toLocaleString()} · Timestamped demo receipt (both sides get a copy)
+                On the real page their name, answer and the time are recorded, they can download a receipt, and you get an email. This was only a preview.
               </p>
-              <details className="gap-top">
-                <summary className="fine">Show tamper-proof verification code</summary>
-                <p className="fine mono flush preview-hash">{decision.fingerprint}</p>
-              </details>
               <div className="actions gap-top">
                 <button
                   type="button"
@@ -187,27 +167,27 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
                   }}
                 >
                   <RotateCcw size={14} aria-hidden="true" />
-                  Reset test
+                  Try again
                 </button>
               </div>
             </div>
           ) : decision?.kind === 'changes_requested' ? (
             <div className="preview-decision-box is-changes" role="status">
-              <strong>Changes requested by {decision.by}</strong>
-              <p className="quote">{decision.note}</p>
+              <strong>You would get this by email, and on the project</strong>
+              <p className="quote">{decision.by}: “{decision.note}”</p>
               <div className="actions gap-top">
                 <button type="button" className="secondary" onClick={() => setDecision(null)}>
                   <RotateCcw size={14} aria-hidden="true" />
-                  Reset test
+                  Try again
                 </button>
               </div>
             </div>
           ) : (
             <div className="preview-sign-box">
-              <p className="eyebrow flush">Try approving as {safeScope.client || 'the other side'}</p>
+              <p className="eyebrow flush">Try it as {safeScope.client || 'your client'}</p>
               <div className="two-col">
                 <label>
-                  Reviewer full name
+                  Name
                   <input
                     value={reviewerName}
                     onChange={e => setReviewerName(e.target.value)}
@@ -215,7 +195,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
                   />
                 </label>
                 <label>
-                  Optional change note
+                  What to change
                   <input
                     value={changeNote}
                     onChange={e => setChangeNote(e.target.value)}
@@ -229,17 +209,16 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
                   checked={consent}
                   onChange={e => setConsent(e.target.checked)}
                 />
-                I have read this locked summary and agree to the deliverables, exclusions, and payment terms.
+                I have read this version.
               </label>
               <div className="actions gap-top">
                 <button
                   type="button"
                   className="primary"
-                  disabled={busy}
-                  onClick={() => void simulateApprove()}
+                  onClick={simulateApprove}
                 >
                   <CheckCircle2 size={15} aria-hidden="true" />
-                  Approve agreement
+                  Approve
                 </button>
                 <button type="button" className="secondary" onClick={simulateRequestChanges}>
                   Request changes
@@ -252,8 +231,8 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
 
       <TabsContent value="whatsapp" className="preview-modal-body">
         <p className="quiet flush">
-          If your vendor, landlord, or client prefers WhatsApp over opening a web link, send this short recap. Their
-          “Confirmed” reply plus your bank UTR creates a clear written record.
+          If they won’t open a link, you can send this summary yourself. Their reply stays in your chat, not in
+          ContractLock, so keep it.
         </p>
         <pre className="ladder-pre">{whatsappSummary}</pre>
         <div className="actions">
@@ -282,11 +261,10 @@ export default function ClientPreviewModal({open, onOpenChange, scope, version =
       <DialogContent className="client-preview-dialog">
         <DialogTitle className="preview-modal-title">
           <Eye size={18} aria-hidden="true" />
-          What your vendor or client sees
+          What your client sees
         </DialogTitle>
         <DialogDescription>
-          Unlike your editor sheet, this is the interactive review link you share with the other side — test approving
-          or requesting changes, switch between Desktop and Phone width, or copy a WhatsApp recap.
+          A preview of the page behind your link, on a desktop or a phone.
         </DialogDescription>
         {open && (
           <ClientPreviewBody

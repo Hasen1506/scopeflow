@@ -1,9 +1,9 @@
-// What a ScopeFlow record proves, in words (owner: WS-02). Pure and client-safe: the review page,
+// What a ContractLock record proves, in words (owner: WS-02). Pure and client-safe: the review page,
 // the verify page, the PDF receipt and the JSON receipt all use these, so they never disagree.
 //
 // Plan §6.1 (evidence wording), §6.2 (C5: owner self-approval and client identity), L1, L2, L3,
 // QA-03. "Digital signature" is reserved for PAdES / Aadhaar eSign records (L2); everything else is
-// "electronic acceptance (typed name + click), recorded and sealed by ScopeFlow".
+// "electronic acceptance (typed name + click), recorded and sealed by ContractLock".
 
 // `text_only`: a version 1 seal, which covers the agreed text, the name and the date but not whether
 // the answer was "approved" or "changes requested". `unknown_key`: sealed with a key this server does
@@ -53,7 +53,7 @@ export function sealStatus(check: 'valid' | 'legacy_key' | 'unknown_key' | 'inva
 
 /** Status chip on the client page and the verify page (QA-03, §6.1). */
 export function chipWording(status: SealStatus, doc: DocumentSeal = {}): string {
-  const base = status === 'dedicated' ? 'Verified · sealed by ScopeFlow'
+  const base = status === 'dedicated' ? 'Verified · sealed by ContractLock'
     : status === 'legacy_key' ? 'Verified · older seal'
     : status === 'text_only' ? 'Agreed text verified · older seal'
     : status === 'unsigned' ? 'Not sealed · changes to this record could not be detected'
@@ -67,18 +67,18 @@ export function chipWording(status: SealStatus, doc: DocumentSeal = {}): string 
 export function evidenceWording(status: SealStatus, o: {kid?: string | null; at?: string | null; verifyUrl?: string | null; doc?: DocumentSeal} = {}): string {
   const doc = o.doc ?? {};
   const extra = (doc.esign ? ` Aadhaar eSign through ${doc.esign.provider}.` : '') + (doc.pades ? ' The PDF carries a digital signature (PAdES).' : '');
-  if (status === 'dedicated') return `Sealed by ScopeFlow (Ed25519, key ${o.kid ?? 'unknown'})${o.at ? ` at ${o.at}` : ''}${o.verifyUrl ? `; check at ${o.verifyUrl}` : ''}.` + extra;
-  if (status === 'legacy_key') return `Sealed with an earlier ScopeFlow key (${o.kid ?? 'unknown'}).` + extra;
-  if (status === 'text_only') return `Sealed by ScopeFlow (Ed25519, key ${o.kid ?? 'unknown'}). This older seal covers the agreed text, the name and the date. It does not cover the answer itself (approved or changes requested), the comment or the code check.` + extra;
-  if (status === 'unsigned') return 'Recorded by ScopeFlow without a seal, so we cannot prove that it was never changed.' + extra;
+  if (status === 'dedicated') return `Sealed by ContractLock (Ed25519, key ${o.kid ?? 'unknown'})${o.at ? ` at ${o.at}` : ''}${o.verifyUrl ? `; check at ${o.verifyUrl}` : ''}.` + extra;
+  if (status === 'legacy_key') return `Sealed with an earlier ContractLock key (${o.kid ?? 'unknown'}).` + extra;
+  if (status === 'text_only') return `Sealed by ContractLock (Ed25519, key ${o.kid ?? 'unknown'}). This older seal covers the agreed text, the name and the date. It does not cover the answer itself (approved or changes requested), the comment or the code check.` + extra;
+  if (status === 'unsigned') return 'Recorded by ContractLock without a seal, so we cannot prove that it was never changed.' + extra;
   if (status === 'unknown_key') return `The seal was made with a key this server does not recognise (${o.kid ?? 'unknown'}). It may be an earlier key that is missing here, or a forgery: do not rely on this record until ContractLock support has confirmed the key.`;
   return 'The seal on this record does not verify: treat it as altered.';
 }
 
 /** L2: what the acceptance itself is. */
 export function acceptanceWording(doc: DocumentSeal = {}): string {
-  if (doc.esign) return `Aadhaar eSign (digital signature through ${doc.esign.provider}), recorded and sealed by ScopeFlow`;
-  return 'Electronic acceptance (typed name + click), recorded and sealed by ScopeFlow';
+  if (doc.esign) return `Aadhaar eSign (digital signature through ${doc.esign.provider}), recorded and sealed by ContractLock`;
+  return 'Electronic acceptance (typed name + click), recorded and sealed by ContractLock';
 }
 
 /** "3 Oct 2026" in a time zone (UTC when the zone is missing or invalid). */
@@ -153,7 +153,7 @@ export type ReceiptInput =
   | {kind: 'receipt'; p: string; v: number; a: string}
   | {kind: 'fingerprint'; a: string}
   | {kind: 'invalid'; error: string};
-export const NOT_A_RECEIPT = 'That doesn’t look like a ScopeFlow receipt. Paste the receipt JSON, the verify link from the PDF, or its 64- or 16-character fingerprint.';
+export const NOT_A_RECEIPT = 'That doesn’t look like a ContractLock receipt. Paste the receipt JSON, the verify link from the PDF, or its 64- or 16-character fingerprint.';
 /** Parses a pasted receipt JSON, verify link or fingerprint; never navigates on anything else. */
 export function parseReceiptInput(raw: string): ReceiptInput {
   const text = String(raw ?? '').trim();

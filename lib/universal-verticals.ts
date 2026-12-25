@@ -119,7 +119,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         patterns: [],
         missingUnless: [/photo|video|move[- ]?in.*condition|baseline|meter\s*reading/i],
         whyItHurts: 'Without timestamped move-in proof, pre-existing scuffs, broken latches, or seepage get blamed on you at exit.',
-        lawOrNorm: 'Timestamped digital photo records are admissible under BSA s.63 (India) and US Small Claims rules.',
+        lawOrNorm: 'Dated photos can be used as evidence, in India with a BSA s.63 certificate.',
         safeguardId: 'sg-rent-baseline',
         safeguardLabel: 'Attach SHA-256 sealed Day-1 photo & meter baseline',
         safeguardClause: 'Both parties acknowledge the timestamped Day-1 move-in photo & utility meter record as the sole condition baseline for move-out inspection.',
@@ -396,7 +396,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         patterns: [],
         missingUnless: [/acknowledge.*loan|repayable|not\s*a\s*gift/i],
         whyItHurts: 'A bare UPI transfer shows money moved, not *why*—borrowers later claim it was a gift or shared expense.',
-        lawOrNorm: 'A 3-line WhatsApp confirmation + UTR establishes clear loan intent under BSA s.63 / Contract law.',
+        lawOrNorm: 'A short written confirmation with a payment reference helps show it was a loan, not a gift.',
         safeguardId: 'sg-iou-ack',
         safeguardLabel: 'Record explicit "repayable loan, not a gift" confirmation',
         safeguardClause: 'Both parties confirm this transfer is a repayable personal loan (not a gift or business investment) and any revised date requires written mutual confirmation.',
@@ -549,7 +549,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         exposurePct: 0.4,
         patterns: [/100%\s*upfront|strictly\s*non[- ]?refundable/i],
         whyItHurts: 'If treatment pauses due to medical reasons or studio closure, you forfeit all unused sessions/stages.',
-        lawOrNorm: 'Consumer courts consistently rule that retaining fees for unrendered medical/fitness sessions is an unfair trade practice.',
+        lawOrNorm: 'Consumer commissions have held that keeping fees for unrendered medical/fitness sessions is an unfair trade practice.',
         safeguardId: 'sg-med-prorata',
         safeguardLabel: 'Tie payments to treatment stages + pro-rata refund',
         safeguardClause: 'Payments are split by treatment stage; if discontinued before completion, unused future stages/sessions are refunded pro-rata less documented lab/material costs already incurred.',
@@ -853,11 +853,10 @@ export type DealEvaluationResult = {
 };
 
 export function formatCurrencyAmount(amount: number, currency: 'INR' | 'USD'): string {
-  const rounded = Math.max(0, Math.round(amount));
-  if (currency === 'INR') {
-    return '₹' + rounded.toLocaleString('en-IN');
-  }
-  return '$' + rounded.toLocaleString('en-US');
+  // Paise and cents are shown when there are any, and a negative amount stays negative.
+  const value = Math.round((Number(amount) || 0) * 100) / 100, digits = Number.isInteger(value) ? 0 : 2;
+  const text = Math.abs(value).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {minimumFractionDigits: digits, maximumFractionDigits: 2});
+  return (value < 0 ? '-' : '') + (currency === 'INR' ? '₹' : '$') + text;
 }
 
 export function evaluateDeal(input: DealEvaluationInput): DealEvaluationResult {
@@ -912,8 +911,7 @@ export function evaluateDeal(input: DealEvaluationInput): DealEvaluationResult {
 
   const party = input.partyName.trim() || vertical.counterpartyRole;
   const you = input.yourName.trim() || vertical.userRole;
-  const subj = input.subject.trim() || vertical.defaultDeal.subject;
-  const dateStr = input.date || new Date().toISOString().slice(0, 10);
+  const subj = input.subject.trim() || vertical.shortName;
   const totalFormatted = formatCurrencyAmount(amount, input.currency);
   const advFormatted = formatCurrencyAmount(advanceAmount, input.currency);
   const balFormatted = formatCurrencyAmount(balanceAmount, input.currency);
@@ -926,29 +924,29 @@ export function evaluateDeal(input: DealEvaluationInput): DealEvaluationResult {
     `Hi ${party}, just putting our agreed terms for ${subj} in writing so everything stays crystal clear for both of us:`,
     `• Total agreed amount: ${totalFormatted}`,
     `• Advance (${advancePct}%): ${advFormatted} | Balance: ${balFormatted}`,
-    `• Target / Effective date: ${dateStr}`,
+    ...(input.date ? [`• Date: ${input.date}`] : []),
     ...activeSafeguards,
     `Please reply "Confirmed" if this looks right — thank you! — ${you}`,
   ].join('\n');
 
   const unilateralRecord = [
-    `CONTRACTLOCK — UNILATERAL TIMESTAMPED RECORD`,
+    `MY OWN RECORD OF THIS DEAL (not confirmed by the other side)`,
     `Vertical: ${vertical.name}`,
-    `Date: ${dateStr}`,
+    ...(input.date ? [`Agreed date: ${input.date}`] : []),
     `Prepared by (${vertical.userRole}): ${you}`,
     `Counterparty (${vertical.counterpartyRole}): ${party}`,
     `Subject: ${subj}`,
-    `Agreed Total: ${totalFormatted} (Advance: ${advFormatted}, Balance: ${balFormatted})`,
+    `Total: ${totalFormatted} (Advance: ${advFormatted}, Balance: ${balFormatted})`,
     ``,
     `ORIGINAL QUOTE / STATEMENT RECORDED:`,
     input.rawText.trim() || '(none supplied)',
     ``,
-    `PROTECTIVE TERMS ASSERTED:`,
+    `TERMS I ASKED FOR:`,
     ...(activeSafeguards.length
       ? activeSafeguards
       : ['• Standard fair-dealing terms, itemized billing, and documented handover apply.']),
     ``,
-    `NOTE: Preserved as a contemporaneous digital record for evidentiary verification (BSA s.63 / e-Daakhil / Small Claims).`,
+    `NOTE: This is one side’s record. It does not show that the other side agreed.`,
   ].join('\n');
 
   return {
@@ -975,9 +973,9 @@ export function buildUniversalScope(input: DealEvaluationInput): Scope {
   const items: Item[] = [
     {
       id: 'u_main',
-      title: input.subject.trim() || vertical.defaultDeal.subject,
+      title: input.subject.trim() || vertical.shortName,
       qty: 1,
-      unit: 'agreement',
+      unit: '',
       price: amount || null,
       acceptance: `Completed as agreed between ${input.yourName.trim() || vertical.userRole} and ${input.partyName.trim() || vertical.counterpartyRole}.`,
     },
@@ -987,7 +985,7 @@ export function buildUniversalScope(input: DealEvaluationInput): Scope {
         id: `u_sg_${idx + 1}`,
         title: t.safeguardLabel,
         qty: 1,
-        unit: 'clause',
+        unit: '',
         price: null,
         acceptance: t.safeguardClause,
       })),
@@ -1003,8 +1001,9 @@ export function buildUniversalScope(input: DealEvaluationInput): Scope {
 
   return {
     ...blank,
-    title: input.subject.trim() || vertical.defaultDeal.subject,
-    client: input.partyName.trim() || vertical.defaultDeal.partyName,
+    // Names nobody typed stay empty: an example name must never reach a real agreement (PRD-01).
+    title: input.subject.trim(),
+    client: input.partyName.trim(),
     currency: input.currency,
     fee: amount,
     ...(milestones ? {milestones} : advancePct > 0 ? {deposit_pct: advancePct} : {}),
@@ -1013,6 +1012,5 @@ export function buildUniversalScope(input: DealEvaluationInput): Scope {
     items,
     deliverables: items.map(itemLine).join('\n'),
     exclusions: 'Any unapproved extras, surge rates, or verbal add-ons not confirmed in writing before execution.',
-    notes: `Generated from ContractLock Universal Deal Engine (${vertical.name}).`,
   };
 }

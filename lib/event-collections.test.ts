@@ -11,9 +11,22 @@ import {
   summarizeCollectionForAI,
 } from './event-collections';
 import { scopeSchema } from './scope';
+import { exampleCollection } from '../tests/support/example-events';
 
-test('marriage blueprint populates 6 customizable sub-events and linked vendors with contact phones', () => {
-  const col = createCollectionFromBlueprint('marriage', {
+test('a new wedding starts with the steps and roles only: no invented person, phone, fee or payment', () => {
+  const fresh = createCollectionFromBlueprint('marriage');
+  assert.equal(fresh.subEvents.length, 6);
+  assert.ok(fresh.vendors.length >= 4);
+  for (const v of fresh.vendors) {
+    assert.deepEqual([v.contactPerson, v.contactPhone, v.agreedFee, v.advancePaid, v.utrReference], ['', '', 0, 0, ''], v.vendorName);
+    assert.notEqual(v.agreementStatus, 'confirmed');
+  }
+  assert.ok(fresh.subEvents.every((x) => !x.venueName && !x.coordinatorName && !x.coordinatorPhone && x.guestCount === 0));
+  assert.equal(eventCollectionPayloadSchema.safeParse(fresh).success, true);
+});
+
+test('a filled-in wedding is accepted as it is', () => {
+  const col = exampleCollection('marriage', {
     title: 'Sharma–Verma Wedding',
     city: 'Jaipur',
     jurisdiction: 'IN-KA',
@@ -39,7 +52,7 @@ test('marriage blueprint populates 6 customizable sub-events and linked vendors 
 });
 
 test('computeCollectionTotals accurately rolls up budget, advance paid, balance, and vendor protection', () => {
-  const col = createCollectionFromBlueprint('marriage');
+  const col = exampleCollection('marriage');
   const totals = computeCollectionTotals(col);
 
   assert.equal(totals.subEventCount, 6);
@@ -53,7 +66,7 @@ test('computeCollectionTotals accurately rolls up budget, advance paid, balance,
 });
 
 test('buildVendorWhatsAppConfirm formats phone number into wa.me link with fee, advance, UTR, and venue', () => {
-  const col = createCollectionFromBlueprint('marriage');
+  const col = exampleCollection('marriage');
   const caterer = col.vendors[0];
   const { message, waHref } = buildVendorWhatsAppConfirm(col, caterer);
 
@@ -66,7 +79,7 @@ test('buildVendorWhatsAppConfirm formats phone number into wa.me link with fee, 
 });
 
 test('buildScopeFromEventVendor produces a valid scopeSchema document ready for ContractLock editor', () => {
-  const col = createCollectionFromBlueprint('marriage');
+  const col = exampleCollection('marriage');
   const vendor = col.vendors[0];
   const scope = buildScopeFromEventVendor(col, vendor);
 
@@ -74,19 +87,24 @@ test('buildScopeFromEventVendor produces a valid scopeSchema document ready for 
   assert.equal(parsed.success, true, parsed.success ? '' : JSON.stringify(parsed.error.issues));
   assert.equal(scope.client, vendor.vendorName);
   assert.equal(scope.fee, vendor.agreedFee);
-  assert.equal(scope.deposit_pct, 25);
+  // MON-05: the host is paying, and the advance is already paid, so it is stated and never asked for again.
+  assert.equal(scope.payer, 'sender');
+  assert.equal(scope.deposit_pct, undefined);
+  assert.match(scope.payment_terms ?? '', /Advance paid: ₹85,000/);
   assert.match(scope.notes, /Vikram Shetty/);
   assert.match(scope.notes, /\+91 98801 44556/);
 });
 
 test('summarizeCollectionForAI includes sub-events, vendors, and balances for Gemini context', () => {
-  const col = createCollectionFromBlueprint('marriage');
+  const col = exampleCollection('marriage');
   const summary = summarizeCollectionForAI(col);
 
   assert.match(summary, /Eashwaren–Apurva Wedding/);
   assert.match(summary, /Sangeet & Cocktail Night/);
   assert.match(summary, /Saffron Kitchen Catering/);
   assert.match(summary, /1\/4 vendors confirmed/);
+  // Phone numbers are not needed to give advice, so they never leave for the AI provider.
+  assert.doesNotMatch(summary, /\+91|98801/);
 });
 
 test('custom blank blueprint defaults guestCount to 0 and cleanLegacyPhantomGuests strips untouched legacy 50-guest rows only', () => {

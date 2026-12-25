@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {concat, ctx, hex, int, nul, octets, oid, parse, seq, set, tlv} from './der';
 import {requestTimestamp, tsaConfig} from './tsa';
 
-// PAdES signatures on Scopeflow's PDFs (receipts, statements, invoices). With a document-signing
+// PAdES signatures on ContractLock's PDFs (receipts, statements, invoices). With a document-signing
 // certificate configured (for example an Indian Class 3 document-signer DSC issued to the operator),
 // every PDF download is signed so Acrobat and other readers show who issued it and that it has not
 // been changed since: an ETSI.CAdES.detached signature (PAdES B-B), plus an RFC 3161 signature
@@ -26,10 +26,10 @@ export function padesConfig(env: Env = process.env): PadesConfig | null {
     const certs = [...pem.matchAll(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g)].map(m => new Uint8Array(new X509Certificate(m[0]).raw));
     if (!certs.length) return null;
     const key = createPrivateKey({key: pemOrFile(keyPem), passphrase: env.SCOPEFLOW_PDF_SIGN_KEY_PASSPHRASE || undefined});
-    const cn = /CN=([^\n,]+)/.exec(new X509Certificate(Buffer.from(certs[0])).subject)?.[1] ?? 'Scopeflow';
+    const cn = /CN=([^\n,]+)/.exec(new X509Certificate(Buffer.from(certs[0])).subject)?.[1] ?? 'ContractLock';
     return {key, certs, name: cn};
   } catch (e) {
-    console.warn('Scopeflow PDF signing is misconfigured:', (e as Error).message);
+    console.warn('ContractLock PDF signing is misconfigured:', (e as Error).message);
     return null;
   }
 }
@@ -83,7 +83,7 @@ const pdfText = (s: string) => '(' + s.replace(/[^\x20-\x7e]/g, '?').replace(/([
  * field on the first page, an updated catalog with the AcroForm, and the signature dictionary whose
  * /Contents is the CMS over every byte except /Contents itself.
  */
-export async function signPdf(pdf: Uint8Array, config: PadesConfig, {reason = 'Issued by Scopeflow', location = '', now = new Date(), timestamp = tsaConfig()}: {reason?: string; location?: string; now?: Date; timestamp?: ReturnType<typeof tsaConfig>} = {}) {
+export async function signPdf(pdf: Uint8Array, config: PadesConfig, {reason = 'Issued by ContractLock', location = '', now = new Date(), timestamp = tsaConfig()}: {reason?: string; location?: string; now?: Date; timestamp?: ReturnType<typeof tsaConfig>} = {}) {
   const text = latin1(pdf);
   const trailer = /trailer\s*<<([\s\S]*?)>>\s*startxref\s*(\d+)\s*%%EOF\s*$/.exec(text);
   if (!trailer) throw new Error('Not a PDF from this writer.');
@@ -99,7 +99,7 @@ export async function signPdf(pdf: Uint8Array, config: PadesConfig, {reason = 'I
   const newCatalog = catalog.replace(/>>\s*$/, ` /AcroForm << /Fields [${widgetId} 0 R] /SigFlags 3 >> >>`);
   const placeholder = '0'.repeat(SIG_RESERVE * 2);
   const sigDict = `<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 0000000000 0000000000 0000000000] /Contents <${placeholder}> /M ${pdfText(pdfDate(now))} /Name ${pdfText(config.name)} /Reason ${pdfText(reason)}${location ? ` /Location ${pdfText(location)}` : ''} >>`;
-  const widget = `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Scopeflow signature) /V ${sigId} 0 R /F 132 /Rect [0 0 0 0] /P ${firstPage} 0 R >>`;
+  const widget = `<< /Type /Annot /Subtype /Widget /FT /Sig /T (ContractLock signature) /V ${sigId} 0 R /F 132 /Rect [0 0 0 0] /P ${firstPage} 0 R >>`;
   let out = text.endsWith('\n') ? text : text + '\n';
   const offsets: [number, number][] = [];
   for (const [id, body] of [[root, newCatalog], [firstPage, page], [sigId, sigDict], [widgetId, widget]] as [number, string][]) {
@@ -130,7 +130,7 @@ export async function maybeSignPdf(pdf: Uint8Array, options: Parameters<typeof s
   catch (e) {
     // A failed timestamp must not block the download: retry once without it (B-B), then serve unsigned.
     try { return await signPdf(pdf, config, {...options, timestamp: null}); }
-    catch { console.warn('Scopeflow PDF signing failed:', (e as Error).message); return pdf; }
+    catch { console.warn('ContractLock PDF signing failed:', (e as Error).message); return pdf; }
   }
 }
 

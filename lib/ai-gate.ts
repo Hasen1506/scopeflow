@@ -23,3 +23,6 @@ export function aiFailure(e: unknown, what: string) {
     : json({error: 'The AI advisor could not answer just now. Nothing was changed; try again in a moment.', code: 'ai_failed'}, 502);
 }
 export const aiOff = () => json({error: 'The AI advisor is not available on this server.', code: 'ai_disabled'}, 503);
+
+/** Whether the AI Advisor and "Read with AI" can work here. The app hides both when they cannot. */
+export const advisorConfigured = () => !!process.env.GEMINI_API_KEY;

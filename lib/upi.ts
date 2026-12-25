@@ -1,6 +1,6 @@
 // UPI direct to the freelancer (LT-02 / SF-02, tier 0 of IMPLEMENTATION_PLAN §11.3). Pure.
 //
-// The client's UPI app pays the freelancer's own UPI ID (VPA) straight from their bank: ScopeFlow
+// The client's UPI app pays the freelancer's own UPI ID (VPA) straight from their bank: ContractLock
 // never touches the money and needs no payment licence or KYC for it. The page shows a QR code and
 // intent links for the exact open amount; the client then says "I've paid" with the UTR, the
 // freelancer confirms it, and only then a payment_received entry goes on the record.

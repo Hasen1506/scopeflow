@@ -90,7 +90,7 @@ eq(saved.status, 200); eq(saved.data.redacted, {versions: 1, entries: 1});
   eq(send.status, 200); eq(send.data.sent, false);
   const mailto = new URL(send.data.mailto);
   eq(mailto.searchParams.get('subject'), 'Sign Wording fixture (v1)');
-  eq(mailto.searchParams.get('body'), `Hi Acme Co,\n\nYour scope: ${send.data.review_url}\n\nSent with Scopeflow`);
+  eq(mailto.searchParams.get('body'), `Hi Acme Co,\n\nYour scope: ${send.data.review_url}\n\nSent with ContractLock`);
 }
 
 // Account deletion removes the settings row; changed by WS-08 (H10): decided fixtures are kept, tombstoned.

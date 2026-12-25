@@ -134,7 +134,7 @@ test('error taxonomy: typed errors, bad input, races, final records, dependency 
   assert.equal(status(invalid), 400);
   assert.equal(status(new Error('UNIQUE constraint violation', {cause: Object.assign(new Error('dup'), {code: '23505'})})), 409);
   assert.equal(status(Object.assign(new Error('scopeflow: a recorded decision is immutable'), {code: 'P0001'})), 409);
-  assert.equal(status(Object.assign(new Error('fictional test failure'), {code: 'P0001'})), 500, 'only Scopeflow guards are 409');
+  assert.equal(status(Object.assign(new Error('fictional test failure'), {code: 'P0001'})), 500, 'only ContractLock guards are 409');
   for (const code of ['ECONNREFUSED', '57P01', '53300', '08006']) assert.equal(status(Object.assign(new Error('down'), {code})), 503, code);
   assert.equal(status(new Error('timeout exceeded when trying to connect')), 503);
   for (const e of [new RangeError('x'), new SyntaxError('x'), new Error('boom'), 'a string', null, undefined]) assert.equal(status(e), 500);

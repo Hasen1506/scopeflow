@@ -90,7 +90,7 @@ export const paymentSchema = z.object({
   order_baseline: z.number().int().min(1).optional(),
 }).strict();
 
-// A payment the creator received outside Scopeflow (bank transfer, UPI, cash…), recorded by the
+// A payment the creator received outside ContractLock (bank transfer, UPI, cash…), recorded by the
 // owner. It is the creator's own statement, shown to the client on the record, not provider evidence.
 export const paymentMethods = ['bank_transfer', 'upi', 'card', 'cash', 'cheque', 'other'] as const;
 export const PAYMENT_METHOD_LABEL: Record<(typeof paymentMethods)[number], string> = {bank_transfer: 'Bank transfer', upi: 'UPI', card: 'Card', cash: 'Cash', cheque: 'Cheque', other: 'Other'};
@@ -103,7 +103,7 @@ export const paymentReceivedSchema = z.object({
   note: z.string().trim().max(500).default(''),
 }).strict();
 
-// Money returned to the client: recorded by the creator (a refund made outside Scopeflow), or issued
+// Money returned to the client: recorded by the creator (a refund made outside ContractLock), or issued
 // through Razorpay or Stripe from the workspace (provider_refund_id is the provider's refund id).
 // It lowers the amount paid; refund_of is the ledger entry of the payment it reverses, when known.
 export const refundSchema = z.object({
@@ -277,7 +277,7 @@ export type Usage = z.infer<typeof usageSchema>;
 export type PeriodClose = z.infer<typeof periodCloseSchema>;
 const methodLabel = (m: Refund['method']) => m === 'razorpay' || m === 'stripe' ? PROVIDER_LABEL[m] : PAYMENT_METHOD_LABEL[m];
 
-/** Who appended an entry: the creator, the client (review link), or Scopeflow itself for verified provider events (payments). */
+/** Who appended an entry: the creator, the client (review link), or ContractLock itself for verified provider events (payments). */
 export type Actor = 'owner' | 'client' | 'system';
 /** A stored entry. `payload` is null when hidden from the client; `payload_hash` still commits to it. */
 export type LedgerEntry = {
@@ -611,12 +611,12 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     return dateBounds(c.received, {today: ctx.today}, 'it arrived');
   }
   if (kind === 'baseline_superseded') {
-    if (actor !== 'system') return 'Only Scopeflow records a superseded baseline.';
+    if (actor !== 'system') return 'Only ContractLock records a superseded baseline.';
     const b = payload as BaselineSuperseded;
     if (b.from >= b.to) return 'A baseline can only be superseded by a later version.';
     return null;
   }
-  if (kind === 'excess_payment') return actor === 'system' ? null : 'Only Scopeflow records an excess payment from the provider.';
+  if (kind === 'excess_payment') return actor === 'system' ? null : 'Only ContractLock records an excess payment from the provider.';
   if (kind === 'tds_credit') {
     if (actor === 'client') return 'Only the creator records TDS credits.';
     const t = payload as TdsCredit;
@@ -636,7 +636,7 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     if (answered?.state === 'accepted') return 'Your client has already accepted this delivery.';
     if (actor === 'client' && (!d.signer || d.delivery_seq === undefined)) return 'Enter your name.';
     if (actor === 'owner' && d.signer !== undefined) return 'Only the client signs an acceptance, on their own link.';
-    if (d.deemed && actor !== 'system') return 'Deemed acceptance is recorded by Scopeflow only.';
+    if (d.deemed && actor !== 'system') return 'Deemed acceptance is recorded by ContractLock only.';
     const unknown = d.item_ids.filter(id => !agreement.items.some(i => i.id === id));
     if (unknown.length) return `Unknown deliverable: ${unknown.join(', ')}.`;
     return dateBounds(d.accepted, ctx, 'of acceptance');

@@ -113,384 +113,33 @@ export interface CollectionBlueprint {
   badge: string;
   description: string;
   defaultTitle: string;
-  defaultCity: string;
-  subEventPresets: Omit<SubEvent, 'id' | 'collectionId' | 'sortOrder'>[];
-  vendorPresets: (Omit<EventVendor, 'id' | 'collectionId' | 'subEventId'> & { subEventIndex: number | null })[];
+  /** Sub-events by name. Dates, places, people and guest counts are the user's to fill in. */
+  subEvents: readonly string[];
+  /** Roles to book: the sub-event it belongs to (its place in the list, or null for all), the category and a working name. */
+  vendors: readonly (readonly [number | null, VendorCategory, string])[];
 }
 
+/** PRD-01: a blueprint gives structure only. It never holds an example person, phone number, fee or payment. */
 export const COLLECTION_BLUEPRINTS: readonly CollectionBlueprint[] = [
-  {
-    kind: 'marriage',
-    name: 'Marriage Event (Full 6-Sub-Event Chain)',
-    badge: 'Most Popular · 6 Sub-Events',
-    description:
-      'One hub for Engagement, Mehendi, Haldi, Sangeet, Wedding Ceremony, and Reception — with every vendor phone, contact person, venue, guest count, advance paid, and WhatsApp lock tracked together.',
-    defaultTitle: 'Eashwaren–Apurva Wedding',
-    defaultCity: 'Bengaluru',
-    subEventPresets: [
-      {
-        title: 'Engagement & Ring Ceremony',
-        eventDate: '',
-        timeSlot: '6:30 PM – 10:30 PM',
-        venueName: 'The Courtyard Lawn',
-        venueAddress: 'Indiranagar, Bengaluru',
-        guestCount: 150,
-        coordinatorName: 'Rohan Eashwaren',
-        coordinatorPhone: '+91 98450 11223',
-        status: 'planning',
-        notes: 'Ring exchange at 7:30 PM; cocktail starters start at 6:45 PM.',
-      },
-      {
-        title: 'Mehendi Afternoon',
-        eventDate: '',
-        timeSlot: '1:00 PM – 5:30 PM',
-        venueName: 'Poolside Veranda',
-        venueAddress: 'Indiranagar, Bengaluru',
-        guestCount: 90,
-        coordinatorName: 'Neha Apurva',
-        coordinatorPhone: '+91 98450 22334',
-        status: 'planning',
-        notes: 'Organic Rajasthani henna only; chilled mocktails and chaat counter.',
-      },
-      {
-        title: 'Haldi Morning',
-        eventDate: '',
-        timeSlot: '10:00 AM – 1:30 PM',
-        venueName: 'Garden Pavilion',
-        venueAddress: 'Whitefield, Bengaluru',
-        guestCount: 120,
-        coordinatorName: 'Neha Apurva',
-        coordinatorPhone: '+91 98450 22334',
-        status: 'planning',
-        notes: 'Marigold backdrop + water-resistant seating covers; traditional brunch.',
-      },
-      {
-        title: 'Sangeet & Cocktail Night',
-        eventDate: '',
-        timeSlot: '7:00 PM – 11:30 PM',
-        venueName: 'Grand Ballroom',
-        venueAddress: 'Whitefield, Bengaluru',
-        guestCount: 250,
-        coordinatorName: 'Rohan Eashwaren',
-        coordinatorPhone: '+91 98450 11223',
-        status: 'planning',
-        notes: 'Sound check by 5:00 PM; DJ curfew at 11:30 PM sharp.',
-      },
-      {
-        title: 'Wedding Ceremony (Muhurtham / Pheras)',
-        eventDate: '',
-        timeSlot: '8:30 AM – 1:00 PM',
-        venueName: 'Heritage Mandap Hall',
-        venueAddress: 'Whitefield, Bengaluru',
-        guestCount: 350,
-        coordinatorName: 'Arvind Eashwaren',
-        coordinatorPhone: '+91 98450 33445',
-        status: 'planning',
-        notes: 'Baraat arrival 8:30 AM; Muhurtham 10:15 AM; banana-leaf / sit-down lunch.',
-      },
-      {
-        title: 'Reception Dinner',
-        eventDate: '',
-        timeSlot: '7:00 PM – 11:00 PM',
-        venueName: 'Royal Banquet & Lawn',
-        venueAddress: 'Whitefield, Bengaluru',
-        guestCount: 400,
-        coordinatorName: 'Arvind Eashwaren',
-        coordinatorPhone: '+91 98450 33445',
-        status: 'planning',
-        notes: '14-dish buffet + 3 live counters; strict plate coupon count.',
-      },
-    ],
-    vendorPresets: [
-      {
-        subEventIndex: 5,
-        category: 'catering',
-        vendorName: 'Saffron Kitchen Catering',
-        contactPerson: 'Vikram Shetty',
-        contactPhone: '+91 98801 44556',
-        contactEmail: 'vikram@saffronkitchen.example',
-        whatsappNumber: '+91 98801 44556',
-        agreedFee: 340000,
-        advancePaid: 85000,
-        paymentDueDate: '',
-        utrReference: 'UTR42901847261',
-        agreementStatus: 'confirmed',
-        clauseSummary: '400 guaranteed plates @ ₹850/plate; +10% buffer at same rate; no surprise service charge.',
-        deliverables: '14-dish dinner buffet, 3 live counters, uniformed service staff, crockery & kitchen cleanup',
-      },
-      {
-        subEventIndex: 3,
-        category: 'music-dj',
-        vendorName: 'Pulse Live Sound & DJ',
-        contactPerson: 'Kabir Malhotra',
-        contactPhone: '+91 98802 55667',
-        contactEmail: 'kabir@pulselive.example',
-        whatsappNumber: '+91 98802 55667',
-        agreedFee: 75000,
-        advancePaid: 25000,
-        paymentDueDate: '',
-        utrReference: '',
-        agreementStatus: 'whatsapp-sent',
-        clauseSummary: 'Sound check by 5 PM, backup mixer/mics included, overtime capped at ₹5,000/hr only if approved.',
-        deliverables: 'DJ console, 12kW line-array audio, dancefloor lighting truss & 4 wireless mics',
-      },
-      {
-        subEventIndex: 4,
-        category: 'decor',
-        vendorName: 'Marigold & Loom Decor',
-        contactPerson: 'Priya Menon',
-        contactPhone: '+91 98803 66778',
-        contactEmail: 'priya@marigoldloom.example',
-        whatsappNumber: '+91 98803 66778',
-        agreedFee: 210000,
-        advancePaid: 60000,
-        paymentDueDate: '',
-        utrReference: '',
-        agreementStatus: 'draft',
-        clauseSummary: 'Fresh florals per moodboard; setup finished 2 hours before Muhurtham; no hidden generator fee.',
-        deliverables: 'Mandap floral architecture, Haldi marigold wall, Sangeet stage backdrop & entrance walkway',
-      },
-      {
-        subEventIndex: null,
-        category: 'photography',
-        vendorName: 'Frame & Light Collective',
-        contactPerson: 'Ananya Deshmukh',
-        contactPhone: '+91 98804 77889',
-        contactEmail: 'ananya@framelight.example',
-        whatsappNumber: '+91 98804 77889',
-        agreedFee: 185000,
-        advancePaid: 55000,
-        paymentDueDate: '',
-        utrReference: '',
-        agreementStatus: 'draft',
-        clauseSummary: 'Full 6-event coverage (2 candid + 2 cine), 500 edited photos within 30 days, backup camera bodies.',
-        deliverables: '6-event candid photo & cinema team, 5-min teaser in 7 days, full gallery & wedding film in 30 days',
-      },
-    ],
-  },
-  {
-    kind: 'intimate-wedding',
-    name: 'Intimate Wedding (2-Day / 3 Sub-Events)',
-    badge: '3 Sub-Events',
-    description:
-      'Streamlined Haldi, Wedding Ceremony, and Reception Dinner pack for 80–150 guests with catering, decor, and photography contracts linked in one place.',
-    defaultTitle: 'Intimate Family Wedding',
-    defaultCity: 'Mumbai',
-    subEventPresets: [
-      {
-        title: 'Haldi & Mehendi Brunch',
-        eventDate: '',
-        timeSlot: '10:30 AM – 2:30 PM',
-        venueName: 'Terrace Garden',
-        venueAddress: 'Bandra West, Mumbai',
-        guestCount: 80,
-        coordinatorName: 'Family Coordinator',
-        coordinatorPhone: '+91 98200 10101',
-        status: 'planning',
-        notes: 'Daytime floral setup and light brunch buffet.',
-      },
-      {
-        title: 'Wedding Ceremony',
-        eventDate: '',
-        timeSlot: '5:00 PM – 8:00 PM',
-        venueName: 'Sea-View Courtyard',
-        venueAddress: 'Juhu, Mumbai',
-        guestCount: 120,
-        coordinatorName: 'Family Coordinator',
-        coordinatorPhone: '+91 98200 10101',
-        status: 'planning',
-        notes: 'Sunset ceremony; acoustic shehnai and mandap seating.',
-      },
-      {
-        title: 'Reception Dinner',
-        eventDate: '',
-        timeSlot: '8:00 PM – 11:30 PM',
-        venueName: 'Sea-View Courtyard',
-        venueAddress: 'Juhu, Mumbai',
-        guestCount: 150,
-        coordinatorName: 'Family Coordinator',
-        coordinatorPhone: '+91 98200 10101',
-        status: 'planning',
-        notes: 'Sit-down dinner with fixed per-plate cap.',
-      },
-    ],
-    vendorPresets: [
-      {
-        subEventIndex: 2,
-        category: 'catering',
-        vendorName: 'Coastal Spice Caterers',
-        contactPerson: 'Suresh Kulkarni',
-        contactPhone: '+91 98201 20202',
-        contactEmail: '',
-        whatsappNumber: '+91 98201 20202',
-        agreedFee: 165000,
-        advancePaid: 40000,
-        paymentDueDate: '',
-        utrReference: '',
-        agreementStatus: 'draft',
-        clauseSummary: '150 guaranteed plates; extra plates billed at identical per-plate rate.',
-        deliverables: 'Brunch + reception buffet, service staff, crockery, drinking water & cleanup',
-      },
-      {
-        subEventIndex: null,
-        category: 'photography',
-        vendorName: 'Golden Hour Studios',
-        contactPerson: 'Meera Joshi',
-        contactPhone: '+91 98202 30303',
-        contactEmail: '',
-        whatsappNumber: '+91 98202 30303',
-        agreedFee: 95000,
-        advancePaid: 30000,
-        paymentDueDate: '',
-        utrReference: '',
-        agreementStatus: 'draft',
-        clauseSummary: '2-day coverage, edited gallery in 21 days, 20% held until final delivery.',
-        deliverables: '2 photographers + 1 videographer across 3 sub-events, 350 edited photos & highlight film',
-      },
-    ],
-  },
-  {
-    kind: 'home-renovation',
-    name: 'Home Renovation & Interiors Chain',
-    badge: '4 Work Stages',
-    description:
-      'Track Civil/Electrical, Modular Kitchen, Wardrobes, and Painting contractors in one hub with brand locks, site supervisor phone numbers, and stage payments.',
-    defaultTitle: '2BHK Home Renovation',
-    defaultCity: 'Bengaluru',
-    subEventPresets: [
-      {
-        title: 'Stage 1: Civil, Plumbing & Electrical',
-        eventDate: '',
-        timeSlot: 'Week 1–2',
-        venueName: 'Site Flat 402',
-        venueAddress: 'HSR Layout, Bengaluru',
-        guestCount: 0,
-        coordinatorName: 'Site Supervisor',
-        coordinatorPhone: '+91 99001 11223',
-        status: 'planning',
-        notes: 'Concealed wiring (Finolex/Polycab) and pressure-tested plumbing before plaster.',
-      },
-      {
-        title: 'Stage 2: Modular Kitchen & Carpentry',
-        eventDate: '',
-        timeSlot: 'Week 3–5',
-        venueName: 'Site Flat 402',
-        venueAddress: 'HSR Layout, Bengaluru',
-        guestCount: 0,
-        coordinatorName: 'Site Supervisor',
-        coordinatorPhone: '+91 99001 11223',
-        status: 'planning',
-        notes: 'BWP IS:710 plywood & Hettich soft-close channels verified on site before cutting.',
-      },
-      {
-        title: 'Stage 3: Painting, Deep Clean & Snag Handover',
-        eventDate: '',
-        timeSlot: 'Week 6',
-        venueName: 'Site Flat 402',
-        venueAddress: 'HSR Layout, Bengaluru',
-        guestCount: 0,
-        coordinatorName: 'Homeowner',
-        coordinatorPhone: '+91 99001 11223',
-        status: 'planning',
-        notes: '15% final retention released only after snag-list sign-off.',
-      },
-    ],
-    vendorPresets: [
-      {
-        subEventIndex: 1,
-        category: 'contractor',
-        vendorName: 'Studio Craft Interiors',
-        contactPerson: 'Deepak Verma',
-        contactPhone: '+91 99002 44556',
-        contactEmail: '',
-        whatsappNumber: '+91 99002 44556',
-        agreedFee: 450000,
-        advancePaid: 67500,
-        paymentDueDate: '',
-        utrReference: '',
-        agreementStatus: 'draft',
-        clauseSummary: 'Written-only variations; brand inspection before installation; 15% held until final handover.',
-        deliverables: 'Modular kitchen, 2 wardrobes, TV unit, false ceiling & final deep clean',
-      },
-    ],
-  },
-  {
-    kind: 'apartment-move',
-    name: 'Apartment Move-In & Deposit Hub',
-    badge: 'Deposit Shield',
-    description:
-      'Keep your Landlord, Broker, Movers, and Day-1 inspection milestones linked with phone numbers, UPI UTR references, and refund deadlines.',
-    defaultTitle: 'Flat 402 Move-In & Deposit Record',
-    defaultCity: 'Bengaluru',
-    subEventPresets: [
-      {
-        title: 'Deposit Transfer & Lease Baseline',
-        eventDate: '',
-        timeSlot: 'Before Move-In',
-        venueName: 'Flat 402, Palm Grove',
-        venueAddress: 'Indiranagar, Bengaluru',
-        guestCount: 0,
-        coordinatorName: 'Tenant',
-        coordinatorPhone: '',
-        status: 'planning',
-        notes: 'Log bank/UPI UTR and confirm 15-day refund window after key handover.',
-      },
-      {
-        title: 'Day-1 Photos, Keys & Meter Readings',
-        eventDate: '',
-        timeSlot: 'Move-In Day',
-        venueName: 'Flat 402, Palm Grove',
-        venueAddress: 'Indiranagar, Bengaluru',
-        guestCount: 0,
-        coordinatorName: 'Tenant',
-        coordinatorPhone: '',
-        status: 'planning',
-        notes: 'Timestamp wall, flooring, appliance, electricity & water meter photos on WhatsApp.',
-      },
-    ],
-    vendorPresets: [
-      {
-        subEventIndex: 0,
-        category: 'landlord',
-        vendorName: 'Rajesh Sharma (Property Owner)',
-        contactPerson: 'Rajesh Sharma',
-        contactPhone: '+91 98451 99887',
-        contactEmail: '',
-        whatsappNumber: '+91 98451 99887',
-        agreedFee: 150000,
-        advancePaid: 150000,
-        paymentDueDate: '',
-        utrReference: '',
-        agreementStatus: 'draft',
-        clauseSummary: 'Refundable deposit returned within 15 days; no blanket painting deduction; itemized bills only.',
-        deliverables: 'Working appliances, 2 key sets, parking slot & written deposit refund commitment',
-      },
-    ],
-  },
-  {
-    kind: 'custom',
-    name: 'Custom Multi-Event Collection',
-    badge: 'Start Blank',
-    description:
-      'Corporate offsite, festival, family milestone, or multi-vendor project — add your own sub-events and vendors from scratch.',
-    defaultTitle: 'New Main Event',
-    defaultCity: '',
-    subEventPresets: [
-      {
-        title: 'Phase 1 / Day 1',
-        eventDate: '',
-        timeSlot: '',
-        venueName: '',
-        venueAddress: '',
-        guestCount: 0,
-        coordinatorName: '',
-        coordinatorPhone: '',
-        status: 'planning',
-        notes: '',
-      },
-    ],
-    vendorPresets: [],
-  },
+  {kind: 'marriage', name: 'Wedding, six events', badge: '6 sub-events', defaultTitle: 'Our wedding',
+    description: 'Engagement, Mehendi, Haldi, Sangeet, ceremony and reception, with the caterer, DJ, decorator and photographer to book.',
+    subEvents: ['Engagement & Ring Ceremony', 'Mehendi Afternoon', 'Haldi Morning', 'Sangeet & Cocktail Night', 'Wedding Ceremony (Muhurtham / Pheras)', 'Reception Dinner'],
+    vendors: [[5, 'catering', 'Caterer'], [3, 'music-dj', 'DJ and sound'], [4, 'decor', 'Decorator'], [null, 'photography', 'Photographer']]},
+  {kind: 'intimate-wedding', name: 'Small wedding, two days', badge: '3 sub-events', defaultTitle: 'Our wedding',
+    description: 'Haldi, ceremony and reception dinner, with the caterer and photographer to book.',
+    subEvents: ['Haldi & Mehendi Brunch', 'Wedding Ceremony', 'Reception Dinner'],
+    vendors: [[2, 'catering', 'Caterer'], [null, 'photography', 'Photographer']]},
+  {kind: 'home-renovation', name: 'Home renovation', badge: '3 stages', defaultTitle: 'Home renovation',
+    description: 'Civil and electrical work, kitchen and carpentry, painting and handover, with the contractor to book.',
+    subEvents: ['Stage 1: Civil, Plumbing & Electrical', 'Stage 2: Modular Kitchen & Carpentry', 'Stage 3: Painting, Deep Clean & Snag Handover'],
+    vendors: [[1, 'contractor', 'Interior contractor']]},
+  {kind: 'apartment-move', name: 'Moving into a flat', badge: '2 steps', defaultTitle: 'Move-in and deposit',
+    description: 'The deposit and lease, then photos, keys and meter readings on the first day.',
+    subEvents: ['Deposit Transfer & Lease Baseline', 'Day-1 Photos, Keys & Meter Readings'],
+    vendors: [[0, 'landlord', 'Landlord']]},
+  {kind: 'custom', name: 'Start blank', badge: 'Blank', defaultTitle: 'New main event',
+    description: 'A company offsite, a festival, or any plan with several vendors.',
+    subEvents: ['Phase 1 / Day 1'], vendors: []},
 ];
 
 export function makeId(prefix: string): string {
@@ -507,41 +156,19 @@ export function createCollectionFromBlueprint(
 ): EventCollection {
   const bp = COLLECTION_BLUEPRINTS.find((b) => b.kind === kind) ?? COLLECTION_BLUEPRINTS[0];
   const jurisdiction: JurisdictionId = opts?.jurisdiction ?? 'IN-KA';
-  const j = jurisdictionById(jurisdiction);
   const collectionId = makeId('evc');
-
-  const subEvents: SubEvent[] = bp.subEventPresets.map((preset, idx) => ({
-    ...preset,
-    id: makeId('sub'),
-    collectionId,
-    sortOrder: idx,
+  const subEvents: SubEvent[] = bp.subEvents.map((title, sortOrder) => ({
+    id: makeId('sub'), collectionId, sortOrder, title, eventDate: '', timeSlot: '', venueName: '', venueAddress: '',
+    guestCount: 0, coordinatorName: '', coordinatorPhone: '', status: 'planning', notes: '',
   }));
-
-  const vendors: EventVendor[] = bp.vendorPresets.map((preset) => {
-    const { subEventIndex, ...rest } = preset;
-    return {
-      ...rest,
-      id: makeId('vnd'),
-      collectionId,
-      subEventId:
-        subEventIndex !== null && subEvents[subEventIndex] ? subEvents[subEventIndex].id : null,
-    };
-  });
-
+  const vendors: EventVendor[] = bp.vendors.map(([at, category, vendorName]) => ({
+    id: makeId('vnd'), collectionId, subEventId: at === null ? null : subEvents[at].id, category, vendorName: `${vendorName} (to book)`,
+    contactPerson: '', contactPhone: '', contactEmail: '', whatsappNumber: '', agreedFee: 0, advancePaid: 0, paymentDueDate: '',
+    utrReference: '', agreementStatus: 'draft', clauseSummary: '', deliverables: '',
+  }));
   return {
-    id: collectionId,
-    kind: bp.kind,
-    title: opts?.title?.trim() || bp.defaultTitle,
-    jurisdiction,
-    currency: j.currency,
-    startDate: '',
-    endDate: '',
-    city: opts?.city?.trim() ?? bp.defaultCity,
-    primaryContactName: '',
-    primaryContactPhone: '',
-    notes: '',
-    subEvents,
-    vendors,
+    id: collectionId, kind: bp.kind, title: opts?.title?.trim() || bp.defaultTitle, jurisdiction, currency: jurisdictionById(jurisdiction).currency,
+    startDate: '', endDate: '', city: opts?.city?.trim() ?? '', primaryContactName: '', primaryContactPhone: '', notes: '', subEvents, vendors,
   };
 }
 
@@ -567,38 +194,14 @@ export function cleanLegacyPhantomGuests<
     }>;
   },
 >(col: T): T {
-  let nextCol = col;
-  if (
-    nextCol.title === 'Mehta–Kapoor Wedding' ||
-    nextCol.title === 'Mehta-Kapoor Wedding' ||
-    nextCol.title === 'Eashwaren–Apoorva Wedding' ||
-    nextCol.title === 'Eashwaren-Apoorva Wedding'
-  ) {
-    nextCol = {
-      ...nextCol,
-      title: 'Eashwaren–Apurva Wedding',
-      subEvents: nextCol.subEvents.map((s) =>
-        s.coordinatorName.includes('Mehta') ||
-        s.coordinatorName.includes('Kapoor') ||
-        s.coordinatorName.includes('Apoorva')
-          ? {
-              ...s,
-              coordinatorName: s.coordinatorName
-                .replace(/Mehta/g, 'Eashwaren')
-                .replace(/Kapoor|Apoorva/g, 'Apurva'),
-            }
-          : s,
-      ),
-    };
-  }
-  if (nextCol.kind !== 'custom') return nextCol;
+  if (col.kind !== 'custom') return col;
   let changed = false;
   const LEGACY_STARTER_TITLES = new Set([
     'Event Day 1',
     'Main Event / Phase 1',
     'Phase 1 / Day 1',
   ]);
-  const cleanedSubs = nextCol.subEvents.map((s) => {
+  const cleanedSubs = col.subEvents.map((s) => {
     const isUntouchedLegacyStarter =
       s.guestCount === 50 &&
       LEGACY_STARTER_TITLES.has(s.title.trim()) &&
@@ -613,7 +216,7 @@ export function cleanLegacyPhantomGuests<
     changed = true;
     return { ...s, guestCount: 0 };
   });
-  return changed ? { ...nextCol, subEvents: cleanedSubs } : nextCol;
+  return changed ? { ...col, subEvents: cleanedSubs } : col;
 }
 
 export interface CollectionTotals {
@@ -797,13 +400,13 @@ export function summarizeCollectionForAI(col: EventCollection): string {
   const subsText = col.subEvents
     .map(
       (s, i) =>
-        `${i + 1}. ${s.title} (${s.eventDate || 'date TBD'} ${s.timeSlot || ''}, Venue: ${s.venueName || 'TBD'}, Guests: ${s.guestCount}, Coordinator: ${s.coordinatorName || 'TBD'} ${s.coordinatorPhone || ''}, Status: ${s.status})`,
+        `${i + 1}. ${s.title} (${s.eventDate || 'date TBD'} ${s.timeSlot || ''}, Venue: ${s.venueName || 'TBD'}, Guests: ${s.guestCount}, Coordinator: ${s.coordinatorName || 'TBD'}, Status: ${s.status})`,
     )
     .join('\n');
   const vendorsText = col.vendors
     .map((v) => {
       const subName = col.subEvents.find((s) => s.id === v.subEventId)?.title ?? 'All sub-events';
-      return `- ${v.vendorName} [${v.category}] for ${subName}: Fee ${formatMoney(v.agreedFee, col.currency)}, Advance ${formatMoney(v.advancePaid, col.currency)}, Status: ${v.agreementStatus}, Contact: ${v.contactPerson || '—'} (${v.contactPhone || 'no phone'}), Terms: ${v.clauseSummary || 'none yet'}`;
+      return `- ${v.vendorName} [${v.category}] for ${subName}: Fee ${formatMoney(v.agreedFee, col.currency)}, Advance ${formatMoney(v.advancePaid, col.currency)}, Status: ${v.agreementStatus}, Contact: ${v.contactPerson || '—'}, Terms: ${v.clauseSummary || 'none yet'}`;
     })
     .join('\n');
 

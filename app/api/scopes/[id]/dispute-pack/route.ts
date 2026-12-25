@@ -138,6 +138,6 @@ export async function GET(request: Request, ctx: Ctx) {
     const extra: ZipEntry[] = variant === 'consumer' ? [{name: 'MANIFEST.txt', data: consumerPackManifest().map(e => `${e.name.padEnd(28)} ${e.description}`).join('\n') + '\n'}] : [];
     const bytes = zip([{name: 'README.txt', data: packReadme(model)}, ...extra, ...files, {name: 'section63-certificate.pdf', data: certificate}, {name: 'SHA256SUMS.txt', data: sums}], new Date(generated));
     const suffix = variant === 'standard' ? '' : `-${variant}`;
-    return new Response(Buffer.from(bytes), {status: 200, headers: {'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="scopeflow-dispute-pack${suffix}-${id.slice(0, 12)}.zip"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
+    return new Response(Buffer.from(bytes), {status: 200, headers: {'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="contractlock-dispute-pack${suffix}-${id.slice(0, 12)}.zip"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
   } catch (e) { return failure(e); }
 }

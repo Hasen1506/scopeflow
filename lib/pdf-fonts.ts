@@ -30,7 +30,7 @@ export function ttfMetrics(data: Uint8Array) {
 let loading: Promise<Shaper | null> | null = null;
 /** Loads fonts and HarfBuzz once and registers the shaper. Safe to call before every render. */
 export function ensurePdfFonts(env: Record<string, string | undefined> = process.env): Promise<Shaper | null> {
-  loading ??= load(env).catch(e => { console.warn('Scopeflow PDF fonts unavailable:', (e as Error).message); return null; });
+  loading ??= load(env).catch(e => { console.warn('ContractLock PDF fonts unavailable:', (e as Error).message); return null; });
   return loading;
 }
 
@@ -47,7 +47,7 @@ async function load(env: Record<string, string | undefined>): Promise<Shaper | n
       const font = new hb.Font(face);
       const name = path.split('/').pop()!.replace(/\.ttf$/i, '');
       loaded.push({meta: {name, data, ascent: m.ascent, descent: m.descent, capHeight: m.capHeight, bbox: m.bbox}, font, unicodes: new Set(face.collectUnicodes()), scale: 1000 / face.upem});
-    } catch (e) { console.warn(`Scopeflow PDF font skipped (${path}):`, (e as Error).message); }
+    } catch (e) { console.warn(`ContractLock PDF font skipped (${path}):`, (e as Error).message); }
   }
   if (!loaded.length) return null;
   const cache = new Map<string, ShapedGlyph[]>();

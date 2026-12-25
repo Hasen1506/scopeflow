@@ -10,12 +10,13 @@ import {MailCapError, retryDue, sendViaOutbox} from './mail-outbox';
 import type {MailClass} from './mail-router';
 import {shareMessage, waLink, type ShareKind} from './whatsapp-share';
 import {unsubscribeUrl} from './unsubscribe';
+import {ownerNews} from './owner-news';
 import {NOTIFY_EVENTS, OPTIONAL_CLIENT_EVENTS, type NotifyOutcome} from './notify';
 
 // Delivery for notify() (owner: WS-06; H18, SF-13). lib/notify.ts loads this lazily. notify(event, payload) is the one way any workstream
 // tells a client or an owner that something happened. Email goes through the outbox and the mail
 // router (lib/mail-outbox.ts); the owner also gets a prefilled wa.me link to share the same news on
-// WhatsApp themselves (ScopeFlow never messages a client on WhatsApp).
+// WhatsApp themselves (ContractLock never messages a client on WhatsApp).
 //
 // Client notices for change orders, invoices and payment reminders respect the project's
 // `notify_client` switch (default on). Required notices (contact changed, countersign invitation,
@@ -28,9 +29,9 @@ import {NOTIFY_EVENTS, OPTIONAL_CLIENT_EVENTS, type NotifyOutcome} from './notif
 
 const CLASS: Record<NotifyEvent, MailClass> = {
   co_proposed: 'transactional', invoice_issued: 'transactional', payment_reminder: 'bulk', contact_changed_old_address: 'auth',
-  cosign_invite: 'transactional', payment_claim: 'transactional', payment_alert: 'transactional', account_closed_client_notice: 'transactional',
+  cosign_invite: 'transactional', payment_claim: 'transactional', payment_alert: 'transactional', client_answered: 'transactional', account_closed_client_notice: 'transactional',
 };
-const OWNER_EVENTS: readonly NotifyEvent[] = ['payment_claim', 'payment_alert'];
+const OWNER_EVENTS: readonly NotifyEvent[] = ['payment_claim', 'payment_alert', 'client_answered'];
 
 
 type ProjectRow = {id: string; owner: string; latest: number; client_email: string | null; client_phone: string | null; notify_client: boolean; content: string; token: string; status: string};
@@ -47,7 +48,7 @@ async function senderOf(owner: string) {
   ]);
   const verified = !!contact?.email_verified;
   const seller = profile?.business_name?.trim() || '';
-  // M19: "<Business> via ScopeFlow" only once the owner's own address is verified.
+  // M19: "<Business> via ContractLock" only once the owner's own address is verified.
   return {seller, fromName: verified && seller ? seller : null, replyTo: profile?.reply_to || (verified ? contact!.email : null), ownerEmail: contact?.email ?? null, brand};
 }
 // S5: the localhost fallback is for local development only. In production without APP_URL no mail
@@ -110,10 +111,11 @@ async function render(event: NotifyEvent, payload: NotifyPayload, project: Proje
     if (!project || !content || !clientTo) return {skip: 'no_client_email'};
     return {to: clientTo, ref: 'closed', message: accountClosedEmail({title: content.title, client: content.client, seller: sender.seller, reviewUrl})};
   }
-  // payment_claim, payment_alert: to the owner.
+  // payment_claim, payment_alert, client_answered: to the owner.
   const to = payload.to ?? sender.ownerEmail;
   if (!to) return {skip: 'no_owner_email'};
-  return {to, ref: str(data.ref ?? data.id ?? data.seq ?? new Date().toISOString().slice(0, 13), 80), message: ownerAlertEmail({kind: event, title: content?.title ?? str(data.title, 160) ?? 'your project', detail: str(data.detail, 400), workspaceUrl: `${origin()}/${project ? '?project=' + encodeURIComponent(project.id) : ''}`})};
+  const news = ownerNews(event, data);
+  return {to, ref: news.ref ?? crypto.randomUUID(), message: ownerAlertEmail({news, title: content?.title || str(data.title, 160) || 'your project', workspaceUrl: `${origin()}/${project ? '?project=' + encodeURIComponent(project.id) : ''}`})};
 }
 
 /** Delivers one event. Never throws for delivery problems: the outcome says what happened. */

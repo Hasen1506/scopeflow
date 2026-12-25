@@ -69,11 +69,11 @@ test('C1: the receipt says "Signed (Ed25519)" with the key id, and the seal line
   const t = drawnText(text).replace(/\n/g, ' ');
   assert.ok(t.includes('Signed (Ed25519)'), 'Signed (Ed25519)');
   assert.ok(t.includes(`kid ${key.kid}`), 'key id');
-  assert.ok(t.includes(`Sealed by ScopeFlow (Ed25519, key ${key.kid})`), 'seal line');
+  assert.ok(t.includes(`Sealed by ContractLock (Ed25519, key ${key.kid})`), 'seal line');
   assert.ok(t.includes('Approved by whoever held this link. The name was typed by the person approving.'), 'what it proves');
-  assert.ok(t.includes('Electronic acceptance (typed name + click), recorded and sealed by ScopeFlow'), 'L2 acceptance wording');
+  assert.ok(t.includes('Electronic acceptance (typed name + click), recorded and sealed by ContractLock'), 'L2 acceptance wording');
   const unsigned = drawnText(Buffer.from(renderReceiptPdf({...model, signature: null, seal: 'unsigned'})).toString('latin1')).replace(/\n/g, ' ');
-  assert.ok(unsigned.includes('Recorded by ScopeFlow without a seal, so we cannot prove that it was never changed.'), 'legacy unsigned wording');
+  assert.ok(unsigned.includes('Recorded by ContractLock without a seal, so we cannot prove that it was never changed.'), 'legacy unsigned wording');
 });
 
 test('QR code drawn in the PDF decodes to the public /verify URL for this record', () => {

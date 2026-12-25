@@ -78,3 +78,18 @@ export async function loadMediaBlob(key: string): Promise<Blob | null> {
     return null;
   }
 }
+
+/** Deletes stored files. Best effort: a browser that refuses storage has nothing to delete. */
+export async function removeMediaBlobs(keys: readonly string[]): Promise<void> {
+  if (!keys.length) return;
+  try {
+    const db = await openMediaDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      for (const key of keys) tx.objectStore(STORE_NAME).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Failed to delete media'));
+    });
+    db.close();
+  } catch { /* storage unavailable */ }
+}

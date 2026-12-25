@@ -5,7 +5,7 @@ import {captureUrl, createCapture, ownerProjects, pickProject, type CaptureView}
 import {formatMoney} from '@/lib/scope';
 export const runtime = 'nodejs';
 
-// Forward-to-bot on ScopeFlow's own WhatsApp number (SF-04, WS-06). The owner links their phone in
+// Forward-to-bot on ContractLock's own WhatsApp number (SF-04, WS-06). The owner links their phone in
 // settings (one-time code); then a client message they forward to the bot is matched to a project
 // (by name, or by recent activity, or the bot asks "Which project?" with a list), checked by the
 // radar, and answered with the verdict, the clause it rests on and a link to the prefilled change
@@ -18,7 +18,7 @@ export const runtime = 'nodejs';
 
 const MAX = 128 * 1024;
 const VERDICT: Record<string, string> = {in_scope: 'Covered by the agreement', out_of_scope: 'Not covered: this needs a change order', revision: 'A revision round', ambiguous: 'Unclear: check it yourself'};
-const ONBOARDING = 'Hi! This is the Scopeflow bot. To check client requests here, link this number first: open Scopeflow → Account → WhatsApp and enter the code we send you. Scopeflow never messages your clients.';
+const ONBOARDING = 'Hi! This is the ContractLock bot. To check client requests here, link this number first: open ContractLock → Account → WhatsApp and enter the code we send you. ContractLock never messages your clients.';
 const HELP = 'Forward a client’s message here and I’ll check it against the agreement and draft a change order if it’s extra work. Send UNLINK to disconnect this number.';
 
 export async function GET(request: Request) {
@@ -62,7 +62,7 @@ async function handle(m: InboundWa): Promise<{kind: string; to: string; status?:
   if (m.kind === 'text' && /^\s*unlink\s*$/i.test(m.text)) {
     await db().prepare('DELETE FROM scopeflow.wa_links WHERE owner=?').bind(owner).run();
     await db().prepare('DELETE FROM scopeflow.wa_pending WHERE owner=?').bind(owner).run();
-    return reply('This number is unlinked from Scopeflow. Link it again from Account → WhatsApp at any time.');
+    return reply('This number is unlinked from ContractLock. Link it again from Account → WhatsApp at any time.');
   }
   let text = m.text, projectId: string | null = null;
   if (m.kind === 'choice') {
@@ -73,7 +73,7 @@ async function handle(m: InboundWa): Promise<{kind: string; to: string; status?:
   }
   if (text.trim().length < 5) return reply(HELP);
   const projects = await ownerProjects(owner);
-  if (!projects.length) return reply('You have no open projects in Scopeflow yet. Create one, then forward the client’s message again.');
+  if (!projects.length) return reply('You have no open projects in ContractLock yet. Create one, then forward the client’s message again.');
   if (projectId && !projects.some(p => p.id === projectId)) return reply('That project is not open any more. Forward the client’s message again.');
   projectId ??= pickProject(text, projects);
   if (!projectId) {
@@ -83,7 +83,7 @@ async function handle(m: InboundWa): Promise<{kind: string; to: string; status?:
   }
   const capture = await createCapture(owner, {source: 'whatsapp', text, projectId});
   const title = projects.find(p => p.id === projectId)!.title;
-  if (!capture.radar) return reply('I could not read that project’s agreement. Open Scopeflow to check it.');
+  if (!capture.radar) return reply('I could not read that project’s agreement. Open ContractLock to check it.');
   return reply(verdictReply(title, capture.radar, captureUrl(capture.id)));
 }
 

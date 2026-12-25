@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     const filter: InsightsFilter = {period: period === 'month' || period === '12m' || period === 'fy' ? period : 'all', client: url.searchParams.get('client') ?? undefined, currency: url.searchParams.get('currency') ?? undefined};
     const rate = Number(process.env.SCOPEFLOW_RBI_BANK_RATE_PCT);
     const insights = computeInsights(filterProjects(all, filter, today), {today, bankRatePct: rate > 0 && rate < 50 ? rate : RBI_BANK_RATE_PCT});
-    if (url.searchParams.get('format') === 'csv') return new Response(insightsCsv(insights), {headers: {'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="scopeflow-insights-${today}.csv"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
+    if (url.searchParams.get('format') === 'csv') return new Response(insightsCsv(insights), {headers: {'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="contractlock-insights-${today}.csv"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
     return json({...insights, filter, options: filterOptions(all)});
   } catch (e) { return failure(e); }
 }

@@ -2,7 +2,7 @@ import {db} from './server';
 import {cloudConfig, sendCloud, type CloudMessage} from './whatsapp';
 import {mailDevMode} from './mail-outbox';
 
-// Outbound messages from ScopeFlow's own WhatsApp number (WS-06). Only ever to the owner who wrote
+// Outbound messages from ContractLock's own WhatsApp number (WS-06). Only ever to the owner who wrote
 // to the bot (a reply inside the 24-hour service window) or to a number that asked for a code:
 // never to a client. Rows in scopeflow.wa_outbox record what was sent (codes are never stored).
 // Without the Cloud API configured, local dev mode records the message as `dev_log` (the tests'

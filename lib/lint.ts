@@ -27,15 +27,15 @@ export type LintResult = {score: number; grade: 'clear' | 'mostly clear' | 'risk
 
 // Phrases that let either side read the agreement their own way. `fix` says what to write instead;
 // `rewrite`, where a safe wording exists, is the replacement offered as a one-click suggestion.
-type Vague = {re: RegExp; why: string; fix: string; rewrite?: (hit: string, s: Scope) => string};
+type Vague = {re: RegExp; why: string; fix: string; rewrite?: (hit: string, s: Scope) => string; openExclusion?: boolean};
 const vague: Vague[] = [
-  {re: /,?\s*\betc\.?(?=\s|$|[,;)])/i, why: '“etc.” leaves the list open-ended', fix: 'List every item; anything not listed is outside the scope.', rewrite: () => ''},
+  {re: /,?\s*\betc\.?(?=\s|$|[,;)])/i, why: '“etc.” leaves the list open-ended', fix: 'List every item; anything not listed is outside the scope.', rewrite: () => '', openExclusion: true},
   {re: /,?\s*\band (so on|more)\b/i, why: 'open-ended list', fix: 'Finish the list; anything not listed is outside the scope.', rewrite: () => ''},
   {re: /\bas (needed|required|necessary|appropriate)\b/i, why: 'no limit on how much', fix: 'Give a number, e.g. “up to 4 per month”.'},
   {re: /\b(minor|small|quick|light) (tweaks?|changes?|edits?|adjustments?)\b/i, why: '“minor” means different things to each side', fix: 'Tie changes to the revision rounds.', rewrite: (_, s) => s.revisions > 0 ? `changes within the ${s.revisions} included revision round${s.revisions === 1 ? '' : 's'}` : 'changes agreed through a change order'},
   {re: /\bunlimited (revisions?|rounds?|changes?)\b/i, why: 'unlimited work at a fixed fee', fix: 'Set a number of revision rounds.', rewrite: (_, s) => `${Math.max(1, s.revisions)} revision round${Math.max(1, s.revisions) === 1 ? '' : 's'}`},
   {re: /\bunlimited\b/i, why: 'unlimited work at a fixed fee', fix: 'Replace it with a number or a limit.'},
-  {re: /\b(ongoing|continuous)\b/i, why: 'no end point', fix: 'Give an end date or a period, e.g. “for 3 months from approval”.'},
+  {re: /\b(ongoing|continuous)\b/i, why: 'no end point', fix: 'Give an end date or a period, e.g. “for 3 months from approval”.', openExclusion: true},
   {re: /\b(various|misc(ellaneous)?|assorted)\b/i, why: 'unspecified contents', fix: 'Name each item.'},
   {re: /\b(tbd|tbc|to be (decided|confirmed|agreed))\b/i, why: 'undecided term', fix: 'Decide it before sending, or list it as a client input with a due date.'},
   {re: /\b(approximately|around|roughly|about) (?=\d)/i, why: 'approximate quantity', fix: 'Commit to the number, or give a range with a maximum.', rewrite: () => 'up to '},
@@ -126,6 +126,8 @@ export function lintScope(s: Scope, today = new Date().toISOString().slice(0, 10
   const scanVague = (text: string, field: string, item_id?: string, subfield?: 'title' | 'acceptance') => {
     let seenUnlimited = false;
     for (const v of vague) {
+      // “Hosting etc.” or “ongoing maintenance” among the things not included is clear enough.
+      if (field === 'exclusions' && v.openExclusion) continue;
       const hit = text.match(v.re);
       if (!hit) continue;
       if (/unlimited/i.test(hit[0])) { if (seenUnlimited) continue; seenUnlimited = true; }

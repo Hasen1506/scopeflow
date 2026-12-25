@@ -22,7 +22,7 @@ export function freezeClock(now = FROZEN_NOW) {
 export const tick = n => new Date(FROZEN_NOW + n * 1000).toISOString();
 
 // ---------------------------------------------------------------------------
-// Arbitraries for valid Scopeflow content. Text deliberately includes non-ASCII,
+// Arbitraries for valid ContractLock content. Text deliberately includes non-ASCII,
 // emoji, quotes, backslashes and JSON-significant characters, since all of it is hashed.
 // ---------------------------------------------------------------------------
 const piece = fc.constantFrom('logo', 'Brand', 'guide', 'page', 'café', 'naïve', 'résumé', '"quoted"', 'back\\slash', 'tab\there', '日本', '🎨', 'Ω', '<b>', '&amp;', 'a,b;c', '{json}', '[1]', '100%', 'x'.repeat(30));
