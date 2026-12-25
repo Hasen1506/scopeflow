@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: it moved to 26.04, where this Playwright version refuses to install Chromium.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17
@@ -67,18 +68,26 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: npm run typecheck
       - run: npm run lint
+      # One red suite must not hide the others: every suite runs, and any failure still fails the job.
       - name: Property-based, golden and differential tests (pure, no server)
         run: npm run test:props
       # WS-10 (L14): every matrix item of a landed workstream needs a test tagged @covers <ID>.
       - name: Coverage gate (@covers tags)
+        if: ${{ !cancelled() }}
         run: node scripts/check-coverage.mjs
       # WS-10 (L10): the production build must fit a 512 MB instance (460 MB heap cap).
       - name: Build under the memory cap
+        id: build
+        if: ${{ !cancelled() }}
         run: npm run build:capped
       - run: npm run db:migrate
+        if: ${{ !cancelled() }}
       - name: Throwaway PDF signing certificate
+        if: ${{ !cancelled() }}
         run: openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/scopeflow-sign.key -out /tmp/scopeflow-sign.crt -days 7 -subj "/CN=Scopeflow CI Signer"
       - name: Start the local auth fixture and the production build
+        id: serve
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           node tests/support/tsa-service.mjs > tsa.log 2>&1 &
           node tests/support/firebase-auth.mjs > auth.log 2>&1 &
@@ -89,9 +98,12 @@ jobs:
       # Runs first, on the fresh database and auth fixture. No retries, no quarantine. Includes the
       # Pixel 7 / iPhone 13 mobile projects (playwright.config.ts).
       - name: Golden E2E (Playwright, desktop and mobile)
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         run: npm run test:e2e
       - run: npm run test:local
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
       - name: Live property and differential tests (API, database triggers)
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         run: npm run test:live
       - name: Upload Playwright traces on failure
         if: failure()
