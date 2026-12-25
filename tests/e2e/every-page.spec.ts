@@ -48,6 +48,24 @@ test('every public page fits a small phone and passes axe', async ({page}) => {
   expect(problems).toEqual([]);
 });
 
+// Plain and Ledger change type, density and layout, not only colour, so they are looked at as pages too.
+test('the main pages fit a small phone and pass axe in the Plain and Ledger looks, signed in and out', async ({browser, baseURL}) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext(), H = {Origin: baseURL!}, problems: string[] = [];
+  await signInApi(context.request, baseURL!, {name: 'TEST Looks', email: `looks-${Date.now()}@example.test`});
+  const v = (await (await context.request.post('/api/scopes', {headers: H, data: scope()})).json()).scope;
+  for (const [theme, mode] of [['c', 'light'], ['d', 'dark']]) {
+    expect((await context.request.put('/api/theme', {headers: H, data: {theme, mode}})).status()).toBe(200);
+    const page = await context.newPage(), guest = await (await browser.newContext()).newPage();
+    await guest.addInitScript(([t, m]) => { localStorage.setItem('termslock:theme', t); localStorage.setItem('termslock:mode', m); }, [theme, mode]);
+    for (const path of ['/', `/?project=${v.project_id}`, '/hub', '/account']) { await look(page, path, problems); await expect(page.locator('html')).toHaveAttribute('data-theme', theme); }
+    for (const path of ['/', '/hub', '/check', '/plans', '/templates', '/auth/sign-in']) await look(guest, path, problems);
+    await guest.context().close(); await page.close();
+  }
+  expect(problems).toEqual([]);
+  await context.close();
+});
+
 test('every owner page and the client’s page, with real projects, fit a small phone and pass axe', async ({browser, baseURL}) => {
   test.setTimeout(240_000);
   const context = await browser.newContext(), rq = context.request, H = {Origin: baseURL!};

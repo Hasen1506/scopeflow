@@ -26,6 +26,10 @@ const BASE = pick(':root');
 const COMBOS = {
   'B light': [], 'B dark': [':root[data-scheme="dark"]'], 'A light': [':root[data-theme="a"]'],
   'A dark': [':root[data-theme="a"]', ':root[data-scheme="dark"]', ':root[data-theme="a"][data-scheme="dark"]'],
+  'C light': [':root[data-theme="c"]'],
+  'C dark': [':root[data-theme="c"]', ':root[data-scheme="dark"]', ':root[data-theme="c"][data-scheme="dark"]'],
+  'D light': [':root[data-theme="d"]'],
+  'D dark': [':root[data-theme="d"]', ':root[data-scheme="dark"]', ':root[data-theme="d"][data-scheme="dark"]'],
 };
 const tokensFor = name => Object.assign({}, BASE, ...COMBOS[name].map(pick));
 function color(t, name, seen = new Set()) {
@@ -56,7 +60,7 @@ test('R5-01: every CSS module rule on background var(--paper) sets a paper-safe 
   assert.deepEqual(bad, []);
 });
 
-test('R5-01: every CSS module text/background token pair is >= 4.5:1 in all four themes', () => {
+test('R5-01: every CSS module text/background token pair is >= 4.5:1 in every look, light and dark', () => {
   const bad = [];
   for (const f of modules()) for (const b of blocks(strip(read(f)))) {
     const fg = decl(b.body, 'color'), bg = decl(b.body, 'background') ?? decl(b.body, 'background-color');

@@ -84,7 +84,8 @@ export function useWorkspace(){
   if(accountRef.current!==undefined&&accountRef.current!==who){location.reload();return;}
   if(accountRef.current===undefined){accountRef.current=who;const incomingParams=new URLSearchParams(location.search);const hasIncomingUrlDraft=incomingParams.get('guided')==='1'||!!incomingParams.get('template');const {stored,from,kept,known,undo:keptUndo}=await restoreOnLoad(who);
    if(known){synced.current=kept?JSON.stringify(kept):null;setKeptDraft(kept);}if(keptUndo)setUndo({draft:keptUndo,isSample:false});
-   if(stored&&!hasIncomingUrlDraft&&!guidedApplied.current&&!tplApplied.current){setDraft(stored);setIsSample(false);if(who===null){setTrying(true);setTabState('project');}setNotice(from==='account'?'Restored the unsaved draft kept with your account.':from==='tab'?'Restored your unsaved draft from this tab.':'Restored your unsaved draft from this browser. It is now kept with your account.');}
+   if(stored&&!hasIncomingUrlDraft&&!guidedApplied.current&&!tplApplied.current){setDraft(stored);setIsSample(false);if(who===null)setTrying(true);if(who===null||incomingParams.get('draft')==='1'){landed.current=true;setTabState('project');}setNotice(from==='account'?'Restored the unsaved draft kept with your account.':from==='tab'?'Restored your unsaved draft from this tab.':'Restored your unsaved draft from this browser. It is now kept with your account.');}
+   if(incomingParams.get('draft')==='1')window.history.replaceState(null,'',location.pathname);
    // R5-05: the unsaved draft's client email, kept in this tab (back from /templates with Use template).
    if(!incomingParams.get('project')){const e=readDraftEmail(()=>sessionStorage,who);if(e)setClientEmail(e);}
    setAccount(who);}
@@ -197,7 +198,7 @@ export function useWorkspace(){
  // #43/N4: copy only (no /send round-trip); with a valid client email, offer the mail-app draft for the same link.
  async function copyLinkToSend(){const url=await copyReviewLink();const email=clientEmail.trim().toLowerCase();if(!url||!active)return;setSendFallback(EMAIL.test(email)?{to:email,review_url:url,mailto:reviewMailto(email,{title:active.content.title,client:active.content.client,version:active.version,reviewUrl:url})}:null);}
  async function copyReviewLink(){if(!active||active.revoked)return null;const url=location.origin+'/review/'+active.token;setLink(url);await copy(url,'Review link');return url;}
- async function importDraft(){let value:Scope;try{value=scopeSchema.parse(JSON.parse(importText));}catch{setImportError('Use the complete ContractLock JSON format from the Connect & API page.');return;}if(!(await canReplace()))return;stash();creationRequest.current=null;setDraft(value);setActive(null);setHistory([]);setLink('');setIsSample(false);setImportOpen(false);setTab('project');setNotice('Draft imported. Check the details before saving.');}
+ async function importDraft(){let value:Scope;try{value=scopeSchema.parse(JSON.parse(importText));}catch{setImportError('Use the complete ContractLock JSON format from the Connect & API page.');return;}setImportOpen(false);if(!(await canReplace())){setImportOpen(true);return;}stash();creationRequest.current=null;setDraft(value);setActive(null);setHistory([]);setLink('');setIsSample(false);setImportOpen(false);setTab('project');setNotice('Draft imported. Check the details before saving.');}
  async function manageLink(){if(!active||!linkAction)return;setBusy(true);setError('');try{const result=await api(`/api/scopes/${active.project_id}/review-link`,post({version:active.version,action:linkAction}));const d=await api(`/api/scopes/${active.project_id}`);setActive(d.versions[0]);setHistory(d.versions);setScopes(s=>s.map(v=>v.project_id===active.project_id?d.versions[0]:v));setLink(result.review_path?location.origin+result.review_path:'');setNotice(linkDialogCopy(linkAction,decidedStatus(active.status)).done);setLinkAction(null);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  // Project mail and metadata actions (export, client email, send for signature, reminders, time zone).
  const {exportProject,saveEmail,sendForSignature,remind,saveTimeZone}=projectActions({active,busy,clientEmail,setBusy,setError,setNotice,setSavedEmail,setClientEmail,setSendFallback,setTimeZone,loadOverview,select});
@@ -265,7 +266,7 @@ export function useWorkspace(){
  const stageInput={saved:!!active,status:active?.status,revoked:active?.revoked,archived,pendingChanges:pendingCos,inForce:active&&active.status!=='approved'?ledgerView?.baseline?.version??activeOv?.in_force??null:null,client:draft.client,...clientDid(activeOv)};
  const stage=stageOf(stageInput),steps=trackerSteps(stageInput),next=nextStep(stageInput);
  const receiptUrl=(v:Version)=>`/api/scopes/${v.project_id}/receipt?version=${v.version}&tz=${encodeURIComponent(timeZone??'UTC')}`;
- const nextActions=nextActionsFor({active,signedIn,loading,next,archived,activeOv,busy,mailOn,remind,sendForSignature,copyLinkToSend,copyReviewLink,setReviseOpen,receiptUrl,setCoSignal,setActionError,setProjectAction});
+ const nextActions=nextActionsFor({active,next,archived,activeOv,busy,mailOn,remind,sendForSignature,copyLinkToSend,copyReviewLink,setReviseOpen,receiptUrl,setCoSignal,setActionError,setProjectAction});
  // ---- Projects home ---------------------------------------------------------------------------
  const {cards,filtered,dueByCurrency,dueCount}=homeCards(scopes,ovById,overview,statusFilter,query);
  const unsaved=signedIn&&!active&&!isSample&&meaningfulDraft(draft,sample,blank,{...blank,...defaults});

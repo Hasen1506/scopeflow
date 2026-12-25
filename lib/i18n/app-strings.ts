@@ -14,37 +14,44 @@ export interface AppStrings {
     signOut: string;
     signingOut: string;
     menu: string;
+    look: string;
+    light: string;
+    dark: string;
+    system: string;
+    /** One line for each look in lib/theme.ts THEMES. */
+    lookHints: {a: string; b: string; c: string; d: string};
   };
   landing: {
-    eyebrow: string;
     heroPre: string;
     heroEm: string;
     tagline: string;
+    clientLabel: string;
+    workLabel: string;
+    priceLabel: string;
+    currencyLabel: string;
+    sheetLabel: string;
+    exampleClient: string;
+    exampleWork: string;
+    exampleItem: string;
+    exampleDone: string;
     ctaPrimarySignedOut: string;
     ctaPrimarySignedIn: string;
     ctaCheckQuote: string;
-    fallbackNote: string;
-    fallbackLink: string;
     fineNoAccount: string;
-    fineCreateAccount: string;
-    scenariosEyebrow: string;
-    scenariosPre: string;
-    scenariosEm: string;
-    verticalsEyebrow: string;
-    verticalsHeading: string;
-    openAllDeals: string;
-    ladderEyebrow: string;
-    ladderPre: string;
-    ladderEm: string;
-    utilVault: string;
-    utilMsme: string;
-    utilVerify: string;
+    howTitle: string;
+    howLead: string;
+    /** Six entries, in order: sent, approved, deposit, change, delivery, final payment. {client} is the client's name. */
+    record: Array<{title: string; body: string}>;
+    recordTotal: string;
+    recordNote: string;
+    recordCheck: string;
+    askTitle: string;
+    ask: Array<{q: string; a: string}>;
+    moreTitle: string;
+    /** In the order of LINKS in app/landing.tsx. */
+    more: Array<{title: string; body: string}>;
     ctaEndPre: string;
     ctaEndEm: string;
-    ctaEndSub: string;
-    ctaEndBtn: string;
-    scenarios: Array<{eyebrow: string; title: string; body: string; cta: string}>;
-    ladder: Array<{rank: string; title: string; body: string}>;
   };
   hub: {
     titlePre: string;
@@ -182,7 +189,6 @@ export interface AppStrings {
     printPdf: string;
     tryBannerBold: string;
     tryBannerBody: string;
-    createAccount: string;
     backOverview: string;
   };
 }
@@ -200,47 +206,60 @@ const EN: AppStrings = {
     signOut: 'Sign out',
     signingOut: 'Signing out…',
     menu: 'Menu',
+    look: 'Look',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'Device',
+    lookHints: {a: 'Engraved lines, cream on blue', b: 'Serif headings, cream and blue', c: 'No serifs, rounded and roomy', d: 'Square and close, like an account book'},
   },
   landing: {
-    eyebrow: 'Agreements your client can sign off in minutes',
     heroPre: 'Agree it in writing',
     heroEm: 'before the money moves.',
-    tagline:
-      'Write what you will do, by when and for how much. Send your client a private link; they agree in their browser, with no account. Every change, delivery and payment then goes on one signed record you can both check.',
+    tagline: 'Write what you will do and for how much. Your client approves it from a link, with no account.',
+    clientLabel: 'Who is it for?',
+    workLabel: 'What will you do?',
+    priceLabel: 'Price',
+    currencyLabel: 'Currency',
+    sheetLabel: 'Your agreement so far',
+    exampleClient: 'Kaveri Foods',
+    exampleWork: 'Packaging refresh',
+    exampleItem: 'Six label designs',
+    exampleDone: 'Print-ready files are handed over',
     ctaPrimarySignedOut: 'Write an agreement',
     ctaPrimarySignedIn: 'Open my workspace',
     ctaCheckQuote: 'Check a quote you received',
-    fallbackNote: 'If they won’t open a link, you can send the same terms on WhatsApp or by SMS and keep their reply with your private notes. It is weaker than a signed record.',
-    fallbackLink: 'Write a WhatsApp message',
-    fineNoAccount: 'Drafting is free and needs no account. You need one to send the link:',
-    fineCreateAccount: 'create a free account',
-    scenariosEyebrow: 'What people use it for',
-    scenariosPre: 'Work for a client,',
-    scenariosEm: 'or a deal of your own',
-    verticalsEyebrow: '14 kinds of deal',
-    verticalsHeading: 'Check a quote, then write down what you agreed',
-    openAllDeals: 'See all deals',
-    ladderEyebrow: 'How it works',
-    ladderPre: 'From a scope',
-    ladderEm: 'to getting paid',
-    utilVault: 'Private notes and follow-ups',
-    utilMsme: 'MSME interest calculator',
-    utilVerify: 'Check a record',
+    fineNoAccount: 'Free. No account until you send it.',
+    howTitle: 'How it works',
+    howLead: 'One agreement, from the link to the last payment. Everything that happens is added to the same record.',
+    record: [
+      {title: 'You send a private link', body: 'By email, WhatsApp or however you already talk.'},
+      {title: '{client} approves it', body: 'On their phone, in a few minutes. They can ask for changes first.'},
+      {title: 'The deposit arrives', body: 'They pay you directly. You both see it on the record.'},
+      {title: 'They ask for something extra', body: 'You price it, they approve it, and the total changes for both of you.'},
+      {title: 'You deliver', body: 'They accept it, or say what is missing.'},
+      {title: 'The final payment arrives', body: 'Nothing is left to argue about.'},
+    ],
+    recordTotal: 'Agreed and paid',
+    recordNote: 'Every entry is signed and tied to the one before it, so a changed or missing entry shows.',
+    recordCheck: 'Check a record',
+    askTitle: 'Before you start',
+    ask: [
+      {q: 'Does my client need an account?', a: 'No. They open the link, read it and decide. You need a free account to send it, so that the answer comes back to you.'},
+      {q: 'What does it cost?', a: 'Nothing while ContractLock is in early access. Reviewing an agreement will stay free for clients.'},
+      {q: 'Is it a contract?', a: 'It is a signed record of what you both agreed, who approved it and when. Some agreements need a stamp or a lawyer; this does not replace either.'},
+      {q: 'What if they won’t open a link?', a: 'Send the same terms as a message and keep the reply with your private notes. It is weaker than a signed record, and better than nothing.'},
+    ],
+    moreTitle: 'Other tools',
+    more: [
+      {title: 'Check a quote', body: 'See what is missing and send back the terms you want.'},
+      {title: 'Check rental terms', body: 'Deposit, painting and notice clauses, and the rules in your state.'},
+      {title: 'Plan an event', body: 'Every vendor, what you agreed and what you paid.'},
+      {title: 'Start from a template', body: 'Drafts for studios, contractors, retainers and weddings.'},
+      {title: 'Work out late-payment interest', body: 'What a buyer owes a small business under the MSMED Act.'},
+      {title: 'Check a record', body: 'Confirm that a receipt is genuine and unchanged.'},
+    ],
     ctaEndPre: 'Put the next one',
     ctaEndEm: 'in writing.',
-    ctaEndSub: 'Start with the work and the price. You can add the rest before you send it.',
-    ctaEndBtn: 'Write an agreement',
-    scenarios: [
-      {eyebrow: 'Client work', title: 'A scope your client agrees to', body: 'Fixed price, by the hour or in stages. Set the deposit, the review rounds and what counts as done, then send one link.', cta: 'Start from a template'},
-      {eyebrow: 'Rent and deposits', title: 'Check a rental agreement', body: 'Paste the clauses about the deposit, painting and notice. You get plain-language points to raise before you pay.', cta: 'Check rental terms'},
-      {eyebrow: 'Weddings and events', title: 'Every vendor in one list', body: 'Keep what you agreed, what you paid and who to call for each event, and send each vendor their terms to confirm.', cta: 'Plan an event'},
-      {eyebrow: 'Movers, used cars, loans', title: 'Check a quote before you pay', body: 'Paste the message you got. A rule check points out what is missing or risky and suggests wording to ask for.', cta: 'Check a quote'},
-    ],
-    ladder: [
-      {rank: 'Step 1', title: 'Write the scope', body: 'List the work, the price, the dates and how many changes are included. A check on the page points out anything vague.'},
-      {rank: 'Step 2', title: 'Send a private link', body: 'Your client reads it on any phone, asks for changes or approves. They don’t need an account, and you see what they decided.'},
-      {rank: 'Step 3', title: 'Keep everything on one record', body: 'Extra work, deliveries, invoices and payments are added to the same agreement. Entries are signed and can’t be edited or removed without it showing.'},
-    ],
   },
   hub: {
     titlePre: 'Check a deal',
@@ -377,8 +396,7 @@ const EN: AppStrings = {
     testReviewLink: 'Test review link',
     printPdf: 'Print / PDF',
     tryBannerBold: 'Trying ContractLock without an account.',
-    tryBannerBody: 'Your draft stays in this tab only. Create an account to save it and send it for approval.',
-    createAccount: 'Create an account',
+    tryBannerBody: 'Your draft stays in this tab until you create one.',
     backOverview: 'Back to overview',
   },
 };
@@ -396,47 +414,60 @@ const TA: AppStrings = {
     signOut: 'வெளியேறு',
     signingOut: 'வெளியேறு…',
     menu: 'பட்டியல்',
+    look: 'தோற்றம்',
+    light: 'வெளிச்சம்',
+    dark: 'இருள்',
+    system: 'சாதனம்',
+    lookHints: {a: 'அடர் நீலத்தில் கிரீம் எழுத்து', b: 'கிரீம் தாளில் நீல எழுத்து', c: 'எளிமை, வட்ட மூலைகள், இடைவெளி', d: 'கணக்குப் புத்தகம் போல் நெருக்கமான வரிகள்'},
   },
   landing: {
-    eyebrow: 'உங்கள் வாடிக்கையாளர் சில நிமிடங்களில் ஒப்புக்கொள்ளலாம்',
     heroPre: 'எழுத்தில் ஒப்புக்கொள்ளுங்கள்,',
     heroEm: 'பணம் கைமாறும் முன்.',
-    tagline:
-      'என்ன வேலை, எப்போது, எவ்வளவு என்று எழுதுங்கள். வாடிக்கையாளருக்குத் தனிப்பட்ட இணைப்பை அனுப்புங்கள்; கணக்கு இல்லாமலேயே அவர்கள் உலாவியில் ஒப்புக்கொள்ளலாம். ஒவ்வொரு மாற்றமும், ஒப்படைப்பும், பணமும் இருவரும் சரிபார்க்கக்கூடிய ஒரே கையொப்பமிட்ட பதிவில் சேரும்.',
+    tagline: 'என்ன வேலை, எவ்வளவு என்று எழுதுங்கள். வாடிக்கையாளர் ஒரு இணைப்பில், கணக்கு இல்லாமலேயே ஒப்புக்கொள்வார்.',
+    clientLabel: 'யாருக்காக?',
+    workLabel: 'என்ன வேலை செய்வீர்கள்?',
+    priceLabel: 'விலை',
+    currencyLabel: 'நாணயம்',
+    sheetLabel: 'உங்கள் ஒப்பந்தம் இதுவரை',
+    exampleClient: 'காவேரி ஃபுட்ஸ்',
+    exampleWork: 'பேக்கேஜிங் புதுப்பிப்பு',
+    exampleItem: 'ஆறு லேபிள் வடிவமைப்புகள்',
+    exampleDone: 'அச்சுக்குத் தயாரான கோப்புகள் ஒப்படைக்கப்பட்டன',
     ctaPrimarySignedOut: 'ஒப்பந்தம் எழுதுங்கள்',
     ctaPrimarySignedIn: 'என் பணியிடம்',
     ctaCheckQuote: 'வந்த கோட்டைச் சரிபார்',
-    fallbackNote: 'அவர்கள் இணைப்பைத் திறக்காவிட்டால், அதே விதிமுறைகளை வாட்ஸ்அப் அல்லது SMS-இல் அனுப்பி, பதிலை உங்கள் தனிப்பட்ட குறிப்புகளில் வைக்கலாம். இது கையொப்பமிட்ட பதிவை விட வலுக்குறைந்தது.',
-    fallbackLink: 'வாட்ஸ்அப் செய்தி எழுது',
-    fineNoAccount: 'எழுதுவது இலவசம், கணக்கு தேவையில்லை. இணைப்பை அனுப்ப மட்டும்',
-    fineCreateAccount: 'இலவச கணக்கு உருவாக்குங்கள்',
-    scenariosEyebrow: 'எதற்குப் பயன்படுத்தலாம்',
-    scenariosPre: 'வாடிக்கையாளர் வேலை,',
-    scenariosEm: 'அல்லது உங்கள் சொந்த ஒப்பந்தம்',
-    verticalsEyebrow: '14 வகை ஒப்பந்தங்கள்',
-    verticalsHeading: 'கோட்டைச் சரிபார்த்து, ஒப்புக்கொண்டதை எழுதுங்கள்',
-    openAllDeals: 'அனைத்தையும் காண்க',
-    ladderEyebrow: 'எப்படிச் செயல்படுகிறது',
-    ladderPre: 'வேலை விவரத்திலிருந்து',
-    ladderEm: 'பணம் பெறும் வரை',
-    utilVault: 'தனிப்பட்ட குறிப்புகள்',
-    utilMsme: 'MSME வட்டி கணக்கீடு',
-    utilVerify: 'பதிவைச் சரிபார்',
+    fineNoAccount: 'இலவசம். அனுப்பும் வரை கணக்கு தேவையில்லை.',
+    howTitle: 'எப்படிச் செயல்படுகிறது',
+    howLead: 'இணைப்பிலிருந்து கடைசிப் பணம் வரை ஒரே ஒப்பந்தம். நடப்பதெல்லாம் அதே பதிவில் சேரும்.',
+    record: [
+      {title: 'நீங்கள் தனிப்பட்ட இணைப்பை அனுப்புகிறீர்கள்', body: 'மின்னஞ்சல், வாட்ஸ்அப் அல்லது நீங்கள் வழக்கமாகப் பேசும் வழியில்.'},
+      {title: '{client} ஒப்புக்கொள்கிறார்கள்', body: 'தொலைபேசியில், சில நிமிடங்களில். முதலில் மாற்றமும் கேட்கலாம்.'},
+      {title: 'முன்பணம் வருகிறது', body: 'அவர்கள் உங்களுக்கு நேரடியாகச் செலுத்துகிறார்கள். இருவரும் பதிவில் பார்க்கலாம்.'},
+      {title: 'அவர்கள் கூடுதலாக ஒன்று கேட்கிறார்கள்', body: 'நீங்கள் விலை சொல்கிறீர்கள், அவர்கள் ஒப்புக்கொள்கிறார்கள்; மொத்தம் இருவருக்கும் மாறும்.'},
+      {title: 'நீங்கள் ஒப்படைக்கிறீர்கள்', body: 'அவர்கள் ஏற்கிறார்கள், அல்லது விடுபட்டதைச் சொல்கிறார்கள்.'},
+      {title: 'கடைசிப் பணம் வருகிறது', body: 'வாதிட எதுவும் மீதமில்லை.'},
+    ],
+    recordTotal: 'ஒப்புக்கொண்டது, செலுத்தப்பட்டது',
+    recordNote: 'ஒவ்வொரு பதிவும் கையொப்பமிடப்பட்டு முந்தையதோடு இணைக்கப்படுகிறது; மாற்றினாலோ நீக்கினாலோ தெரியும்.',
+    recordCheck: 'பதிவைச் சரிபார்',
+    askTitle: 'தொடங்கும் முன்',
+    ask: [
+      {q: 'வாடிக்கையாளருக்குக் கணக்கு தேவையா?', a: 'இல்லை. இணைப்பைத் திறந்து, படித்து, முடிவு செய்வார்கள். பதில் உங்களுக்கு வர, அனுப்ப உங்களுக்கு ஒரு இலவச கணக்கு தேவை.'},
+      {q: 'எவ்வளவு செலவாகும்?', a: 'ContractLock ஆரம்ப அணுகலில் இருக்கும் வரை எதுவும் இல்லை. வாடிக்கையாளர்கள் ஒப்பந்தத்தைப் பார்ப்பது எப்போதும் இலவசம்.'},
+      {q: 'இது சட்ட ஒப்பந்தமா?', a: 'இருவரும் என்ன ஒப்புக்கொண்டீர்கள், யார், எப்போது என்பதற்கான கையொப்பமிட்ட பதிவு இது. சில ஒப்பந்தங்களுக்கு முத்திரைத் தாளோ வழக்கறிஞரோ தேவை; இது அவற்றுக்கு மாற்று அல்ல.'},
+      {q: 'அவர்கள் இணைப்பைத் திறக்காவிட்டால்?', a: 'அதே விதிமுறைகளைச் செய்தியாக அனுப்பி, பதிலை உங்கள் தனிப்பட்ட குறிப்புகளில் வையுங்கள். இது கையொப்பமிட்ட பதிவை விட வலுக்குறைந்தது, ஆனால் எதுவும் இல்லாததை விட நல்லது.'},
+    ],
+    moreTitle: 'மற்ற கருவிகள்',
+    more: [
+      {title: 'கோட்டைச் சரிபார்', body: 'விடுபட்டதைப் பார்த்து, நீங்கள் விரும்பும் விதிமுறைகளை அனுப்புங்கள்.'},
+      {title: 'வாடகை விதிகளைச் சரிபார்', body: 'முன்பணம், பெயிண்டிங், நோட்டீஸ், உங்கள் மாநில விதிகள்.'},
+      {title: 'நிகழ்வைத் திட்டமிடு', body: 'எல்லா வெண்டர்களும், ஒப்புக்கொண்டதும், கொடுத்த பணமும்.'},
+      {title: 'வார்ப்புருவில் தொடங்கு', body: 'ஸ்டுடியோ, ஒப்பந்ததாரர், மாதாந்திர வேலை, திருமணத்துக்கான வரைவுகள்.'},
+      {title: 'தாமத வட்டியைக் கணக்கிடு', body: 'MSMED சட்டப்படி சிறு தொழிலுக்கு வாங்குபவர் தர வேண்டியது.'},
+      {title: 'பதிவைச் சரிபார்', body: 'ரசீது உண்மையானதா, மாறாததா என்று உறுதி செய்யுங்கள்.'},
+    ],
     ctaEndPre: 'அடுத்த ஒப்பந்தத்தை',
     ctaEndEm: 'எழுத்தில் வையுங்கள்.',
-    ctaEndSub: 'வேலையும் விலையும் எழுதித் தொடங்குங்கள். மீதியை அனுப்பும் முன் சேர்க்கலாம்.',
-    ctaEndBtn: 'ஒப்பந்தம் எழுதுங்கள்',
-    scenarios: [
-      {eyebrow: 'வாடிக்கையாளர் வேலை', title: 'வாடிக்கையாளர் ஒப்புக்கொள்ளும் வேலை விவரம்', body: 'நிலையான விலை, மணிக்கணக்கு அல்லது கட்டங்களாக. முன்பணம், திருத்தச் சுற்றுகள், எது முடிந்ததாகக் கருதப்படும் என்பதை அமைத்து ஒரே இணைப்பை அனுப்புங்கள்.', cta: 'வார்ப்புருவில் தொடங்கு'},
-      {eyebrow: 'வாடகை & முன்பணம்', title: 'வாடகை ஒப்பந்தத்தைச் சரிபார்', body: 'முன்பணம், பெயிண்டிங், நோட்டீஸ் பற்றிய விதிகளை ஒட்டுங்கள். பணம் கொடுக்கும் முன் கேட்க வேண்டியவை எளிய மொழியில் கிடைக்கும்.', cta: 'வாடகை விதிகளைச் சரிபார்'},
-      {eyebrow: 'திருமணம் & நிகழ்வுகள்', title: 'எல்லா வெண்டர்களும் ஒரே பட்டியலில்', body: 'ஒவ்வொரு நிகழ்வுக்கும் ஒப்புக்கொண்டது, கொடுத்த பணம், யாரை அழைப்பது ஆகியவற்றை வைத்து, உறுதிப்படுத்த விதிமுறைகளை அனுப்புங்கள்.', cta: 'நிகழ்வைத் திட்டமிடு'},
-      {eyebrow: 'மூவர்ஸ், பழைய கார், கடன்', title: 'பணம் கொடுக்கும் முன் கோட்டைச் சரிபார்', body: 'வந்த செய்தியை ஒட்டுங்கள். விடுபட்டதும் ஆபத்தானதும் காட்டப்பட்டு, கேட்க வேண்டிய வாசகம் பரிந்துரைக்கப்படும்.', cta: 'கோட்டைச் சரிபார்'},
-    ],
-    ladder: [
-      {rank: 'படி 1', title: 'வேலை விவரத்தை எழுதுங்கள்', body: 'வேலை, விலை, தேதிகள், எத்தனை திருத்தங்கள் என்று பட்டியலிடுங்கள். தெளிவில்லாததைப் பக்கமே சுட்டிக்காட்டும்.'},
-      {rank: 'படி 2', title: 'தனிப்பட்ட இணைப்பை அனுப்புங்கள்', body: 'வாடிக்கையாளர் எந்தத் தொலைபேசியிலும் படித்து, மாற்றம் கேட்கலாம் அல்லது ஒப்புக்கொள்ளலாம். கணக்கு தேவையில்லை; அவர்கள் முடிவு உங்களுக்குத் தெரியும்.'},
-      {rank: 'படி 3', title: 'எல்லாம் ஒரே பதிவில்', body: 'கூடுதல் வேலை, ஒப்படைப்பு, இன்வாய்ஸ், பணம் எல்லாம் அதே ஒப்பந்தத்தில் சேரும். பதிவுகள் கையொப்பமிடப்பட்டவை; திருத்தினாலோ நீக்கினாலோ தெரியும்.'},
-    ],
   },
   hub: {
     titlePre: 'ஒப்பந்தத்தைச் சரிபாருங்கள்,',
@@ -574,7 +605,6 @@ const TA: AppStrings = {
     printPdf: 'அச்சு / PDF',
     tryBannerBold: 'கணக்கு இல்லாமல் பயன்படுத்துகிறீர்கள்.',
     tryBannerBody: 'உங்கள் வரைவு இந்த உலாவியில் மட்டுமே இருக்கும். சேமித்து அனுப்ப இலவச கணக்கு உருவாக்கவும்.',
-    createAccount: 'கணக்கு உருவாக்கு',
     backOverview: 'முகப்புக்குத் திரும்பு',
   },
 };
@@ -592,47 +622,60 @@ const HI: AppStrings = {
     signOut: 'साइन आउट',
     signingOut: 'साइन आउट…',
     menu: 'मेनू',
+    look: 'रूप',
+    light: 'हल्का',
+    dark: 'गहरा',
+    system: 'डिवाइस',
+    lookHints: {a: 'गहरे नीले पर क्रीम अक्षर', b: 'क्रीम कागज़ पर नीले अक्षर', c: 'सादा, गोल कोने, खुली जगह', d: 'बही-खाते जैसी पास-पास पंक्तियां'},
   },
   landing: {
-    eyebrow: 'आपका क्लाइंट मिनटों में मंज़ूरी दे सकता है',
     heroPre: 'लिखकर तय करें,',
     heroEm: 'पैसे देने से पहले।',
-    tagline:
-      'लिखें कि क्या काम होगा, कब तक और कितने में। क्लाइंट को निजी लिंक भेजें; वे बिना अकाउंट के ब्राउज़र में मंज़ूरी दे सकते हैं। हर बदलाव, डिलीवरी और भुगतान एक ही हस्ताक्षरित रिकॉर्ड में जुड़ता है जिसे आप दोनों जांच सकते हैं।',
+    tagline: 'लिखें कि क्या काम होगा और कितने में। क्लाइंट एक लिंक से, बिना अकाउंट के मंज़ूरी देता है।',
+    clientLabel: 'किसके लिए?',
+    workLabel: 'आप क्या काम करेंगे?',
+    priceLabel: 'कीमत',
+    currencyLabel: 'मुद्रा',
+    sheetLabel: 'अब तक का आपका एग्रीमेंट',
+    exampleClient: 'कावेरी फ़ूड्स',
+    exampleWork: 'नई पैकेजिंग डिज़ाइन',
+    exampleItem: 'छह लेबल डिज़ाइन',
+    exampleDone: 'प्रिंट के लिए तैयार फ़ाइलें सौंप दी गईं',
     ctaPrimarySignedOut: 'एग्रीमेंट लिखें',
     ctaPrimarySignedIn: 'मेरा वर्कस्पेस खोलें',
     ctaCheckQuote: 'मिला हुआ कोट जांचें',
-    fallbackNote: 'अगर वे लिंक न खोलें, तो वही शर्तें व्हाट्सएप या SMS पर भेजें और उनका जवाब अपने निजी नोट्स में रखें। यह हस्ताक्षरित रिकॉर्ड से कमज़ोर है।',
-    fallbackLink: 'व्हाट्सएप मैसेज लिखें',
-    fineNoAccount: 'लिखना मुफ़्त है और अकाउंट नहीं चाहिए। लिंक भेजने के लिए',
-    fineCreateAccount: 'मुफ़्त अकाउंट बनाएं',
-    scenariosEyebrow: 'लोग इसे किस लिए इस्तेमाल करते हैं',
-    scenariosPre: 'क्लाइंट का काम,',
-    scenariosEm: 'या आपका अपना सौदा',
-    verticalsEyebrow: '14 तरह के सौदे',
-    verticalsHeading: 'कोट जांचें, फिर जो तय हुआ उसे लिखें',
-    openAllDeals: 'सभी सौदे देखें',
-    ladderEyebrow: 'यह कैसे काम करता है',
-    ladderPre: 'काम तय करने से',
-    ladderEm: 'पैसे मिलने तक',
-    utilVault: 'निजी नोट्स और फ़ॉलो-अप',
-    utilMsme: 'MSME ब्याज कैलकुलेटर',
-    utilVerify: 'रिकॉर्ड जांचें',
+    fineNoAccount: 'मुफ़्त। भेजने तक अकाउंट नहीं चाहिए।',
+    howTitle: 'यह कैसे काम करता है',
+    howLead: 'लिंक से आख़िरी भुगतान तक एक ही एग्रीमेंट। जो भी होता है, उसी रिकॉर्ड में जुड़ता है।',
+    record: [
+      {title: 'आप निजी लिंक भेजते हैं', body: 'ईमेल, व्हाट्सएप या जैसे भी आप बात करते हैं।'},
+      {title: '{client} की मंज़ूरी मिलती है', body: 'अपने फ़ोन पर, कुछ मिनटों में। पहले बदलाव भी मांग सकते हैं।'},
+      {title: 'एडवांस आता है', body: 'वे सीधे आपको भुगतान करते हैं। दोनों को रिकॉर्ड में दिखता है।'},
+      {title: 'वे कुछ अतिरिक्त मांगते हैं', body: 'आप कीमत बताते हैं, वे मंज़ूरी देते हैं, और कुल रकम दोनों के लिए बदल जाती है।'},
+      {title: 'आप काम सौंपते हैं', body: 'वे स्वीकार करते हैं, या बताते हैं कि क्या बाकी है।'},
+      {title: 'आख़िरी भुगतान आता है', body: 'बहस के लिए कुछ नहीं बचता।'},
+    ],
+    recordTotal: 'तय हुआ और चुकाया गया',
+    recordNote: 'हर एंट्री हस्ताक्षरित है और पिछली से जुड़ी है, इसलिए कोई उसे बदले या हटाए तो पता चल जाता है।',
+    recordCheck: 'रिकॉर्ड जांचें',
+    askTitle: 'शुरू करने से पहले',
+    ask: [
+      {q: 'क्या क्लाइंट को अकाउंट चाहिए?', a: 'नहीं। वे लिंक खोलकर पढ़ते हैं और फ़ैसला देते हैं। भेजने के लिए आपको मुफ़्त अकाउंट चाहिए, ताकि जवाब आप तक पहुंचे।'},
+      {q: 'इसकी कीमत क्या है?', a: 'जब तक ContractLock अर्ली एक्सेस में है, कुछ नहीं। क्लाइंट के लिए एग्रीमेंट देखना हमेशा मुफ़्त रहेगा।'},
+      {q: 'क्या यह कानूनी अनुबंध है?', a: 'यह इस बात का हस्ताक्षरित रिकॉर्ड है कि दोनों ने क्या तय किया, किसने मंज़ूरी दी और कब। कुछ समझौतों में स्टाम्प या वकील ज़रूरी है; यह उनकी जगह नहीं लेता।'},
+      {q: 'अगर वे लिंक न खोलें?', a: 'वही शर्तें मैसेज में भेजें और जवाब अपने निजी नोट्स में रखें। यह हस्ताक्षरित रिकॉर्ड से कमज़ोर है, पर कुछ न होने से बेहतर है।'},
+    ],
+    moreTitle: 'दूसरे टूल',
+    more: [
+      {title: 'कोट जांचें', body: 'देखें क्या छूटा है और अपनी शर्तें वापस भेजें।'},
+      {title: 'किराये की शर्तें जांचें', body: 'डिपॉज़िट, पेंटिंग, नोटिस और आपके राज्य के नियम।'},
+      {title: 'इवेंट की योजना बनाएं', body: 'हर वेंडर, क्या तय हुआ और कितना दिया।'},
+      {title: 'टेम्पलेट से शुरू करें', body: 'स्टूडियो, ठेकेदार, मासिक काम और शादी के लिए ड्राफ़्ट।'},
+      {title: 'देरी का ब्याज निकालें', body: 'MSMED कानून में छोटे कारोबार को खरीदार का बकाया।'},
+      {title: 'रिकॉर्ड जांचें', body: 'पक्का करें कि रसीद असली है और बदली नहीं गई।'},
+    ],
     ctaEndPre: 'अगला सौदा',
     ctaEndEm: 'लिखकर करें।',
-    ctaEndSub: 'काम और कीमत से शुरू करें। बाकी भेजने से पहले जोड़ सकते हैं।',
-    ctaEndBtn: 'एग्रीमेंट लिखें',
-    scenarios: [
-      {eyebrow: 'क्लाइंट का काम', title: 'काम का ब्योरा जिस पर क्लाइंट सहमत हो', body: 'तय कीमत, घंटे के हिसाब से या चरणों में। एडवांस, बदलाव के राउंड और काम कब पूरा माना जाएगा, यह तय करके एक लिंक भेजें।', cta: 'टेम्पलेट से शुरू करें'},
-      {eyebrow: 'किराया और डिपॉज़िट', title: 'किराये की शर्तें जांचें', body: 'डिपॉज़िट, पेंटिंग और नोटिस की शर्तें पेस्ट करें। पैसे देने से पहले क्या पूछना है, यह आसान भाषा में मिलेगा।', cta: 'किराया शर्तें जांचें'},
-      {eyebrow: 'शादी और इवेंट', title: 'सभी वेंडर एक सूची में', body: 'हर फंक्शन के लिए क्या तय हुआ, कितना दिया और किसे फ़ोन करना है, यह रखें और हर वेंडर को शर्तें कन्फ़र्म करने के लिए भेजें।', cta: 'इवेंट की योजना बनाएं'},
-      {eyebrow: 'मूवर्स, पुरानी कार, उधार', title: 'पैसे देने से पहले कोट जांचें', body: 'मिला हुआ मैसेज पेस्ट करें। क्या छूटा है और क्या जोखिम है, यह दिखेगा और पूछने के लिए सही शब्द मिलेंगे।', cta: 'कोट जांचें'},
-    ],
-    ladder: [
-      {rank: 'चरण 1', title: 'काम का ब्योरा लिखें', body: 'काम, कीमत, तारीखें और कितने बदलाव शामिल हैं, यह लिखें। जो बात साफ़ नहीं है, पेज उसे दिखाता है।'},
-      {rank: 'चरण 2', title: 'निजी लिंक भेजें', body: 'क्लाइंट किसी भी फ़ोन पर पढ़कर बदलाव मांग सकता है या मंज़ूरी दे सकता है। अकाउंट नहीं चाहिए, और उनका फ़ैसला आपको दिखता है।'},
-      {rank: 'चरण 3', title: 'सब कुछ एक रिकॉर्ड पर', body: 'अतिरिक्त काम, डिलीवरी, इनवॉइस और भुगतान उसी एग्रीमेंट में जुड़ते हैं। एंट्री हस्ताक्षरित होती हैं; बदलने या हटाने पर पता चल जाता है।'},
-    ],
   },
   hub: {
     titlePre: 'सौदा जांचें,',
@@ -770,7 +813,6 @@ const HI: AppStrings = {
     printPdf: 'प्रिंट / PDF',
     tryBannerBold: 'आप बिना अकाउंट के उपयोग कर रहे हैं।',
     tryBannerBody: 'आपका ड्राफ्ट अभी केवल इसी टैब में है। सेव करने और भेजने के लिए मुफ़्त अकाउंट बनाएं।',
-    createAccount: 'अकाउंट बनाएं',
     backOverview: 'होम पर लौटें',
   },
 };

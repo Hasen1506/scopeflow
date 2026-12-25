@@ -1,5 +1,5 @@
 // Type scale guard (pure, no server). The app uses one strict scale (see the TYPE SCALE block in app/globals.css
-// and NOTES.md): six size steps --fs-1..6 with line heights --lh-1..6, weights --fw-1..3 (+ the --fw-ui role),
+// and NOTES.md): six size steps --fs-1..6 with line heights --lh-1..6, weights --fw-1..3 (+ the --fw-ui and --fw-display roles),
 // and at most two families (--font-display, --font-ui). Outside the token blocks, no raw font-size,
 // font-family, font-weight or line-height value may appear in any stylesheet, and no component may set fonts inline
 // or with arbitrary Tailwind sizes. Equivalent grep: see NOTES.md "Type scale".
@@ -43,7 +43,7 @@ test('globals.css: every font size, family, weight and line height outside the t
   const bad = [];
   for (const v of decls(usage, 'font-size')) if (!/^(var\(--fs-[1-6]\)|inherit)$/.test(v)) bad.push('font-size:' + v);
   for (const v of decls(usage, 'font-family')) if (!/^(var\(--font-(display|ui)\)|inherit)$/.test(v)) bad.push('font-family:' + v);
-  for (const v of decls(usage, 'font-weight')) if (!/^(var\(--fw-([1-3]|ui)\)|inherit)$/.test(v)) bad.push('font-weight:' + v);
+  for (const v of decls(usage, 'font-weight')) if (!/^(var\(--fw-([1-3]|ui|display)\)|inherit)$/.test(v)) bad.push('font-weight:' + v);
   for (const v of decls(usage, 'line-height')) if (!/^(var\(--lh-[1-6]\)|inherit)$/.test(v)) bad.push('line-height:' + v);
   for (const v of decls(usage, 'font')) if (v !== 'inherit') bad.push('font:' + v);
   assert.deepEqual(bad, []);

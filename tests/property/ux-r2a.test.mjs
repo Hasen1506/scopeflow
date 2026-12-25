@@ -28,7 +28,7 @@ test('N1: no native confirm or prompt is left in any page or component; replacin
   const state = src('app/workspace/state.tsx');
   // R3-01/R3-12: only a name-and-client-only draft (template keeps both) or a draft kept with the account (opening a project) skips it.
   assert.match(state, /async function canReplace\(o:\{nameOk\?:boolean;keptOk\?:boolean\}=\{\}\)\{return !dirty\|\|\(o\.nameOk&&nameOnly\(\)\)\|\|\(o\.keptOk&&draftKept\(\)\)\|\|await confirm\(\{title:'Replace this unsaved draft\?'/);
-  for (const caller of ['async function newScope(o:{nameOk?:boolean}={}){if(!(await canReplace(o)))', "async function select(s:Version,then?:'revise'|'change_order'){if(!(await canReplace({keptOk:true})))", 'if(!(await canReplace()))return;stash();creationRequest.current=null;setDraft(value)']) assert.ok(state.includes(caller), caller);
+  for (const caller of ['async function newScope(o:{nameOk?:boolean}={}){if(!(await canReplace(o)))', "async function select(s:Version,then?:'revise'|'change_order'){if(!(await canReplace({keptOk:true})))", 'if(!(await canReplace())){setImportOpen(true);return;}stash();creationRequest.current=null;setDraft(value)']) assert.ok(state.includes(caller), caller);
   assert.ok(!/[^.]\bnewScope\(\)\)/.test(state.replace(/await newScope\(\)\)/g, '')), 'every newScope() result is awaited');
 });
 

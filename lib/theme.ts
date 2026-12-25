@@ -1,34 +1,27 @@
-// Themes (L9 / LT-18 / SF-21). Two visual themes share every component and differ only in tokens
-// (app/globals.css): "a" = Etched (default, dark: cream on grained cobalt), "b" = ContractLock original (cobalt ink
-// on cream). Each has a light and a dark scheme. The owner picks the theme and a mode (light / dark /
-// follow the system); the choice lives on <html data-theme data-mode data-scheme>, is kept in this browser
-// and, when signed in, with the account (GET/PUT /api/theme, account_settings.theme_style/theme_mode).
+// Looks (L9 / LT-18 / SF-21). Four looks share every component; they differ in tokens, and "c" and "d" also in type,
+// density and small layout rules (app/globals.css): "a" = Etched (default, dark: cream on grained cobalt), "b" = ContractLock
+// original (cobalt ink on cream), "c" = Plain (white sheets, black ink), "d" = Ledger (green, close rows). Each has a light
+// and a dark scheme. The owner picks the look and a mode (light / dark / follow the system); the choice lives on
+// <html data-theme data-mode data-scheme>, is kept in this browser and, when signed in, with the account (GET/PUT
+// /api/theme, account_settings.theme_style/theme_mode).
 // Client pages (/review/...) always use the default look, whatever is stored in this browser.
 // Pure module (no React import), so the root layout (a server component) can import the constants.
 export const THEME_KEY = 'termslock:theme';
 export const MODE_KEY = 'termslock:mode';
-export type ThemeId = 'a' | 'b';
+export const THEME_IDS = ['a', 'b', 'c', 'd'] as const;
+export type ThemeId = typeof THEME_IDS[number];
 export type ModeId = 'light' | 'dark' | 'system';
 export type Scheme = 'light' | 'dark';
 export type ThemeChoice = {theme: ThemeId; mode: ModeId};
-export const THEMES: {id: ThemeId; name: string}[] = [
-  {id: 'a', name: 'Etched'},
-  {id: 'b', name: 'ContractLock original'},
-];
-export const MODES: {id: ModeId; name: string}[] = [
-  {id: 'system', name: 'System'},
-  {id: 'light', name: 'Light'},
-  {id: 'dark', name: 'Dark'},
-];
-/** The four looks offered in the header as colour squares: each theme in its light and dark scheme (swatch = page background and ink). */
-export const SWATCHES: {theme: ThemeId; scheme: Scheme; name: string; bg: string; ink: string}[] = [
-  {theme: 'b', scheme: 'light', name: 'Original, light', bg: '#F4EEE1', ink: '#1F3FA8'},
-  {theme: 'b', scheme: 'dark', name: 'Original, dark', bg: '#11152A', ink: '#9FB3F5'},
-  {theme: 'a', scheme: 'light', name: 'Etched, light', bg: '#1F3FA8', ink: '#F3EBD9'},
-  {theme: 'a', scheme: 'dark', name: 'Etched, dark', bg: '#0F1D55', ink: '#F3EBD9'},
+/** Order in the menu. bg/ink per scheme draw the small preview; they repeat --bg and --ink (checked by ws-09-theme.test.mjs). */
+export const THEMES: {id: ThemeId; name: string; serif: boolean; light: [bg: string, ink: string]; dark: [bg: string, ink: string]}[] = [
+  {id: 'a', name: 'Etched', serif: true, light: ['#1F3FA8', '#F3EBD9'], dark: ['#0F1D55', '#F3EBD9']},
+  {id: 'b', name: 'Original', serif: true, light: ['#F4EEE1', '#1A2452'], dark: ['#11152A', '#EEE8DA']},
+  {id: 'c', name: 'Plain', serif: false, light: ['#F0F0EE', '#17181C'], dark: ['#101114', '#F1F1EF']},
+  {id: 'd', name: 'Ledger', serif: true, light: ['#E6EEE0', '#12291D'], dark: ['#0B1510', '#E8F1E6']},
 ];
 export const DEFAULT_CHOICE: ThemeChoice = {theme: 'a', mode: 'dark'};
-export const normalizeTheme = (value: unknown): ThemeId => (value === 'b' ? 'b' : 'a');
+export const normalizeTheme = (value: unknown): ThemeId => (THEME_IDS.includes(value as ThemeId) ? value as ThemeId : 'a');
 export const normalizeMode = (value: unknown): ModeId => (value === 'light' || value === 'system' ? value : 'dark');
 export const resolveScheme = (mode: ModeId, prefersDark: boolean): Scheme => (mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode);
 /** Pages a client sees: they always render in the default Etched dark theme, never a choice stored in this browser. */
@@ -41,12 +34,12 @@ export function parseChoice(raw: unknown): ThemeChoice {
 /** Strict check for PUT /api/theme: null when the body is not a valid choice. */
 export function validChoice(raw: unknown): ThemeChoice | null {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return (r.theme === 'a' || r.theme === 'b') && (r.mode === 'light' || r.mode === 'dark' || r.mode === 'system') ? {theme: r.theme, mode: r.mode} : null;
+  return THEME_IDS.includes(r.theme as ThemeId) && (r.mode === 'light' || r.mode === 'dark' || r.mode === 'system') ? {theme: r.theme as ThemeId, mode: r.mode} : null;
 }
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 // Applies the saved theme before first paint (inline in app/layout.tsx), so there is no flash and no shift.
-export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/review\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c?'a':(t==='b'?'b':'a');m=c?'dark':(m==='light'||m==='system'?m:'dark');d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
+export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/review\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c||!/^[abcd]$/.test(t)?'a':t;m=c?'dark':(m==='light'||m==='system'?m:'dark');d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
 
 const prefersDark = () => typeof matchMedia === 'function' && matchMedia(DARK_QUERY).matches;
 const onClientPage = () => typeof location !== 'undefined' && isClientPath(location.pathname);

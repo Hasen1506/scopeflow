@@ -1,4 +1,4 @@
-// WS-09 L9 / LT-18 / SF-21 pure checks: both themes (A Etched, B ContractLock original) in light and dark keep
+// WS-09 L9 / LT-18 / SF-21 pure checks: the four looks (A Etched, B original, C Plain, D Ledger) in light and dark keep
 // every token text/background pair at WCAG AA (>= 4.5:1), cross-family pairs (text on paper, text on cards and
 // callouts, every rule that sets colour + background) too, field/button edges >= 3:1, nested panels distinct, theme B light (the default) is the untouched :root
 // block, the theme blocks only re-point tokens (no fonts), and the theme preference parses strictly.
@@ -19,6 +19,10 @@ const COMBOS = {
   'B dark': [':root[data-scheme="dark"]'],
   'A light': [':root[data-theme="a"]'],
   'A dark': [':root[data-theme="a"]', ':root[data-scheme="dark"]', ':root[data-theme="a"][data-scheme="dark"]'],
+  'C light': [':root[data-theme="c"]'],
+  'C dark': [':root[data-theme="c"]', ':root[data-scheme="dark"]', ':root[data-theme="c"][data-scheme="dark"]'],
+  'D light': [':root[data-theme="d"]'],
+  'D dark': [':root[data-theme="d"]', ':root[data-scheme="dark"]', ':root[data-theme="d"][data-scheme="dark"]'],
 };
 const tokensFor = name => Object.assign({}, BASE, ...COMBOS[name].map(pick));
 function color(tokens, name, seen = new Set()) {
@@ -62,12 +66,12 @@ for (const name of Object.keys(COMBOS)) {
 // ---- Cross-family checks (UX-C01..C04, C08, C55) ----------------------------------------------------------------
 // The pairs above are same-family. These catch the cases where a component mixes families: ink text on the
 // paper, paper ink on an app surface, a status colour on a nested panel, a field or button edge on a card.
-// Inside the scope document (.paper) and the landing vignette (.vc-doc, .vc-slip) the ink, accent and status tokens
+// Inside the scope document (.paper) the ink, accent and status tokens
 // are re-pointed by the paper scope blocks, so text that lands on paper is checked with those tokens.
-const PAPER_SCOPE = ['.paper,.vc-doc,.vc-slip'];
+const PAPER_SCOPE = ['.paper'];
 const PAPER_COMBOS = {
-  'B light': [], 'B dark': [], 'A dark': [],
-  'A light': [':root[data-theme="a"]:not([data-scheme="dark"]) .paper,:root[data-theme="a"]:not([data-scheme="dark"]) .vc-doc,:root[data-theme="a"]:not([data-scheme="dark"]) .vc-slip'],
+  'B light': [], 'B dark': [], 'A dark': [], 'C light': [], 'C dark': [], 'D light': [], 'D dark': [],
+  'A light': [':root[data-theme="a"]:not([data-scheme="dark"]) .paper'],
 };
 const paperTokensFor = name => Object.assign(tokensFor(name), ...PAPER_SCOPE.map(pick), ...PAPER_COMBOS[name].map(pick));
 const ratio = (t, fg, bg, page = color(t, '--bg')) => { const back = T.over(color(t, bg), page); return T.contrastRatio(T.over(color(t, fg), back), back); };
@@ -77,7 +81,7 @@ const CARD_TEXT = [
   ['--ink', '--ok-bg'], ['--ink', '--warn-bg'], ['--ink', '--bad-bg'], ['--ink-2', '--info-bg'], ['--accent', '--info-bg'],
   ['--ink-2', '--surface-3'], ['--ink', '--popover'], ['--ink-2', '--accent-soft'],
 ];
-// Text that lands on the paper: anything inside .paper/.vc-doc/.vc-slip, whichever family it was written in.
+// Text that lands on the paper: anything inside .paper, whichever family it was written in.
 const PAPER_TEXT = [
   ['--ink', '--paper'], ['--ink-2', '--paper'], ['--ink-3', '--paper'], ['--accent', '--paper'],
   ['--ok', '--paper'], ['--warn', '--paper'], ['--bad', '--paper'], ['--paper-ink', '--paper'], ['--paper-ink-2', '--paper'],
@@ -136,27 +140,23 @@ for (const name of Object.keys(COMBOS)) {
 }
 
 // Real usage: every rule in globals.css that sets both a text colour and a background from tokens, resolved per
-// theme (inside the paper scope when the selector is part of the paper or the vignette).
+// theme (inside the paper scope when the selector is part of the paper).
 const USAGE = blocks.flatMap(({sel, body}) => {
   const fg = body.match(/(?<![-\w])color\s*:\s*var\((--[\w-]+)\)/), bg = body.match(/(?<![-\w])background(?:-color)?\s*:\s*var\((--[\w-]+)\)/);
   return fg && bg ? [{sel, fg: fg[1], bg: bg[1]}] : [];
 });
 test('usage scan finds the component rules (sanity)', () => {
-  for (const sel of ['body', 'input[readonly]', '.tag', '.vc-chip', '.vc-slip', '.paper']) assert.ok(USAGE.some(u => u.sel === sel), sel);
+  for (const sel of ['body', 'input[readonly]', '.tag', '.paper']) assert.ok(USAGE.some(u => u.sel === sel), sel);
 });
 for (const name of Object.keys(COMBOS)) {
   test(`${name}: every globals.css rule that sets colour and background together is WCAG AA`, () => {
     const t = tokensFor(name), p = paperTokensFor(name), bad = [];
     for (const {sel, fg, bg} of USAGE) {
-      const inPaper = /\.paper|\.vc-/.test(sel), tk = inPaper ? p : t;
+      const inPaper = /\.paper/.test(sel), tk = inPaper ? p : t;
       if (!tk[fg] || !tk[bg]) continue;
       const r = ratio(tk, fg, bg);
       if (r < 4.5) bad.push(`${sel}: ${fg} on ${bg} ${r.toFixed(2)}`);
     }
-    // The vignette seal draws --seal on a 6% tint of the paper.
-    const seal = color(p, '--ok'), paper = color(p, '--paper');
-    const tint = T.over([...seal.slice(0, 3), 0.06], paper);
-    if (T.contrastRatio(seal, tint) < 4.5) bad.push(`.vc-seal: ${T.contrastRatio(seal, tint).toFixed(2)}`);
     assert.deepEqual(bad, []);
   });
 }
@@ -181,7 +181,7 @@ test('contrast maths matches WCAG reference values', () => {
   assert.deepEqual(T.over(T.parseColor('rgba(255,255,255,.5)'), T.parseColor('#000000')), [127.5, 127.5, 127.5, 1]);
 });
 
-test('theme blocks re-point colour/shape tokens only: no fonts, and the default :root block keeps theme B light', () => {
+test('colour blocks re-point colour/shape tokens only: no fonts, and the default :root block keeps theme B light', () => {
   for (const sel of new Set(Object.values(COMBOS).flat())) {
     const b = blocks.filter(x => x.sel === sel).map(x => x.body).join(';');
     assert.doesNotMatch(b, /(^|[;\s])(font|font-size|font-family|font-weight|line-height)\s*:/, sel);
@@ -192,9 +192,41 @@ test('theme blocks re-point colour/shape tokens only: no fonts, and the default 
   assert.equal(BASE['--accent'], '#1F3FA8');
 });
 
+test('looks: the menu shows each look’s real colours, the database accepts each one, and C and D set type only through tokens', () => {
+  assert.deepEqual(T.THEMES.map(t => t.id), [...T.THEME_IDS]);
+  const allowed = readFileSync(new URL('../../db/migrations/0031_more_looks.sql', import.meta.url), 'utf8').match(/theme_style IN \(([^)]*)\)/)[1];
+  assert.deepEqual(allowed.split(',').map(x => x.replace(/'/g, '')), [...T.THEME_IDS]);
+  for (const t of T.THEMES) {
+    for (const scheme of ['light', 'dark']) {
+      const tk = tokensFor(`${t.id.toUpperCase()} ${scheme}`);
+      assert.deepEqual([tk['--bg'], tk['--ink']], t[scheme], `${t.name} ${scheme}`);
+    }
+    assert.deepEqual(T.validChoice({theme: t.id, mode: 'system'}), {theme: t.id, mode: 'system'});
+    assert.equal(T.normalizeTheme(t.id), t.id);
+  }
+  for (const id of ['c', 'd']) {
+    const type = blocks.filter(b => b.sel === `html[data-theme="${id}"]`).map(b => b.body).join(';');
+    assert.match(type, /--fs-6:/, id + ' has its own heading size');
+    assert.doesNotMatch(type, /--fs-[123]:/, id + ' keeps the reading sizes');
+  }
+});
+
+// The script in <head> decides before first paint, so it must agree with normalizeTheme for every stored value.
+test('looks: the script that runs before first paint applies the stored look, and never on a client page', () => {
+  const run = (stored, path) => {
+    const dataset = {};
+    new Function('document', 'localStorage', 'location', 'matchMedia', T.themeScript)({documentElement: {dataset}}, {getItem: k => (k === T.THEME_KEY ? stored : 'light')}, {pathname: path}, () => ({matches: false}));
+    return dataset.theme;
+  };
+  for (const v of [...T.THEME_IDS, 'z', 'ab', '', null]) {
+    assert.equal(run(v, '/'), T.normalizeTheme(v), String(v));
+    assert.equal(run(v, '/review/' + 'a'.repeat(64)), 'a');
+  }
+});
+
 test('theme preference: strict on write, forgiving on read; client pages follow the system', () => {
   assert.deepEqual(T.validChoice({theme: 'a', mode: 'dark'}), {theme: 'a', mode: 'dark'});
-  for (const bad of [null, {}, {theme: 'c', mode: 'dark'}, {theme: 'a', mode: 'dim'}, {theme: 'a'}]) assert.equal(T.validChoice(bad), null);
+  for (const bad of [null, {}, {theme: 'z', mode: 'dark'}, {theme: 'a', mode: 'dim'}, {theme: 'a'}]) assert.equal(T.validChoice(bad), null);
   assert.deepEqual(T.parseChoice({theme: 'x', mode: 1}), T.DEFAULT_CHOICE);
   assert.deepEqual(T.parseChoice(null), {theme: 'a', mode: 'dark'});
   assert.equal(T.resolveScheme('system', true), 'dark');
