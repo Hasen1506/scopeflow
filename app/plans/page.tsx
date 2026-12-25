@@ -1,7 +1,6 @@
 import type {Metadata} from 'next';
 import Link from 'next/link';
 import {Header} from '../ui';
-import {NextStep} from '../workflow';
 import {ALL_PLANS_INCLUDE, activePlan, defaultPlanNote, planCards} from '@/lib/plans';
 import {billingStatus} from '@/lib/billing';
 import {formatMoney} from '@/lib/currency';
@@ -37,8 +36,7 @@ export default async function Plans({searchParams}: Props){
  const operator = !billing.enabled && await operatorView();
  const chosen = cards.some(c => c.id === q.plan) ? q.plan : undefined;
  return <><Header/><main id="content" tabIndex={-1} className="shell">
-  <div className="page-heading"><div><p className="eyebrow">ACCOUNT · PLANS</p><h1>Start small.{' '}<br/><em>Keep reviewing free.</em></h1></div><p>Client reviewing is always free.{' '}<br/>{currency === 'INR' ? 'Prices include GST.' : 'Prices in US dollars.'}</p></div>
-  <NextStep title={billing.enabled ? 'Pick the plan that fits' : 'Upgrades open soon'}>{billing.enabled ? 'Upgrade any time; your projects and records stay as they are. Cancel and you keep the plan until the end of the paid period.' : <>Every feature is free during early access, so there is nothing to pay yet. Want a paid plan when checkout opens? <Link className="help-link" href="/support">Contact us</Link>.</>}</NextStep>
+  <header className="page-top"><h1>Plans</h1><p className="lead">{billing.enabled ? 'Upgrade any time; your projects and records stay as they are. Cancel and you keep the plan until the end of the paid period.' : <>Every feature is free during early access, so there is nothing to pay yet. Want a paid plan when checkout opens? <Link className="help-link" href="/support">Contact us</Link>.</>} Your clients never pay to review. {currency === 'INR' ? 'Prices include GST.' : 'Prices in US dollars.'}</p></header>
   {operator && billing.reason && <p className="muted-box" data-testid="operator-billing-note"><strong>Operator note (only you see this):</strong> {billing.reason}</p>}
   {q.checkout === 'done' && <p className="muted-box" role="status">Payment received. Your plan updates as soon as the payment provider confirms it, usually within a minute.</p>}
   {q.checkout === 'cancelled' && <p className="muted-box" role="status">Checkout cancelled. Nothing was charged.</p>}

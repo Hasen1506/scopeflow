@@ -89,6 +89,7 @@ test('wiring: workspace quote ₹25,000 + 18% GST; H4 revoke dialog says a decid
   await page.context().addCookies(await o.context.cookies());
   await page.goto('/?project=' + v.project_id);
   await expect(page.locator('#step-approval .tag.status-approved')).toBeVisible();
+  await page.locator('#step-approval').getByText('Link and signing options').click();
   await page.getByRole('button', {name: 'Revoke review link', exact: true}).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Revoke review access?');

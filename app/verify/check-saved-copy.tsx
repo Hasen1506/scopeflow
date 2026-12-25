@@ -27,7 +27,6 @@ export function CheckSavedCopy() {
   }
   return (
     <section id="saved-copy" className="editor section-gap" aria-labelledby="saved-copy-heading">
-      <p className="eyebrow">YOUR OWN COPY</p>
       <h2 id="saved-copy-heading" className="h-sub">Check a saved copy</h2>
       <p className="quiet">Choose the file from “Download full record (JSON)”. Your browser checks it here: the file is not uploaded. It works even if the record has since been changed or removed on ContractLock.</p>
       <label>Record file<input type="file" accept="application/json,.json" onChange={e => { void check(e.target.files?.[0]); e.target.value = ''; }} /></label>

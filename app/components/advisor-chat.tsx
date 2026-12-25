@@ -23,7 +23,7 @@ import { advisorAllowedOn, useAdvisorAvailable, type AdvisorPersona, type OpenAd
 import { api } from '@/app/ui-core';
 import { extractAdvisorPatch, mergeDraftPatch, type EditorDraftPatch } from '@/lib/advisor-patch';
 import { blank } from '@/lib/scope';
-import { GUIDED_STASH_KEY } from '@/lib/protection-packs';
+import { handToEditor } from '@/lib/deal-draft';
 
 
 interface ChatMessage {
@@ -171,7 +171,7 @@ export default function AdvisorChat() {
     // User is on another page (e.g. /events or /hub): stage as a guided draft and open the editor directly.
     try {
       const built = mergeDraftPatch(blank, patch);
-      sessionStorage.setItem(GUIDED_STASH_KEY, JSON.stringify(built));
+      if (!handToEditor(built, location.pathname)) throw new Error('storage');
       setOpen(false);
       router.push('/?guided=1');
       toast.success('Opening your AI-drafted agreement in the editor.');

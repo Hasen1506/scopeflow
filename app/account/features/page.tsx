@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {useEffect, useState} from 'react';
 import {Header, api} from '../../ui';
-import {NextStep} from '../../workflow';
+import {ArrowLeft} from 'lucide-react';
 import {MODE_LABEL, featuresFor, type Feature, type Mode} from '@/lib/mode-core';
 import {useAuth} from '@/lib/auth/client';
 // SF-17: "All features". Every feature, in the order of the workspace's mode. A mode never
@@ -17,8 +17,8 @@ export default function AllFeatures() {
     return () => { live = false; };
   }, [authLoading, fbUser?.uid]);
   return <><Header/><main id="content" tabIndex={-1} className="review-shell policy"><section className="editor">
-    <p className="eyebrow">ACCOUNT · ALL FEATURES</p><h1>Everything ContractLock <em>does.</em></h1>
-    <NextStep title={`${MODE_LABEL[mode]} mode`} actions={<Link className="secondary" href="/account#h-mode">Change mode</Link>}>Your mode puts the features you use most first. Every feature is listed here in every mode.</NextStep>
+    <Link className="back-link" href="/account"><ArrowLeft size={15} aria-hidden="true"/>Settings</Link><h1>All features</h1>
+    <p className="lead">Ordered for {MODE_LABEL[mode]} mode. <Link className="help-link" href="/account#h-mode">Change mode</Link></p>
     <ol className="bullets section-gap" aria-label="All features" data-mode={mode}>
       {features.map(f => <li key={f.id} data-feature={f.id}><Link className="help-link" href={f.href}>{f.title}</Link> <span className="quiet">· {f.group} · {f.description}</span></li>)}
     </ol>

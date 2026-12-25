@@ -86,8 +86,8 @@ test('#7: /plans tells one story about the free beta, in visitor words', () => {
   assert.doesNotMatch(page, /this server has no billing provider/);
 });
 
-test('#8/#26 + R3-03: plans heading keeps its space on phones; seats are only ever "coming soon"', () => {
-  assert.match(read('app/plans/page.tsx'), /Start small\.\{' '\}<br\/>/);
+test('#8/#26 + R3-03: the plans page is headed Plans; seats are only ever "coming soon"', () => {
+  assert.match(read('app/plans/page.tsx'), /<h1>Plans<\/h1>/);
   const cards = P.planCards('INR', n => '₹' + n), agency = cards.find(c => c.id === 'agency');
   // Seats are not built: no card counts them as included, and Agency names them once, as coming soon.
   for (const c of cards) assert.equal(c.lines.filter(l => /\bseats?\b/i.test(l)).length, 0, c.id);

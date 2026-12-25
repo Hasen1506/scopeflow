@@ -180,7 +180,7 @@ export function lintScope(s: Scope, today = new Date().toISOString().slice(0, 10
     });
   }
 
-  // Universal vertical trap & safeguard check (keeps All Deals traps actionable inside the full editor)
+  // Universal vertical trap & safeguard check (keeps the quote check traps actionable inside the full editor)
   const matchedVertical = detectUniversalVerticalForScope(s);
   if (matchedVertical) {
     const fullText = [

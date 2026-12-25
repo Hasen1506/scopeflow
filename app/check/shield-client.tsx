@@ -1,6 +1,6 @@
 'use client';
 
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {toast} from 'sonner';
@@ -31,10 +31,10 @@ import {
   type ScenarioId,
 } from '@/lib/legal-shield';
 import {
-  GUIDED_STASH_KEY,
   buildGuidedScope,
   type GuidedPackId,
 } from '@/lib/protection-packs';
+import {CHECK_FORM_KEY, handToEditor} from '@/lib/deal-draft';
 import {sealEvidenceText} from '@/lib/evidence-seal';
 
 const SCENARIO_TO_PACK: Record<ScenarioId, GuidedPackId> = {
@@ -44,9 +44,6 @@ const SCENARIO_TO_PACK: Record<ScenarioId, GuidedPackId> = {
   'event-vendor': 'event-vendor',
   freelance: 'website-build',
 };
-
-
-
 
 export default function ShieldClient() {
   const router = useRouter();
@@ -63,6 +60,20 @@ export default function ShieldClient() {
   const [notes, setNotes] = useState('');
   const [sealed, setSealed] = useState<{hash: string; timestamp: string; record: string} | null>(null);
   const [sealing, setSealing] = useState(false);
+
+  // Coming back from the full editor: put everything back as it was typed.
+  useEffect(() => {
+    let kept: Record<string, unknown> | null = null;
+    try { kept = JSON.parse(sessionStorage.getItem(CHECK_FORM_KEY) ?? 'null'); sessionStorage.removeItem(CHECK_FORM_KEY); } catch { /* nothing kept */ }
+    if (!kept) return;
+    const text = (key: string) => (typeof kept?.[key] === 'string' ? (kept[key] as string) : '');
+    queueMicrotask(() => {
+      if (SCENARIOS.some((s) => s.id === text('scenario'))) setScenario(text('scenario') as ScenarioId);
+      if (JURISDICTIONS.some((j) => j.id === text('jurisdiction'))) setJurisdiction(text('jurisdiction') as JurisdictionId);
+      setClauseText(text('clauseText')); setYourName(text('yourName')); setPartyName(text('partyName'));
+      setSubject(text('subject')); setAmount(text('amount')); setDate(text('date')); setNotes(text('notes'));
+    });
+  }, []);
 
   const report = useMemo(
     () => analyzeAgreementText(clauseText, scenario, jurisdiction),
@@ -127,12 +138,9 @@ export default function ShieldClient() {
       date,
       extra: notes.trim() || undefined,
     });
-    try {
-      sessionStorage.setItem(GUIDED_STASH_KEY, JSON.stringify(scope));
-      router.push('/?guided=1');
-    } catch {
-      toast.error('Could not open editor draft in this browser.');
-    }
+    try { sessionStorage.setItem(CHECK_FORM_KEY, JSON.stringify({scenario, jurisdiction, clauseText, yourName, partyName, subject, amount, date, notes})); } catch { /* storage unavailable */ }
+    if (handToEditor(scope, '/check')) router.push('/?guided=1');
+    else toast.error('This browser does not allow the draft to be passed to the editor.');
   }
 
   async function sealUnilateralRecord() {
@@ -162,11 +170,10 @@ export default function ShieldClient() {
       <main id="content" tabIndex={-1} className="shell shield-page">
         <div className="page-heading">
           <div>
-            <p className="eyebrow ruled">No account needed</p>
             <h1>
               Check the terms <em>before</em> you pay.
             </h1>
-            <p className="tagline">
+            <p className="lead">
               Paste a rental clause, a catering quote, a contractor’s estimate or a freelance brief. You’ll see wording
               that often causes disputes, the rules that apply in your state, and three ways to get the terms in writing.
             </p>
@@ -180,7 +187,7 @@ export default function ShieldClient() {
         </div>
 
         {/* Step 1: Scenario & Jurisdiction picker */}
-        <section className="editor shield-controls no-print" aria-label="Choose scenario and jurisdiction">
+        <section className="shield-controls no-print" aria-label="Choose scenario and jurisdiction">
           <div className="shield-scenario-bar" role="group" aria-label="Agreement scenario">
             {SCENARIOS.map(s => (
               <button
@@ -219,10 +226,6 @@ export default function ShieldClient() {
                 </optgroup>
               </select>
             </label>
-            <div className="shield-scenario-note">
-              <p className="eyebrow flush">{report.scenario.parties}</p>
-              <p className="quiet">{report.scenario.tagline}</p>
-            </div>
           </div>
         </section>
 
@@ -230,9 +233,6 @@ export default function ShieldClient() {
         <div className="shield-grid section-gap">
           <section className="editor" aria-labelledby="scanner-heading">
             <div className="step-head">
-              <span className="step-num" aria-hidden="true">
-                1
-              </span>
               <h2 id="scanner-heading" className="h-sub">
                 Paste what they sent you
               </h2>
@@ -360,15 +360,10 @@ export default function ShieldClient() {
           </section>
 
           {/* Right column: Jurisdiction Law Baseline */}
-          <aside className="editor shield-law-card" aria-labelledby="law-heading">
-            <div className="step-head">
-              <span className="step-num" aria-hidden="true">
-                2
-              </span>
-              <h2 id="law-heading" className="h-sub">
-                Your baseline in {jRule.label}
-              </h2>
-            </div>
+          <aside className="shield-law-card" aria-labelledby="law-heading">
+            <h2 id="law-heading" className="h-sub">
+              The rules in {jRule.label}
+            </h2>
 
             <dl className="shield-facts">
               <div>
@@ -392,7 +387,6 @@ export default function ShieldClient() {
             </dl>
 
             <div className="section-gap">
-              <p className="eyebrow">Key statutory rules</p>
               <ul className="shield-rights-list">
                 {jRule.keyRights.map(r => (
                   <li key={r.title}>
@@ -414,9 +408,6 @@ export default function ShieldClient() {
         {/* Step 3: The 3-Level "What If They Won't Sign?" Friction Ladder */}
         <section className="editor section-gap" aria-labelledby="ladder-heading">
           <div className="step-head">
-            <span className="step-num" aria-hidden="true">
-              3
-            </span>
             <h2 id="ladder-heading" className="h-sub">
               What if the landlord or vendor won’t sign a formal contract?
             </h2>

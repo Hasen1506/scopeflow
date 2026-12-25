@@ -16,7 +16,7 @@ async function signUp(page: Page, who: typeof A) {
   await page.getByRole('button', {name: 'Create account'}).click();
   await expect(page.getByRole('tab', {name: /Projects \(0\)/})).toBeVisible();
   // Wait for the workspace to finish loading: a click on New scope before then is undone when the project list lands.
-  await expect(page.getByText('No saved scopes yet')).toBeVisible();
+  await expect(page.getByText('Start with your first scope')).toBeVisible();
 }
 async function signInAs(page: Page, who: typeof A) {
   await page.getByLabel('Email').fill(who.email);
@@ -145,7 +145,7 @@ test('accounts: an unconfirmed email is explained, the link can be sent again, a
   await page.getByLabel('Email').fill(D.email);
   await page.getByLabel('Password', {exact: true}).fill(D.password);
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
-  await expect(page.getByRole('heading', {name: /Scopes/})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Start with your first scope'})).toBeVisible();
   await expect(note).toHaveCount(0);
   await context.close();
 });

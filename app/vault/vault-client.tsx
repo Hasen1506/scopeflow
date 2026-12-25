@@ -479,15 +479,14 @@ export default function EvidenceVaultClient() {
   const selectedProofState = selectedDeal ? inferProofState(selectedDeal) : 'vault_only';
 
   return (
-    <div className="mx-auto max-w-[1220px] overflow-x-clip px-4 py-5 md:px-6 md:py-10">
+    <div className="vault-page overflow-x-clip">
       {/* Compact Header */}
-      <div className="flex flex-col gap-3 border-b border-[var(--rule)] pb-4 md:flex-row md:items-end md:justify-between md:pb-6">
+      <div className="page-top flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="max-w-2xl">
-          <p className="eyebrow ruled">{V.eyebrow}</p>
-          <h1 className="mt-1.5">
+          <h1>
             {V.titlePre} <em>{V.titleEm}</em>
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-2)] md:text-sm">{V.subtitle}</p>
+          <p className="lead">{V.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/hub" className="secondary !min-h-[38px] !px-3.5 text-sm whitespace-nowrap">

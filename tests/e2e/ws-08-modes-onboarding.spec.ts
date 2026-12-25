@@ -79,7 +79,7 @@ test('ws-08: an Indian user is onboarded to INR and UPI; labels pass axe; the ti
   // LT-20: / → /account → Back returns to /.
   await page.goto('/');
   await page.goto('/account');
-  await expect(page.getByRole('heading', {name: /Keep control of/})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: 'Settings'})).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(new URL('/', baseURL!).href);
   await context.close();

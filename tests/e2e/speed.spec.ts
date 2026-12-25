@@ -15,7 +15,7 @@ test('the signed-in workspace does not jump while it loads', async ({browser, ba
     await page.route('**/api/**', async route => { await new Promise(r => setTimeout(r, 300)); await route.continue(); });
     await page.addInitScript(() => { const w = window as unknown as {shift: number; moved: string[]}; w.shift = 0; w.moved = []; new PerformanceObserver(l => { for (const e of l.getEntries() as unknown as {value: number; hadRecentInput: boolean; sources: {node: Element | null}[]}[]) if (!e.hadRecentInput) { w.shift += e.value; w.moved.push(e.value.toFixed(3) + ' ' + e.sources.map(x => x.node?.className ?? x.node?.nodeName).join(' | ')); } }).observe({type: 'layout-shift', buffered: true}); });
     await page.goto('/');
-    await expect(page.locator('.project-card')).toHaveCount(3);
+    await expect(page.locator('.project-row')).toHaveCount(3);
     await page.waitForTimeout(500);
     const {shift, moved} = await page.evaluate(() => { const w = window as unknown as {shift: number; moved: string[]}; return {shift: w.shift, moved: w.moved}; });
     expect(shift, `${width} px: ${moved.join('; ')}`).toBeLessThan(0.1);

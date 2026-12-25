@@ -5,10 +5,10 @@ import {useRouter} from 'next/navigation';
 import {toast} from 'sonner';
 import {ArrowRight, Check, Copy, MessageCircle, Zap} from 'lucide-react';
 import type {Scope} from '@/lib/scope';
+import {handToEditor} from '@/lib/deal-draft';
 import {JURISDICTIONS, jurisdictionById, type JurisdictionId} from '@/lib/legal-shield';
 import {
   GUIDED_PACKS,
-  GUIDED_STASH_KEY,
   buildGuidedScope,
   guidedPackById,
   type GuidedPackId,
@@ -66,12 +66,8 @@ export default function GuidedBuilder({
       onBuild(built.scope, built.whatsappRecap);
       return;
     }
-    try {
-      sessionStorage.setItem(GUIDED_STASH_KEY, JSON.stringify(built.scope));
-      router.push('/?guided=1');
-    } catch {
-      toast.error('Could not stage draft in this browser.');
-    }
+    if (handToEditor(built.scope, location.pathname)) router.push('/?guided=1');
+    else toast.error('This browser does not allow the draft to be passed to the editor.');
   }
 
   async function copyWhatsApp() {
@@ -85,12 +81,11 @@ export default function GuidedBuilder({
 
   return (
     <section
-      className={compact ? 'guided-builder is-compact' : 'editor guided-builder'}
+      className={compact ? 'guided-builder is-compact' : 'guided-builder'}
       aria-labelledby="guided-builder-heading"
     >
       <div className="guided-head">
         <div>
-          <p className="eyebrow flush">Quick start</p>
           <h2 id="guided-builder-heading" className="h-sub">
             Answer four questions to get a first draft
           </h2>
@@ -132,24 +127,13 @@ export default function GuidedBuilder({
               onClick={() => pickPack(p.id)}
             >
               <span className="guided-pack-top">
-                <span className="eyebrow flush">{p.audience}</span>
-                {active && (
-                  <span className="guided-selected-pill">
-                    <Check size={12} aria-hidden="true" /> Selected
-                  </span>
-                )}
+                <strong>{p.title}</strong>
+                {active && <Check size={16} aria-hidden="true" />}
               </span>
-              <strong>{p.title}</strong>
               <span className="fine flush">{p.subtitle}</span>
             </button>
           );
         })}
-      </div>
-
-      <div className="guided-active-bar gap-top" aria-live="polite">
-        <span className="eyebrow flush">Your draft</span>
-        <strong>{pack.title}</strong>
-        <span className="fine flush">· {jRule.label} ({jRule.currency})</span>
       </div>
 
       <div className="two-col gap-top">
@@ -201,9 +185,8 @@ export default function GuidedBuilder({
 
       <div className="guided-summary gap-top">
         <div className="guided-summary-info">
-          <p className="eyebrow flush">In the draft</p>
           <p className="fine flush">
-            <Check size={14} aria-hidden="true" /> {built.scope.items?.length ?? 0} items to check, what is not
+            {built.scope.items?.length ?? 0} items to check, what is not
             included, and a note on the rules in {jRule.label}. Change anything before you send it.
           </p>
           <p className="fine flush">{pack.lowFrictionTip}</p>

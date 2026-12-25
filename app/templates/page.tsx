@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {useCallback, useEffect, useState} from 'react';
 import {toast} from 'sonner';
-import {ArrowRight, Copy, GitCompare, History, Link2, Tag} from 'lucide-react';
+import {Copy, GitCompare, History, Link2, Tag} from 'lucide-react';
 import {Header, api, post} from '../ui';
 import {formatMoney} from '@/lib/scope';
 import {builtinTemplates, filterTemplates, revisionDiff, type RevisionView, type TemplateView} from '@/lib/template-store';
@@ -46,15 +46,7 @@ export default function Templates() {
     </li>;
   };
   return <><Header /><main id="content" tabIndex={-1} className="shell">
-    <div className="page-heading"><div><p className="eyebrow">START FROM A DRAFT</p><h1>Templates</h1></div><div className="actions"><Link className="secondary" href="/check">Check a clause</Link></div></div>
-    <section className="templates-hub-banner" aria-label="Marriage and multi-event collections">
-      <div className="templates-hub-copy">
-        <p className="eyebrow">MULTI-EVENT WORKSPACE</p>
-        <strong>Planning a full wedding or multi-stage project?</strong>
-        <p className="fine">Capture Engagement, Mehendi, Haldi, Sangeet, Ceremony &amp; Reception in one place, with each vendor&apos;s contact person, phone number, WhatsApp and advance paid. Any of them can become an agreement.</p>
-      </div>
-      <Link className="primary templates-hub-cta" href="/events">Open Event Hub<ArrowRight size={15} aria-hidden="true" /></Link>
-    </section>
+    <header className="page-top"><h1>Templates</h1><p className="lead">Start from a draft someone in your line of work would send, then change it. Planning something with several vendors? <Link className="help-link" href="/events">Plan it as an event</Link>.</p></header>
     <GuidedBuilder />
     {error && <p className="error" role="alert">{error}</p>}
     <label className="section-gap">Search templates<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, tag or trade (e.g. wedding, interiors, retainer, website)" /></label>
@@ -84,13 +76,12 @@ export default function Templates() {
       </li>)}</ul>
       <div className="section-gap"><h2>Add a shared template</h2><form className="tag-row" onSubmit={e => { e.preventDefault(); void importShared(); }}><label>Share link<input value={importLink} onChange={e => setImportLink(e.target.value)} placeholder="https://…/templates/shared/…" /></label><button className="primary" style={{marginBottom: 'var(--s4)'}} disabled={busy || !importLink.trim()}>Add to my templates</button></form></div>
     </section>}
-    <section className="editor section-gap" aria-labelledby="starter-templates">
-      <h2 id="starter-templates">Starters and vertical packs</h2>
+    <section className="section-gap" aria-labelledby="starter-templates">
+      <h2 id="starter-templates">Ready-made drafts</h2>
       <div className="actions starter-modes" role="group" aria-label="Suggested for">{MODES.map(m => <button key={m} type="button" className={mode === m ? 'primary' : 'secondary'} aria-pressed={mode === m} onClick={() => setMode(m)}>{MODE_LABEL[m]}</button>)}</div>
-      <p className="fine" aria-live="polite">Showing {starters.filter(t => t.modes?.includes(mode)).length} {MODE_LABEL[mode]} picks first ({starters.length} total). Every starter works in every mode; the mode only puts its suggestions first.</p>
       {!starters.length && <div className="muted-box"><p className="flush">No built-in templates match “{query.trim()}”.</p><div className="actions gap-top"><button type="button" className="secondary" onClick={() => setQuery('')}>Clear search</button></div></div>}
-      {packs.length > 0 && <><h3 className="section-gap">Vertical packs</h3><ul className="receipt-list template-admin starter-grid">{packs.map(starterCard)}</ul></>}
-      {general.length > 0 && <><h3 className="section-gap">General starters</h3><ul className="receipt-list template-admin starter-grid">{general.map(starterCard)}</ul></>}
+      {packs.length > 0 && <><h3 className="section-gap">With payment stages and a rate card</h3><ul className="receipt-list template-admin starter-grid">{packs.map(starterCard)}</ul></>}
+      {general.length > 0 && <><h3 className="section-gap">Simple</h3><ul className="receipt-list template-admin starter-grid">{general.map(starterCard)}</ul></>}
     </section>
   </main></>;
 }

@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {linkDialogCopy,decidedStatus} from '@/lib/review-link-copy';
 import Link from 'next/link';
-import {ArrowUpRight,Columns2,Eye,FileText,PanelLeft,Plus,Printer,Keyboard,X,Zap} from 'lucide-react';
+import {ArrowLeft,ArrowUpRight,Columns2,Eye,FileText,PanelLeft,Plus,Printer,Keyboard,X,Zap} from 'lucide-react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {formatMoney,hasDepositScheduleConflict,DEPOSIT_SCHEDULE_CONFLICT} from '@/lib/scope';
@@ -12,6 +12,7 @@ import {StageChip,StageTracker,NextStep} from '../workflow';
 import {Header,Paper,Skeleton} from '../ui';
 import Landing from '../landing';
 import {daysAgo} from '@/lib/time';
+import {BACK_LABELS,editorCameFrom} from '@/lib/deal-draft';
 import {useWorkspace} from './state';
 import {projectList} from './project-list';
 import {scopeStep} from './editor';
@@ -23,23 +24,19 @@ import ClientPreviewModal from '../components/client-preview-modal';
 import GuidedBuilder from '../components/guided-builder';
 import {useAppLang} from '../components/app-lang-provider';
 
-/** Visual #29: true on touch-first devices (no keyboard to press Ctrl S on). Server and first paint: false. */
-const COARSE='(pointer: coarse)';
-const subscribeCoarse=(cb:()=>void)=>{const m=window.matchMedia?.(COARSE);m?.addEventListener('change',cb);return()=>m?.removeEventListener('change',cb);};
-function useCoarsePointer(){return useSyncExternalStore(subscribeCoarse,()=>!!window.matchMedia?.(COARSE).matches,()=>false);}
-
 /** Mirrors <html data-auth="in"> (set before first paint for returning signed-in owners) so signed-out try-editor renders immediately while signed-in owners never flash "Sign in". */
 const subscribeAuthHint=(cb:()=>void)=>{const obs=new MutationObserver(cb);obs.observe(document.documentElement,{attributes:true,attributeFilter:['data-auth']});return()=>obs.disconnect();};
 function useAuthHint(){return useSyncExternalStore(subscribeAuthHint,()=>document.documentElement.dataset.auth==='in',()=>false);}
 
 /** The signed-in workspace and the try-without-account editor (split from app/workspace.tsx, L8: no behaviour change). */
 export default function Workspace(){
-  const coarse=useCoarsePointer();
   const authHint=useAuthHint();
   const {strings}=useAppLang();
   const E=strings.editor;
+  /* The page this unsaved draft came from (/hub, /check, /events), for the way back. */
+  const cameFrom=useSyncExternalStore(()=>()=>{},editorCameFrom,()=>null);
   const [layoutMode,setLayoutMode]=useState<'split'|'edit'|'preview'>('split');
-  const w=useWorkspace();const {fbUser,authLoading,confirmDialog,shortcutsOn,setShortcutsOn,cards,actionError,active,activeOv,applyGuidedScope,busy,changed,deleteText,draft,error,goHome,guidedOpen,importDraft,importError,importOpen,importText,isSample,keysOpen,linkAction,loading,manageLink,openWorkspace,parkAndNewScope,parkedDrafts,next,nextActions,notice,opening,preview,previewModalOpen,projectAction,runProjectAction,setDeleteText,setGuidedOpen,setImportOpen,setImportText,setKeysOpen,setLinkAction,setNotice,setPreviewModalOpen,setProjectAction,setTab,setTrying,setUndo,showLanding,shownAction,shownLink,signedIn,stage,steps,tab,tryEditor,trying,undo,undoReplace}=w;
+  const w=useWorkspace();const {leaveGuided,fbUser,authLoading,confirmDialog,shortcutsOn,setShortcutsOn,cards,actionError,active,activeOv,applyGuidedScope,busy,changed,deleteText,draft,error,goHome,guidedOpen,importDraft,importError,importOpen,importText,isSample,keysOpen,linkAction,loading,manageLink,openWorkspace,parkAndNewScope,parkedDrafts,next,nextActions,notice,opening,preview,previewModalOpen,projectAction,runProjectAction,setDeleteText,setGuidedOpen,setImportOpen,setImportText,setKeysOpen,setLinkAction,setNotice,setPreviewModalOpen,setProjectAction,setTab,setTrying,setUndo,showLanding,shownAction,shownLink,signedIn,stage,steps,tab,tryEditor,trying,undo,undoReplace}=w;
   const totalDraftCount=(w.unsavedCard?1:0)+parkedDrafts.length;
   const hasSessionUser=signedIn||Boolean(fbUser);
   const authPending=authLoading||(Boolean(fbUser)&&loading);
@@ -56,19 +53,20 @@ export default function Workspace(){
   {showLanding||(!hasSessionUser&&!trying)?<>{!showLanding&&(loading||authLoading)&&authHint&&<div className="boot-skeleton" aria-hidden="true"><Skeleton cards={2} lines={2}/></div>}<div className={!showLanding&&(loading||authLoading)&&authHint?'boot-guard':undefined}><Landing signedIn={hasSessionUser} onTry={tryEditor} onOpenWorkspace={openWorkspace}/></div></>:<>
   {!hasSessionUser&&(!authHint||(!loading&&!authPending))&&<div className="try-banner" role="note"><p><b>{E.tryBannerBold}</b> {E.tryBannerBody}</p><div className="actions"><button type="button" className="secondary" onClick={()=>setGuidedOpen(true)}><Zap size={15}/>{E.quickFillBtn}</button><Link className="primary" href="/auth/sign-up?return_to=%2F">{E.createAccount}<ArrowUpRight size={16}/></Link><Link className="secondary" href="/auth/sign-in?return_to=%2F">{strings.nav.signIn}</Link><button className="help-link" onClick={()=>{setTrying(false);window.scrollTo({top:0});}}>{E.backOverview}</button></div></div>}
   {hasSessionUser&&!loading&&fbUser&&!fbUser.emailVerified&&<div className="try-banner" role="note"><p><b>Confirm your email.</b> Until then ContractLock can’t email clients for you; you can still copy the review link and send it yourself.</p><div className="actions"><Link className="secondary" href="/auth/confirm-email">Send the link again</Link></div></div>}
-  <div className="page-heading compact hero-in"><div><p className="eyebrow">{E.yourWorkspace}</p><h1>{E.headingPre} <em>{E.headingEm}</em></h1></div><div className="actions"><button className="secondary quick-start" onClick={()=>setGuidedOpen(true)}><Zap size={15}/>{E.quickFillBtn}</button><button className="secondary kbd-hint" onClick={()=>setKeysOpen(true)} aria-label="Keyboard shortcuts" title={shortcutsOn?'Keyboard shortcuts (?)':'Keyboard shortcuts'} aria-keyshortcuts={shortcutsOn?'?':undefined}><Keyboard size={16}/></button><button className="primary" onClick={()=>void parkAndNewScope()} aria-keyshortcuts={shortcutsOn?'N':undefined}><Plus size={16}/>{E.newScopeBtn}</button></div></div>
   <Tabs value={tab} onValueChange={v=>v==='home'?goHome():setTab('project')} className="ws-tabs">
-   <TabsList variant="line" aria-label="Workspace"><TabsTrigger value="home">{strings.nav.projects} ({cards.filter(c=>c.stage!=='archived').length}){totalDraftCount>0?` · ${totalDraftCount} ${totalDraftCount===1?'draft':'drafts'}`:''}</TabsTrigger><TabsTrigger value="project" className="tab-project"><span className="tab-ellipsis">{active?active.content.title:isSample?'Example scope':draft.title.trim()||E.newScopeBtn}</span></TabsTrigger></TabsList>
+   <div className="ws-bar"><TabsList variant="line" aria-label="Workspace"><TabsTrigger value="home">{strings.nav.projects} ({cards.filter(c=>c.stage!=='archived').length}){totalDraftCount>0?` · ${totalDraftCount} ${totalDraftCount===1?'draft':'drafts'}`:''}</TabsTrigger>{(tab==='project'||active||!isSample||cards.length===0)&&<TabsTrigger value="project" className="tab-project"><span className="tab-ellipsis">{active?active.content.title:isSample?'Example scope':draft.title.trim()||E.newScopeBtn}</span></TabsTrigger>}</TabsList><div className="actions no-print"><button className="secondary quick-start" onClick={()=>setGuidedOpen(true)}><Zap size={15}/>{E.quickFillBtn}</button><button className="secondary kbd-hint" onClick={()=>setKeysOpen(true)} aria-label="Keyboard shortcuts" title={shortcutsOn?'Keyboard shortcuts (?)':'Keyboard shortcuts'} aria-keyshortcuts={shortcutsOn?'?':undefined}><Keyboard size={16}/></button><button className="primary" onClick={()=>void parkAndNewScope()} aria-keyshortcuts={shortcutsOn?'N':undefined}><Plus size={16}/><span className="ws-new">{E.newScopeBtn}</span></button></div></div>
    <TabsContent value="home" className="home">
+    <h1 className="sr-only">{strings.nav.projects}</h1>
     {projectList(w)}
    </TabsContent>
    <TabsContent value="project" className="project-view">
     {holdForSignedIn&&<div className="boot-skeleton" aria-hidden="true"><Skeleton cards={2} lines={2}/></div>}
     <div className={holdForSignedIn?'boot-guard':undefined}>
     <div id="project-top" className="project-head">
-     <div className="ph-title"><div><p className="eyebrow flush">{active?`${draft.client||active.content.client} · version ${active.version}`:isSample?'Example project':E.newScopeBtn}</p><h2>{(active?active.content.title:draft.title.trim())||'Untitled scope'}</h2></div><StageChip stage={stage}/></div>
+     {cameFrom&&!active&&<Link className="back-link" href={cameFrom} onClick={leaveGuided}><ArrowLeft size={15} aria-hidden="true"/>{BACK_LABELS[cameFrom]}</Link>}
+     <div className="ph-title"><div><h1>{(active?active.content.title:draft.title.trim())||(isSample?'Example scope':E.newScopeBtn)}</h1>{active&&<p className="quiet">{active.content.client} · Version {active.version}</p>}</div>{active&&<StageChip stage={stage}/>}</div>
      {opening?<Skeleton lines={2} label="Opening project…"/>:<StageTracker steps={steps}/>}
-     <NextStep tone={stage==='changes_requested'||stage==='change_pending'||stage==='archived'?'attention':stage==='approved'?'ok':'info'} title={next.title} actions={nextActions}>{next.kind==='send'&&activeOv?.last_sent?<>{/* X7: a status line, then the fine print */}<span className="block">Emailed {daysAgo(activeOv.last_sent).text}{activeOv.reminders?` (${activeOv.reminders} reminder${activeOv.reminders>1?'s':''} so far)`:''}. The decision appears here as soon as it is made.</span><span className="block fine flush">{activeOv.reminders>=3?'That is the most reminders ContractLock sends for one version, so contact your client directly.':'A reminder resends the same link with a short note, at most once a day.'}</span></>:next.detail}{stage==='approved'&&activeOv&&(activeOv.balance??0)>0&&<> <strong>{formatMoney(activeOv.balance??0,activeOv.currency)} is still to collect</strong>: record payments in step 4 as they arrive.</>}{!active&&!coarse&&<> Press <span className="kbd">Ctrl</span> <span className="kbd">S</span> to save.</>}</NextStep>
+     {(active||!hasSessionUser)&&<NextStep tone={stage==='changes_requested'||stage==='change_pending'||stage==='archived'?'attention':stage==='approved'?'ok':'info'} title={next.title} actions={nextActions}>{next.kind==='send'&&activeOv?.last_sent?<>{/* X7: a status line, then the fine print */}<span className="block">Emailed {daysAgo(activeOv.last_sent).text}{activeOv.reminders?` (${activeOv.reminders} reminder${activeOv.reminders>1?'s':''} so far)`:''}. The decision appears here as soon as it is made.</span><span className="block fine flush">{activeOv.reminders>=3?'That is the most reminders ContractLock sends for one version, so contact your client directly.':'A reminder resends the same link with a short note, at most once a day.'}</span></>:next.detail}{stage==='approved'&&activeOv&&(activeOv.balance??0)>0&&<> <strong>{formatMoney(activeOv.balance??0,activeOv.currency)} is still to collect</strong>: record payments in step 4 as they arrive.</>}</NextStep>}
     </div>
     <div className="ws-layout-bar no-print">
       <div className="ws-layout-tabs" role="group" aria-label="Workspace layout">

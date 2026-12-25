@@ -150,7 +150,7 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
 
   // --- Owner sees the approval and records a change order -------------------------------
   await page.getByRole('button', {name: 'Refresh decision'}).click();
-  await expect(page.locator('.small-title').filter({hasText: 'Saved version 1'}).getByText('Approved')).toBeVisible();
+  await expect(page.locator('#step-approval .step-head').getByText('Approved')).toBeVisible();
   const ledger = page.locator('section.ledger');
   await expect(ledger.getByText('Current fee')).toBeVisible();
   await expect(ledger.locator('.agreement-grid')).toContainText('$1,800.00');
@@ -211,7 +211,7 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   const closing = await page.locator('[role="dialog"][data-state="closed"]').innerText();
   expect(closing).toContain('Archive this project?');
   expect(closing).not.toContain('Restore');
-  await expect(page.locator('.small-title').filter({hasText: 'Saved version 1'}).getByText('Archived')).toBeVisible();
+  await expect(page.locator('#step-approval .step-head').getByText('Archived')).toBeVisible();
   await page.getByRole('button', {name: 'Restore project'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Restore project'}).click();
   await expect(page.getByRole('status').filter({hasText: 'Project restored.'})).toBeVisible();
@@ -240,6 +240,7 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   // archive dialog had). The exit animation is stretched to 2s so the closing state is observed
   // deterministically.
   const slowLinkClose = await page.addStyleTag({content: '[role="dialog"][data-state="closed"]{animation-duration:2s!important}'});
+  await page.locator('#step-approval').getByText('Link and signing options').click();
   await page.getByRole('button', {name: 'Revoke review link', exact: true}).click();
   await expect(page.getByRole('dialog')).toContainText('Revoke review access?');
   await page.getByRole('dialog').getByRole('button', {name: 'Confirm revocation'}).click();
@@ -261,7 +262,7 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   // --- Export JSON of the signed project ------------------------------------------------
   await page.getByRole('tab', {name: /Projects/}).click();
   await page.getByRole('button', {name: /Brand identity for Northwind/}).click();
-  await expect(page.locator('.small-title').filter({hasText: 'Saved version 1'})).toBeVisible();
+  await expect(page.locator('.project-head').getByText('Version 1')).toBeVisible();
   await openSettings();
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Export project JSON'}).click();

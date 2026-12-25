@@ -1,5 +1,6 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- decorative art is pre-optimised WebP with fixed dimensions; next/image adds nothing here */
+import {useAuth} from '@/lib/auth/client';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {useState, type FormEvent} from 'react';
@@ -34,8 +35,17 @@ function ReceiptCheck() {
 // settings, API) and no beta label, only help for reviewers, the receipt check and the legal links.
 const CLIENT_PAGE = /^\/(review|cosign|pay)\//;
 
+const PUBLIC_PAGE = /^\/$|^\/(about|support|contact|plans|privacy|terms|refund|reviewer-guide|verify)(\/|$)/;
+
 export function SiteFooter() {
-  const client = CLIENT_PAGE.test(usePathname() || '');
+  const path = usePathname() || '', client = CLIENT_PAGE.test(path);
+  const {user} = useAuth();
+  // The site map and the picture introduce the product. Signed in, or on a tool, one line of links is enough.
+  if (!client && (user || !PUBLIC_PAGE.test(path))) return (
+    <footer className="site-footer is-compact no-print">
+      <nav aria-label="Help and legal"><Link prefetch={false} href="/support">Help</Link><Link prefetch={false} href="/verify">Verify a receipt</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link></nav>
+    </footer>
+  );
   return (
     <footer className="site-footer no-print">
       <div className="footer-band">
@@ -49,7 +59,7 @@ export function SiteFooter() {
             <ul>
               <li><Link prefetch={false} href="/">Agreements</Link></li>
               <li><Link prefetch={false} href="/templates">Templates</Link></li>
-              <li><Link prefetch={false} href="/hub">Check a quote</Link></li>
+              <li><Link prefetch={false} href="/hub">Check a deal</Link></li>
               <li><Link prefetch={false} href="/vault">Private records</Link></li>
               <li><Link prefetch={false} href="/events">Events and vendors</Link></li>
               <li><Link prefetch={false} href="/check">Rent and vendor terms</Link></li>

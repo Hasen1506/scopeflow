@@ -11,7 +11,6 @@ export default function Support() {
       <Header />
       <main id="content" tabIndex={-1} className="review-shell policy">
         <section className="editor">
-          <p className="eyebrow">HELP</p>
           <h1>Help and answers</h1>
           <p>
             {SUPPORT_EMAIL ? (
