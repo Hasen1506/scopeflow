@@ -193,6 +193,7 @@ export interface AppStrings {
     fullSheet: string;
     liveSheet: string;
     lockedSheet: string;
+    todaySheet: string;
     testReviewLink: string;
     printPdf: string;
     tryBannerBold: string;
@@ -423,6 +424,7 @@ const EN: AppStrings = {
     fullSheet: 'Full sheet',
     liveSheet: 'Live agreement sheet',
     lockedSheet: 'The locked sheet',
+    todaySheet: 'What your client sees',
     testReviewLink: 'Test review link',
     printPdf: 'Print / PDF',
     tryBannerBold: 'Trying ContractLock without an account.',
@@ -652,6 +654,7 @@ const TA: AppStrings = {
     fullSheet: 'முழு தாள்',
     liveSheet: 'நேரடி ஒப்பந்தத் தாள்',
     lockedSheet: 'பூட்டப்பட்ட தாள்',
+    todaySheet: 'உங்கள் வாடிக்கையாளர் பார்ப்பது',
     testReviewLink: 'இணைப்பு முன்னோட்டம்',
     printPdf: 'அச்சு / PDF',
     tryBannerBold: 'கணக்கு இல்லாமல் பயன்படுத்துகிறீர்கள்.',
@@ -881,6 +884,7 @@ const HI: AppStrings = {
     fullSheet: 'पूरी शीट',
     liveSheet: 'लाइव एग्रीमेंट शीट',
     lockedSheet: 'लॉक की गई शीट',
+    todaySheet: 'आपके क्लाइंट को यह दिखता है',
     testReviewLink: 'रिव्यू लिंक जांचें',
     printPdf: 'प्रिंट / PDF',
     tryBannerBold: 'आप बिना अकाउंट के उपयोग कर रहे हैं।',

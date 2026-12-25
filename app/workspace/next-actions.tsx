@@ -16,6 +16,7 @@ export function nextActionsFor({active,next,archived,activeOv,busy,mailOn,remind
  return !active?null
   :next.kind==='confirm_payment'?<Link className="primary" href="/payments">Check and confirm</Link>
   :next.kind==='fix_delivery'?<a className="primary" href="#step-changes">Read what is missing</a>
+  :next.kind==='check_payment'?<a className="primary" href="#step-payment">Read what they said</a>
   :next.kind==='answer_request'?<a className="primary" href="#step-changes">Answer it</a>
   :next.kind==='send'?<>{!archived&&(activeOv?.last_sent?<button className="primary" disabled={busy||activeOv.reminders>=3} onClick={()=>void remind(active)}><BellRing size={15}/>Send a reminder</button>:(mailOn?<button className="primary" disabled={busy} onClick={sendForSignature} title="Email the review link to the client">Send for signature</button>:<button className="primary" disabled={busy||!!active.revoked} onClick={()=>void copyLinkToSend()} aria-describedby="send-off-note"><Copy size={15}/>Copy link to send</button>))}{(mailOn||archived||activeOv?.last_sent)&&<button className="secondary" disabled={!!active.revoked} onClick={copyReviewLink}><Copy size={15}/>Copy review link</button>}{!mailOn&&!archived&&!activeOv?.last_sent&&<p id="send-off-note" className="fine">Email isn’t set up here yet, so ContractLock can’t send it for you. This copies the review link to paste into your own email or chat.</p>}</>
   :next.kind==='copy_link'?<button className="primary" disabled={!!active.revoked} onClick={copyReviewLink}><Copy size={15}/>Copy review link</button>

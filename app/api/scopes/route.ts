@@ -39,13 +39,13 @@ export async function POST(request:Request){try{
  const vid=crypto.randomUUID(),token=secret(),now=new Date().toISOString();
  // M13: the cap is the account's own plan. M12: archived projects and closed-account projects don't count.
  const cap=(await limitsFor(user)).projects;
- // LT-16/#17: new projects start in the zone the request names, else the account's (serverProjectZone). SF-17: the mode's identity default (OTP on in Agency/Consumer, required in Enterprise) when codes can be delivered.
+ // LT-16/#17: new projects start in the zone the request names, else the account's (serverProjectZone). SF-17: Enterprise requires the client's code from the start; everywhere else it turns on when the client's contact is saved (PATCH), so nobody is asked for a code that has nowhere to go.
  const timezone=serverProjectZone(requestedZone,own?.timezone);
- const otp=modeDefaults(await currentMode(user)).otp!=='optional'&&otpAvailable();
+ const otp=modeDefaults(await currentMode(user)).otp==='required'&&otpAvailable();
  let created;
  // SF-09: the project cap is checked inside the insert, serialized per owner.
  try{created=await db().batch([
-  db().prepare('INSERT INTO projects (id,owner,latest,created,timezone,require_otp) SELECT ?,?,1,?,?,? WHERE (SELECT COUNT(*) FROM projects WHERE owner=? AND archived IS NULL AND owner_deleted IS NULL) < ?').bind(id,user,now,timezone,otp,user,cap),
+  db().prepare('INSERT INTO projects (id,owner,latest,created,timezone,require_otp,otp_chosen) SELECT ?,?,1,?,?,?,? WHERE (SELECT COUNT(*) FROM projects WHERE owner=? AND archived IS NULL AND owner_deleted IS NULL) < ?').bind(id,user,now,timezone,otp,otp,user,cap),
   db().prepare('INSERT INTO versions (id,project_id,version,token,content,status,created) SELECT ?,?,1,?,?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE id=? AND owner=?)').bind(vid,id,token,JSON.stringify(input.data),'pending',now,id,user),
  ],{lock:lockKey('owner',user)});}catch(e){if(requestKey&&String(e).includes('UNIQUE')){const prior=await existing();if(prior)return prior;}throw e;}
  if(!created[0].meta.changes)return json({error:projectCapMessage({projects:cap}),code:'plan_limit',limit:cap},429);

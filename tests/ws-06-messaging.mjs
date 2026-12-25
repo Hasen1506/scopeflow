@@ -105,8 +105,9 @@ async function project(cookie, {settings = {}, approved = true, ...extra} = {}) 
   const c = await call('/api/scopes', {method: 'POST', cookie, body: scope(extra)});
   assert.equal(c.status, 201, JSON.stringify(c.data));
   const {project_id, token} = c.data.scope;
-  // Contact details first: the client approves the version they were sent to.
-  if (Object.keys(settings).length) { const p = await call('/api/scopes/' + project_id, {method: 'PATCH', cookie, body: settings}); assert.equal(p.status, 200, JSON.stringify(p.data)); }
+  // Contact details first: the client approves the version they were sent to. The code that comes with an
+  // address is switched off here: this suite is about messages (tests/stronger-yes.mjs covers the code).
+  if (Object.keys(settings).length) { const p = await call('/api/scopes/' + project_id, {method: 'PATCH', cookie, body: {require_otp: false, ...settings}}); assert.equal(p.status, 200, JSON.stringify(p.data)); }
   if (approved) { const r = await call('/api/review/' + token, {method: 'POST', body: await ack(base, token, {decision: 'approved', signer: 'TEST Client', comment: '', version: 1})}); assert.equal(r.status, 200, JSON.stringify(r.data)); }
   return {project_id, token, P: '/api/scopes/' + project_id};
 }

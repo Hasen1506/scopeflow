@@ -72,7 +72,7 @@ export async function PATCH(request:Request,ctx:Ctx){try{
  // PR B: requiring a code needs somewhere to send it (the client email, or the client phone for
  // SMS/WhatsApp) and a way to deliver it on that channel.
  const d=input.data;
- const current=await db().prepare('SELECT latest,client_email,client_phone,otp_channel,require_otp,legal_hold_set,inbound_token FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id,auth.user).first<{latest:number;client_email:string|null;client_phone:string|null;otp_channel:string|null;require_otp:boolean;legal_hold_set:string|null;inbound_token:string|null}>();
+ const current=await db().prepare('SELECT latest,client_email,client_phone,otp_channel,require_otp,otp_chosen,legal_hold_set,inbound_token FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id,auth.user).first<{latest:number;client_email:string|null;client_phone:string|null;otp_channel:string|null;require_otp:boolean;otp_chosen:boolean;legal_hold_set:string|null;inbound_token:string|null}>();
  if(!current)return json({error:'Project not found.'},404);
  // M16: who confirms decisions (client contact, identity check, countersigners) is changed only from a
  // freshly signed-in browser session; API tokens, OAuth and MCP get 403 session_required.
@@ -85,16 +85,21 @@ export async function PATCH(request:Request,ctx:Ctx){try{
  const email=d.client_email!==undefined?d.client_email:(current.client_email??'');
  const phone=d.client_phone!==undefined?d.client_phone:(current.client_phone??'');
  const channel=(d.otp_channel??current.otp_channel??'email') as OtpChannel;
- const requireOtp=d.require_otp??current.require_otp;
- if(requireOtp&&channel==='email'&&!email)return json({error:'Add the client’s email first: the one-time code is sent there.',code:'otp_needs_email'},400);
- if(requireOtp&&channel!=='email'&&!phone)return json({error:'Add the client’s phone number first: the one-time code is sent there.',code:'otp_needs_phone'},400);
+ // The code follows the client's contact until the owner decides otherwise: on once there is an address to
+ // send it to and a way to send it, off again when that address is cleared.
+ const touched=changesEmail||changesPhone||d.otp_channel!==undefined;
+ const auto=!current.otp_chosen&&touched?!!(channel==='email'?email:phone)&&otpAvailable(process.env,channel):undefined;
+ const asked=d.require_otp??auto,requireOtp=asked??current.require_otp,checked=requireOtp&&(touched||asked!==undefined);
+ if(checked&&channel==='email'&&!email)return json({error:'Add the client’s email first: the one-time code is sent there.',code:'otp_needs_email'},400);
+ if(checked&&channel!=='email'&&!phone)return json({error:'Add the client’s phone number first: the one-time code is sent there.',code:'otp_needs_phone'},400);
  if((d.require_otp===true||(requireOtp&&d.otp_channel!==undefined))&&!otpAvailable(process.env,channel))return json({error:otpUnavailableMessage(channel),code:'otp_unavailable'},409);
  const now=new Date().toISOString();
  const sets:string[]=[],values:(string|number|boolean|null)[]=[];
  if(d.archived!==undefined){sets.push('archived=?');values.push(d.archived?now:null);}
  if(d.client_email!==undefined){sets.push('client_email=?');values.push(d.client_email||null);if(changesEmail){sets.push('contact_since=?');values.push(d.client_email?now:null);}}
  if(d.timezone!==undefined){sets.push('timezone=?');values.push(canonicalZone(d.timezone||null));}
- if(d.require_otp!==undefined){sets.push('require_otp=?');values.push(d.require_otp);}
+ if(asked!==undefined){sets.push('require_otp=?');values.push(asked);}
+ if(d.require_otp!==undefined){sets.push('otp_chosen=?');values.push(true);}
  if(d.link_expiry_days!==undefined){sets.push('link_expiry_days=?');values.push(d.link_expiry_days);}
  if(d.client_phone!==undefined){sets.push('client_phone=?');values.push(d.client_phone||null);if(changesPhone&&!changesEmail){sets.push('contact_since=?');values.push(d.client_phone?now:null);}}
  if(d.otp_channel!==undefined){sets.push('otp_channel=?');values.push(d.otp_channel);}

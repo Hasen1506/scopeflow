@@ -134,7 +134,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
         <button type="button" className="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void payOnline(target)} data-testid="pay-online">{busy ? tr('deposit.opening') : tr('pay.online', {amount: fmt(target.open_minor, c)})}</button>
         <p className={styles.fine}>{tr('pay.onlineVia', {payee, provider: options.online.provider === 'stripe' ? 'Stripe' : 'Razorpay'})}</p>
       </div>}
-      {!(options.upi && uri) && !options.bank && !options.online.enabled && <p data-testid="pay-details-later">{tr('pay.noDetails', {payee})}</p>}
+      {!(options.upi && uri) && !options.bank && !options.online.enabled && <p data-testid="pay-details-later">{tr('pay.noDetails', {payee: payee.charAt(0).toUpperCase() + payee.slice(1)})}</p>}
       <form className={styles.claim} onSubmit={e => { e.preventDefault(); void claim(target); }} aria-labelledby="claim-h">
         <strong id="claim-h">{tr('pay.already', {amount: fmt(target.open_minor, c)})}</strong>
         <div className={styles.claimRow}>

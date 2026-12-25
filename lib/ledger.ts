@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {dateString, itemSchema, itemsOf, itemLine, formatMoney, type Item, type Scope} from './scope';
+import {dateString, itemSchema, itemsOf, itemLine, formatMoney, senderPays, type Item, type Scope} from './scope';
 import {formatDay} from './time';
 import {toMinor, fromMinor, exponentOf, roundMajor} from './minor';
 import {pctOfMinor} from './ledger-math';
@@ -195,6 +195,14 @@ export const requestAnswerSchema = z.object({
   answer: z.enum(['included', 'declined']),
   note: z.string().trim().max(1000).default(''),
 }).strict();
+/** When the sender is the one paying (`payer: "sender"`): the person paid says whether a recorded payment arrived. */
+export const paymentAnswerSchema = z.object({
+  payment_seq: z.number().int().min(1),
+  answer: z.enum(['arrived', 'missing']),
+  on: dateString.refine(Boolean, 'Enter the date'),
+  note: z.string().trim().max(1000).default(''),
+  signer: z.string().trim().min(2, 'Enter your name').max(120),
+}).strict();
 /** The creator confirms a payment the client said they made (WS-04 UPI direct). */
 export const paymentClaimConfirmedSchema = z.object({
   claim_id: z.string().min(1).max(80),
@@ -249,6 +257,7 @@ export const payloadSchemas = {
   delivery_objected: deliveryObjectedSchema,
   change_request: changeRequestSchema,
   request_answer: requestAnswerSchema,
+  payment_answer: paymentAnswerSchema,
 } as const;
 /** Kinds the ledger accepts today. */
 export type ActiveEntryKind = keyof typeof payloadSchemas;
@@ -288,6 +297,7 @@ export type Delivery = z.infer<typeof deliverySchema>;
 export type DeliveryObjected = z.infer<typeof deliveryObjectedSchema>;
 export type ChangeRequest = z.infer<typeof changeRequestSchema>;
 export type RequestAnswer = z.infer<typeof requestAnswerSchema>;
+export type PaymentAnswer = z.infer<typeof paymentAnswerSchema>;
 export type PaymentClaimConfirmed = z.infer<typeof paymentClaimConfirmedSchema>;
 export type PeriodOpen = z.infer<typeof periodOpenSchema>;
 export type Usage = z.infer<typeof usageSchema>;
@@ -502,7 +512,7 @@ export function refundableOf(line: PaymentLine, lines: PaymentLine[]) {
  * project's time zone; `approved_on` the date (same zone) the baseline was approved. Omitted by
  * pure callers that only fold, in which case dates are not bounded.
  */
-export type EntryContext = {today?: string; approved_on?: string; /** Recorded deliveries of this agreement (AGR-05). */ deliveries?: readonly DeliveryView[]; /** What the client asked for (requestsOf). */ requests?: readonly RequestView[]};
+export type EntryContext = {today?: string; approved_on?: string; /** Recorded deliveries of this agreement (AGR-05). */ deliveries?: readonly DeliveryView[]; /** What the client asked for (requestsOf). */ requests?: readonly RequestView[]; /** Recorded payments with the payee's answers (paymentAnswers). */ payments?: readonly PaymentAnswerView[]};
 export type DeliveryView = Delivery & {seq: number; state: 'open' | 'recorded' | 'accepted' | 'objected'; by: string; on: string; reason: string; answer_seq: number | null};
 /**
  * AGR-05: every recorded delivery with its latest answer. `accepted` and `objected` come only from the
@@ -518,6 +528,18 @@ export function deliveriesOf(entries: readonly Pick<LedgerEntry, 'seq' | 'kind' 
       if (!d || (d.state === 'accepted' && e.actor !== 'client')) continue;
       Object.assign(d, e.kind === 'delivery_objected' ? {state: 'objected', on: p.objected, reason: p.reason} : {state: e.actor === 'client' ? 'accepted' : 'recorded', on: p.accepted, reason: ''}, {by: p.signer ?? '', answer_seq: e.seq});
     }
+  }
+  return out;
+}
+
+export type PaymentAnswerView = {seq: number; amount: number; method: string; received: string; reference: string; state: 'open' | 'arrived' | 'missing'; by: string; on: string; note: string; answer_seq: number | null};
+/** Payments the creator recorded, each with what the person paid said about it. Used only when the sender pays. */
+export function paymentAnswers(entries: LedgerEntry[]): PaymentAnswerView[] {
+  const out: PaymentAnswerView[] = paymentsOf(entries).lines.filter(l => l.source === 'owner').map(l => ({seq: l.seq, amount: l.amount, method: l.method, received: l.received, reference: l.reference, state: 'open', by: '', on: '', note: '', answer_seq: null}));
+  for (const e of entries) {
+    if (e.kind !== 'payment_answer' || e.actor !== 'client') continue;
+    const p = e.payload as PaymentAnswer, line = out.find(x => x.seq === p.payment_seq);
+    if (line && line.state !== 'arrived') Object.assign(line, {state: p.answer, by: p.signer, on: p.on, note: p.note, answer_seq: e.seq});
   }
   return out;
 }
@@ -710,6 +732,15 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     if (answered?.state === 'accepted') return 'This delivery has already been accepted.';
     return dateBounds(d.objected, ctx, 'of the objection');
   }
+  if (kind === 'payment_answer') {
+    const p = payload as PaymentAnswer;
+    if (actor !== 'client') return 'Only the person being paid can say whether the money arrived.';
+    if (!senderPays(baseline)) return 'Under this agreement the client pays, so the creator records what arrived.';
+    const paid = ctx.payments?.find(x => x.seq === p.payment_seq);
+    if (ctx.payments && !paid) return 'That payment was not found.';
+    if (paid?.state === 'arrived') return 'You have already confirmed this payment.';
+    return dateBounds(p.on, ctx, 'of your answer');
+  }
   if (kind === 'change_request') {
     if (actor !== 'client') return 'Only the client asks for something, on their own link.';
     if ((ctx.requests ?? []).filter(q => q.state === 'open').length >= OPEN_REQUESTS_MAX) return `There are already ${OPEN_REQUESTS_MAX} requests waiting for an answer. Wait for those first.`;
@@ -771,6 +802,7 @@ export function describeEntry(e: LedgerEntry, currency: string, items: Item[] = 
   switch (e.kind) {
     case 'change_order': { const co = e.payload as ChangeOrder; return `Change order CO-${e.seq} proposed: ${co.title} (${coSummary(co, currency, items)})${co.revises ? ` · revises CO-${co.revises}` : ''}${co.request_seq ? ` · answers request ${co.request_seq}` : ''}`; }
     case 'change_request': { const q = e.payload as ChangeRequest; return `${q.name} asked: “${q.text}”`; }
+    case 'payment_answer': { const p = e.payload as PaymentAnswer; return `${p.signer} ${p.answer === 'arrived' ? `confirmed that payment ${p.payment_seq} arrived` : `said that payment ${p.payment_seq} has not arrived`} (${formatDay(p.on)})${p.note ? `: ${p.note}` : ''}`; }
     case 'request_answer': { const a = e.payload as RequestAnswer; return `Request ${a.request_seq} answered: ${a.answer === 'included' ? 'already included, no extra charge' : 'not agreed'}${a.note ? `. ${a.note}` : ''}`; }
     case 'settle': { const s = e.payload as Settle; return `CO-${s.ref_seq} ${s.outcome}${s.signer ? ' by ' + s.signer : ''}${s.comment ? ': “' + s.comment + '”' : ''}${s.co_sha256 ? ` · content ${s.co_sha256.slice(0, 12)}` : ''}`; }
     case 'goodwill': { const g = e.payload as Goodwill; return `Goodwill: ${g.title} (${formatMoney(g.value, currency)}${g.hours ? `, ${g.hours}h` : ''} not billed)`; }
