@@ -127,6 +127,8 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
   const cur = a?.currency ?? 'USD';
   const own = view.baseline ? view.entries.filter(e => e.baseline_version === view.baseline!.version) : [];
   const waitingCos = a?.change_orders.filter(c => c.status === 'proposed') ?? [];
+  // The answer is on the record too, but this is where the next move is made: offer something else, or let it go.
+  const refusedCos = (a?.change_orders ?? []).filter((c, _, all) => c.status === 'declined' && !all.some(x => x.seq > c.seq && x.title === c.title)).slice(-3).reverse();
   const items = base ? [...(a?.items ?? []), ...(a?.removed ?? [])] : [];
   const deliveries = deliveriesOf(own);
   // Toolbar buttons only open or switch forms; they never close one or discard typed input (see lib/ledger-form.ts).
@@ -162,6 +164,10 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
               <button className="link-button" disabled={busy} onClick={() => openForm('change_order', {title: co.title, reason: co.reason, request_quote: co.request_quote, add_items: co.add_items, remove_item_ids: co.remove_item_ids, fee_delta: co.fee_delta, days_delta: co.days_delta, revisions_delta: co.revisions_delta, ...(co.bank_delta ? {bank_delta: co.bank_delta} : {}), ...(co.request_seq ? {request_seq: co.request_seq} : {}), revises: co.seq})}>Revise<span className="sr-only"> CO-{co.seq}</span></button>
               <button className="link-button" onClick={async () => { if (await confirm({title: `Withdraw CO-${co.seq}?`, body: co.title, consequence: 'The client will no longer be able to approve it. The withdrawal stays on the signed record.', confirmLabel: `Withdraw CO-${co.seq}`, cancelLabel: 'Keep it', danger: true})) void withdraw(co.seq); }}>Withdraw<span className="sr-only"> CO-{co.seq}</span></button>
             </span>}
+          </li>)}</ul>}
+          {refusedCos.length > 0 && <ul className="receipt-list waiting-cos" aria-label={`${who} said no`} data-testid="refused-cos">{refusedCos.map(co => <li key={co.seq}>
+            <span><strong>{co.title}</strong> · {coSummary({...co, add_items: []}, cur, a.items) || coSummary(co, cur, a.items)}<span className="fine block">{who} said no{co.comment ? `: “${co.comment}”` : '.'} The agreement stays as it was. · CO-{co.seq}</span></span>
+            {!view.change_orders_wait && <span className="actions"><button className="link-button" disabled={busy} onClick={() => openForm('change_order', {title: co.title, reason: co.reason, request_quote: co.request_quote, add_items: co.add_items, remove_item_ids: co.remove_item_ids, fee_delta: co.fee_delta, days_delta: co.days_delta, revisions_delta: co.revisions_delta, ...(co.bank_delta ? {bank_delta: co.bank_delta} : {})})}>Change and send again</button></span>}
           </li>)}</ul>}
           <h4 className="h-sub section-gap">The agreement now</h4>
           <div className="agreement-grid">

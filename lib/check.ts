@@ -48,6 +48,8 @@ export function exclusionClauses(text: string): ExclusionClause[] {
 const addition = /\b(also|add|adding|another|extra|additional|one more|two more|a few more|as well|on top|plus|new|could you (also )?(do|make|create|design|build)|can you (also )?(do|make|create|design|build)|while you'?re at it|throw in)\b/i;
 const revision = /\b(change|changes|tweak|tweaks|adjust|revise|revision|edit|edits|update|instead|different|try|swap|move|bigger|smaller|darker|lighter|bolder|feedback|fix|rework|redo)\b/i;
 const numberWords: Record<string, number> = {two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20};
+/** "A fourth poster" is one more than was agreed, without the word "another". */
+const oneMore = /\b(?:a|one)\s+(?:second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d{1,3}(?:nd|rd|th))\b/i;
 function quantities(message: string) {
   const found = [...message.matchAll(/\b(\d{1,4})\b/g)].map(m => Number(m[1]));
   for (const [w, n] of Object.entries(numberWords)) if (new RegExp(`\\b${w}\\b`, 'i').test(message)) found.push(n);
@@ -69,10 +71,10 @@ function newThing(message: string, agreed: Set<string>): {text: string; sure: bo
 const short = (t: string) => t.length > 60 ? t.slice(0, 57).trimEnd() + '…' : t;
 /** The sentence that carries the request (skipping greetings and pleasantries), as a short title. */
 export function shortTitle(message: string) {
-  const sentences = message.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(x => x.replace(/[^a-z]/gi, '').length > 3);
+  const sentences = message.replace(/\s+/g, ' ').trim().split(/(?<=[.!?।])\s+/).filter(x => (x.match(/[\p{L}\p{M}]/gu)?.length ?? 0) > 3);
   const ask = sentences.find(x => addition.test(x) || revision.test(x)) ?? sentences.find(x => x.endsWith('?')) ?? sentences.sort((a, b) => b.length - a.length)[0] ?? '';
   const cleaned = ask.replace(/^(hi|hey|hello)\b[^,!]*[,!]\s*/i, '').replace(/^(so|also|and|but|oh),?\s+/i, '')
-    .replace(/^(could|can|would|will) (you|we) (please )?(also )?/i, '').replace(/^(please )?(also )?(just )?(please )?(do|make|get|have|send|provide|add|include)\s+(us\s+|me\s+)?/i, '').replace(/^(an?|the|some)\s+/i, '').replace(/[?.!]+$/, '').trim();
+    .replace(/^(could|can|would|will) (you|we) (please )?(also )?/i, '').replace(/^(please )?(also )?(just )?(please )?(do|make|get|have|send|provide|add|include)\s+(us\s+|me\s+)?/i, '').replace(/^(an?|the|some)\s+/i, '').replace(/[?.!।]+$/, '').trim();
   const t = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
   return (t.length > 70 ? t.slice(0, 67).trimEnd() + '…' : t) || 'Additional request';
 }
@@ -98,7 +100,7 @@ export function checkRequest(message: string, scope: Scope, agreement: Pick<Agre
   if (exclusionHits.length && (!itemHits.length || exclusionHits[0].n >= itemHits[0].n)) {
     verdict = 'out_of_scope';
     reasons.push(`Matches the exclusion “${exclusionHits[0].c.text}”.`);
-  } else if (top && (overQty || (wantsMore && /\b(another|extra|additional|more)\b/i.test(message)))) {
+  } else if (top && (overQty || (wantsMore && (/\b(another|extra|additional|more)\b/i.test(message) || oneMore.test(message))))) {
     verdict = 'out_of_scope';
     reasons.push(overQty ? `Asks for more than the ${top.qty}${top.unit ? ' ' + top.unit : ''} agreed for “${top.title}”.` : `Asks for more of “${top.title}” than the agreed quantity.`);
   } else if (top && fresh) {
@@ -125,7 +127,8 @@ export function checkRequest(message: string, scope: Scope, agreement: Pick<Agre
   // More of an existing deliverable is drafted as the extra quantity; anything else as one new item.
   const extra = top && verdict === 'out_of_scope' && !fresh && !reasons[0].startsWith('Matches') ? Math.max(1, overQty ? Math.max(...nums) - top.qty : 1) : 0;
   const added: Item = extra && top
-    ? {id: newId(), title: `Additional ${top.title.charAt(0).toLowerCase()}${top.title.slice(1)}`.slice(0, 200), qty: extra, unit: top.unit, price: null, acceptance: top.acceptance}
+    // "Three posters" is one line with the number in its name: "Additional three posters" would promise three more.
+    ? {id: newId(), title: /^(?:\d|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|twelve\b|twenty\b)/i.test(top.title) ? shortTitle(message).replace(/…$/, '').slice(0, 200) : `Additional ${top.title.charAt(0).toLowerCase()}${top.title.slice(1)}`.slice(0, 200), qty: extra, unit: top.unit, price: null, acceptance: top.acceptance}
     : {id: newId(), title: shortTitle(message).replace(/…$/, '').slice(0, 200), qty: 1, unit: '', price: null, acceptance: ''};
   const change_order: Partial<ChangeOrder> | null = verdict === 'out_of_scope'
     ? {title: shortTitle(message), request_quote: message.trim().slice(0, 2000), reason: reasons[0], add_items: [added]}

@@ -40,7 +40,7 @@ export async function POST(request: Request, ctx: Ctx) {
       if (old.status !== 'pending') return json({error: 'That payment was already checked. Reload the page.', code: 'claim_decided'}, 409);
     }
     const id = crypto.randomUUID();
-    const inserted = await db().prepare('INSERT INTO scopeflow.payment_claims (id,project_id,version,purpose,invoice_seq,amount_minor,currency,method,utr,payer_name,note,status,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (project_id,utr) DO NOTHING RETURNING id')
+    const inserted = await db().prepare('INSERT INTO scopeflow.payment_claims (id,project_id,version,purpose,invoice_seq,amount_minor,currency,method,utr,payer_name,note,status,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id')
       .bind(id, row.project_id, row.version, c.purpose, c.purpose === 'invoice' ? c.invoice_seq ?? null : null, c.amount_minor, content.currency, c.method, utr, c.payer_name, c.note, 'pending', new Date().toISOString()).first();
     if (!inserted) return json({error: 'A payment with this reference was already reported.', code: 'duplicate_claim'}, 409);
     // The corrected reference stands in for the wrong one, so one transfer is never reported as two.

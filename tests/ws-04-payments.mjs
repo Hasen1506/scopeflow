@@ -120,6 +120,15 @@ const owner = await signIn(base, `ws04-${Date.now()}@example.test`);
   eq(c2.status, 201);
   eq((await call(`/api/payments/claims/${c2.data.claim.id}`, {method: 'POST', cookie: owner, body: {action: 'reject'}})).data.status, 'rejected');
   eq((await call(`/api/scopes/${created2.data.scope.project_id}/ledger`, {cookie: owner})).data.entries.length, 0);
+  // NL-41: the client sees the answer, and a transfer that arrives a day later can be reported again with its own reference.
+  const again = () => call(`/api/review/${created2.data.scope.token}/payment-claim`, {method: 'POST', body: {purpose: 'deposit', amount_minor: 500000, method: 'bank_transfer', utr: 'HDFCN52026101299'}});
+  eq((await call(`/api/review/${created2.data.scope.token}/payments`)).data.claims[0].status, 'rejected');
+  const c3 = await again();
+  eq([c3.status, c3.data.claim?.id === c2.data.claim.id], [201, false], 'a new report; the old answer stays');
+  eq((await again()).data.code, 'duplicate_claim', 'one waiting report for one reference');
+  eq((await call(`/api/payments/claims/${c2.data.claim.id}`, {method: 'POST', cookie: owner, body: {action: 'confirm'}})).data.code, 'claim_rejected');
+  eq((await call(`/api/payments/claims/${c3.data.claim.id}`, {method: 'POST', cookie: owner, body: {action: 'confirm'}})).status, 201);
+  eq((await again()).data.code, 'duplicate_claim', 'a confirmed one is never reported twice');
   // Non-INR scopes never get a UPI option.
   const usd = await call('/api/scopes', {method: 'POST', cookie: owner, body: scope({currency: 'USD'})});
   eq(await approve(usd.data.scope.token), 200);

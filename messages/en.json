@@ -297,6 +297,7 @@
   "pay.thanks": "Thanks. {payee} has been told and confirms it once the money arrives.",
   "pay.reported": "Payments you reported",
   "pay.refLine": "ref {ref}",
+  "pay.notFound": "{payee} could not find {amount} (reference {ref}) in their account. Check in your payment app that it went through, then send the reference again.",
   "pay.waiting": "waiting for {payee} to confirm",
   "pay.confirming": "Payment submitted. Confirming…",
   "pay.pending": "Payment submitted. It shows here once Razorpay confirms it.",

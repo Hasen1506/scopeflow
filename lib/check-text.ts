@@ -43,3 +43,11 @@ export function marked(text: string, traps: Trap[]): {text: string; n: number[]}
 /** The rules to start from where the reader is; they can pick a state or another country. */
 export const placeRules = (country: string): JurisdictionId => country === 'IN' ? 'IN-GEN' : country === 'US' ? 'US-GEN' : JURISDICTIONS.find(j => j.country === 'XX')!.id;
 export const numbered = (lines: string[]) => lines.map((l, i) => `${i + 1}. ${l}`).join('\n');
+
+/** What is being given, in their own words: "Catering for 300 guests, Rs. 2,40,000." gives the first part. Empty when it starts with money or terms. */
+export function firstWork(text: string): string {
+  const first = text.trim().split(/[\n;।]|[.!?](?:\s|$)|,\s|\s[–—-]\s|\s(?:for|at|@)\s+(?=(?:rs\.?|inr|usd|₹|\$|€|£)\s?\d)/i)[0].trim().replace(/^(?:hi|hello|dear|hey|congratulations|congrats|namaste)\b[\s\p{L}]*$/iu, '');
+  const letters = first.match(/\p{L}/gu)?.length ?? 0;
+  if (letters < 5 || first.length > 120 || /[₹$€£%]|\b(?:rs\.?|inr|deposit|advance|refund\w*|pay\w*|rent|price|cash|fees?|lakhs?|you\s+are|selected)\b/i.test(first)) return '';
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}

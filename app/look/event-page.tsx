@@ -6,7 +6,9 @@ import {Skeleton, api, post} from '../ui-core';
 import {loadScopes} from '../workspace/load-scopes';
 import type {OvProject} from '../workspace/types';
 import {handToEditor} from '@/lib/deal-draft';
-import {buildScopeFromEventVendor, vendorMoney, type EventCollection, type EventVendor} from '@/lib/event-collections';
+import {vendorMoney, type EventCollection, type EventVendor} from '@/lib/event-collections';
+import {PLAN_STRINGS} from '@/lib/i18n/plan-strings';
+import {notBooked, planScope, takeAsk, type PlanAsk} from '@/lib/event-plan';
 import {arrived, going, joined, rememberVendor, withLink} from '@/lib/event-link';
 import {tidy} from '@/lib/minor';
 import {formatMoney, type Version} from '@/lib/scope';
@@ -46,19 +48,23 @@ function rowOf(v: EventVendor, c: EventCollection, d: Data): Row {
 }
 
 /** A wedding, a move, a renovation: many people to pay, one question to all of them, and who said yes to what. */
-export default function EventPage({empty}: {/** Shown when there is no plan yet. */ empty: React.ReactNode}) {
-  const {p, t, fill, day} = usePayerWords(), router = useRouter();
-  const [data, setData] = useState<Data | null>(null), [error, setError] = useState(''), [chosen, setChosen] = useState(useSearchParams().get('id') ?? '');
+export default function EventPage({empty}: {/** Shown when there is no plan yet, or nobody in it. */ empty: React.ReactNode}) {
+  const {p, t, fill, day, lang} = usePayerWords(), router = useRouter();
+  const [data, setData] = useState<Data | null>(null), [error, setError] = useState(''), [chosen, setChosen] = useState(useSearchParams().get('id') ?? ''), [asked] = useState(takeAsk);
   const load = useCallback(async () => { try { setData(await readAll()); setError(''); } catch (e) { setError((e as Error).message); } }, []);
   useEffect(() => { queueMicrotask(() => void load()); const back = () => { if (document.visibilityState === 'visible') void load(); }; document.addEventListener('visibilitychange', back); return () => document.removeEventListener('visibilitychange', back); }, [load]);
   if (!data) return <main className={s.page} id="content" tabIndex={-1}>{error ? <p className="error" role="alert">{fill(t.cantLoad, {why: error})} <button type="button" className="help-link" onClick={() => void load()}>{t.retry}</button></p> : <Skeleton cards={2} lines={3} />}</main>;
   const c = data.events.find(x => x.id === chosen) ?? data.events[0];
   if (!c) return <>{empty}</>;
 
-  const rows = c.vendors.map(v => rowOf(v, c, data)), money = (n: number, cur = c.currency as string) => formatMoney(n, cur);
+  const plan = '/events?plan=1&id=' + encodeURIComponent(c.id);
+  // "Caterer (to book)" is a gap in the plan, not someone who could say yes.
+  const rows = c.vendors.filter(v => !notBooked(v)).map(v => rowOf(v, c, data)), money = (n: number, cur = c.currency as string) => formatMoney(n, cur);
+  // Nobody is booked yet, so there is nothing to have said yes to: the plan itself is the page.
+  if (!rows.length) return <>{empty}</>;
   const dates = [...new Set([c.startDate, ...c.subEvents.map(x => x.eventDate), c.endDate].filter(x => /^\d{4}-\d\d-\d\d$/.test(x)))].sort();
   const when = dates.length > 1 ? `${day(dates[0])} – ${day(dates.at(-1))}` : dates.length ? day(dates[0]) : '';
-  const getYes = (v: EventVendor) => { rememberVendor(c.id, v.id); if (handToEditor(buildScopeFromEventVendor(c, v), '/events')) router.push('/?guided=1'); };
+  const getYes = (v: EventVendor) => { rememberVendor(c.id, v.id); if (handToEditor(planScope(c, v, PLAN_STRINGS[lang], p.trades, d => day(d)), '/events')) router.push('/?guided=1'); };
   const save = async (next: EventCollection) => { try { await api(`/api/events/${encodeURIComponent(c.id)}`, {...post(next), method: 'PUT'}); await load(); } catch (e) { setError((e as Error).message); } };
   const act = (r: Row, tab = '', look = 'secondary') => r.deal ? <Link className={look} href={`/?project=${r.deal.project_id}${tab}`}>{p.openIt}<span className="sr-only">: {r.v.vendorName}</span></Link> : <button type="button" className={look} onClick={() => getYes(r.v)}>{p.getYes}<span className="sr-only">: {r.v.vendorName}</span></button>;
 
@@ -75,16 +81,15 @@ export default function EventPage({empty}: {/** Shown when there is no plan yet.
   return (
     <main className={s.page} id="content" tabIndex={-1}>
       <div className={s.titleRow}>
-        <div><h1>{c.title}</h1><p className={s.lead}>{[when, c.city, c.vendors.length === 1 ? p.people1 : c.vendors.length ? fill(p.peopleN, {n: c.vendors.length}) : ''].filter(Boolean).join(' · ')}</p></div>
+        <div><h1>{c.title}</h1><p className={s.lead}>{[when, c.city, rows.length === 1 ? p.people1 : rows.length ? fill(p.peopleN, {n: rows.length}) : ''].filter(Boolean).join(' · ')}</p></div>
         <div className={s.acts}>
           {data.events.length > 1 && <label className="sr-label"><span className="sr-only">{p.which}</span><select value={c.id} onChange={e => setChosen(e.target.value)}>{data.events.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
-          <Link className="secondary" href="/events?plan=1">{p.plan}</Link>
+          <Link className="secondary" href={plan}>{p.plan}</Link>
         </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {!rows.length ? <div className={s.first}><h2>{p.noVendors}</h2><p>{p.noVendorsBody}</p><Link className={s.fill} href="/events?plan=1">{p.plan}</Link></div> : <>
-        <Sheets
-          you={<section aria-labelledby="ask-h"><h2 id="ask-h">{p.changed}</h2><p>{p.changedBody}</p><AskAll key={c.id} rows={rows} getYes={getYes} onAsked={load} /></section>}
+      <Sheets
+          you={<section aria-labelledby="ask-h"><h2 id="ask-h">{p.changed}</h2><p>{p.changedBody}</p><AskAll key={c.id} start={asked?.plan === c.id ? asked : null} rows={rows} getYes={getYes} onAsked={load} /></section>}
           them={<section aria-labelledby="look-h"><h2 id="look-h">{p.needYou}</h2>{look.length ? <ul className={s.turns}>{look.map(x => <li key={x.key}><h3>{x.title}</h3><p>{x.body}</p>{x.act}</li>)}</ul> : <p className={s.calm}>{p.allFine}</p>}</section>} />
         <Answers rows={rows} />
         <section className={s.block} aria-labelledby="who-h">
@@ -95,16 +100,15 @@ export default function EventPage({empty}: {/** Shown when there is no plan yet.
           <section className={s.aside}><h2>{fill(p.inAll, {amount: money(total)})}</h2><p>{fill(p.inAllBody, {paid: money(paid), left: money(left)})}{inSum.length < rows.length && ' ' + p.otherCur}</p></section>
           <section className={s.aside}><h2>{p.nextPay}</h2><p>{next ? fill(p.nextPayBody, {who: next.v.vendorName, amount: money(tidy(next.total - next.paid), next.currency), date: day(next.v.paymentDueDate)}) : p.nextPayNone}</p><p>{p.traceable}</p></section>
         </div>
-      </>}
     </main>
   );
 }
 
 const newGroup = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
 /** One question to everyone it touches. Each gets it on their own agreement; nobody sees the others. */
-function AskAll({rows, getYes, onAsked}: {rows: Row[]; getYes: (v: EventVendor) => void; onAsked: () => Promise<void>}) {
+function AskAll({start, rows, getYes, onAsked}: {/** A day was just changed in the plan: the question it raises, for the people it touches. */ start: PlanAsk | null; rows: Row[]; getYes: (v: EventVendor) => void; onAsked: () => Promise<void>}) {
   const {p, fill} = usePayerWords(), can = rows.filter(r => r.deal && !r.deal.revoked), cannot = rows.filter(r => !r.deal);
-  const [topic, setTopic] = useState(''), [text, setText] = useState(''), [price, setPrice] = useState(true), [off, setOff] = useState<string[]>([]), [busy, setBusy] = useState(false), [group, setGroup] = useState(newGroup), [done, setDone] = useState(false), [problems, setProblems] = useState<string[]>([]);
+  const [topic, setTopic] = useState(start?.topic ?? ''), [text, setText] = useState(start?.text ?? ''), [price, setPrice] = useState(true), [off, setOff] = useState<string[]>(() => start ? can.filter(r => !start.people.includes(r.v.id)).map(r => r.v.id) : []), [busy, setBusy] = useState(false), [group, setGroup] = useState(newGroup), [done, setDone] = useState(false), [problems, setProblems] = useState<string[]>([]);
   const to = can.filter(r => !off.includes(r.v.id));
   if (!can.length) return <><p>{p.noneToAsk}</p>{cannot[0] && <button type="button" className={s.fill} onClick={() => getYes(cannot[0].v)}>{p.getYes}: {cannot[0].v.vendorName}</button>}</>;
   async function ask(e: FormEvent) {

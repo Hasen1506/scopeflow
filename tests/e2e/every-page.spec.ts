@@ -17,8 +17,6 @@ async function look(page: Page, path: string, problems: string[]) {
   await page.goto(path, {waitUntil: 'load'});
   await page.locator('main').first().waitFor();
   await expect(page.locator('.skeleton')).toHaveCount(0, {timeout: 15_000});
-  // Measure the finished page: during the fade-in every text colour is a blend.
-  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
   await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({width, height: 800});
@@ -30,6 +28,8 @@ async function look(page: Page, path: string, problems: string[]) {
     });
     if (wide) problems.push(`${path} at ${width}px is too wide: ${wide}`);
     if (width === 320) continue;
+    // Measure the finished page: during a fade-in every text colour is a blend, and a slow machine can start one late.
+    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
     const found = await page.evaluate(async () => {
       const axe = (window as unknown as {axe: {run: (c: Document, o: object) => Promise<{violations: {id: string; impact: string; nodes: {target: string[]; failureSummary: string}[]}[]}>}}).axe;
       const r = await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']});

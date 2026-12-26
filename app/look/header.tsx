@@ -11,8 +11,8 @@ import {useWords} from './words';
 import s from './look.module.css';
 
 const PLACES = [['/', 'today'], ['/money', 'money'], ['/you', 'you']] as const;
-/** On the workspace itself these switch without a new page; from anywhere else they are ordinary links. */
-const here = (path: string | null, event: string) => (e: React.MouseEvent) => { if (path === '/' && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); window.dispatchEvent(new Event(event)); } };
+/** On the workspace itself these switch without a new page. Until the workspace is there to answer (NL-31: a tap while it loads), and from anywhere else, they are ordinary links. */
+const here = (path: string | null, event: string) => (e: React.MouseEvent) => { if (path === '/' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !window.dispatchEvent(new Event(event, {cancelable: true}))) e.preventDefault(); };
 
 /** Three places and one button. On a phone they sit at the thumb. */
 export default function LookHeader() {

@@ -81,6 +81,9 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
   const links = payLinks(options.bank);
   // Already reported and waiting: another reference for the same thing corrects it.
   const waiting = target ? pending.find(p => p.purpose === target.purpose && (p.invoice_seq ?? null) === (target.seq ?? null)) : undefined;
+  // The newest report for this was answered with "not arrived". Saying nothing would leave them thinking they had paid.
+  const latest = target ? options.claims.find(p => p.purpose === target.purpose && (p.invoice_seq ?? null) === (target.seq ?? null)) : undefined;
+  const notFound = latest?.status === 'rejected' ? latest : undefined;
   const qrUrl = qr && qr.uri === uri ? qr.url : '';
 
   async function payOnline(t: Target) {
@@ -120,6 +123,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
     {options.money.deposit.due > 0 && <p className={options.money.deposit.covered ? styles.ok : styles.summary} data-testid="pay-deposit-state">{options.money.deposit.covered ? tr('pay.depositCovered', {amount: fmt(options.money.deposit.due, c)}) : tr('pay.depositDue', {amount: fmt(options.money.deposit.due - options.money.deposit.paid, c)})}</p>}
     {!targets.length || !target ? <p className={styles.ok} role="status">{tr('pay.nothing')}</p> : <>
       {targets.length > 1 && <div className={styles.targets} role="group" aria-label={tr('pay.what')}>{targets.map(t => <button key={keyOf(t)} type="button" className={styles.target} aria-pressed={keyOf(t) === keyOf(target)} onClick={() => setPick(keyOf(t))}>{nameOf(t, tr, !options.money.net_minor)} · {fmt(t.open_minor, c)}</button>)}</div>}
+      {notFound && <p className={styles.warn} role="status" data-testid="claim-not-found">{tr('pay.notFound', {payee: payee.charAt(0).toUpperCase() + payee.slice(1), amount: fmt(notFound.amount_minor, notFound.currency), ref: notFound.utr})}</p>}
       {/* Reported and not yet confirmed: showing the ways to pay again would invite paying twice. */}
       {!waiting && options.upi && uri ? <div className={styles.upi}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a generated data: URL QR code, nothing to optimise */}

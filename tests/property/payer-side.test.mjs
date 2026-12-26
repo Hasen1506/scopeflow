@@ -110,3 +110,22 @@ test('a page may hand over an agreement without its title or price; the editor o
     held.set('scopeflow:guided-draft', '{"title":1}'); assert.equal(takeHanded(), null);
   } finally { delete globalThis.sessionStorage; }
 });
+
+// NL-36, NL-37, NL-39: found by clicking through the app as different people.
+test('a fee before you can start work is found; ordinary payments are not', () => {
+  const found = (x, kind = 'freelance') => C.trapsOf(analyzeAgreementText(x, SCENARIOS.some(s => s.id === kind) ? kind : SCENARIOS[0].id, 'IN-GEN'), x).some(t => t.id === 'pay-to-start');
+  for (const x of ['Congratulations, you are selected. Pay a registration fee of Rs 1,999 to start the job.', 'Kindly pay 500 to confirm your position', 'Training fee is refundable after first salary', 'You are shortlisted. Send the starter kit charges today']) assert.ok(found(x), x);
+  for (const x of ['Pay 30% before the work starts, the rest on delivery.', 'We pay you 50% to start the project next week from our side', 'Security deposit 50,000 and rent 20,000', 'Land registration and stamp duty are shared equally', 'Registration fee for the stall is 500', 'Training fee 5,000 a month, three classes a week', 'Pay 50% to start the work']) assert.ok(!found(x), x);
+});
+test('the first line of a new agreement is what is being given, never the money or a greeting', () => {
+  for (const [x, want] of [['Catering for 300 guests, Rs. 2,40,000. Advance non refundable.', 'Catering for 300 guests'], ['kitchen painting for Rs 45,000', 'Kitchen painting'], ['Rent 28,000 and deposit 1,50,000.', ''], ['Congratulations! You are selected.', ''], ['Hello Sir,\nwedding photos', ''], ['', '']]) assert.equal(C.firstWork(x), want, x);
+});
+test('the page about how you are paid has every word in every language', async () => {
+  const {PAY_STRINGS} = await import('../../lib/i18n/pay-strings.ts'), en = Object.fromEntries(leaves(PAY_STRINGS.en));
+  for (const lang of ['hi', 'ta']) {
+    const there = Object.fromEntries(leaves(PAY_STRINGS[lang]));
+    assert.deepEqual(Object.keys(there).sort(), Object.keys(en).sort());
+    for (const [k, line] of Object.entries(en)) { assert.ok(there[k].trim() && there[k] !== line, `${lang}.${k}`); assert.deepEqual(holes(there[k]), holes(line), `${lang}.${k}`); }
+  }
+  assert.deepEqual(Object.keys(PAY_STRINGS.en).filter(k => !new RegExp('\\bw\\.' + k + '\\b').test(code)), []);
+});

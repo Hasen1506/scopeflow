@@ -21,6 +21,9 @@ export default function LookShell({w, waiting, error}: {w: Ws; waiting: boolean;
   const {t, strings} = useWords(), signedIn = w.signedIn || !!w.fbUser, ready = !waiting && !w.loading;
   // From another page the address bar is one step behind the first render; the router's own copy is not.
   const asked = read(useSearchParams()), [start, setStart] = useState(asked.start), [tab, setTab] = useState<TabId>(asked.tab);
+  // NL-31: a tap on New while this was still loading goes through the router, and can arrive after this is on the screen.
+  const [seen, setSeen] = useState(asked.start);
+  if (asked.start !== seen) { setSeen(asked.start); if (asked.start) setStart(true); }
   const {claims, load} = useClaims(w.signedIn);
   const {goHome, select, scopes, active, loadOverview, setLedgerReload} = w;
   const inProject = w.tab === 'project' && !start;
@@ -40,7 +43,7 @@ export default function LookShell({w, waiting, error}: {w: Ws; waiting: boolean;
   const back = useRef(() => {});
   useEffect(() => { back.current = () => { const to = read(); if (to.busy) return; setStart(to.start); setTab(to.tab); if (to.start) return; if (!to.project) goHome(); else if (to.project !== active?.project_id || !inProject) { const found = scopes.find(x => x.project_id === to.project); if (found) void select(found); } }; });
   useEffect(() => {
-    const home = () => setStart(false), fresh = () => { setStart(true); window.scrollTo({top: 0}); }, pop = () => back.current();
+    const home = (e: Event) => { e.preventDefault(); setStart(false); }, fresh = (e: Event) => { e.preventDefault(); setStart(true); window.scrollTo({top: 0}); }, pop = () => back.current();
     window.addEventListener('scopeflow:home', home); window.addEventListener('scopeflow:landing', home); window.addEventListener('scopeflow:new', fresh); window.addEventListener('popstate', pop);
     return () => { window.removeEventListener('scopeflow:home', home); window.removeEventListener('scopeflow:landing', home); window.removeEventListener('scopeflow:new', fresh); window.removeEventListener('popstate', pop); };
   }, []);

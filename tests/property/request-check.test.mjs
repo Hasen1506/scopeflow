@@ -1,7 +1,7 @@
 // "Is this covered?" worked by hand. The costly mistake is telling a freelancer that new work is already included.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkRequest} from '../../lib/check.ts';
+import {checkRequest, shortTitle} from '../../lib/check.ts';
 import {blank} from '../../lib/scope.ts';
 
 const item = (id, title, qty = 1, unit = '') => ({id, title, qty, unit, price: null, acceptance: ''});
@@ -33,4 +33,20 @@ test('asking for the agreed thing itself, or giving feedback on it, reads as bef
 
 test('when it is not clear, it says so and does not call it included', () => {
   assert.equal(ask('I need a file for the shop sign with the logo', LOGO).verdict, 'ambiguous');
+});
+
+// NL-34, NL-35: found by clicking through the app as different people.
+test('one more of something counted is new work, without the word "another"', () => {
+  const POSTERS = [item('a', 'Three posters')];
+  for (const m of ['Can you add a fourth poster?', 'We also need a 4th poster please']) {
+    const r = ask(m, POSTERS);
+    assert.equal(r.verdict, 'out_of_scope', m);
+    assert.match(r.change_order.add_items[0].title, /(fourth|4th) poster/i);
+    assert.doesNotMatch(r.change_order.add_items[0].title, /three posters/i, 'it must not promise three more');
+  }
+  assert.equal(ask('Please send the third poster', [item('a', 'Three posters')]).verdict, 'in_scope');
+});
+test('a request in another script keeps its own words as the title', () => {
+  for (const m of ['दो और पोस्टर बना दीजिए। धन्यवाद।', 'இன்னும் இரண்டு போஸ்டர் வேண்டும்.', '请再做两张海报'])
+assert.ok(m.startsWith(shortTitle(m).replace(/…$/, '')), m + ' → ' + shortTitle(m));
 });

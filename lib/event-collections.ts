@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { formatMoney } from './currency';
+import { currencyCodes, formatMoney } from './currency';
 import { jurisdictionById, type JurisdictionId, type ShieldCurrency } from './legal-shield';
 import { fromMinor, roundMajor, toMinor } from './minor';
 import { blank, itemLine, type Item, type Scope } from './scope';
@@ -479,7 +479,7 @@ export const eventCollectionPayloadSchema = z.object({
     .default('marriage'),
   title: z.string().trim().min(1).max(160),
   jurisdiction: z.string().max(20).optional().default('IN-KA'),
-  currency: z.enum(['INR', 'USD']).optional().default('INR'),
+  currency: z.enum(currencyCodes).optional().default('INR'),
   startDate: z.string().max(40).optional().default(''),
   endDate: z.string().max(40).optional().default(''),
   city: z.string().max(120).optional().default(''),

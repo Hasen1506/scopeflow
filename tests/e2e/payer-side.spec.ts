@@ -98,7 +98,7 @@ test('"Get a yes" writes the agreement, and the event knows it when you come bac
   // The plan knows it too, and does not offer to write a second one.
   await page.goto('/events?plan=1');
   await expect(page.getByRole('link', {name: 'Open the agreement'})).toBeVisible();
-  await expect(page.getByText('Waiting for reply').first()).toBeVisible();
+  await expect(page.getByRole('button', {name: /Get a yes/})).toHaveCount(0);
 });
 
 for (const look of ['a', 'e'] as const) test(`look ${look}: before a payment is recorded, it says when that is more than was agreed for now`, async ({page, baseURL}) => {
