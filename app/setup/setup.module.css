@@ -1,0 +1,7 @@
+.list { list-style: none; margin: var(--s4) 0 0; padding: 0; }
+.list li { display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--s4); padding: var(--s4) 0; border-top: 1px solid var(--rule); }
+.list p { margin: var(--s1) 0 0; }
+.state { color: var(--ink-3); }
+.list li[data-state='broken'] .state { color: var(--bad); font-weight: var(--fw-3); }
+.list li[data-state='works'] .state { color: var(--ok); }
+@media (max-width: 40rem) { .list li { grid-template-columns: 1fr; gap: var(--s1); } }

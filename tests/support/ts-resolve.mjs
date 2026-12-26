@@ -10,4 +10,6 @@ registerHooks({
   if(/^\.{1,2}\//.test(specifier)&&!/\.[cm]?[jt]s$/.test(specifier)){try{return next(specifier+'.ts',context);}catch{/* fall through */}}
   return next(specifier,context);
  },
+ // The app imports JSON without saying so, as its bundler allows.
+ load(url,context,next){return url.startsWith('file:')&&url.endsWith('.json')?next(url,{...context,format:'json',importAttributes:{...context.importAttributes,type:'json'}}):next(url,context);},
 });

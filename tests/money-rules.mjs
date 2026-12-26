@@ -187,7 +187,9 @@ before(async () => {
   provider = createServer((req, res) => {
     let body = ''; req.on('data', d => { body += d; }); req.on('end', () => {
       asked.push(`${req.method} ${req.url}${body && req.url.includes('subscriptions') ? ' ' + body : ''}`);
-      res.writeHead(failing ? 500 : 200, {'Content-Type': 'application/json'}).end('{}');
+      // A plan running on credited days has no paid cycle to end with, so Razorpay refuses to cancel "at cycle end".
+      if (req.url.includes('sub_credit') && body.includes('"cancel_at_cycle_end":1')) return res.writeHead(400, {'Content-Type': 'application/json'}).end('{"error":{"description":"No billing cycle is going on"}}');
+      res.writeHead(failing ? 500 : 200, {'Content-Type': 'application/json'}).end(req.method === 'POST' && req.url === '/v1/subscriptions' ? '{"id":"sub_credit1","short_url":"https://rzp.io/i/fixture"}' : '{}');
     });
   });
   await new Promise(r => provider.listen(0, '127.0.0.1', r));
@@ -229,6 +231,33 @@ test('MON-01, TRU-08: cancelling keeps the paid period, and a last charge does n
   assert.equal((await B.planStateFor(account)).plan.id, 'pro', 'still paid for');
   await B.applyPlanUpdate('razorpay', randomUUID(), 'subscription.charged', event({owner: account, subscription: a}, 29900));
   assert.equal(plan(account).status, 'cancelled');
+});
+
+test('MON-01: days left on a plan become days on the next one, before its first charge', async () => {
+  const account = 'fixture-' + randomUUID(), day = 86400_000;
+  Object.assign(process.env, {RAZORPAY_BILLING_PLAN_AGENCY_MONTH: 'plan_agency', RAZORPAY_BILLING_PLAN_PRO_YEAR: 'plan_year'});
+  await B.applyPlanUpdate('razorpay', randomUUID(), 'subscription.activated', event({owner: account, subscription: 'sub_old' + account.slice(-6), period_end: new Date(Date.now() + 20 * day).toISOString()}));
+  asked = []; failing = false;
+  // 20 of 30 days of Pro at 299 are worth 199.33, which buys 5.99 days of Studio & Agency at 999: 6 days.
+  const c = await B.startCheckout(account, 'agency', 'month', 'INR', 'http://localhost:5173');
+  assert.ok(Math.abs(Date.parse(c.first_charge) - (Date.now() + 6 * day)) < 60_000, c.first_charge);
+  const sent = JSON.parse(asked[0].slice(asked[0].indexOf('{')));
+  assert.equal(new Date(sent.start_at * 1000).toISOString(), c.first_charge);
+  assert.equal(plan(account).plan, 'pro', 'an unfinished checkout changes nothing');
+  const authenticated = {event: 'subscription.authenticated', payload: {subscription: {entity: {id: c.subscription, start_at: sent.start_at, current_end: null, notes: sent.notes}}}};
+  await B.applyPlanUpdate('razorpay', randomUUID(), authenticated.event, B.razorpayEventToUpdate(authenticated));
+  assert.deepEqual(plan(account), {plan: 'agency', status: 'active', provider_subscription: 'sub_credit1'});
+  assert.equal((await B.planStateFor(account)).until, c.first_charge);
+  assert.equal(bills(account).length, 0, 'no money moved, so no invoice');
+  assert.equal(asked.filter(x => x.includes('/cancel')).length, 1, 'the old plan stops');
+  // Cancelled before the first charge: nothing is ever charged, and the credited days stay.
+  assert.equal((await B.cancelRenewal(account)).until, c.first_charge);
+  assert.equal((await B.planStateFor(account)).plan.id, 'agency');
+  // A yearly plan can follow a monthly one; the same plan and interval cannot be bought twice.
+  const other = 'fixture-' + randomUUID();
+  await B.applyPlanUpdate('razorpay', randomUUID(), 'subscription.activated', event({owner: other, subscription: 'sub_m' + other.slice(-6)}));
+  assert.ok((await B.startCheckout(other, 'pro', 'year', 'INR', 'http://localhost:5173')).first_charge);
+  await assert.rejects(B.startCheckout(other, 'pro', 'month', 'INR', 'http://localhost:5173'), /already on/);
 });
 
 test('MON-08: a Stripe payment names its account wherever Stripe puts it', async () => {

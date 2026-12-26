@@ -115,6 +115,19 @@ export function resolvePlan(row: PlanRow | null, now: number, env: Env = process
   }
 }
 
+/**
+ * MON-01: what the unused days of a paid plan are worth on another one, in whole days of the new plan (rounded up,
+ * so never less than what was paid for). A switch starts the new plan now and its first payment that much later.
+ * Both prices are the list prices in the same currency. Pure.
+ */
+export function planCreditDays(current: {plan: string; status: string; interval?: string | null; period_end: string | null} | null, plan: PlanId, interval: 'month' | 'year', currency: 'INR' | 'USD', now: number): number {
+  if (!current || !isPlanId(current.plan) || (current.status !== 'active' && current.status !== 'cancelled') || !current.period_end) return 0;
+  const left = (Date.parse(current.period_end) - now) / 86400_000;
+  const perDay = (id: PlanId, every: string | null | undefined) => (every === 'year' ? PLANS[id].price[currency === 'INR' ? 'INR_year' : 'USD_year'] / 365 : PLANS[id].price[currency] / 30);
+  const to = perDay(plan, interval), from = perDay(current.plan, current.interval);
+  return left > 0 && to > 0 && from > 0 ? Math.ceil(left * from / to - 1e-6) : 0;
+}
+
 /** The plan-limit message, matching the Plans page copy. */
 export function projectCapMessage(l: Pick<Limits, 'projects'>) {
   return l.projects === 1
