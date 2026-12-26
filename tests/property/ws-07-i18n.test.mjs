@@ -10,13 +10,14 @@ import {fc, freezeClock} from '../support/property.mjs';
 freezeClock();
 const I = await import('../../lib/i18n/core.ts');
 const read = lang => JSON.parse(readFileSync(new URL(`../../messages/${lang}.json`, import.meta.url), 'utf8'));
-const catalogs = {en: read('en'), hi: read('hi'), ta: read('ta')};
+const catalogs = Object.fromEntries(I.LANGS.map(l => [l, read(l)]));
 
 // @covers SF-09
-test('catalog key parity: en, hi and ta carry exactly the same keys and the same placeholders', () => {
+test('catalog key parity: all seven languages carry exactly the same keys and the same placeholders', () => {
   const keys = Object.keys(catalogs.en).sort();
   assert.ok(keys.length > 150, 'the English catalog covers the client page chrome');
-  for (const lang of ['hi', 'ta']) {
+  assert.deepEqual([...I.LANGS], ['en', 'hi', 'ta', 'es', 'fr', 'de', 'pt']);
+  for (const lang of I.LANGS.slice(1)) {
     assert.deepEqual(Object.keys(catalogs[lang]).sort(), keys, `${lang} keys match en`);
     for (const k of keys) {
       assert.equal(typeof catalogs[lang][k], 'string', `${lang}.${k} is a string`);
@@ -36,6 +37,11 @@ test('hi and ta are real translations in their own scripts (not English copies)'
   }
   assert.equal(catalogs.ta['lang.name'], 'தமிழ்');
   assert.equal(catalogs.hi['lang.name'], 'हिन्दी');
+  // The Latin-script ones cannot be told by script: at most a few words (OK, Total, Status, PDF …) are the same as in English.
+  for (const lang of ['es', 'fr', 'de', 'pt']) {
+    const same = keys.filter(k => catalogs[lang][k] === catalogs.en[k] && catalogs.en[k].replace(/\{\w+\}/g, '').split(/\s+/).filter(w => /[a-z]/i.test(w)).length > 2);
+    assert.deepEqual(same, [], `${lang}: sentences left in English`);
+  }
 });
 
 // @covers SF-09
@@ -56,9 +62,10 @@ test('client-page sources use only keys that exist in the catalog', () => {
 // @covers SF-09
 test('Accept-Language: the first supported language by weight, region tags reduced to the language', () => {
   assert.equal(I.parseAcceptLanguage('ta-IN,ta;q=0.9,en-US;q=0.8,en;q=0.7'), 'ta');
-  assert.equal(I.parseAcceptLanguage('fr-FR,hi;q=0.8,en;q=0.5'), 'hi');
+  assert.equal(I.parseAcceptLanguage('it-IT,hi;q=0.8,en;q=0.5'), 'hi');
+  assert.equal(I.parseAcceptLanguage('pt-BR,en;q=0.5'), 'pt');
   assert.equal(I.parseAcceptLanguage('en;q=0.2, ta;q=0.9'), 'ta');
-  assert.equal(I.parseAcceptLanguage('de-DE,fr'), null);
+  assert.equal(I.parseAcceptLanguage('it-IT,ja'), null);
   assert.equal(I.parseAcceptLanguage('ta;q=0'), null);
   assert.equal(I.parseAcceptLanguage(''), null);
   assert.equal(I.parseAcceptLanguage(null), null);

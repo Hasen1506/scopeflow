@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {getUser} from '@/lib/auth/server';
 import {db, json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {publicUrl} from '@/lib/origin';
-import {brandEmail, clientEmailSchema, mailConfig, mailtoLink, signatureEmail, reminderEmail, reminderBlock, unsubscribeHeaders, MAX_REMINDERS} from '@/lib/mail';
+import {brandEmail, clientEmailSchema, mailConfig, mailtoLink, signatureEmail, localMail, reminderEmail, reminderBlock, unsubscribeHeaders, MAX_REMINDERS} from '@/lib/mail';
 import {checkCaps, knownDomain, MailCapError, sendViaOutbox} from '@/lib/mail-outbox';
 import {routeFor} from '@/lib/mail-router';
 import {unsubscribeUrl} from '@/lib/unsubscribe';
@@ -85,9 +85,10 @@ export async function POST(request: Request, ctx: Ctx) {
     const reviewUrl = publicUrl(request, '/review/' + row.token);
     const wording = await db().prepare('SELECT email_subject,email_body FROM account_settings WHERE owner=?').bind(user.userId).first<{email_subject: string | null; email_body: string | null}>();
     const [brand, contact] = await Promise.all([loadBrand(user.userId), recordOwnerContact(user.userId, user.email)]);
-    const message = brandEmail(reminder
+    const words = {client: content.client, title: content.title, link: reviewUrl}, ownWords = !!(wording?.email_subject || wording?.email_body);
+    const message = brandEmail((reminder || !ownWords) && localMail(reminder ? 'reminder' : 'scope', content.language, words) || (reminder
       ? reminderEmail({title: content.title, client: content.client, version: row.version, reviewUrl, days: Math.floor((Date.now() - Date.parse(row.created)) / 86400_000)})
-      : signatureEmail({title: content.title, client: content.client, version: row.version, reviewUrl, template: {subject: wording?.email_subject ?? undefined, body: wording?.email_body ?? undefined}}),
+      : signatureEmail({title: content.title, client: content.client, version: row.version, reviewUrl, template: {subject: wording?.email_subject ?? undefined, body: wording?.email_body ?? undefined}})),
       brand && {name: brand.name, color: brand.color, logoUrl: brand.logoHash ? publicUrl(request, '/api/brand/' + brand.logoHash) : null});
     const fallback = {review_url: reviewUrl, mailto: mailtoLink(email, message)};
     try { await checkCaps(user.userId, email); } catch (e) {

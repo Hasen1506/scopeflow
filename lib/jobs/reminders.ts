@@ -22,7 +22,9 @@
 // projects.owner_deleted, WS-08) and projects with client notices switched off (notify_client) get
 // no reminders.
 import type {Row, Sql} from './sql';
-import {autoReminderDue, brandEmail, invoiceReminderEmail, reminderEmail, tdsCertificateEmail, unsubscribeHeaders, type SignatureEmail} from '../mail';
+import {formatMoney} from '../currency';
+import {exponentOf} from '../minor';
+import {autoReminderDue, brandEmail, invoiceReminderEmail, localMail, reminderEmail, tdsCertificateEmail, unsubscribeHeaders, type SignatureEmail} from '../mail';
 import {parseRoutes, providerConfigs, routeFor, routeMail} from '../mail-router';
 import {unsubscribeUrl} from '../unsubscribe';
 import {invoiceReminderDue, invoiceStatuses} from '../invoice-status';
@@ -83,7 +85,7 @@ export async function sendReminders(sql: Sql, {origin, dryRun = false, quietAtNi
   let sent = 0, failed = 0;
   for (const r of due) {
     const content = JSON.parse(r.content);
-    const message = brandEmail(reminderEmail({title: content.title, client: content.client, version: r.version, reviewUrl: `${origin}/review/${r.token}`, days: Math.floor((now - Date.parse(r.created)) / 86400_000)}), brandOf(origin, r));
+    const message = brandEmail(localMail('reminder', content.language, {client: content.client, title: content.title, link: `${origin}/review/${r.token}`}) ?? reminderEmail({title: content.title, client: content.client, version: r.version, reviewUrl: `${origin}/review/${r.token}`, days: Math.floor((now - Date.parse(r.created)) / 86400_000)}), brandOf(origin, r));
     try {
       const ok = await sendBulk(sql, origin, {owner: r.owner, project_id: r.id, event: 'scope_reminder', to: r.client_email, message, dedupe: `scopeflow-auto-remind-${r.id}-${r.version}-${(r.reminders ?? 0) + 1}`, fromName: r.verified ? r.business_name : null, replyTo: r.reply_to || (r.verified ? r.owner_email : null)});
       if (!ok) { failed++; continue; }
@@ -98,7 +100,7 @@ export async function sendReminders(sql: Sql, {origin, dryRun = false, quietAtNi
   }
   let invoiceSent = 0;
   for (const i of invoiceDue) {
-    const message = brandEmail(invoiceReminderEmail({title: i.title, client: i.client, number: i.number, amount: money(i.open, i.currency), due: i.due, days: i.days_overdue, reviewUrl: `${origin}/review/${i.token}`, seller: i.seller}), brandOf(origin, i));
+    const message = brandEmail(localMail('reminder', i.language, {client: i.client, title: i.title, number: i.number, amount: money(i.open, i.currency), link: `${origin}/review/${i.token}`, seller: i.seller}) ?? invoiceReminderEmail({title: i.title, client: i.client, number: i.number, amount: money(i.open, i.currency), due: i.due, days: i.days_overdue, reviewUrl: `${origin}/review/${i.token}`, seller: i.seller}), brandOf(origin, i));
     try {
       const ok = await sendBulk(sql, origin, {owner: i.owner, project_id: i.project_id, event: 'payment_reminder', to: i.client_email, message, dedupe: `payment_reminder:${i.project_id}:${i.seq}:${i.sent + 1}`, fromName: i.verified ? i.business_name : null, replyTo: i.reply_to || (i.verified ? i.owner_email : null)});
       if (!ok) { failed++; continue; }
@@ -126,7 +128,7 @@ export async function sendReminders(sql: Sql, {origin, dryRun = false, quietAtNi
 
 
 function money(amount: number, currency: string) {
-  try { return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {style: 'currency', currency}).format(amount); }
+  try { return formatMoney(amount, currency); }
   catch { return `${amount.toFixed(2)} ${currency}`; }
 }
 
@@ -136,7 +138,7 @@ function money(amount: number, currency: string) {
  * this quarter (`certificates`). `filter` adds the tombstone and notify_client conditions.
  */
 async function overdueInvoices(sql: Sql, now: number, filter: string) {
-  const invoices = await sql.unsafe(`SELECT i.id, i.owner, i.project_id, i.version, i.seq, i.number, i.amount, i.currency, i.content, i.issued, p.client_email, p.timezone, v.token, b.auto_remind_days, b.business_name, b.brand_color, b.logo_hash, b.reply_to, COALESCE(oc.email_verified, false) AS verified, oc.email AS owner_email
+  const invoices = await sql.unsafe(`SELECT i.id, i.owner, i.project_id, i.version, i.seq, i.number, i.amount, i.currency, i.content, i.issued, p.client_email, p.timezone, v.token, v.content::json->>'language' AS language, b.auto_remind_days, b.business_name, b.brand_color, b.logo_hash, b.reply_to, COALESCE(oc.email_verified, false) AS verified, oc.email AS owner_email
     FROM scopeflow.invoices i JOIN scopeflow.projects p ON p.id = i.project_id JOIN scopeflow.business_profiles b ON b.owner = i.owner LEFT JOIN scopeflow.owner_contacts oc ON oc.owner = i.owner
     JOIN scopeflow.versions v ON v.project_id = i.project_id AND v.version = i.version
     WHERE b.auto_remind_days IS NOT NULL AND p.archived IS NULL AND p.client_email IS NOT NULL AND v.revoked = 0 AND v.status = 'approved' AND v.version = p.latest${filter}`);
@@ -158,10 +160,10 @@ async function overdueInvoices(sql: Sql, now: number, filter: string) {
     const statuses = invoiceStatuses(list.map(i => ({seq: i.seq, total: Number(i.amount), due: contents.get(i.seq)!.due, paid_before: contents.get(i.seq)!.agreement?.paid_before})), Math.round(paid * 100) / 100, today);
     for (const s of statuses) {
       const i = list.find(x => x.seq === s.seq)!, c = contents.get(s.seq)!;
-      const minor = ['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'UGX'].includes(i.currency) ? 1 : 100;
+      const minor = 10 ** exponentOf(i.currency);
       const credited = credits.filter(r => r.project_id === project_id && Number(r.invoice_seq) === s.seq).reduce((a, r) => a + Number(r.amount_minor) / minor, 0);
       const plan = invoicePlan({open: s.open, tds: tdsExpected(c), credited, status: s.status});
-      const base = {timezone: i.timezone, id: i.id, owner: i.owner, seq: i.seq, project_id, number: i.number, currency: i.currency, client_email: i.client_email, token: i.token, title: c.project?.title ?? '', client: c.client?.name ?? '', seller: i.business_name ?? '', business_name: i.business_name, brand_color: i.brand_color, logo_hash: i.logo_hash, reply_to: i.reply_to, verified: i.verified, owner_email: i.owner_email};
+      const base = {language: i.language as string | null, timezone: i.timezone, id: i.id, owner: i.owner, seq: i.seq, project_id, number: i.number, currency: i.currency, client_email: i.client_email, token: i.token, title: c.project?.title ?? '', client: c.client?.name ?? '', seller: i.business_name ?? '', business_name: i.business_name, brand_color: i.brand_color, logo_hash: i.logo_hash, reply_to: i.reply_to, verified: i.verified, owner_email: i.owner_email};
       if (plan.kind === 'tds_certificate') {
         // Never chase the TDS the client withholds; ask for the certificate once a quarter instead.
         const used = certSent.filter(r => r.project_id === project_id && String(r.dedupe_key ?? '').startsWith(`tds_certificate:${project_id}:${s.seq}:`)).map(r => String(r.dedupe_key).split(':').pop() ?? '');

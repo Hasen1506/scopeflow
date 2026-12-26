@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {LANGS} from './i18n/core';
 import './zod-messages';
 import {currencyCodes, formatMoney} from './currency';
 import {exponentOf, fitsExponent, roundMajor} from './minor';
@@ -18,11 +19,11 @@ export const itemSchema = z.object({
   title: z.string().trim().min(2).max(200),
   qty: z.number().int().min(1).max(10000).default(1),
   unit: z.string().trim().max(40).default(''),
-  price: z.number().finite().min(0, "Price can't be negative").max(10000000).nullable().default(null),
+  price: z.number().finite().min(0, "Price can't be negative").max(10000000000).nullable().default(null),
   acceptance: z.string().trim().max(1000).default(''),
   // Phase 0 (M6, WS-01): optional price per unit; when present the line total is qty × unit_price.
   // Omitted when unset, so items signed before it existed keep their canonical form.
-  unit_price: z.number().finite().min(0, "Price each can't be negative").max(10000000).optional(),
+  unit_price: z.number().finite().min(0, "Price each can't be negative").max(10000000000).optional(),
 }).strict();
 export type Item = z.infer<typeof itemSchema>;
 
@@ -57,9 +58,9 @@ export type Fx = z.infer<typeof fxSchema>;
 // logged round draws on it, and use beyond it is billed at `overage_rate` per hour (hours banks).
 export const revisionBankSchema = z.object({
   unit: z.enum(['hours', 'money']),
-  amount: z.number().finite().positive().max(100000),
-  overage_rate: z.number().finite().min(0).max(1000000).optional(),
-}).strict();
+  amount: z.number().finite().positive().max(10000000000),
+  overage_rate: z.number().finite().min(0).max(10000000000).optional(),
+}).strict().refine(b => b.unit === 'money' || b.amount <= 100000, {path: ['amount'], message: 'Use at most 100,000 hours'});
 export type RevisionBank = z.infer<typeof revisionBankSchema>;
 
 // Phase 0 contract shapes (see the optional fields at the end of scopeSchema).
@@ -97,7 +98,7 @@ export const scopeSchema = z.object({
   items: z.array(itemSchema).max(60).optional(),
   client_inputs: z.array(clientInputSchema).max(20).optional(),
   exclusions: z.string().trim().max(3000),
-  fee: z.number().finite().min(0, "The fee can't be negative").max(10000000),
+  fee: z.number().finite().min(0, "The fee can't be negative").max(10000000000),
   currency: z.enum(currencies),
   revisions: z.number().int().min(0).max(50),
   due: dateString,
@@ -121,7 +122,7 @@ export const scopeSchema = z.object({
   retainer: retainerSchema.optional(), // SF-05, WS-05
   tds: tdsSchema.optional(), // H19, WS-03 (never defaulted)
   msmed: msmedSchema.optional(), // SF-07, WS-03
-  language: z.enum(['en', 'hi', 'ta']).optional(), // SF-09, WS-07
+  language: z.enum(LANGS).optional(), // SF-09, WS-07
   // MON-14: who pays whom. Absent: the client pays the person who sent the scope, as in every record
   // signed before this field. 'sender': the person who sent it pays (a tenant, a host, a homeowner), so
   // the other side is never asked for money.
@@ -158,7 +159,7 @@ export type Version = {id: string; project_id: string; version: number; token: s
 export const senderPays = (s: {payer?: string | null} | null | undefined) => s?.payer === 'sender';
 
 /** The largest fee, price or line total a scope accepts. */
-export const MAX_AMOUNT = 10000000;
+export const MAX_AMOUNT = 10000000000;
 
 /**
  * Why `value` has too many decimals for `currency`, or null (M5). Exact on the decimal text, so

@@ -1,10 +1,11 @@
 // WhatsApp share links (LT-03, SF-01; WS-06). Isomorphic and pure: the WhatsAppShare component and
 // the server build the same wa.me link. https://wa.me/<E.164 digits>?text=<encoded>, or
 // https://wa.me/?text=… when there is no phone so the owner picks the chat. ContractLock sends nothing:
-// the link opens the owner's own WhatsApp with a polite prefilled message (en, hi, ta).
+// the link opens the owner's own WhatsApp with a polite prefilled message in the client's language.
 
-export type ShareLang = 'en' | 'hi' | 'ta';
-export const SHARE_LANGS: readonly ShareLang[] = ['en', 'hi', 'ta'];
+import {LANGS, type Lang} from './i18n/core';
+export type ShareLang = Lang;
+export const SHARE_LANGS: readonly ShareLang[] = LANGS;
 export type ShareKind = 'scope' | 'change_order' | 'invoice' | 'reminder';
 
 /** The digits of an E.164 number, or '' when it is not one ("+91 98765-43210" -> "919876543210"). */
@@ -41,6 +42,30 @@ const TEMPLATES: Record<ShareLang, Record<ShareKind, Template>> = {
     change_order: v => `வணக்கம் ${v.client || ''},\n\n"${v.title}" க்கான மாற்ற ஆணை CO-${v.seq} "${v.co_title}"${v.amount ? ` (${v.amount})` : ''} அனுப்பியுள்ளேன். நீங்கள் ஒப்புதல் அளித்தால் மட்டுமே இது நடைமுறைக்கு வரும்:\n${v.link}\n\nநன்றி!${v.seller ? `\n${v.seller}` : ''}`,
     invoice: v => `வணக்கம் ${v.client || ''},\n\n"${v.title}" க்கான விலைப்பட்டியல் ${v.number} தயார்${v.amount ? `: ${v.amount}` : ''}${v.due ? `, செலுத்த வேண்டிய நாள் ${v.due}` : ''}. விலைப்பட்டியலும் கணக்கு அறிக்கையும் இங்கே:\n${v.link}\n\nநன்றி!${v.seller ? `\n${v.seller}` : ''}`,
     reminder: v => `வணக்கம் ${v.client || ''},\n\n${v.number ? `விலைப்பட்டியல் ${v.number}` : `"${v.title}"`} பற்றிய ஒரு மென்மையான நினைவூட்டல்${v.amount ? ` (${v.amount} நிலுவை)` : ''}. அனைத்தும் இங்கே:\n${v.link}\n\nஏற்கனவே செலுத்தியிருந்தால் நன்றி, இதைப் புறக்கணிக்கவும்.${v.seller ? `\n${v.seller}` : ''}`,
+  },
+  es: {
+    scope: v => `Hola${v.client ? ` ${v.client}` : ''}:\n\nEl acuerdo para "${v.title}" está listo para que lo revise. Puede leerlo y aprobarlo (o pedir cambios) aquí:\n${v.link}\n\n¡Gracias!${v.seller ? `\n${v.seller}` : ''}`,
+    change_order: v => `Hola${v.client ? ` ${v.client}` : ''}:\n\nLe propongo el cambio CO-${v.seq} "${v.co_title}" para "${v.title}"${v.amount ? ` (${v.amount})` : ''}. Solo se aplica si usted lo aprueba:\n${v.link}\n\n¡Gracias!${v.seller ? `\n${v.seller}` : ''}`,
+    invoice: v => `Hola${v.client ? ` ${v.client}` : ''}:\n\nLa factura ${v.number} de "${v.title}" está lista${v.amount ? `: ${v.amount}` : ''}${v.due ? `, vence el ${v.due}` : ''}. La factura y el estado de cuenta están aquí:\n${v.link}\n\n¡Gracias!${v.seller ? `\n${v.seller}` : ''}`,
+    reminder: v => `Hola${v.client ? ` ${v.client}` : ''}:\n\nLe recuerdo amablemente ${v.number ? `la factura ${v.number}` : `"${v.title}"`}${v.amount ? ` (${v.amount} pendientes)` : ''}. Todo está aquí:\n${v.link}\n\nSi ya está hecho, gracias, y no haga caso de este mensaje.${v.seller ? `\n${v.seller}` : ''}`,
+  },
+  fr: {
+    scope: v => `Bonjour${v.client ? ` ${v.client}` : ''},\n\nL’accord pour « ${v.title} » est prêt à être relu. Vous pouvez le lire et l’approuver (ou demander des modifications) ici :\n${v.link}\n\nMerci !${v.seller ? `\n${v.seller}` : ''}`,
+    change_order: v => `Bonjour${v.client ? ` ${v.client}` : ''},\n\nJe vous propose la modification CO-${v.seq} « ${v.co_title} » pour « ${v.title} »${v.amount ? ` (${v.amount})` : ''}. Elle ne s’applique que si vous l’approuvez :\n${v.link}\n\nMerci !${v.seller ? `\n${v.seller}` : ''}`,
+    invoice: v => `Bonjour${v.client ? ` ${v.client}` : ''},\n\nLa facture ${v.number} pour « ${v.title} » est prête${v.amount ? ` : ${v.amount}` : ''}${v.due ? `, à payer le ${v.due}` : ''}. La facture et le relevé sont ici :\n${v.link}\n\nMerci !${v.seller ? `\n${v.seller}` : ''}`,
+    reminder: v => `Bonjour${v.client ? ` ${v.client}` : ''},\n\nPetit rappel au sujet de ${v.number ? `la facture ${v.number}` : `« ${v.title} »`}${v.amount ? ` (${v.amount} restants)` : ''}. Tout est ici :\n${v.link}\n\nSi c’est déjà fait, merci, et ne tenez pas compte de ce message.${v.seller ? `\n${v.seller}` : ''}`,
+  },
+  de: {
+    scope: v => `Guten Tag${v.client ? ` ${v.client}` : ''},\n\ndie Vereinbarung für „${v.title}“ ist bereit. Sie können sie hier lesen und zustimmen (oder Änderungen wünschen):\n${v.link}\n\nVielen Dank!${v.seller ? `\n${v.seller}` : ''}`,
+    change_order: v => `Guten Tag${v.client ? ` ${v.client}` : ''},\n\nich schlage die Änderung CO-${v.seq} „${v.co_title}“ für „${v.title}“ vor${v.amount ? ` (${v.amount})` : ''}. Sie gilt nur, wenn Sie zustimmen:\n${v.link}\n\nVielen Dank!${v.seller ? `\n${v.seller}` : ''}`,
+    invoice: v => `Guten Tag${v.client ? ` ${v.client}` : ''},\n\nRechnung ${v.number} für „${v.title}“ ist fertig${v.amount ? `: ${v.amount}` : ''}${v.due ? `, fällig am ${v.due}` : ''}. Rechnung und Kontoübersicht finden Sie hier:\n${v.link}\n\nVielen Dank!${v.seller ? `\n${v.seller}` : ''}`,
+    reminder: v => `Guten Tag${v.client ? ` ${v.client}` : ''},\n\neine freundliche Erinnerung an ${v.number ? `Rechnung ${v.number}` : `„${v.title}“`}${v.amount ? ` (${v.amount} offen)` : ''}. Alles finden Sie hier:\n${v.link}\n\nFalls schon erledigt: vielen Dank, dann ist diese Nachricht hinfällig.${v.seller ? `\n${v.seller}` : ''}`,
+  },
+  pt: {
+    scope: v => `Olá${v.client ? ` ${v.client}` : ''},\n\nO acordo para "${v.title}" está pronto para você revisar. Você pode ler e aprovar (ou pedir mudanças) aqui:\n${v.link}\n\nObrigado!${v.seller ? `\n${v.seller}` : ''}`,
+    change_order: v => `Olá${v.client ? ` ${v.client}` : ''},\n\nProponho a alteração CO-${v.seq} "${v.co_title}" para "${v.title}"${v.amount ? ` (${v.amount})` : ''}. Ela só vale se você aprovar:\n${v.link}\n\nObrigado!${v.seller ? `\n${v.seller}` : ''}`,
+    invoice: v => `Olá${v.client ? ` ${v.client}` : ''},\n\nA fatura ${v.number} de "${v.title}" está pronta${v.amount ? `: ${v.amount}` : ''}${v.due ? `, vence em ${v.due}` : ''}. A fatura e o extrato estão aqui:\n${v.link}\n\nObrigado!${v.seller ? `\n${v.seller}` : ''}`,
+    reminder: v => `Olá${v.client ? ` ${v.client}` : ''},\n\nUm lembrete sobre ${v.number ? `a fatura ${v.number}` : `"${v.title}"`}${v.amount ? ` (${v.amount} em aberto)` : ''}. Está tudo aqui:\n${v.link}\n\nSe já estiver resolvido, obrigado, e desconsidere esta mensagem.${v.seller ? `\n${v.seller}` : ''}`,
   },
 };
 

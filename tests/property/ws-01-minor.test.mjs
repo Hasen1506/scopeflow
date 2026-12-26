@@ -89,8 +89,8 @@ test('M4 unit: formatMoney uses the currency exponent', () => {
   assert.match(formatMoney(1.5, 'KWD', 'en-US'), /^KWD\s1\.500$/u);
   assert.equal(Mi.exponentOf('JPY'), 0); assert.equal(Mi.exponentOf('INR'), 2); assert.equal(Mi.exponentOf('KWD'), 3);
   assert.equal(Mi.exponentOf('IDR'), 2, 'ISO 4217, not the CLDR display digits');
-  for (const c of currencyList) assert.equal(Mi.exponentOf(c.code), c.code === 'JPY' ? 0 : 2, c.code);
-  assert.equal(currencyList.length, 29, 'all 29 currencies are kept');
+  for (const c of currencyList) assert.equal(Mi.exponentOf(c.code), ({JPY: 0, KRW: 0, VND: 0, CLP: 0, UGX: 0, KWD: 3, BHD: 3, OMR: 3})[c.code] ?? 2, c.code);
+  assert.equal(currencyList.length, 52, 'all 52 currencies are kept');
 });
 
 const jpy = {title: 'JPY deposit', client: 'Tokyo Co', deliverables: 'Logo design', exclusions: '', fee: 1000, currency: 'JPY', revisions: 1, due: '', notes: '', deposit_pct: 33.333};

@@ -1,4 +1,6 @@
 'use client';
+import {placeOf} from '@/lib/places';
+import {rememberPlace} from '@/app/use-place';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useEffect, useMemo, useRef, useState} from 'react';
@@ -33,6 +35,7 @@ export default function Onboarding() {
   const [udyam, setUdyam] = useState({number: '', date: '', category: ''});
   const [gst, setGst] = useState(true), [terms, setTerms] = useState(''), [termsTouched, setTermsTouched] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
+  const [how, setHow] = useState(''), [tax, setTax] = useState({label: '', pct: ''});
   useEffect(() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, c = countryFromLocale(navigator.language, tz), d = countryDefaults(c);
     queueMicrotask(() => { setCountry(c); setCurrency(d.currency); setTimezone(c === 'OTHER' && tz ? tz : d.timezone); });
@@ -50,7 +53,7 @@ export default function Onboarding() {
     }, () => {});
     return () => { live = false; };
   }, [authLoading, fbUser?.uid]);
-  const india = country === 'IN';
+  const india = country === 'IN', place = placeOf(country);
   const g = gstin ? checkGstin(gstin) : null;
   const suggestions = useMemo(() => onboardingSuggestions({country, gstin: g?.ok ? gstin : '', udyam_category: udyam.category}), [country, gstin, g?.ok, udyam.category]);
   const shownTerms = termsTouched ? terms : suggestions.payment_terms;
@@ -62,10 +65,11 @@ export default function Onboarding() {
     setBusy(true); setError('');
     try {
       await api('/api/profile/onboarding', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
-        mode, country, currency, timezone, business_name: name, gstin: india ? gstin : '', upi_vpa: vpa,
+        mode, country, currency, timezone, business_name: name, gstin: india ? gstin : '', upi_vpa: india ? vpa : '',
         udyam_number: india ? udyam.number : '', udyam_date: india ? udyam.date : '', udyam_category: india ? udyam.category : '',
-        tax_label: g?.ok && gst ? 'GST' : '', tax_pct: g?.ok && gst ? 18 : null, payment_terms: shownTerms,
+        payment_details: how, tax_label: india ? (g?.ok && gst ? 'GST' : '') : Number(tax.pct) > 0 ? tax.label.trim() || place.tax : '', tax_pct: india ? (g?.ok && gst ? 18 : null) : Number(tax.pct) > 0 ? Math.min(100, Number(tax.pct)) : null, payment_terms: shownTerms,
       })});
+      rememberPlace(country);
       router.push(safeReturnPath(new URLSearchParams(location.search).get('return_to') ?? '/'));
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -94,10 +98,16 @@ export default function Onboarding() {
           <label>Category<select value={udyam.category} onChange={e => setUdyam(u => ({...u, category: e.target.value}))}><option value="">Not registered</option>{UDYAM_CATEGORIES.map(c => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}</select></label></div>
         </fieldset>
       </>}
-      <label htmlFor="ob-vpa">UPI ID <span className="quiet">· clients can pay you directly</span></label>
+      {india && <><label htmlFor="ob-vpa">UPI ID <span className="quiet">· clients can pay you directly</span></label>
       <input id="ob-vpa" maxLength={320} value={vpa} onChange={e => setVpa(e.target.value.trim())} aria-invalid={vpa && !link ? true : undefined} aria-describedby="ob-vpa-hint" placeholder="yourname@okbank"/>
       <span id="ob-vpa-hint" className={vpa && !link ? 'error block' : 'fine block'}>{vpa && !link ? VPA_MESSAGE : 'Optional. Shown to clients as a UPI QR code.'}</span>
-      {qr && <img src={qr} width={148} height={148} alt={`UPI QR code to pay ${vpa}`}/>}
+      {qr && <img src={qr} width={148} height={148} alt={`UPI QR code to pay ${vpa}`}/>}</>}
+      {!india && <>
+        <div className="two-col"><label>Tax on your invoices <span className="quiet">· leave the rate empty if none</span><input maxLength={24} value={tax.label} placeholder={place.tax} onChange={e => setTax(t => ({...t, label: e.target.value}))}/></label>
+        <label>Rate (%)<input type="number" min={0} max={100} step="any" inputMode="decimal" value={tax.pct} onChange={e => setTax(t => ({...t, pct: e.target.value}))}/></label></div>
+        <label>How clients pay you <span className="quiet">· optional</span><textarea rows={3} maxLength={500} value={how} onChange={e => setHow(e.target.value)} placeholder="Bank details, or a link such as https://paypal.me/yourname"/></label>
+        <p className="fine">Shown to a client who owes you. A PayPal, Wise, Revolut or Stripe link becomes a pay button.</p>
+      </>}
       <label>Payment terms for new scopes<input maxLength={500} value={shownTerms} onChange={e => { setTerms(e.target.value); setTermsTouched(true); }}/></label>
     </div>}
     {error && <p className="error" role="alert">{error}</p>}

@@ -1,4 +1,5 @@
 'use client';
+import {ClientFooter} from './client-footer';
 import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {brandNameInk, readableOn, serverThemeSnapshot, subscribeTheme, themeSnapshot} from '@/lib/theme';
@@ -9,7 +10,9 @@ import {Checkbox} from '@/components/ui/checkbox';
 import {ScopeDiff} from '@/app/scope-diff';
 import {formatDay, formatInZone} from '@/lib/time';
 import {afterConsent} from '@/lib/a11y';
-import {LANG_STORAGE_KEY, isLang, pickLang, translator, type Lang} from '@/lib/i18n';
+import {sayError} from '@/lib/i18n';
+import {useClientLang} from '@/app/use-client-lang';
+import type {FirstLang} from '@/lib/i18n/server';
 import PayBlock from '@/app/components/slots/pay-block';
 import DataNotice from '@/app/components/slots/data-notice';
 import {AgreementView, ClientChanges, useVerification, type ClientLedger} from './agreement';
@@ -74,7 +77,7 @@ function loadCheckout() {
 }
 type RazorpayInstance = {open: () => void; on: (event: string, cb: (r: {error?: {description?: string}}) => void) => void};
 
-export default function Review({token, queryLang = null, acceptLang = null}: {token: string; queryLang?: Lang | null; acceptLang?: Lang | null}) {
+export default function Review({token, first}: {token: string; first: FirstLang}) {
   const [data, setData] = useState<ReviewData | null>(null), [problem, setProblem] = useState<LinkProblemState | null>(null);
   const [busy, setBusy] = useState(false), [name, setName] = useState(''), [comment, setComment] = useState(''), [checked, setChecked] = useState(false);
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null), [asking, setAsking] = useState<string | null>(null);
@@ -93,15 +96,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
   const [unavailable, setUnavailable] = useState(false), [cooldown, setCooldown] = useState(0);
   useEffect(() => { if (cooldown <= 0) return; const id = setTimeout(() => setCooldown(c => c - 1), 1000); return () => clearTimeout(id); }, [cooldown]);
   const resting = cooldown > 0;
-  const [chosen, setChosen] = useState<Lang | null>(queryLang);
-  useEffect(() => { if (queryLang) return; try { const s = localStorage.getItem(LANG_STORAGE_KEY); if (isLang(s)) queueMicrotask(() => setChosen(s)); } catch { /* storage blocked */ } }, [queryLang]);
-  const lang = pickLang({query: chosen, scope: data?.scope.content.language, accept: acceptLang ?? undefined});
-  const t = useMemo(() => translator(lang), [lang]);
-  function chooseLang(next: Lang) {
-    setChosen(next);
-    try { localStorage.setItem(LANG_STORAGE_KEY, next); } catch { /* storage blocked */ }
-    const url = new URL(location.href); url.searchParams.set('lang', next); history.replaceState(null, '', url.pathname + url.search);
-  }
+  const {lang, t, choose: chooseLang} = useClientLang(first, data?.scope.content.language);
 
   const apply = useCallback((d: ReviewData) => { setData(d); setProblem(null); }, []);
   const load = useCallback(async () => { apply(await api('/api/review/' + token)); }, [token, apply]);
@@ -169,7 +164,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
       const v = Number(err.data?.newer_version);
       if (err.status === 409 && Number.isInteger(v) && v > 0) setNewer({version: v, url: typeof err.data?.newer_url === 'string' ? err.data.newer_url : null});
       if (decisionUnavailable(err) && !(err.status === 409)) { setUnavailable(true); setCooldown(DECISION_COOLDOWN_S); setDecideError(t('decide.unavailable')); }
-      else setDecideError(err.message);
+      else setDecideError(sayError(err, t));
       if (err.status === 409) load().catch(() => { /* the banner and the kept comment are enough */ });
     } finally { setBusy(false); }
   }
@@ -195,8 +190,8 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
       rzp.open();
     });
   }
-  async function payDeposit() { setDepositNote(''); setPaying(true); try { await pay(`/api/review/${token}/deposit`, t('deposit.title'), setDepositNote); } catch (e) { setDepositNote((e as Error).message); } finally { setPaying(false); } }
-  async function payInvoice(seq: number, number: string) { setInvoiceNote(''); setPayingInvoice(seq); try { await pay(`/api/review/${token}/invoices/${seq}/pay`, number, setInvoiceNote); } catch (e) { setInvoiceNote((e as Error).message); } finally { setPayingInvoice(null); } }
+  async function payDeposit() { setDepositNote(''); setPaying(true); try { await pay(`/api/review/${token}/deposit`, t('deposit.title'), setDepositNote); } catch (e) { setDepositNote(sayError(e, t)); } finally { setPaying(false); } }
+  async function payInvoice(seq: number, number: string) { setInvoiceNote(''); setPayingInvoice(seq); try { await pay(`/api/review/${token}/invoices/${seq}/pay`, number, setInvoiceNote); } catch (e) { setInvoiceNote(sayError(e, t)); } finally { setPayingInvoice(null); } }
   // Back from Stripe Checkout: say what happened while the webhook catches up.
   useEffect(() => { const p = new URLSearchParams(location.search).get('payment'); if (!p) return; queueMicrotask(() => setReturned(p === 'success' ? 'ok' : 'cancel')); const url = new URL(location.href); url.searchParams.delete('payment'); history.replaceState(null, '', url.pathname + url.search); const tm = setTimeout(() => { void load(); }, 5000); return () => clearTimeout(tm); }, [load]);
 
@@ -214,7 +209,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
   // Everything still waiting for this client, most binding first: a change or a delivery to answer, then money.
   const steps = !scope || !ledger ? [] : [
     ...(waitingVersion === null ? agreementNowOf!.change_orders.filter(c => c.status === 'proposed').map(c => ({href: '#co-' + c.seq, label: t('success.answerCo', {seq: c.seq, title: c.title})})) : []),
-    ...deliveriesOf(ownEntries).filter(d => d.state === 'open').map(d => ({href: '#delivery-' + d.seq, label: t('success.answerDelivery', {date: formatDay(d.delivered)})})),
+    ...deliveriesOf(ownEntries).filter(d => d.state === 'open').map(d => ({href: '#delivery-' + d.seq, label: t('success.answerDelivery', {date: formatDay(d.delivered, t.lang)})})),
     ...(sentToMe ? paymentAnswers(sentToMe).filter(p => p.state === 'open').map(p => ({href: '#sent-' + p.seq, label: t('success.answerPayment', {amount: formatMoney(p.amount, scope.content.currency)})})) : []),
     ...(depositDue ? [{href: '#pay-deposit', label: t('success.payDeposit', {amount: formatMoney(deposit!.amount, deposit!.currency)})}]
       : openInvoice ? [{href: payFilled ? '#pay' : '#h-invoices', label: t('success.payInvoice', {number: openInvoice.number, amount: formatMoney(openInvoice.open, openInvoice.currency)})}] : []),
@@ -223,7 +218,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
   // not to scroll past a sheet they already approved.
   const outcomeCard = !scope || replaced || scope.status === 'pending' ? null : scope.status === 'approved' ? <div className={styles.success} data-testid="approval-success">
               <h2 ref={outcome} tabIndex={-1}>{justApproved ? t('success.title') : t('status.approved')}</h2>
-              <p>{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone)})}</p>
+              <p>{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone, t.lang)})}</p>
               {justApproved && <p>{t('success.body', {version: scope.version})}</p>}
               {!ro.readonly && <div className={styles.next} data-testid="next-step">
                 <strong>{t('success.next')}</strong>
@@ -233,7 +228,7 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
               </div>}
             </div> : <>
               <h2 ref={outcome} tabIndex={-1}>{t('changes.title')}</h2>
-              <p className="section-gap">{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone)})}</p>
+              <p className="section-gap">{t('decided.recordedFor', {signer: scope.signer ?? '', date: formatInZone(scope.decided, timeZone, t.lang)})}</p>
               <p className="quiet">{t('changes.body')}</p>
             </>;
 
@@ -242,16 +237,16 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
       {replaced ? <>
         <h2 ref={outcome} tabIndex={-1}>{t('replaced.heading')}</h2>
         <p className="quiet section-gap">{t('replaced.body', {version: scope.version})}</p>
-        {scope.signer && <p className="section-gap">{t('replaced.decided', {status: t('status.' + scope.status), signer: scope.signer, date: formatInZone(scope.decided, timeZone)})}</p>}
+        {scope.signer && <p className="section-gap">{t('replaced.decided', {status: t('status.' + scope.status), signer: scope.signer, date: formatInZone(scope.decided, timeZone, t.lang)})}</p>}
         {scope.status === 'pending' && comment.trim() && <label>{t('decide.comment')}<textarea id="decision-comment" rows={3} readOnly value={comment} /></label>}
       </> : scope.status !== 'pending' ? <>
-        {evidence && <EvidenceBlock evidence={evidence} t={t} sealShown={!!ledger} />}
+        {evidence && <EvidenceBlock evidence={evidence} t={t} decision={scope?.status} sealShown={!!ledger} />}
         {scope.comment && <p className="line-list section-gap" data-testid="decision-comment-shown">{scope.comment}</p>}
-        {receipt && <div className="muted-box"><strong>{t('receipt.title')}</strong><p className="fine">{t('receipt.body')}</p><p className="mono fine">{t('receipt.version', {version: String(receipt.version), date: `${formatInZone(String(receipt.decided), timeZone)} (${String(receipt.decided)})`})}<br />{t('receipt.code', {code: String(receipt.anchor)})}<br />{t('receipt.seal', {seal: receipt.signature ? String(receipt.signature) : t('receipt.notSealed')})}</p></div>}
+        {receipt && <div className="muted-box"><strong>{t('receipt.title')}</strong><p className="fine">{t('receipt.body')}</p><p className="mono fine">{t('receipt.version', {version: String(receipt.version), date: `${formatInZone(String(receipt.decided), timeZone, t.lang)} (${String(receipt.decided)})`})}<br />{t('receipt.code', {code: String(receipt.anchor)})}<br />{t('receipt.seal', {seal: receipt.signature ? String(receipt.signature) : t('receipt.notSealed')})}</p></div>}
         <p className="fine">{t('decided.baselineNote', {version: scope.version})}</p>
       </> : ro.readonly ? <p className="fine" role="note">{t('closed.noActions')}</p> : <>
         <h2>{t('decide.heading')} <em>{t('decide.headingEm')}</em></h2>
-        {(linkExpiresText || linkExpires) && <p className="fine" role="note">{t('decide.linkOpenUntil', {date: linkExpiresText ?? formatInZone(linkExpires!, timeZone)})}</p>}
+        {(linkExpiresText || linkExpires) && <p className="fine" role="note">{t('decide.linkOpenUntil', {date: linkExpiresText ?? formatInZone(linkExpires!, timeZone, t.lang)})}</p>}
         <p className="quiet section-gap">{t('decide.intro')}</p>
         {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
         {data?.paused ? <p className="muted-box warn-box" role="alert" data-testid="approvals-paused">{t('decide.paused')} <a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href)}>{t('decide.tellSender')}</a></p> : <>
@@ -293,14 +288,14 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         {/* P3: deposit and invoices side by side when both are shown (two-col stacks on phones). */}
         <div className={deposit && ledger?.invoices?.length ? 'two-col money-cols' : undefined}>
         {deposit && <section className="editor no-print deposit-box" id="pay-deposit" tabIndex={-1} aria-labelledby="h-deposit"><h2 id="h-deposit">{t('deposit.title')}</h2>
-          {deposit.paid ? <p className="chain ok" role="status">{t('deposit.received', {amount: formatMoney(deposit.paid.amount, deposit.paid.currency)})}{deposit.paid.paid_on ? t('deposit.receivedOn', {date: formatDay(deposit.paid.paid_on)}) : deposit.paid.paid_at ? t('deposit.receivedOn', {date: formatInZone(deposit.paid.paid_at, timeZone)}) : ''}</p>
+          {deposit.paid ? <p className="chain ok" role="status">{t('deposit.received', {amount: formatMoney(deposit.paid.amount, deposit.paid.currency)})}{deposit.paid.paid_on ? t('deposit.receivedOn', {date: formatDay(deposit.paid.paid_on, t.lang)}) : deposit.paid.paid_at ? t('deposit.receivedOn', {date: formatInZone(deposit.paid.paid_at, timeZone, t.lang)}) : ''}</p>
             : recordedPaid >= deposit.amount ? <p className="chain ok" role="status">{t('deposit.covered', {amount: formatMoney(recordedPaid, deposit.currency)})}</p>
               : <><p className="quiet section-gap">{t('deposit.asks', {pct: deposit.pct})} <strong>{formatMoney(deposit.amount, deposit.currency)}</strong></p>
                 {!ro.readonly && !payFilled && (deposit.enabled ? <button className="primary" disabled={paying} aria-busy={paying || undefined} aria-describedby="deposit-help" onClick={payDeposit}>{paying ? t('deposit.opening') : t('deposit.pay', {amount: formatMoney(deposit.amount, deposit.currency)})}</button> : <p className="fine" role="note">{t('deposit.offline')}</p>)}
               </>}
           <p className="fine sr-only" id="deposit-help">{t('deposit.help')}</p><p className="fine" role="status" aria-live="polite">{depositNote || (returned ? t(returned === 'ok' ? 'deposit.returnOk' : 'deposit.returnCancel') : '')}</p></section>}
         {!!ledger?.invoices?.length && <section className="editor no-print" aria-labelledby="h-invoices" id="h-invoices"><h2>{t('invoices.title')}</h2>
-          <ul className="receipt-list payment-list">{ledger.invoices.map(i => <li key={i.seq}><span><strong>{i.number}</strong> · {formatMoney(i.amount, i.currency)} · {t('invoices.due', {date: formatDay(i.due)})} · <span className={i.overdue ? 'warn-text' : i.status === 'paid' ? 'ok-text' : ''}>{i.status === 'paid' ? t('invoices.paid') : i.overdue ? t('invoices.overdue') : i.status === 'part' ? t('invoices.partOpen', {amount: formatMoney(i.open, i.currency)}) : t('invoices.open')}</span>{(i as InvoiceShown).tds?.net_receivable !== undefined && <> · <span data-testid="invoice-net-tds">{t('invoices.netTds', {amount: formatMoney((i as InvoiceShown).tds?.net_receivable ?? 0, i.currency)})}</span></>}{i.open > 0 && (i.billed_open ?? 0) > i.open + 0.05 && <span className="fine block" data-testid="invoice-lowered">{t('invoices.lowered', {amount: formatMoney(i.open, i.currency)})}</span>}</span>
+          <ul className="receipt-list payment-list">{ledger.invoices.map(i => <li key={i.seq}><span><strong>{i.number}</strong> · {formatMoney(i.amount, i.currency)} · {t('invoices.due', {date: formatDay(i.due, t.lang)})} · <span className={i.overdue ? 'warn-text' : i.status === 'paid' ? 'ok-text' : ''}>{i.status === 'paid' ? t('invoices.paid') : i.overdue ? t('invoices.overdue') : i.status === 'part' ? t('invoices.partOpen', {amount: formatMoney(i.open, i.currency)}) : t('invoices.open')}</span>{(i as InvoiceShown).tds?.net_receivable !== undefined && <> · <span data-testid="invoice-net-tds">{t('invoices.netTds', {amount: formatMoney((i as InvoiceShown).tds?.net_receivable ?? 0, i.currency)})}</span></>}{i.open > 0 && (i.billed_open ?? 0) > i.open + 0.05 && <span className="fine block" data-testid="invoice-lowered">{t('invoices.lowered', {amount: formatMoney(i.open, i.currency)})}</span>}</span>
             <span className="pay-actions">{!ro.readonly && !payFilled && i.open > 0 && ledger.online_payments && <button className="secondary" disabled={payingInvoice !== null} aria-busy={payingInvoice === i.seq || undefined} onClick={() => void payInvoice(i.seq, i.number)}>{payingInvoice === i.seq ? t('deposit.opening') : t('invoices.pay', {amount: formatMoney(i.open, i.currency)})}<span className="sr-only">{t('invoices.payFor', {number: i.number})}</span></button>}<a className="help-link" href={`/api/review/${token}/invoices/${i.seq}`} download>{t('invoices.pdf')}<span className="sr-only">{t('invoices.pdfOf', {number: i.number})}</span></a></span></li>)}</ul>
           <p className="fine" role="status" aria-live="polite">{invoiceNote}</p><p className="fine">{t('invoices.note')}</p></section>}
         </div>
@@ -321,5 +316,6 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         {scope.status !== 'pending' && scope.decided && <p className="fine no-print" id="record-file-help">{t('actions.recordHelp')}</p>}
       </>}
     </main>
+    <ClientFooter t={t} />
   </>;
 }

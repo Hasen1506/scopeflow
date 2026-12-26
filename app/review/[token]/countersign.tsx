@@ -7,7 +7,7 @@ import {formatInZone} from '@/lib/time';
 import {afterConsent} from '@/lib/a11y';
 import {Checkbox} from '@/components/ui/checkbox';
 import {api, post} from '@/app/ui-core';
-import {tEn, type Translate} from '@/lib/i18n';
+import {sayError, tEn, type Translate} from '@/lib/i18n';
 import {CodeNote, OtpGate, type CodeCheck} from './otp-gate';
 
 export type CosignRole = {id: string; role: string; /** A countersignature is stored but its seal does not hold (LED-07). */ unverified?: boolean; cosign: null | {signer: string; signed: string; signature: string | null; seal?: string; verified_to?: string | null}};
@@ -15,7 +15,7 @@ export type CosignState = {roles: CosignRole[]; waiting: number; complete: boole
 
 /** One role's state, in the reader's language. */
 const signedLine = (r: CosignRole, timeZone: string, t: Translate) => r.role + ': ' + (r.cosign
-  ? `${t('cosign.signed', {signer: r.cosign.signer})}${r.cosign.verified_to ? ` (${t('cosign.codeTo', {to: r.cosign.verified_to})})` : ''} · ${formatInZone(r.cosign.signed, timeZone)}${r.cosign.seal === 'unsigned' ? ` · ${t('cosign.unsealed')}` : ''}`
+  ? `${t('cosign.signed', {signer: r.cosign.signer})}${r.cosign.verified_to ? ` (${t('cosign.codeTo', {to: r.cosign.verified_to})})` : ''} · ${formatInZone(r.cosign.signed, timeZone, t.lang)}${r.cosign.seal === 'unsigned' ? ` · ${t('cosign.unsealed')}` : ''}`
   : t(r.unverified ? 'cosign.bad' : 'cosign.wait'));
 
 /**
@@ -52,7 +52,7 @@ export function CosignForm({token, content, version, role, approvedBy, timeZone,
     try {
       const r = await api(`/api/cosign/${token}`, post({signer: name, acknowledged: true, content_sha256: await contentFingerprint(content), ...(session ? {otp_session: session} : {})}));
       onSigned(r.cosign);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(sayError(e, t)); } finally { setBusy(false); }
   }
   return (
     <section className="editor cosign-box" aria-labelledby="h-cosign-form">

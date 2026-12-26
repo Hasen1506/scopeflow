@@ -1,4 +1,6 @@
 'use client';
+import {phoneExample} from '@/lib/places';
+import {usePlace} from '@/app/use-place';
 import {useState} from 'react';
 import {PenLine, Plus, ShieldCheck, Timer, X} from 'lucide-react';
 import {LINK_EXPIRY_CHOICES} from '@/lib/link';
@@ -27,6 +29,7 @@ export function TrustSettings({projectId, settings, channels, pending, expires, 
   projectId: string; settings: ProjectSettings; channels: OtpChannel[]; pending: boolean; expires: string | null;
   cosigns: CosignView[]; approved: boolean; timeZone: string | null; onChange: (s: ProjectSettings) => void;
 }) {
+  const place = usePlace();
   const [now] = useState(() => Date.now()), [busy, setBusy] = useState(false), [error, setError] = useState(''), [phone, setPhone] = useState(settings.client_phone), [role, setRole] = useState('');
   const {saved, flash, clear} = useSavedFlash();
   async function patch(change: Partial<ProjectSettings>) {
@@ -55,7 +58,7 @@ export function TrustSettings({projectId, settings, channels, pending, expires, 
             </select>
           </label>
           {needsPhone && <label>Client phone <span className="quiet">· international form</span>
-            <span className="inline-field"><input inputMode="tel" autoComplete="off" placeholder="+919876543210" value={phone} maxLength={16} onChange={e => setPhone(e.target.value.replace(/[^\d+]/g, ''))} />
+            <span className="inline-field"><input inputMode="tel" autoComplete="off" placeholder={phoneExample(place.code)} value={phone} maxLength={16} onChange={e => setPhone(e.target.value.replace(/[^\d+]/g, ''))} />
               <button type="button" className="secondary" disabled={busy || phone === settings.client_phone} onClick={() => patch({client_phone: phone})}>Save</button></span>
           </label>}
         </div>

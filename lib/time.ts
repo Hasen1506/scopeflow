@@ -11,22 +11,27 @@ export function validTimeZone(tz: unknown): tz is string {
 /** The zone to display in: the project's when valid, else UTC. */
 export function zoneOrUtc(tz: string | null | undefined) { return validTimeZone(tz) ? tz : DEFAULT_TIME_ZONE; }
 
+/** Western digits in every language: amounts and record codes beside the dates use them too. */
+const localeOf = (lang?: string) => (!lang || lang === 'en' ? 'en-GB' : lang === 'pt' ? 'pt-BR' : lang) + '-u-nu-latn';
+/** The calendar date an instant falls on in `zone`. */
+const localDate = (d: Date, zone: string) => new Intl.DateTimeFormat('en-CA', {timeZone: zone}).format(d);
 /** "7 Oct 2026, 14:30 GMT+5:30" (or "… UTC"). Empty for a missing or invalid timestamp. */
-export function formatInZone(iso: string | null | undefined, tz?: string | null) {
+export function formatInZone(iso: string | null | undefined, tz?: string | null, lang?: string) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const zone = zoneOrUtc(tz);
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone: zone, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset'}).formatToParts(d).map(p => [p.type, p.value]));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat(localeOf(lang), {timeZone: zone, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset'}).formatToParts(d).map(p => [p.type, p.value]));
   const name = zone === 'UTC' ? 'UTC' : parts.timeZoneName;
+  if (lang && lang !== 'en') return `${formatDay(localDate(d, zone), lang)}, ${parts.hour}:${parts.minute} ${name}`;
   return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute} ${name}`;
 }
 /** A calendar date ("2026-12-15") as "15 Dec 2026". Dates carry no time zone, so they are formatted in UTC; anything else is returned unchanged. */
-export function formatDay(day: string | null | undefined) {
+export function formatDay(day: string | null | undefined, lang?: string) {
   if (!day) return '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
   const d = new Date(day + 'T00:00:00Z');
-  return Number.isNaN(d.getTime()) ? day : new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'}).format(d);
+  return Number.isNaN(d.getTime()) ? day : new Intl.DateTimeFormat(localeOf(lang), {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'}).format(d);
 }
 /** Whole days since an ISO timestamp, as plain words: "today", "yesterday", "6 days ago". */
 export function daysAgo(iso: string | null | undefined, now = Date.now()) {

@@ -45,7 +45,7 @@ test('M5 property: decimals are judged exactly; negatives and huge values carry 
   assert.deepEqual(issues(S.scopeSchema.safeParse({...base, fee: -1})).map(i => i.message), ["The fee can't be negative"]);
   assert.deepEqual(issues(S.scopeSchema.safeParse({...base, deliverables: '', items: [{id: 'i1', title: 'Pages', price: -500}]})).map(i => [i.label, i.message]), [['Item 1 price', "Price can't be negative"]]);
   assert.equal(S.scopeSchema.safeParse({...base, fee: 99_999_999_999}).success, false);
-  assert.equal(S.MAX_AMOUNT, 10_000_000);
+  assert.equal(S.MAX_AMOUNT, 10_000_000_000);
   assert.equal(S.fieldLabel(['milestones', 0, 'pct']), 'Milestone 1 share');
   assert.equal(S.fieldLabel(['fx', 'as_of']), 'Second currency rate date');
 });
@@ -61,7 +61,7 @@ test('M6 regression: 12 pages @ unit_price 600 → line 7,200; feeCheck flags a 
   assert.equal(feeCheck({...parsed, fee: 7200}).status, 'match');
   // Legacy `price` stays the line total (qty ignored), as signed.
   assert.equal(lineTotal({qty: 12, price: 600}, 'USD'), 600);
-  assert.equal(S.scopeSchema.safeParse({...base, deliverables: '', items: [{...item, qty: 10000, unit_price: 5000}]}).success, false, 'line total over the limit');
+  assert.equal(S.scopeSchema.safeParse({...base, deliverables: '', items: [{...item, qty: 10000, unit_price: 5_000_000}]}).success, false, 'line total over the limit');
 });
 
 // @covers M6

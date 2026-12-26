@@ -2,6 +2,8 @@
 // Slot: CosignerEditor. Owner: WS-02 (implements it). Mounted by: WS-09 (workspace project settings).
 // H1/M17: countersigning roles, each with its own signer (name and email or phone). The roles are
 // frozen into the version when it is first sent; each role then has its own link and code.
+import {phoneExample} from '@/lib/places';
+import {usePlace} from '@/app/use-place';
 import {useState} from 'react';
 import {api} from '@/app/ui';
 import styles from '../evidence/identity-slots.module.css';
@@ -21,6 +23,7 @@ export type CosignerEditorProps = {
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'role';
 
 export default function CosignerEditor({projectId, cosigners, frozen, links = [], onChanged}: CosignerEditorProps) {
+  const place = usePlace();
   const [roles, setRoles] = useState<CosignerRole[]>(cosigners);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [saved, setSaved] = useState(false);
   const norm = (rs: CosignerRole[]) => JSON.stringify(rs.map(r => [r.role.trim(), r.name?.trim() ?? '', r.email?.trim() ?? '', r.phone?.trim() ?? '']));
@@ -42,7 +45,7 @@ export default function CosignerEditor({projectId, cosigners, frozen, links = []
           <label>Role<input value={r.role} disabled={frozen} maxLength={60} onChange={e => update(i, {role: e.target.value, ...(cosigners[i]?.id ? {} : {id: slug(e.target.value)})})} placeholder="Finance approver" /></label>
           <label>Signer’s name<input value={r.name ?? ''} disabled={frozen} maxLength={120} onChange={e => update(i, {name: e.target.value})} /></label>
           <label>Signer’s email<input value={r.email ?? ''} disabled={frozen} inputMode="email" onChange={e => update(i, {email: e.target.value})} /></label>
-          <label>or phone<input value={r.phone ?? ''} disabled={frozen} inputMode="tel" placeholder="+919876543210" onChange={e => update(i, {phone: e.target.value})} /></label>
+          <label>or phone<input value={r.phone ?? ''} disabled={frozen} inputMode="tel" placeholder={phoneExample(place.code)} onChange={e => update(i, {phone: e.target.value})} /></label>
           {!frozen && <button className="secondary" onClick={() => setRoles(rs => rs.filter((_, j) => j !== i))}>Remove</button>}
           {links.filter(l => l.cosigner_id === r.id).map(l => <p key={l.cosign_path} className={styles.link}>Link for {l.role}{l.to ? ` (code to ${l.to})` : ''}: {l.cosign_path}</p>)}
         </li>)}

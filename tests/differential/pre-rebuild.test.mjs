@@ -121,11 +121,16 @@ const intlDigits = c => {
 };
 
 // @covers M4
+// Since the app went global, currencies that share "$", "kr" or "Rs" carry their own mark (A$, SEK, PKR); the digits must not change.
+const CLEAR = {AUD: 'A$', CAD: 'CA$', SGD: 'S$', NZD: 'NZ$', MXN: 'MX$', SEK: 'SEK', NOK: 'NOK', DKK: 'DKK', PKR: 'PKR'};
+const oldMark = c => new Intl.NumberFormat(N.currency.currencyInfo(c)?.locale ?? 'en-US', {style: 'currency', currency: c}).formatToParts(0).find(p => p.type === 'currency').value;
+const marked = (text, c) => CLEAR[c] ? text.replaceAll(oldMark(c), () => CLEAR[c]) : text;
+
 test('currency: formatMoney equal on amounts that fit the currency; differences only where M4/M3 say (docs/ws-01.md)', () => {
   const seen = {equal: 0, m4_digits: 0, m4_extra_decimals: 0, m3_tie: 0};
   fc.assert(fc.property(fc.constantFrom(...sameCodes), fc.integer({min: 0, max: 99_999_999_999}), fc.integer({min: 0, max: 4}), (c, units, d) => {
     const amount = units / 10 ** d, e = exp(c);
-    const a = N.currency.formatMoney(amount, c), b = O.currency.formatMoney(amount, c);
+    const a = N.currency.formatMoney(amount, c), b = marked(O.currency.formatMoney(amount, c), c);
     // The new output is always the amount rounded exactly (half-up on its decimal text) to the exponent.
     const exact = minor.fromMinor(minor.toMinor(amount, c), c);
     assert.equal(a, N.currency.formatMoney(exact, c));
@@ -146,7 +151,8 @@ test('money: feeCheck identical on legacy items (price only, no unit_price), eve
     let fee = feeC / 100;
     if (matchFee) fee = Math.round(items.reduce((s, i) => s + Math.round((i.price ?? 0) * 100), 0)) / 100;
     const s = {fee, currency, items, deliverables: ''};
-    assert.deepEqual(N.money.feeCheck(s), O.money.feeCheck(s));
+    const was = O.money.feeCheck(s);
+    assert.deepEqual(N.money.feeCheck(s), was.message ? {...was, message: marked(was.message, currency)} : was);
   }), {numRuns: RUNS});
 });
 

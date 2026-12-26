@@ -3,6 +3,7 @@
 // section the page links to. Localhost only.
 // @covers SF-09 M32 LT-13
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'The suite cannot run against production.');
@@ -18,7 +19,9 @@ const token = 'ef'.repeat(32);
   assert.ok(ta.text.includes('lang="ta"'), 'main carries lang=ta'); checks++;
   const hi = await page(`/review/${token}`, {'Accept-Language': 'hi-IN,hi;q=0.9,en;q=0.5'});
   assert.ok(hi.text.includes('आपका स्कोप लोड हो रहा है'), 'Accept-Language hi → Hindi first paint'); checks++;
-  const en = await page(`/review/${token}`, {'Accept-Language': 'de-DE,fr;q=0.8'});
+  const de = await page(`/review/${token}`, {'Accept-Language': 'de-DE,fr;q=0.8'});
+  assert.ok(de.text.includes(JSON.parse(readFileSync('messages/de.json', 'utf8'))['page.loading']), 'Accept-Language de → German first paint'); checks++;
+  const en = await page(`/review/${token}`, {'Accept-Language': 'ja-JP,ko;q=0.8'});
   assert.ok(en.text.includes('Loading your scope…'), 'unsupported languages fall back to English'); checks++;
   const query = await page(`/review/${token}?lang=hi`, {'Accept-Language': 'ta'});
   assert.ok(query.text.includes('आपका स्कोप लोड हो रहा है') && !query.text.includes('உங்கள் வேலை வரம்பு ஏற்றப்படுகிறது'), '?lang wins over Accept-Language'); checks++;

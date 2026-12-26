@@ -132,7 +132,7 @@ export async function GET(request: Request, ctx: Ctx) {
     const stamps = (await Promise.all(versions.map(v => timestampsFor(id, v.version)))).flat();
     for (const t of stamps) files.push({name: `timestamps/${t.subject.replace(/[^A-Za-z0-9_-]/g, '-')}-${t.digest.slice(0, 12)}.tst`, data: Buffer.from(t.token, 'base64'), description: `RFC 3161 token by ${t.tsa} at ${t.gen_time} over ${t.digest.slice(0, 16)}…`});
     const listed: PackFile[] = files.map(f => ({name: f.name, sha256: sha(f.data), bytes: typeof f.data === 'string' ? Buffer.byteLength(f.data) : f.data.length, description: f.description}));
-    const model = {project_id: id, title: content.title, client: content.client, origin: publicUrl(request, '/').replace(/\/$/, ''), generated, versions: versions.length, decided: versions.filter(v => v.decided).length, entries: ledger.entries.length, ledger_head: ledger.entries.length ? ledger.head : null, files: listed};
+    const model = {timezone: project.timezone, project_id: id, title: content.title, client: content.client, origin: publicUrl(request, '/').replace(/\/$/, ''), generated, versions: versions.length, decided: versions.filter(v => v.decided).length, entries: ledger.entries.length, ledger_head: ledger.entries.length ? ledger.head : null, files: listed};
     const certificate = await maybeSignPdf(renderSection63Pdf(model));
     const sums = [...listed, {name: 'section63-certificate.pdf', sha256: sha(certificate)}].map(f => `${f.sha256}  ${f.name}`).join('\n') + '\n';
     const extra: ZipEntry[] = variant === 'consumer' ? [{name: 'MANIFEST.txt', data: consumerPackManifest().map(e => `${e.name.padEnd(28)} ${e.description}`).join('\n') + '\n'}] : [];

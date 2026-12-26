@@ -47,7 +47,7 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
     finally { setBusy(false); setCancelling(false); }
   }
   const paying = !!b?.subscription && (b.subscription.status === 'active' || b.subscription.status === 'halted') && b.plan.source === 'subscription';
-  const signUpHref = (id: PlanId) => `/auth/sign-up?plan=${id}&return_to=${encodeURIComponent(`/plans?plan=${id}${currency === 'USD' ? '&currency=USD' : ''}`)}`;
+  const signUpHref = (id: PlanId) => `/auth/sign-up?plan=${id}&return_to=${encodeURIComponent(`/plans?plan=${id}&currency=${currency}`)}`;
   function action(c: PlanCard) {
     const primary = c.id === RECOMMENDED ? 'primary' : 'secondary';
     if (signedIn === null || (signedIn && !b)) return <span className="plan-action-placeholder" aria-hidden="true"/>;

@@ -1,5 +1,6 @@
 'use client';
 
+import {usePlace} from '@/app/use-place';
 import {useMemo, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {toast} from 'sonner';
@@ -28,9 +29,11 @@ export default function GuidedBuilder({
 }: GuidedBuilderProps) {
   const router = useRouter();
   const [packId, setPackId] = useState<GuidedPackId>(initialPackId);
-  const [jurisdiction, setJurisdiction] = useState<JurisdictionId>('IN-KA');
+  const place = usePlace(), [picked, setJurisdiction] = useState<JurisdictionId | null>(null);
+  // India and the US have their own rules here; anyone else starts with general practice in their own currency.
+  const jurisdiction: JurisdictionId = picked ?? (place.india ? 'IN-GEN' : place.code === 'US' ? 'US-GEN' : 'XX');
   const pack = guidedPackById(packId);
-  const jRule = jurisdictionById(jurisdiction);
+  const jRule = jurisdictionById(jurisdiction), currency = jRule.country === 'XX' ? place.currency : jRule.currency;
 
   const [subject, setSubject] = useState('');
   const [party, setParty] = useState('');
@@ -52,13 +55,14 @@ export default function GuidedBuilder({
       buildGuidedScope({
         packId,
         jurisdiction,
+        currency,
         subject: subject.trim(),
         party: party.trim(),
         amount: Number(amount) || 0,
         date,
         extra: extra.trim() || undefined,
       }),
-    [packId, jurisdiction, subject, party, amount, date, extra],
+    [packId, jurisdiction, currency, subject, party, amount, date, extra],
   );
 
   function handleBuild() {
@@ -111,6 +115,9 @@ export default function GuidedBuilder({
                 </option>
               ))}
             </optgroup>
+            <optgroup label="Other countries">
+              {JURISDICTIONS.filter(j => j.country === 'XX').map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
+            </optgroup>
           </select>
         </label>
       </div>
@@ -157,7 +164,7 @@ export default function GuidedBuilder({
 
       <div className="three-col">
         <label>
-          {pack.amountLabel} ({jRule.currency})
+          {pack.amountLabel} ({currency})
           <input
             type="number"
             min={0}

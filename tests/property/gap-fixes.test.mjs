@@ -135,7 +135,7 @@ test('M4: projectFor never finds a closed account’s project', () => {
 
 test('R6: an overflowing number ("1e400", bad input) shows Max in the fee and price fields', async () => {
   const E = await import('../../lib/editor.ts');
-  assert.match(E.amountProblem(Infinity, 'INR', 'The fee'), /^Max ₹1,00,00,000$/);
+  assert.match(E.amountProblem(Infinity, 'INR', 'The fee'), /^Max ₹10,00,00,00,000$/);
   assert.match(read('app/items-editor.tsx'), /badNumber\(e\.target\) \? Infinity : parse\(e\.target\.value\)/);
   assert.match(read('app/workspace/editor.tsx'), /field\('fee',badNumber\(e\.target\)\?Infinity:e\.target\.valueAsNumber\)/);
   assert.match(read('app/account/page.tsx'), /<label htmlFor="tax-id" className="label-for">/);

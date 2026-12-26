@@ -22,7 +22,7 @@ test('a refused value is explained in plain words, and an absurd number is refus
   const good = {title: 'Label design', client: 'Kaveri', deliverables: 'Label design', exclusions: '', fee: 1, currency: 'INR', revisions: 1, due: '', notes: ''};
   const say = change => { const r = scopeSchema.safeParse({...good, ...change}); assert.equal(r.success, false); return r.error.issues[0].message; };
   assert.equal(say({title: 'ab'}), 'Use at least 3 characters');
-  assert.equal(say({fee: 1e8}), 'Use 10,000,000 or less');
+  assert.equal(say({fee: 1e11}), 'Use 10,000,000,000 or less');
   assert.equal(say({fee: 'x'}), 'Enter a number');
   assert.equal(say({revisions: 1.5}), 'Use a whole number');
   assert.equal(say({title: undefined}), 'Required');

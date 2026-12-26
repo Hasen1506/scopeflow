@@ -1,4 +1,6 @@
 'use client';
+import {phoneExample} from '@/lib/places';
+import {usePlace} from '@/app/use-place';
 import {useCallback, useEffect, useState} from 'react';
 import {MessageCircle} from 'lucide-react';
 import {api, post} from './ui';
@@ -7,6 +9,7 @@ import {api, post} from './ui';
 // to ContractLock's WhatsApp bot with a one-time code, after the owner accepts the consent text.
 type State = {configured: boolean; linked: null | {phone: string; since: string}; bot_number: string | null; consent: string};
 export function WhatsAppSettings() {
+  const place = usePlace();
   const [s, setS] = useState<State | null>(null), [phone, setPhone] = useState(''), [code, setCode] = useState(''), [consent, setConsent] = useState(false);
   const [step, setStep] = useState<'idle' | 'code'>('idle'), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [error, setError] = useState('');
   const load = useCallback(() => api('/api/whatsapp/link').then(setS, () => setS(null)), []);
@@ -20,7 +23,7 @@ export function WhatsAppSettings() {
           <button className="secondary" disabled={busy} onClick={() => void run(async () => { await api('/api/whatsapp/link', {method: 'DELETE', headers: {'Content-Type': 'application/json'}}); await load(); })}>Unlink</button></>
       : step === 'idle'
         ? <form onSubmit={e => { e.preventDefault(); void run(async () => { await api('/api/whatsapp/link', post({phone: phone.trim(), consent: true})); setStep('code'); setMsg('We sent a 6-digit code to that number on WhatsApp.'); }); }}>
-            <label>Your WhatsApp number<input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+919876543210" inputMode="tel" required /></label>
+            <label>Your WhatsApp number<input value={phone} onChange={e => setPhone(e.target.value)} placeholder={phoneExample(place.code)} inputMode="tel" required /></label>
             <label className="check-row fine">{/* R5: box beside its text */}<input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} required /><span>{s.consent}</span></label>
             <button className="secondary" disabled={busy || !consent}>Send code</button>
           </form>

@@ -48,7 +48,7 @@ test('R3-04: a recorded deposit shows the day it arrived, not when it was writte
   assert.deepEqual(depositPaidWhen({kind: 'payment_received', payload: {}, created}), {paid_at: created, paid_on: null}, 'falls back to the record time');
   assert.deepEqual(depositPaidWhen(undefined), {paid_at: null, paid_on: null});
   assert.match(read('lib/deposit-server.ts'), /depositPaidWhen\(src\)/);
-  assert.match(read('app/review/[token]/review.tsx'), /deposit\.paid\.paid_on \? t\('deposit\.receivedOn', \{date: formatDay\(deposit\.paid\.paid_on\)\}\)/);
+  assert.match(read('app/review/[token]/review.tsx'), /deposit\.paid\.paid_on \? t\('deposit\.receivedOn', \{date: formatDay\(deposit\.paid\.paid_on, t\.lang\)\}\)/);
 });
 
 test('R3-10: API and MCP item schemas define price as the line total and accept unit_price; totals follow lib/money', () => {

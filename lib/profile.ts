@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {PLACES, placeFromBrowser, placeOf, type Place} from './places';
 import {currencyCodes} from './currency';
 import type {Scope} from './scope';
 import {stateCodes} from './gst';
@@ -93,35 +94,10 @@ export function applyOwnerDefaults<T extends Pick<Scope, 'exclusions' | 'notes'>
 }
 
 // ---- Onboarding (LT-04/SF-11, WS-08): defaults by country ------------------------------------
-export type CountryDefaults = {code: string; name: string; currency: string; timezone: string; locale: string};
-export const COUNTRIES: readonly CountryDefaults[] = [
-  {code: 'IN', name: 'India', currency: 'INR', timezone: 'Asia/Kolkata', locale: 'en-IN'},
-  {code: 'US', name: 'United States', currency: 'USD', timezone: 'America/New_York', locale: 'en-US'},
-  {code: 'GB', name: 'United Kingdom', currency: 'GBP', timezone: 'Europe/London', locale: 'en-GB'},
-  {code: 'AE', name: 'United Arab Emirates', currency: 'AED', timezone: 'Asia/Dubai', locale: 'en-AE'},
-  {code: 'SG', name: 'Singapore', currency: 'SGD', timezone: 'Asia/Singapore', locale: 'en-SG'},
-  {code: 'AU', name: 'Australia', currency: 'AUD', timezone: 'Australia/Sydney', locale: 'en-AU'},
-  {code: 'CA', name: 'Canada', currency: 'CAD', timezone: 'America/Toronto', locale: 'en-CA'},
-  {code: 'NZ', name: 'New Zealand', currency: 'NZD', timezone: 'Pacific/Auckland', locale: 'en-NZ'},
-  {code: 'DE', name: 'Germany', currency: 'EUR', timezone: 'Europe/Berlin', locale: 'de-DE'},
-  {code: 'FR', name: 'France', currency: 'EUR', timezone: 'Europe/Paris', locale: 'fr-FR'},
-  {code: 'NL', name: 'Netherlands', currency: 'EUR', timezone: 'Europe/Amsterdam', locale: 'nl-NL'},
-  {code: 'IE', name: 'Ireland', currency: 'EUR', timezone: 'Europe/Dublin', locale: 'en-IE'},
-  {code: 'LK', name: 'Sri Lanka', currency: 'LKR', timezone: 'Asia/Colombo', locale: 'en-LK'},
-  {code: 'BD', name: 'Bangladesh', currency: 'BDT', timezone: 'Asia/Dhaka', locale: 'en-BD'},
-  {code: 'NP', name: 'Nepal', currency: 'NPR', timezone: 'Asia/Kathmandu', locale: 'en-NP'},
-  {code: 'OTHER', name: 'Somewhere else', currency: 'USD', timezone: 'UTC', locale: 'en'},
-];
-export const countryDefaults = (code: string) => COUNTRIES.find(c => c.code === code) ?? COUNTRIES.at(-1)!;
-/** The country a browser locale ("en-IN", "hi-IN") or time zone points to; OTHER when unknown. */
-export function countryFromLocale(locale: string | undefined, timeZone?: string) {
-  // Visual #15: India's zone wins over the locale region, since many Indian browsers report en-US; an
-  // en-US browser on Asia/Kolkata otherwise defaulted to USD. Every default stays editable.
-  if (timeZone === 'Asia/Kolkata' || timeZone === 'Asia/Calcutta') return 'IN';
-  const region = locale?.split(/[-_]/)[1]?.toUpperCase();
-  if (region && COUNTRIES.some(c => c.code === region)) return region;
-  return COUNTRIES.find(c => c.timezone === timeZone)?.code ?? 'OTHER';
-}
+export type CountryDefaults = Place;
+export const COUNTRIES = PLACES;
+export const countryDefaults = placeOf;
+export const countryFromLocale = placeFromBrowser;
 /** The currency a new draft starts in when the owner has not chosen one: their country's, not US dollars for everyone. */
 export const localCurrency = (locale: string | undefined, timeZone?: string) => countryDefaults(countryFromLocale(locale, timeZone)).currency as Scope['currency'];
 /** MSMED Act s.15: a buyer pays a micro/small supplier within the agreed period, at most 45 days from acceptance. */

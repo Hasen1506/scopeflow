@@ -67,6 +67,6 @@ test('ws-09: approval appears without reload; field errors; amounts are not coer
   await expect(page.getByText("Price can't be negative")).toBeVisible();
   await expect(price).toHaveValue('-500');
   await price.fill('99999999999');
-  await expect(page.getByText('Max ₹1,00,00,000')).toBeVisible();
+  await expect(page.getByText('Max ₹10,00,00,00,000')).toBeVisible();
   await expect(price).toHaveValue('99999999999');
 });

@@ -14,7 +14,7 @@ import {gstFromInclusive, taxOf, type HeadKind} from './invoice-gst';
 export const creditNoteRequestSchema = z.object({
   invoice_seq: z.number().int().min(1),
   /** Tax-inclusive amount to credit (major units). Omitted: everything still live on the invoice. */
-  amount: z.number().finite().positive().max(100000000).optional(),
+  amount: z.number().finite().positive().max(100000000000).optional(),
   reason: z.string().trim().min(3).max(300),
   request_id: z.string().regex(/^[A-Za-z0-9_-]{8,120}$/).optional(),
 }).strict();

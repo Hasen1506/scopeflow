@@ -2,9 +2,11 @@
 import {useEffect, useState} from 'react';
 import {useParams} from 'next/navigation';
 import {Header, api} from '../../../ui';
+import {formatMoney} from '@/lib/currency';
+import {fromMinor} from '@/lib/minor';
 import type {BillingInvoiceContent} from '@/lib/billing';
 // Printable copy of ContractLock's own invoice for a subscription payment.
-const m = (minor: number, currency: string) => new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {style: 'currency', currency}).format(minor / 100);
+const m = (minor: number, currency: string) => formatMoney(fromMinor(minor, currency), currency);
 export default function BillingInvoice() {
   const {id} = useParams<{id: string}>();
   const [inv, setInv] = useState<BillingInvoiceContent | null>(null), [error, setError] = useState('');

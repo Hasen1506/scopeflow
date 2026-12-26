@@ -574,6 +574,8 @@ label .inline-field{margin-top:7px}
 :root .footer-band{background:var(--band);background-image:var(--grain);position:relative}
 :root .footer-band::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,rgba(243,235,217,.6) 0 1px,transparent 1px 10px)}
 .site-footer{display:flex;flex-direction:column}
+.is-client .footer-inner{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:var(--s5);padding-block:var(--s6)}
+.is-client nav{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5)}
 :root .site-footer.is-compact{background:none;border-top:1px solid var(--rule);color:var(--ink-2)}
 .is-compact nav{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);width:100%;max-width:var(--maxw);margin:0 auto;padding:var(--s4) max(20px,3vw)}
 .is-compact a{color:inherit}

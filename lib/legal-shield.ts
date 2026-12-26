@@ -1,6 +1,6 @@
 import {formatMoney} from './currency';
 
-export type ShieldCurrency = 'INR' | 'USD';
+export type ShieldCurrency = string;
 
 /**
  * Jurisdiction-aware Agreement & Deposit Shield (pure, isomorphic).
@@ -30,7 +30,8 @@ export type JurisdictionId =
   | 'US-CA'
   | 'US-NY'
   | 'US-TX'
-  | 'US-GEN';
+  | 'US-GEN'
+  | 'XX';
 
 export type ScenarioMeta = {
   id: ScenarioId;
@@ -42,7 +43,7 @@ export type ScenarioMeta = {
 
 export type JurisdictionRule = {
   id: JurisdictionId;
-  country: 'IN' | 'US';
+  country: 'IN' | 'US' | 'XX';
   label: string;
   currency: ShieldCurrency;
   depositCapNote: string;
@@ -66,6 +67,8 @@ export type TrapFinding = {
 };
 
 export type EscalationInput = {
+  /** The currency, when the place does not decide it ("Somewhere else"). */
+  currency?: string;
   scenario: ScenarioId;
   jurisdiction: JurisdictionId;
   partyName: string;
@@ -401,6 +404,23 @@ export const JURISDICTIONS: readonly JurisdictionRule[] = [
       },
     ],
   },
+  {
+    // Everywhere else: general practice only. It names no statute, because none was checked for that country.
+    id: 'XX',
+    country: 'XX',
+    label: 'Somewhere else',
+    currency: 'USD',
+    depositCapNote: 'Many countries limit how much deposit a landlord may ask for. Check the rule where the home is.',
+    returnWindowDays: 30,
+    returnWindowNote: '30 days is a common term, not a legal limit. Check the rule where the home is.',
+    electronicEvidenceLaw: 'Most countries accept messages, emails and electronic approvals as evidence; how much weight they carry differs.',
+    disputeForum: 'The small claims court, consumer body or mediator where the work or the home is.',
+    keyRights: [
+      {title: 'A written yes is worth having', detail: 'A dated message that states the terms, and a clear yes to it, is useful evidence almost anywhere.', citation: 'General practice, not a citation of law'},
+      {title: 'Deductions need reasons', detail: 'Ask for itemised bills for any amount kept from a deposit or an advance.', citation: 'General practice, not a citation of law'},
+      {title: 'Pay in a way that leaves a trace', detail: 'A bank transfer or card payment with the project named in it shows what was paid, and for what.', citation: 'General practice, not a citation of law'},
+    ],
+  },
 ];
 
 export function scenarioById(id: string): ScenarioMeta {
@@ -431,7 +451,7 @@ const TRAP_RULES: TrapRule[] = [
     title: 'Blanket painting / cleaning deduction regardless of condition',
     whyItHurts: 'Costs you an automatic month of rent even if you leave the home spotless and walls clean.',
     legalNote: j =>
-      j.country === 'US'
+      j.country === 'XX' ? 'A flat deduction that ignores the actual condition is hard to justify. Ask for itemised bills for real damage beyond normal wear.' : j.country === 'US'
         ? `${j.label}: Landlords generally cannot charge for ordinary wear and tear or routine repainting between tenants; deductions must be itemized actual damage.`
         : `${j.label}: Under Indian Contract Act s.74, a flat deduction disconnected from actual damage beyond normal wear and tear is challengeable unless supported by itemized bills.`,
     safeClause: () =>
@@ -445,7 +465,7 @@ const TRAP_RULES: TrapRule[] = [
     title: 'Blanket "non-refundable" or 100% forfeiture clause',
     whyItHurts: 'Lets the other side keep your entire advance or security deposit even if they re-rent the flat or re-book the date with zero actual loss.',
     legalNote: j =>
-      j.country === 'US'
+      j.country === 'XX' ? 'Many countries limit clauses that keep the whole deposit whatever the loss was. Agree on a refund that follows real costs instead.' : j.country === 'US'
         ? `${j.label}: Residential security deposits can NEVER be labelled "non-refundable" in California/New York and most US states; vendor cancellation fees must reflect reasonable liquidated damages.`
         : `${j.label}: Under Indian Contract Act s.74, courts restrict forfeiture to reasonable compensation for actual loss proved, not a punitive windfall.`,
     safeClause: j =>
@@ -483,9 +503,9 @@ const TRAP_RULES: TrapRule[] = [
     severity: 'high',
     pattern: /\bcash\s*(?:only|before|payment|advance)\b|in\s*cash\b/i,
     title: 'Unreceipted cash payment demand',
-    whyItHurts: 'Cash with no signed receipt or UTR makes it almost impossible to prove you paid if a dispute reaches court or e-Daakhil.',
+    whyItHurts: 'Cash with no signed receipt or UTR makes it almost impossible to prove you paid if a dispute reaches a court or a consumer body.',
     legalNote: j =>
-      `${j.electronicEvidenceLaw} Bank transfers (UPI/NEFT/ACH/Zelle) create automatic third-party proof of payment.`,
+      `${j.electronicEvidenceLaw} Bank transfers create automatic third-party proof of payment.`,
     safeClause: () =>
       'All deposits, advances, and stage payments are made via bank transfer / UPI with transaction reference (UTR) recorded on the agreement, or against an immediately signed receipt.',
   },
@@ -570,6 +590,17 @@ const MISSING_CHECKS: MissingCheck[] = [
   },
 ];
 
+/** The same advice in the payment words of the place: UPI and UTR mean nothing outside India. */
+export function placeWords<T>(value: T, country: JurisdictionRule['country']): T {
+  if (country === 'IN') return value;
+  if (typeof value === 'string') return value
+    .replace(/bank transfer ?\/ ?UPI|UPI ?\/ ?NEFT ?\/ ?bank transfer|bank\/UPI transfer|UPI\/bank transfer/g, 'bank transfer').replace(/bank\/UPI|UPI\/bank/g, 'bank')
+    .replace(/ ?\(UTR\)/g, '').replace(/\b(?:UTR reference|UTR)\b/g, 'reference').replace(/\bUTRs\b/g, 'references') as T;
+  if (Array.isArray(value)) return value.map(v => placeWords(v, country)) as T;
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === 'waHref' || k === 'jurisdiction' ? v : placeWords(v, country)])) as T;
+  return value;
+}
+
 /** Pure clause & risk analyzer for any scenario and jurisdiction. */
 export function analyzeAgreementText(
   text: string,
@@ -624,7 +655,7 @@ export function analyzeAgreementText(
         ? 'moderate'
         : 'protected';
 
-  return {scenario, jurisdiction, riskLevel, score, findings, missingProtections};
+  return placeWords({scenario, jurisdiction, riskLevel, score, findings, missingProtections}, jurisdiction.country);
 }
 
 /**
@@ -636,7 +667,7 @@ export function buildEscalationLadder(input: EscalationInput): EscalationLadder 
   const party = input.partyName.trim() || (input.scenario === 'rental' ? 'Landlord' : input.scenario === 'catering' ? 'Caterer' : 'Vendor');
   const you = input.yourName.trim() || 'Tenant / Host';
   const subject = input.subject.trim() || scenarioById(input.scenario).label;
-  const amtText = input.amount > 0 ? formatMoney(input.amount, j.currency) : '[amount]';
+  const amtText = input.amount > 0 ? formatMoney(input.amount, input.currency ?? j.currency) : '[amount]';
   const dateText = input.date.trim() || '[date]';
 
   let waBody: string;
@@ -730,7 +761,8 @@ export function buildEscalationLadder(input: EscalationInput): EscalationLadder 
     ].join('\n');
   }
 
-  return {
+  waBody = placeWords(waBody, j.country);
+  return placeWords({
     level1WhatsApp: {
       title: 'WhatsApp message (when they won’t use a link)',
       whyItWorks:
@@ -751,5 +783,5 @@ export function buildEscalationLadder(input: EscalationInput): EscalationLadder 
       checklist,
       noticeTemplate: noticeBody,
     },
-  };
+  }, j.country);
 }

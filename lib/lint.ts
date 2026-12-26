@@ -1,6 +1,7 @@
 import {formatMoney, itemLine, itemsOf, newId, type Scope} from './scope';
 import {itemsTotal} from './money';
 import {scopeFieldCopy} from './editor';
+import {taxNameFor} from './places';
 import {UNIVERSAL_VERTICALS, type VerticalId} from './universal-verticals';
 
 export type Severity = 'error' | 'warn' | 'info';
@@ -412,7 +413,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
   }
 
   if (issue.rule === 'tax-no-label') {
-    const label = s.currency === 'INR' ? 'GST' : s.currency === 'GBP' || s.currency === 'EUR' ? 'VAT' : 'Sales Tax';
+    const label = taxNameFor(s.currency);
     return {
       next: {...s, tax_label: label},
       label: `Set to ${label}`,

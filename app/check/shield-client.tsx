@@ -224,6 +224,9 @@ export default function ShieldClient() {
                     </option>
                   ))}
                 </optgroup>
+                <optgroup label="Other countries">
+                  {JURISDICTIONS.filter(j => j.country === 'XX').map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
+                </optgroup>
               </select>
             </label>
           </div>
