@@ -8,6 +8,7 @@ test('scopeFieldCopy adapts naturally to rental/deposit agreements', () => {
   const rental: Scope = {
     ...blank,
     title: 'Flat 402 Move-In & Deposit Record',
+    payer: 'sender',
     client: 'Rajesh Sharma',
     notes: 'Refundable security deposit returned within 15 days of key handover.',
   };
@@ -23,6 +24,7 @@ test('scopeFieldCopy adapts naturally to wedding & event agreements', () => {
   const wedding: Scope = {
     ...blank,
     title: 'Reception Dinner Catering — 400 Plates',
+    payer: 'sender',
     client: 'Saffron Kitchen Catering',
     notes: 'Per-plate rate fixed with +10% buffer.',
   };
@@ -37,6 +39,7 @@ test('scopeFieldCopy adapts naturally to home renovation work orders', () => {
   const reno: Scope = {
     ...blank,
     title: '2BHK Modular Kitchen & Wardrobes BOQ',
+    payer: 'sender',
     client: 'Studio Craft Interiors',
     notes: 'BWP plywood and snag handover retention.',
   };
@@ -45,6 +48,16 @@ test('scopeFieldCopy adapts naturally to home renovation work orders', () => {
   assert.equal(copy.title, 'Renovation / Work order');
   assert.equal(copy.counterparty, 'Contractor / Firm');
   assert.equal(copy.fee, 'Agreed contract value');
+});
+
+test('the same title on a job the writer is paid for keeps a client, not a vendor', () => {
+  for (const [title, exclusions] of [['Diwali campaign', 'Printing costs\nPhotography'], ['Wedding photography', ''], ['Modular kitchen design', '']]) {
+    const copy = scopeFieldCopy({...blank, title, exclusions});
+    assert.notEqual(copy.kind, 'project', title);
+    assert.equal(copy.counterparty, 'Client', title);
+    assert.equal(copy.email, 'Client email', title);
+    assert.equal(copy.fee, 'Project fee', title);
+  }
 });
 
 test('scopeFieldCopy preserves classic labels for default agency/freelance scopes', () => {

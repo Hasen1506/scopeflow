@@ -30,7 +30,31 @@ the rest of the money before the work is done.
 | NL-18 | Asha | A line of help ran out of its box on a laptop | Fixed in both looks |
 | NL-19 | Dev | Moving notes to an agreement listed the agreements without their names | Named, with the other person |
 
-NL-16 to NL-19 were found by using the built version in a browser, not on the canvas.
+| NL-20 | Asha | "New agreement" first asked what to do with an unfinished draft, before anything was chosen | The page opens; the draft is still under "Not sent yet" |
+| NL-21 | Asha | A design job that excludes photography called the client "Vendor / Host" | The other side is a vendor, contractor or landlord only when you are the one paying |
+| NL-22 | Asha, in Tamil | The next step and the record were in English on an otherwise Tamil page | Said in Hindi and Tamil, in both looks |
+| NL-23 | Asha | The draft page offered the ways to start again, right after choosing one | Only on the start page |
+
+NL-16 to NL-23 were found by using the built version in a browser, not on the canvas.
+
+Built so far: NL-01 to NL-05, NL-09 to NL-11 and NL-13 to NL-23. NL-06, NL-07, NL-08 and NL-12 are finished with
+the screens for the person who pays.
+
+## Two looks
+
+The old look stays, for good, and is what a new visitor gets. The switch is in the footer ("Try the new look",
+"Back to the old look"), in the Look menu and on the You page. It changes the arrangement, never an agreement:
+
+- Same accounts, same data, same addresses. `/?project=<id>` opens in either; `&tab=changes|money|record` is the
+  new look's own and is ignored by the old one.
+- The choice is kept with the account (`theme_style` = `e`), so it follows the owner to another browser. Each
+  look remembers its own light or dark.
+- A client sees the look of whoever wrote to them (`lib/sender-look.ts`), on the agreement, the payment page and
+  the countersigning page. They are never asked to choose.
+- One state, two arrangements: `app/workspace/state.tsx` holds what is happening, and `app/look/` or
+  `app/workspace/shell.tsx` shows it. The forms are the same components, so a fix in one is a fix in both.
+
+`tests/e2e/new-look.spec.ts` walks the switch, both sides and every page in light and dark.
 
 ## The record behind it
 

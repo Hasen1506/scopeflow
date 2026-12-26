@@ -1,4 +1,5 @@
 'use client';
+import {StepTitle} from './next-actions';
 import Link from 'next/link';
 import {MessageSquareText,Plus} from 'lucide-react';
 import {InsightsPanel} from '../insights-panel';
@@ -25,7 +26,7 @@ export function projectList(w:Ws){const {amountLine,busy,cardAction,cards,discar
   const hasDrafts=!filtering&&(!!unsavedCard||parkedDrafts.length>0);
   /** One line under the title: the client, then only what is worth knowing now. */
   const sub=(c:Card)=>{
-    if(groupOf(c)==='you'||c.stage==='change_pending')return <>{c.s.content.client} · <span className="warn-ink">{c.next.title}</span></>;
+    if(groupOf(c)==='you'||c.stage==='change_pending')return <>{c.s.content.client} · <span className="warn-ink"><StepTitle next={c.next}/></span></>;
     if(c.stage!=='awaiting')return <>{c.s.content.client}{c.s.version>1&&` · Version ${c.s.version}`}</>;
     const wait=waiting(c),what=wait.reminders?`reminded ${wait.age.text}`:c.ov?.last_sent?`emailed ${wait.age.text}`:`link made ${wait.age.text}`;
     const seen=c.ov?(c.ov.viewed?`opened ${daysAgo(c.ov.viewed.last).text}`:'not opened yet'):'';

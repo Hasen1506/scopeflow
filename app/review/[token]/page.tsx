@@ -2,6 +2,7 @@ import {headers} from 'next/headers';
 import {preload} from 'react-dom';
 import {firstLang} from '@/lib/i18n/server';
 import {firstSheet} from '@/lib/first-sheet';
+import {SenderLook} from '@/app/sender-look';
 import Review from './review';
 export const metadata={title:'Review a scope — ContractLock',robots:{index:false,follow:false},referrer:'no-referrer'};
 // SF-09: the first paint is already in the reader's language: ?lang= when given, else the browser's
@@ -12,5 +13,5 @@ export default async function Page({params,searchParams}:{params:Promise<{token:
  // HTML, so it still does not count as the client opening the link.
  if(/^[a-f0-9]{64}$/.test(token))preload('/api/review/'+token,{as:'fetch',crossOrigin:'anonymous'});
  const sheet=await firstSheet(token);
- return <Review token={token} first={firstLang(query.lang,h.get('accept-language'),sheet?.content.language)} early={sheet}/>;
+ return <><SenderLook token={token}/><Review token={token} first={firstLang(query.lang,h.get('accept-language'),sheet?.content.language)} early={sheet}/></>;
 }

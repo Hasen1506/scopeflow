@@ -1,13 +1,13 @@
 'use client';
 // Slot: ThemeSwitcher. Owner: WS-09 (implements it). Mounted by: WS-09 (the header in app/ui.tsx).
-// The Look menu (four looks; light, dark or the device's setting), and the ThemeProvider that keeps the choice in step
+// The Look menu (the looks; light, dark or the device's setting), and the ThemeProvider that keeps the choice in step
 // with the signed-in account. State and DOM helpers live in lib/theme.ts.
 import {useEffect, useSyncExternalStore, type CSSProperties, type ReactNode} from 'react';
 import {DropdownMenu as DropdownMenuPrimitive} from 'radix-ui';
 import {Check, ChevronDown} from 'lucide-react';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {useAppLang} from '../app-lang-provider';
-import {THEMES, applyTheme, fromSnapshot, isClientPath, normalizeMode, normalizeTheme, parseChoice, serverThemeSnapshot, subscribeTheme, syncThemeColor, themeSnapshot, type ThemeChoice} from '@/lib/theme';
+import {THEMES, applyTheme, fromSnapshot, isClientPath, isNewLook, keepOther, normalizeMode, normalizeTheme, otherLook, parseChoice, serverThemeSnapshot, subscribeTheme, syncThemeColor, themeSnapshot, type ThemeChoice} from '@/lib/theme';
 
 export function useTheme() {
   return fromSnapshot(useSyncExternalStore(subscribeTheme, themeSnapshot, serverThemeSnapshot));
@@ -17,10 +17,16 @@ const signedIn = () => document.documentElement.dataset.auth === 'in';
 
 /** Saves the choice with the account when signed in (best effort: the browser copy already holds it). */
 export async function saveChoice(choice: ThemeChoice) {
+  keepOther(fromSnapshot(themeSnapshot()), choice);
   applyTheme(choice);
   if (!signedIn()) return;
   try { await fetch('/api/theme', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(choice)}); } catch { /* offline: kept in this browser */ }
 }
+
+/** Whether the new look is on. False on the server, so its parts load only where they are used. */
+export const useNewLook = () => isNewLook(useTheme().theme);
+/** Old look ⇄ new look. Everything stays where it is: same page, same agreements, only the arrangement changes. */
+export const switchLook = () => saveChoice(otherLook(fromSnapshot(themeSnapshot())));
 
 /** Loads the account's saved theme once signed in, so it follows the owner to any browser. */
 export function ThemeProvider({children}: {children?: ReactNode}) {
@@ -48,7 +54,7 @@ export function ThemeProvider({children}: {children?: ReactNode}) {
 
 export type ThemeSwitcherProps = {className?: string};
 
-/** One menu in the header: the four looks, then light, dark or whatever the device uses. It stays open so looks can be compared. */
+/** One menu in the header: the looks, then light, dark or whatever the device uses. It stays open so looks can be compared. */
 export default function ThemeSwitcher({className = ''}: ThemeSwitcherProps) {
   const {theme, mode} = useTheme();
   const {strings} = useAppLang();
@@ -61,7 +67,7 @@ export default function ThemeSwitcher({className = ''}: ThemeSwitcherProps) {
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger className="nav-menu">{N.look}<ChevronDown size={14} aria-hidden="true"/></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="account-menu look-menu">
-          <DropdownMenuPrimitive.RadioGroup value={now.id} aria-label={N.look} onValueChange={v => { void saveChoice({theme: normalizeTheme(v), mode}); }}>
+          <DropdownMenuPrimitive.RadioGroup value={now.id} aria-label={N.look} onValueChange={v => { const next = normalizeTheme(v); void (isNewLook(next) && !isNewLook(theme) ? switchLook() : saveChoice({theme: next, mode})); }}>
             {THEMES.map(t => (
               <DropdownMenuPrimitive.RadioItem key={t.id} value={t.id} onSelect={e => e.preventDefault()}>
                 {chip(t)}<span><span className="menu-label">{t.name}</span><span className="menu-hint">{N.lookHints[t.id]}</span></span>{t.id === theme && <Check size={16} aria-hidden="true"/>}

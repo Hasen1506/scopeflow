@@ -29,7 +29,7 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 /** The record starts with its latest entries; the rest is one press away. */
 const SHOWN_ENTRIES = 4;
 
-export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '', ai = null, onView, onLoadError, openChangeOrder = 0, reload = 0, onMoney}: {/** What is owed changed here (a retainer's month started): the project's figures are read again. */ onMoney?: () => void; projectId: string; client?: string; ai?: AiStatus | null; reviewUrl: string | null; timeZone?: string | null; onView?: (view: LedgerView) => void; onLoadError?: (message: string) => void; openChangeOrder?: number; reload?: number}) {
+export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '', ai = null, onView, onLoadError, openChangeOrder = 0, reload = 0, onMoney, record = true}: {/** False where the page lists the record itself. */ record?: boolean; /** What is owed changed here (a retainer's month started): the project's figures are read again. */ onMoney?: () => void; projectId: string; client?: string; ai?: AiStatus | null; reviewUrl: string | null; timeZone?: string | null; onView?: (view: LedgerView) => void; onLoadError?: (message: string) => void; openChangeOrder?: number; reload?: number}) {
   const [noticesAt, setNoticesAt] = useState(0), clientNotice = useChangeNotice(projectId, noticesAt + reload);
   const who = client.trim() || 'your client';
   const [view, setView] = useState<LedgerView | null>(null);
@@ -212,7 +212,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
       )}
       {error && !form && <p className="error" role="alert">{error}</p>}
       {notice && <p className="muted-box" role="status">{notice}</p>}
-      {(view.open || !view.chain.intact || view.chain.count > 0) && <>
+      {record && (view.open || !view.chain.intact || view.chain.count > 0) && <>
       <div className="small-title section-gap">
         <h4 className="h-sub">Signed record</h4>
         <span className="actions">

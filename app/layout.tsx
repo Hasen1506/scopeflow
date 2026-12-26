@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Instrument_Sans } from "next/font/google";
+import { Anek_Devanagari, Anek_Latin, Anek_Tamil, Fraunces, Instrument_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { SiteFooter } from "./site-footer";
 import { SESSION_HINT_KEY, themeScript } from "@/lib/theme";
@@ -12,12 +12,17 @@ import Advisor from "./components/advisor";
 import "./globals.css";
 import "./print.css";
 
-// Two families, nothing else (see the TYPE SCALE in globals.css): Fraunces for display, Instrument Sans for UI.
+// Two families in the first look (see the TYPE SCALE in globals.css): Fraunces for display, Instrument Sans for UI.
 // Fraunces is loaded with its optical-size axis, so 56px headings get the display cut and 14px italics the
 // sturdier text cut (font-optical-sizing:auto). display: swap with next/font's metric-matched fallback, so the
 // swap causes no layout shift.
 const fraunces = Fraunces({ subsets: ["latin"], weight: "variable", axes: ["opsz"], style: ["normal", "italic"], variable: "--font-fraunces", display: "swap" });
 const instrument = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-instrument", display: "swap" });
+// The new look's own family, in the three scripts the owner's side speaks. Not preloaded: the browser fetches a file
+// only when the new look is on the page and that script is used.
+const anekLatin = Anek_Latin({ subsets: ["latin"], weight: "variable", axes: ["wdth"], variable: "--font-anek-latin", display: "swap", preload: false });
+const anekDevanagari = Anek_Devanagari({ subsets: ["devanagari"], weight: "variable", axes: ["wdth"], variable: "--font-anek-devanagari", display: "swap", preload: false });
+const anekTamil = Anek_Tamil({ subsets: ["tamil"], weight: "variable", axes: ["wdth"], variable: "--font-anek-tamil", display: "swap", preload: false });
 
 // M11 (gap audit): a canonical base and a share card for WhatsApp/LinkedIn links. No client data:
 // review pages inherit only this generic card.
@@ -118,7 +123,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="a" data-mode="dark" data-scheme="dark" className={`${fraunces.variable} ${instrument.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="a" data-mode="dark" data-scheme="dark" className={`${fraunces.variable} ${instrument.variable} ${anekLatin.variable} ${anekDevanagari.variable} ${anekTamil.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: sessionScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

@@ -686,6 +686,7 @@ label .fine{font-weight:var(--fw-1)}
 .tab-project{max-width:min(46vw,360px)}
 .tab-ellipsis{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Signed-in owners see the Projects home: hide the signed-out editor until the session check lands (no flash). */
+.look-top-space{min-height:76px}
 .boot-skeleton{display:none}
 [data-auth="in"] .boot-skeleton{display:block}
 [data-auth="in"] .boot-guard{display:none}
@@ -943,6 +944,26 @@ h2[tabindex="-1"]:focus-visible{outline:2px solid var(--ring, currentColor);outl
   --grain:none;--ticks:linear-gradient(var(--rule-strong),var(--rule-strong)) 0 100%/100% 1px no-repeat;
 }
 
+/* ---- Look E: the new look (daylight, two colours that mean something: teal is you, coral is them) ---------- */
+:root[data-theme="e"]{
+  color-scheme:light;
+  --label-track:0em;
+  --bg:#FFFFFF;--surface:#EDF2F0;--surface-2:#D3DEDA;--surface-3:#C1CFCA;
+  --ink:#14211D;--ink-2:#3F4E49;--ink-3:#475752;
+  --accent:#006A65;--accent-hover:#00514D;--on-accent:#FFFFFF;--accent-soft:#DCF0ED;
+  --rule:#D3DCD8;--rule-strong:#14211D;--rule-accent:#006A65;
+  --paper:#FFFFFF;--paper-ink:#14211D;--paper-ink-2:#3F4E49;--placeholder:#5E6D67;--paper-rule:#D3DCD8;--paper-accent:#006A65;
+  --ok:#005A46;--ok-bg:#C2E2D6;--warn:#6B4300;--warn-bg:#F1D99F;--bad:#9A1B12;--bad-bg:#F8CEC5;--info-bg:#CBE0DC;
+  --band:#003D2E;--on-band:#FFFFFF;--on-band-2:#CFE3DB;--band-rule:rgba(255,255,255,.32);
+  --focus:#14211D;--focus-halo:rgba(20,33,29,.22);
+  --shadow-1:none;--shadow-2:0 18px 44px -22px rgba(20,33,29,.45);
+  --r-sm:2px;--r:3px;--r-lg:3px;--r-pill:3px;--btn-radius:3px;
+  --grain:none;--ticks:linear-gradient(transparent,transparent);
+  --popover:#FFFFFF;
+  /* You, them, and what both agreed (the overlap: darker by day, lighter by night). */
+  --you:#006A65;--on-you:#FFFFFF;--them:#FF8A6B;--on-them:#14211D;--both:#003D2E;--on-both:#FFFFFF;--you-soft:#DCF0ED;--them-soft:#FFE5DC;
+}
+
 /* ---- Theme B dark: cream ink on night cobalt ------------------------------------------------ */
 :root[data-scheme="dark"]{
   color-scheme:dark;
@@ -996,9 +1017,68 @@ h2[tabindex="-1"]:focus-visible{outline:2px solid var(--ring, currentColor);outl
   --focus:#A3DEB7;--focus-halo:rgba(163,222,183,.28);
 }
 
+/* ---- Look E dark ------------------------------------------------------------------------------------------ */
+:root[data-theme="e"][data-scheme="dark"]{
+  --bg:#0E1513;--surface:#1B2623;--surface-2:#2B3935;--surface-3:#374843;
+  --ink:#EAF2EF;--ink-2:#C2D0CB;--ink-3:#AFBFB9;
+  --accent:#6FD0C6;--accent-hover:#96E0D8;--on-accent:#0E1513;--accent-soft:#17332F;
+  --rule:#34433E;--rule-strong:#9DB0A9;--rule-accent:#6FD0C6;
+  --paper:#131C19;--paper-ink:#EAF2EF;--paper-ink-2:#C2D0CB;--placeholder:#85968F;--paper-rule:#34433E;--paper-accent:#6FD0C6;
+  --ok:#8EDDB9;--ok-bg:#1F4435;--warn:#EFC77C;--warn-bg:#453719;--bad:#FFA598;--bad-bg:#552E28;--info-bg:#263D39;
+  --band:#17332F;--on-band:#EAF2EF;--on-band-2:#C2D0CB;--band-rule:rgba(234,242,239,.28);
+  --focus:#EAF2EF;--focus-halo:rgba(234,242,239,.28);
+  --popover:#1B2623;
+  --you:#006A65;--on-you:#FFFFFF;--them:#F0805F;--on-them:#14211D;--both:#CDEFDF;--on-both:#14211D;--you-soft:#17332F;--them-soft:#43291F;
+}
+
 /* ---- Looks C and D: type, density and layout. The same components and the same two families. --------------- */
 html[data-theme="c"]{--font-display:var(--font-ui);--fw-display:var(--fw-3);--fs-6:clamp(32px,4.2vw,48px);--fs-5:clamp(22px,2.2vw,28px);--fs-4:18px;--lh-6:1.1}
 html[data-theme="d"]{--fs-6:clamp(28px,3vw,38px);--fs-5:clamp(20px,1.9vw,25px);--fs-4:18px;--lh-6:1.12;--s4:14px;--s5:18px;--s6:24px;--s7:36px;--s8:52px}
+/* The new look: one wide family that also speaks Hindi and Tamil (app/look has its layout). */
+html[data-theme="e"]{--font-display:var(--font-anek-latin),var(--font-anek-devanagari),var(--font-anek-tamil),system-ui,sans-serif;--font-ui:var(--font-display);--fw-display:var(--fw-3);--fs-6:clamp(32px,4.4vw,46px);--fs-5:clamp(22px,2.2vw,28px);--fs-4:20px;--lh-6:1.06}
+/* The server sends the first look's header; in this look its space is kept and its own header takes it, so nothing jumps. */
+html[data-theme="e"] .topbar:has(.navlinks){visibility:hidden}
+html[data-theme="e"] .topbar{border-bottom:0}
+html[data-theme="e"] .topbar::after,html[data-theme="e"] .step-num,html[data-theme="e"] .paper::before,html[data-theme="e"] .paper::after,html[data-theme="e"] .footer-art{display:none}
+html[data-theme="e"] :is(h1,h2,h3,.h-sub,.lp-ask dt){font-stretch:88%;letter-spacing:-.01em}
+html[data-theme="e"] :is(h1,h2) em,html[data-theme="e"] :is(.tagline,.quote,.wordmark em,.footer-col p,.paper .quiet,.paper-footer span){font-style:normal}
+html[data-theme="e"] :is(.eyebrow,.action-label,.scope-stats span,.pay-grid :is(dt,span),.agreement-grid span,.shield-facts dt,.msme-table thead th,.events-kpi-label,.events-vendor-kicker,.events-vendor-money span,.diff-badge,.plan-flag,.advisor-msg-role,.item-mobile-label){text-transform:none;letter-spacing:0}
+/* The letters of this family sit high in their line; two pixels bring a button's words to the middle. */
+html[data-theme="e"] :is(.primary,.secondary){height:auto;min-height:48px;padding:8px 20px 6px;border-width:2px;font-weight:var(--fw-3);font-size:var(--fs-3);box-shadow:none}
+html[data-theme="e"] .secondary{border-color:var(--ink)}
+html[data-theme="e"] .secondary:hover:not(:disabled):not([aria-disabled=true]){background:var(--accent-soft)}
+html[data-theme="e"] .secondary.danger{border-color:var(--bad)}
+html[data-theme="e"] :is(.action-group,.template-chip,.preview-bar,.try-banner,.pr-action,.ws-bar) :is(.primary,.secondary){min-height:44px;padding:6px 14px 4px}
+html[data-theme="e"] :is(input:not([type=checkbox],[type=radio]),textarea,select){border-width:2px}
+html[data-theme="e"] :is(input:not([type=checkbox],[type=radio]),select){min-height:48px;height:48px;padding-block:10px 7px}
+/* Forms stand on the page itself, under a line; only the sheet both sides read is a sheet. */
+html[data-theme="e"] .editor{padding:var(--s5) 0 0;border:0;border-top:2px solid var(--ink);border-radius:0;background:none;box-shadow:none}
+html[data-theme="e"] :is(.auth-layout,.modal-paper) .editor{padding-top:var(--s5)}
+html[data-theme="e"] .paper{padding:clamp(20px,3vw,36px);border:2px solid var(--ink);border-radius:0;box-shadow:none;background-image:none}
+html[data-theme="e"] .preview-paper-wrap .paper{border:0}
+html[data-theme="e"] .footer-band{background-image:none}
+/* The name of the app beside the two slips: yours, theirs, and what both agreed where they overlap. */
+.mark-slips{display:none}
+html[data-theme="e"] .brand .mark{display:none}
+html[data-theme="e"] .mark-slips{position:relative;display:block;flex:none;width:40px;height:26px;background:linear-gradient(var(--both),var(--both)) 15px 7px/10px 12px no-repeat,linear-gradient(var(--you),var(--you)) 1px 1px/24px 18px no-repeat,linear-gradient(var(--them),var(--them)) 15px 7px/24px 18px no-repeat}
+html[data-theme="e"] .brand{font-weight:var(--fw-3);font-size:var(--fs-4);font-stretch:92%;letter-spacing:0}
+/* A client's page: the place for their answer has their colour, all the way down to the button. */
+[data-theme=e] .start-options{display:none}
+html[data-theme="e"] .decide{padding:clamp(20px,3vw,36px);border:0;background:var(--them-soft)}
+html[data-theme="e"] .decide .primary{background:var(--them);color:var(--on-them)}
+html[data-theme="e"] .decide .primary:hover:not(:disabled):not([aria-disabled=true]){background:var(--them);text-decoration:underline;text-decoration-thickness:2px}
+/* The first page: your words on your slip, what the client gets on theirs. */
+html[data-theme="e"] .lp-hero{grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:0}
+html[data-theme="e"] .lp-hero>:first-child{grid-area:1/1/2/3;padding:clamp(24px,3vw,48px);padding-right:calc(clamp(24px,3vw,48px) + 40px);background:var(--you);color:var(--on-you);--ink:var(--on-you);--ink-2:var(--on-you);--ink-3:var(--on-you);--rule:var(--on-you);--rule-strong:var(--on-you);--accent:var(--on-you);--on-accent:var(--you);--accent-hover:var(--on-you);--accent-soft:var(--both);--focus:var(--on-you);--focus-halo:transparent}
+html[data-theme="e"] .lp-sheet{grid-area:1/2/2/4;margin-top:56px;padding:40px 28px 28px;background:var(--them)}
+html[data-theme="e"] .lp-sheet .paper{border:0}
+html[data-theme="e"] .lp-n{font-weight:var(--fw-3);color:var(--ink)}
+@media (max-width:960px){
+  html[data-theme="e"] .shell{padding-inline:max(20px,3vw)}
+  html[data-theme="e"] .lp-hero{display:block;margin-inline:calc(-1*max(20px,3vw))}
+  html[data-theme="e"] .lp-hero>:first-child{margin-right:20px;padding-right:20px;padding-bottom:64px}
+  html[data-theme="e"] .lp-sheet{margin:-28px 0 0 20px;padding:20px}
+}
 html[data-theme="c"] :is(h1,h2) em,html[data-theme="c"] .tagline,html[data-theme="c"] .paper .quiet,html[data-theme="c"] .paper-footer span,html[data-theme="c"] .footer-col p{font-style:normal}
 html[data-theme="c"] .wordmark em{font-style:normal}
 html[data-theme="c"] .lp-hero h1{max-width:14ch}

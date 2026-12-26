@@ -8,6 +8,9 @@ import {paymentsStatus, routeStatus} from '@/lib/razorpay';
 import {chooseRoute} from '@/lib/payment-accounts';
 import {ownerAccounts} from '@/lib/payment-accounts-server';
 import {senderPays, type Scope} from '@/lib/scope';
+import {allocationOf, capToBalance, loadDocsOf, readSql, viewsOf} from '@/lib/invoice-server';
+import {toMinorOf} from '@/lib/invoice';
+import {pointsFor, pointsOf, type SideEntry} from '@/lib/side-record';
 
 // The Projects home in one read: per project, the numbers its status card shows (agreed fee with approved
 // change orders, change orders awaiting the client and their value, tax-inclusive total, deposit due, money
@@ -23,12 +26,18 @@ export async function GET(request: Request) {
     const user = await owner(request);
     if (!user) return json({error: 'Sign in or provide a valid API token.'}, 401);
     const database = db();
-    const [latest, rows, claimed] = await Promise.all([
+    const [latest, rows, claimed, asked, invoiced] = await Promise.all([
       database.prepare(`SELECT v.project_id,v.version,v.status,v.content,f.version AS in_force,f.content AS in_force_content,p.last_sent,p.sent_version,p.reminders,rv.first_viewed,rv.last_viewed,rv.views FROM versions v JOIN projects p ON p.id=v.project_id AND p.latest=v.version LEFT JOIN versions f ON f.project_id=p.id AND f.version=${IN_FORCE} LEFT JOIN review_views rv ON rv.project_id=v.project_id AND rv.version=v.version WHERE p.owner=? AND p.owner_deleted IS NULL ORDER BY p.created DESC,p.id DESC LIMIT ${MAX_PROJECTS}`).bind(user).all<Row>(),
       database.prepare('SELECT e.project_id,e.seq,e.kind,e.baseline_version,e.actor,e.payload,e.created FROM ledger_entries e JOIN projects p ON p.id=e.project_id WHERE p.owner=? AND p.owner_deleted IS NULL ORDER BY e.project_id,e.seq').bind(user).all<EntryRow>(),
       // Money a client says they sent, waiting for the owner to confirm it arrived.
       database.prepare("SELECT c.project_id,c.currency,COUNT(*) AS n,SUM(c.amount_minor) AS amount FROM scopeflow.payment_claims c JOIN projects p ON p.id=c.project_id WHERE p.owner=? AND c.status='pending' GROUP BY c.project_id,c.currency").bind(user).all<{project_id: string; currency: string; n: number | string; amount: number | string}>(),
+      // Questions still being settled: whose turn each one is.
+      database.prepare("SELECT s.project_id,s.seq,s.kind,s.actor,s.payload,s.created FROM scopeflow.side_entries s JOIN projects p ON p.id=s.project_id WHERE p.owner=? AND s.kind IN ('point','point_reply') ORDER BY s.project_id,s.seq").bind(user).all<{project_id: string; seq: number; kind: 'point' | 'point_reply'; actor: 'owner' | 'client'; payload: string; created: string}>(),
+      database.prepare('SELECT DISTINCT i.project_id FROM scopeflow.invoices i JOIN projects p ON p.id=i.project_id WHERE p.owner=? AND p.owner_deleted IS NULL').bind(user).all<{project_id: string}>(),
     ]);
+    const docs = invoiced.results.length ? await loadDocsOf(readSql(), invoiced.results.map(r => r.project_id)) : null, today = new Date().toISOString().slice(0, 10);
+    const questions = Map.groupBy(asked.results, a => a.project_id);
+    const waiting = (id: string) => { const points = pointsOf((questions.get(id) ?? []).map((q): SideEntry => ({...q, payload: JSON.parse(q.payload), payload_hash: '', prev_hash: '', hash: '', signature: null}))); return points.length ? {points_you: pointsFor(points, 'owner').length, points_them: pointsFor(points, 'client').length} : {}; };
     // Whether a client's page shows any way to pay: details written in the profile, a UPI ID, or online payment in that currency.
     const profile = await database.prepare('SELECT payment_details FROM business_profiles WHERE owner=?').bind(user).first<{payment_details: string | null}>(), accounts = await ownerAccounts(user);
     const canPay = (currency: string) => { if (profile?.payment_details?.trim()) return true; const r = chooseRoute(accounts, currency); return !!r.upi || routeStatus(r).enabled; };
@@ -46,7 +55,7 @@ export async function GET(request: Request) {
       // When this version's link was last emailed (null if never through ContractLock) and the reminders since.
       const sent = {...(row.sent_version === row.version ? {last_sent: row.last_sent, reminders: row.reminders ?? 0} : {last_sent: null, reminders: 0}),
         // When the client (anyone but the owner) opened this version's review link.
-        viewed: row.views ? {first: row.first_viewed, last: row.last_viewed, count: row.views} : null};
+        viewed: row.views ? {first: row.first_viewed, last: row.last_viewed, count: row.views} : null, ...waiting(row.project_id)};
       // AGR-03: what is agreed comes from the version in force, also while a newer one is out or was sent back.
       if (row.in_force === null || !row.in_force_content) return {project_id: row.project_id, version: row.version, in_force: null, currency: content.currency, quoted_fee: content.fee, quoted_total: quoted.total, agreed_fee: null, agreed_total: null, pending_changes: 0, pending_value: 0, approved_changes: 0, deposit_due: null, claims: null, delivery_objected: false, open_requests: 0, paid: 0, balance: null, ...sent};
       const entries = (byProject.get(row.project_id) ?? []).filter(e => e.baseline_version === row.in_force);
@@ -58,8 +67,12 @@ export async function GET(request: Request) {
       // integration: C4 (WS-04) — money belongs to the project, so payments recorded against an earlier, superseded
       // baseline still count (WS-05 supersede); the agreement itself is still the current version's.
       const {paid} = paymentsOf(byProject.get(row.project_id) ?? []);
+      const balance = tidy(Math.max(0, agreed.total - paid)), papers = docs?.get(row.project_id);
+      const overdue = papers && balance > 0 ? capToBalance(viewsOf(papers, allocationOf(papers, byProject.get(row.project_id) ?? [], agreement.currency, today)), toMinorOf(balance, agreement.currency), agreement.currency).filter(i => i.overdue && i.open > 0) : [];
       return {
         project_id: row.project_id, version: row.version, in_force: row.in_force, currency: agreement.currency,
+        // Invoices past their date and not covered by what was received.
+        ...(overdue.length ? {late: {amount: tidy(overdue.reduce((sum, i) => sum + i.open, 0)), days: Math.max(...overdue.map(i => i.days_overdue))}} : {}),
         ...(senderPays(signed) ? {sender_pays: true, payment_missing: paymentAnswers(byProject.get(row.project_id) ?? []).some(p => p.state === 'missing')} : {}),
         quoted_fee: content.fee, quoted_total: quoted.total,
         agreed_fee: feeToDate(agreement), agreed_total: agreed.total,
@@ -71,7 +84,7 @@ export async function GET(request: Request) {
         delivery_objected: refusedDelivery(deliveriesOf(entries)),
         open_requests: openRequests(entries),
         ...(!senderPays(signed) && agreed.total > paid && !canPay(agreement.currency) ? {no_pay_details: true} : {}),
-        paid, balance: tidy(Math.max(0, agreed.total - paid)), ...sent,
+        paid, balance, due: agreement.due || null, ...sent,
       };
     });
     return json({projects, insights: computeInsights(agreements), online_deposits: paymentsStatus().enabled});

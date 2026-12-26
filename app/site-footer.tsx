@@ -6,6 +6,9 @@ import {usePathname, useRouter} from 'next/navigation';
 import {useState, type FormEvent} from 'react';
 import {ArrowRight} from 'lucide-react';
 import {Brand} from './ui-core';
+import {switchLook, useNewLook} from './components/slots/theme-switcher';
+import {useAppLang} from './components/app-lang-provider';
+import {LOOK_STRINGS} from '@/lib/i18n/look-strings';
 
 /** Footer receipt check: paste the link printed on a PDF receipt (or its QR target) to open /verify with it. */
 function ReceiptCheck() {
@@ -36,6 +39,12 @@ const CLIENT_PAGE = /^\/(review|cosign|pay)\//;
 
 const PUBLIC_PAGE = /^\/$|^\/(about|support|contact|plans|privacy|terms|refund|reviewer-guide|verify)(\/|$)/;
 
+/** From one look to the other and back, on every page of a signed-in person. */
+function LookSwitch() {
+  const on = useNewLook(), {lang} = useAppLang(), t = LOOK_STRINGS[lang];
+  return <button type="button" className="help-link" onClick={() => void switchLook()}>{on ? t.backOld : t.tryNew}</button>;
+}
+
 export function SiteFooter() {
   const path = usePathname() || '', client = CLIENT_PAGE.test(path);
   const {user} = useAuth();
@@ -43,7 +52,7 @@ export function SiteFooter() {
   if (client) return null; // these pages end with their own footer, in the client's language (client-footer.tsx)
   if (user || !PUBLIC_PAGE.test(path)) return (
     <footer className="site-footer is-compact no-print">
-      <nav aria-label="Help and legal"><Link prefetch={false} href="/support">Help</Link><Link prefetch={false} href="/verify">Verify a receipt</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link></nav>
+      <nav aria-label="Help and legal"><Link prefetch={false} href="/support">Help</Link><Link prefetch={false} href="/verify">Verify a receipt</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link><LookSwitch /></nav>
     </footer>
   );
   return (
@@ -86,7 +95,7 @@ export function SiteFooter() {
           </div>
         </div>
         <div className="footer-legal">
-          <span>ContractLock · Early access</span>
+          <span>ContractLock · Early access</span> <LookSwitch />
           <nav aria-label="Legal"><Link prefetch={false} href="/about">About</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link><Link prefetch={false} href="/refund">Refunds</Link></nav>
         </div>
       </div>

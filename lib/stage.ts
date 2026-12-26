@@ -28,6 +28,8 @@ export type StageInput = {
   openRequests?: number;
   /** The client owes money and their page shows no way to pay it. */
   noPayDetails?: boolean;
+  /** The sender is the one paying (`payer: "sender"`). */
+  youPay?: boolean;
   /** Every rupee, dollar or euro agreed has been received. */
   paidInFull?: boolean;
   /** Roles asked to countersign the approved version that have not signed yet. */
@@ -81,13 +83,18 @@ function stepsOf(i: StageInput): Step[] {
   }
 }
 
-export type Next = {kind: NextKind; title: string; detail: string};
+/** Which text the step uses. One kind of button can follow three different situations. */
+export type NextId = Exclude<NextKind, 'change_order'> | 'paid_in_full' | 'agreed_you_pay' | 'agreed';
+/** `id` and `vars` let lib/i18n/next-strings.ts say the same step in the owner's language. */
+export type Next = {kind: NextKind; title: string; detail: string; id: NextId; vars: Record<string, string | number>};
 /** The single most useful next step for a project, phrased for the freelancer. */
 export function nextStep(i: StageInput & {client?: string}): Next {
-  const next = nextOf(i);
-  return i.inForce && !i.archived && i.status !== 'approved' && !i.claimed && !i.deliveryObjected && !i.paymentMissing && !i.openRequests ? {...next, detail: `${next.detail} Until they approve it, version ${i.inForce} is still your agreement.`} : next;
+  const next = nextOf(i), still = !!i.inForce && !i.archived && i.status !== 'approved' && !i.claimed && !i.deliveryObjected && !i.paymentMissing && !i.openRequests;
+  const id: NextId = next.kind !== 'change_order' ? next.kind : i.paidInFull ? 'paid_in_full' : i.youPay ? 'agreed_you_pay' : 'agreed';
+  const vars = {who: i.client?.trim() || 'your client', amount: i.claimed ?? '', n: i.openRequests ?? 0, signers: (i.toSign ?? []).join(', '), text: next.kind === 'revise' && i.said?.trim() ? short(i.said.trim()) : '', still: still ? i.inForce! : ''};
+  return {...next, id, vars, ...(still ? {detail: `${next.detail} Until they approve it, version ${i.inForce} is still your agreement.`} : {})};
 }
-function nextOf(i: StageInput & {client?: string}): Next {
+function nextOf(i: StageInput & {client?: string}): Pick<Next, 'kind' | 'title' | 'detail'> {
   const who = i.client?.trim() || 'your client';
   if (i.saved && i.archived) return {kind: 'restore', title: 'Archived', detail: 'The signed record and links are kept. Restore the project to add versions or change orders.'};
   // The client did something and is waiting for the owner: that comes before anything the owner might start.
@@ -104,6 +111,6 @@ function nextOf(i: StageInput & {client?: string}): Next {
     case 'change_pending': return {kind: 'copy_link', title: `Change order awaiting ${who}`, detail: 'Your client approves it on the same review link. The fee changes only once they approve.'};
     case 'approved': if (i.toSign?.length) return {kind: 'countersign', title: `${listOf(i.toSign)} still ${i.toSign.length === 1 ? 'has' : 'have'} to sign`, detail: `${who} approved it. ${i.toSign.length === 1 ? 'Send the signer their own link. They get' : 'Send each signer their own link. They get'} a code by email or phone and sign there, without an account.`};
       if (i.noPayDetails) return {kind: 'pay_details', title: `${who} agreed. Say how to pay you`, detail: 'Their page shows the amount but no way to pay it. Add your bank or UPI details once, and every client link shows them.'};
-      return i.paidInFull ? {kind: 'change_order', title: 'Paid in full', detail: 'Everything agreed so far has been paid. The signed record stays here, and on your client’s link.'} : {kind: 'change_order', title: 'Approved: the agreement is on record', detail: 'Download the signed receipt for your invoice. If your client asks for more, put a price on it under Changes and they can say yes on their link.'};
+      return i.paidInFull ? {kind: 'change_order', title: 'Paid in full', detail: 'Everything agreed so far has been paid. The signed record stays here, and on your client’s link.'} : i.youPay ? {kind: 'change_order', title: `${who} agreed: it is on record`, detail: 'Write down each payment you make under Payment; they can confirm it arrived. If the work or the price has to change, send a change and they say yes to it.'} : {kind: 'change_order', title: 'Approved: the agreement is on record', detail: 'Download the signed receipt for your invoice. If your client asks for more, put a price on it under Changes and they can say yes on their link.'};
   }
 }

@@ -56,3 +56,23 @@ test('the overview carries the payment a client reported and the delivery they r
   assert.equal(!!(await mine()).delivery_objected, false, 'delivered again: it waits for the client now');
   assert.ok(claim);
 });
+
+test('the overview says whose turn an open question is, and what is late', async () => {
+  const cookie = await signIn(base, `home-${randomUUID()}@example.test`), s = await agreed(cookie), quiet = await agreed(cookie);
+  const find = async id => is(await call('/api/overview', {cookie}), 200).projects.find(p => p.project_id === id);
+  const ask = topic => call(`/api/scopes/${s.project_id}/side`, {cookie, body: {kind: 'point', payload: {topic, text: 'Is that all right?', wants_price: false, options: []}}});
+  is(await ask('Paper'), 201); is(await ask('Ink'), 201);
+  let p = await find(s.project_id);
+  assert.deepEqual([p.points_you, p.points_them], [0, 2], 'asked: it waits for the client');
+  p = await find(quiet.project_id);
+  assert.deepEqual([p.points_you, p.points_them, p.late], [undefined, undefined, undefined], 'another agreement is not touched by it');
+
+  // An invoice whose date passed nine days ago, inserted directly: one cannot be backdated through the API.
+  const ago = n => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10), q = v => `'${String(v).replaceAll("'", "''")}'`;
+  const content = {number: 'OLD-1', issued: ago(39), due: ago(9), seller: {name: 'Ada', address: '', tax_id: '', payment_details: ''}, client: {name: 'Fictional Foods', email: ''}, project: {id: s.project_id, title: 'Projects home fixture', version: 1}, currency: 'INR', line: {description: 'Work', amount: 1000}, tax: null, total: 1000, agreement: {total: 1000, paid_before: 0, balance_before: 1000, balance_after: 0}, payment_terms: ''};
+  localSql(`INSERT INTO scopeflow.invoices (id,owner,project_id,seq,number,version,amount,currency,issued,content) SELECT ${q(randomUUID())},owner,id,1,'OLD-1',1,1000,'INR',${q(ago(39) + 'T10:00:00Z')},${q(JSON.stringify(content))} FROM scopeflow.projects WHERE id=${q(s.project_id)}`);
+  assert.deepEqual((await find(s.project_id)).late, {amount: 1000, days: 9});
+  const ledger = `/api/scopes/${s.project_id}/ledger`, today = new Date().toISOString().slice(0, 10);
+  is(await call(ledger, {cookie, body: {kind: 'payment_received', baseline_version: 1, payload: {amount: 1000, method: 'upi', received: today, reference: '412356789013', note: ''}}}), 201);
+  assert.equal((await find(s.project_id)).late, undefined, 'paid: nothing is late');
+});

@@ -27,11 +27,11 @@ test('ws-09: four looks in light and dark, kept with the account; the client pag
   expect(await bodyBg(page)).toBe('rgb(15, 29, 85)');
 
   // The menu stays open, so looks can be compared; the current look and mode are marked.
-  const open = async () => { await page.getByRole('button', {name: 'Look'}).click(); return page.getByRole('menu'); };
+  const open = async () => { await page.getByRole('button', {name: 'Look', exact: true}).click(); return page.getByRole('menu'); };
   const look = (menu: Locator, name: string) => menu.getByRole('menuitemradio', {name: new RegExp('^' + name)});
   const headingFont = () => page.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily);
   let menu = await open();
-  await expect(menu.getByRole('menuitemradio')).toHaveCount(7);
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(8);
   await expect(look(menu, 'Etched')).toHaveAttribute('aria-checked', 'true');
   await expect(look(menu, 'Dark')).toHaveAttribute('aria-checked', 'true');
   await look(menu, 'Light').click();

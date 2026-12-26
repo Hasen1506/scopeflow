@@ -249,7 +249,7 @@ export default function Review({token, first, early = null}: {token: string; fir
             </>;
 
   // Before the decision this is the form, right under the sheet; afterwards it is the evidence of it, last on the page.
-  const decision = scope && <section className="editor no-print">
+  const decision = scope && <section className="editor decide no-print">
       {replaced ? <>
         <h2 ref={outcome} tabIndex={-1}>{t('replaced.heading')}</h2>
         <p className="quiet section-gap">{t('replaced.body', {version: scope.version})}</p>
