@@ -251,8 +251,8 @@ eq(co2.value.seq, 2);
       encode(sha256(convert_to(${q(C.project_id)} || ':' || g, 'UTF8')), 'hex'), ${q(new Date().toISOString())}
     FROM generate_series(1, ${CAP}) g`);
   eq(Number(localSql(`SELECT COUNT(*)::int AS n FROM ledger_entries WHERE project_id=${q(C.project_id)}`)[0].results[0].n), CAP);
-  const capped = status(await entry(owner, C.ledger, 'goodwill', {title: 'TEST over the cap', value: 1}), 429, 'owner entry at cap');
-  assert.match(capped.value.error, new RegExp(`supports ${CAP} ledger entries`)); passed++;
+  const capped = status(await entry(owner, C.ledger, 'goodwill', {title: 'TEST over the cap', value: 1}), 409, 'owner entry at cap');
+  assert.match(capped.value.error, new RegExp(`reached ${CAP} record entries`)); passed++;
   // A verified Razorpay capture still lands (CI sets RAZORPAY_WEBHOOK_SECRET; no API keys).
   const SECRET = process.env.RAZORPAY_WEBHOOK_SECRET;
   assert.ok(SECRET, 'RAZORPAY_WEBHOOK_SECRET is required (see .github/workflows/ci.yml)');

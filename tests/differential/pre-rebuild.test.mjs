@@ -446,7 +446,7 @@ test('receipt: verifyUrl and qrMatrix unchanged', () => {
 
 const SECRET_B = 'scopeflow-differential-rotated-signing-secret-987654321';
 const COOKIE = 'scopeflow-differential-neon-auth-cookie-secret-0123456789';
-const ENV_KEYS = ['SCOPEFLOW_SIGNING_SECRET', 'SCOPEFLOW_SIGNING_SECRET_PREVIOUS', 'NEON_AUTH_COOKIE_SECRET', 'NODE_ENV', 'SCOPEFLOW_ALLOW_COOKIE_SIGNING', 'SCOPEFLOW_LEGACY_KEY_IDS'];
+const ENV_KEYS = ['SCOPEFLOW_SIGNING_SECRET', 'SCOPEFLOW_SIGNING_SECRET_PREVIOUS', 'NEON_AUTH_COOKIE_SECRET', 'NODE_ENV', 'SCOPEFLOW_SIGNING_RETIRED_KEYS'];
 function withEnv(env, fn) {
   const saved = Object.fromEntries(ENV_KEYS.map(k => [k, process.env[k]]));
   for (const k of ENV_KEYS) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; }
@@ -482,19 +482,17 @@ test('signing: old-sealed anchors and entries verify on the new build (current k
     });
     // 3. Cookie-derived key (records sealed before the dedicated secret existed).
     const cookieSig = withEnv({NEON_AUTH_COOKIE_SECRET: COOKIE, NODE_ENV: 'development'}, () => O.signing.signRecord(msgOld));
-    withEnv({NEON_AUTH_COOKIE_SECRET: COOKIE, NODE_ENV: 'development'}, () => assert.equal(N.signing.verifyRecord(msgOld, cookieSig), 'valid'));
     const prod = {SCOPEFLOW_SIGNING_SECRET: SECRET_B, NEON_AUTH_COOKIE_SECRET: COOKIE, NODE_ENV: 'production'};
     withEnv(prod, () => {
       assert.equal(O.signing.verifyRecord(msgOld, cookieSig), 'valid'); // old: always trusted
-      // C6: in production the cookie key is trusted only when allow-listed (or cookie signing is allowed).
+      // C6: the cookie key is trusted only when its public half is listed as retired.
       assert.equal(N.signing.verifyRecordDetailed(msgOld, cookieSig), 'unknown_key');
       assert.equal(N.signing.verifyRecord(msgOld, cookieSig), 'invalid');
     });
-    withEnv({...prod, SCOPEFLOW_LEGACY_KEY_IDS: cookieSig.split('.')[0]}, () => {
+    withEnv({...prod, SCOPEFLOW_SIGNING_RETIRED_KEYS: 'legacy:' + N.signing.publicKeyOfSecret(COOKIE)}, () => {
       assert.equal(N.signing.verifyRecordDetailed(msgOld, cookieSig), 'legacy_key');
       assert.equal(N.signing.verifyRecord(msgOld, cookieSig), 'valid');
     });
-    withEnv({...prod, SCOPEFLOW_ALLOW_COOKIE_SIGNING: '1'}, () => assert.equal(N.signing.verifyRecord(msgOld, cookieSig), 'valid'));
   }), {numRuns: Math.max(100, RUNS / 5)});
 });
 

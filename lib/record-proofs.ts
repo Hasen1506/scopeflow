@@ -5,7 +5,7 @@ import {verifyRecordDetailed, type SignatureCheck} from './signing';
 import {cosignMessage} from './cosign';
 import {decisionFacts, decisionMessage, unsealedIsForged} from './decision-seal';
 import {evidenceMessageSync, type IdentityEvidence} from './otp-evidence';
-import {readToken, verifyToken} from './tsa';
+import {authorityTrusted, readToken, verifyToken} from './tsa';
 import {timestampsFor, type StoredTimestamp} from './timestamps';
 import {parseContext} from './record-context';
 
@@ -34,7 +34,7 @@ export async function checkedCosigns(projectId: string, version: number, anchor:
 }
 
 /** `valid`: the authority's signature holds and it covers this record. Nobody but the authority can make one. */
-export type CheckedTimestamp = StoredTimestamp & {state: 'valid' | 'invalid'};
+export type CheckedTimestamp = StoredTimestamp & {state: 'valid' | 'invalid' | 'unknown_authority'};
 export function tokenHolds(t: Pick<StoredTimestamp, 'digest' | 'token' | 'gen_time'>): boolean {
   try {
     const bytes = new Uint8Array(Buffer.from(t.token, 'base64'));
@@ -54,6 +54,8 @@ export async function checkedTimestamps(projectId: string, version: number, anch
     const covers = t.subject === 'decision' ? t.digest === anchor || t.digest === decisionDigest(anchor, row)
       : t.subject.startsWith('cosign:') ? t.digest === cosignDigests.get(t.subject)
       : t.subject.startsWith('ledger:') ? heads.has(t.digest) : false;
-    return {...t, state: covers && tokenHolds(t) ? 'valid' as const : 'invalid' as const};
+    if (!covers || !tokenHolds(t)) return {...t, state: 'invalid' as const};
+    // A real signature over the right record, by someone this server has no reason to believe.
+    return {...t, state: authorityTrusted(new Uint8Array(Buffer.from(t.token, 'base64'))) ? 'valid' as const : 'unknown_authority' as const};
   });
 }

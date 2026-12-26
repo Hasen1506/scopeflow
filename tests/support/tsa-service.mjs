@@ -7,6 +7,7 @@
 // session lookups and refunds; POST /stripe/_pay/<session> marks one paid) and an embeddings double
 // at POST /embeddings (SCOPEFLOW_EMBEDDINGS_URL), so the suites never depend on public services.
 import {createServer} from 'node:http';
+import {copyFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {makeTsa} from './tsa.mjs';
 
@@ -41,6 +42,9 @@ function stripe(req, res, body) {
   return send(res, 404, {error: {message: 'Unrecognized request URL'}});
 }
 const port = Number(process.env.TSA_PORT || 55434);
+// The app under test trusts this throwaway authority through SCOPEFLOW_TSA_CA, which names this file.
+const certFile = process.env.TSA_CERT_OUT || tsa.cert;
+if (certFile !== tsa.cert) copyFileSync(tsa.cert, certFile);
 createServer((req, res) => {
   if (req.method === 'GET' && req.url.startsWith('/fx')) {
     const u = new URL(req.url, 'http://x'), base = u.searchParams.get('base'), to = u.searchParams.get('symbols');
@@ -77,4 +81,4 @@ createServer((req, res) => {
     try { const reply = tsa.reply(Buffer.concat(chunks)); res.writeHead(200, {'Content-Type': 'application/timestamp-reply'}); res.end(reply); }
     catch (e) { res.writeHead(400); res.end(String(e)); }
   });
-}).listen(port, '127.0.0.1', () => console.log(`tsa listening on ${port}; certificate ${tsa.cert}`));
+}).listen(port, '127.0.0.1', () => console.log(`tsa listening on ${port}; certificate ${certFile}`));

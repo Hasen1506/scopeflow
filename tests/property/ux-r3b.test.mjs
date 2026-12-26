@@ -21,7 +21,7 @@ test('R3-03: plan cards list only enforced limits; shared features are said once
   const cards = P.planCards('INR', n => '₹' + n);
   for (const c of cards) {
     const l = P.PLANS[c.id].limits;
-    assert.deepEqual(c.lines, [P.projectCapLine(l), `${l.versions} versions per project`, `${l.ledger_entries.toLocaleString('en-IN')} record entries per project`], c.id);
+    assert.deepEqual(c.lines, [P.projectCapLine(l), `${l.ai_per_day} AI requests a day`], c.id);
     // Nothing every plan has is sold as a plan difference.
     for (const f of P.ALL_PLANS_INCLUDE) assert.ok(!c.lines.includes(f), `${c.id} repeats "${f}"`);
   }

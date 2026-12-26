@@ -22,12 +22,8 @@ services:
       # C7: the owner role, used only by preDeployCommand to run migrations.
       - key: DATABASE_MIGRATION_URL
         sync: false
-      # Only where records were signed before SCOPEFLOW_SIGNING_SECRET existed: it still checks those
-      # signatures (lib/signing.ts). Sign-in no longer uses it; leave it unset on a new deployment.
-      - key: NEON_AUTH_COOKIE_SECRET
-        sync: false
       # H16/OP-01: canonical public origin, exactly as browsers see it (no path). Set it in the
-      # dashboard (https://scope-flow.tech); it is the OAuth issuer and MCP resource, and every
+      # dashboard (https://contractlock.ai.studio); it is the OAuth issuer and MCP resource, and every
       # other host (such as the onrender.com one) is redirected (308) or refused for APIs (421).
       - key: APP_URL
         sync: false

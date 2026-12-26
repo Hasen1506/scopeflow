@@ -13,10 +13,10 @@ export {evidenceWording, chipWording, evidenceStatement, codeLine, acceptanceWor
 
 /**
  * C1: where the record-signing key comes from. WS-10's health route answers 503 unless this is
- * `dedicated` in production. `previous_only`: only retired secrets are set (verification works, no
+ * `dedicated` in production. `previous_only`: only retired keys are set (verification works, no
  * new seals).
  */
-export function signingStatus(env: Env = process.env): 'dedicated' | 'cookie_fallback' | 'previous_only' | 'off' {
+export function signingStatus(env: Env = process.env): 'dedicated' | 'previous_only' | 'off' {
   return status(env);
 }
 /** C1: true when production cannot seal new records with the dedicated key; every signing path then refuses. */

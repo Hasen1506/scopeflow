@@ -3,7 +3,7 @@ import {appendFileSync} from 'node:fs';
 import {mailConfig, sendMail, type SignatureEmail} from './mail';
 import {sha256} from './ledger';
 import {evidenceMessageSync, type IdentityEvidence} from './otp-evidence';
-import {signRecord, verifyRecord, type SignatureState} from './signing';
+import {sealRecord, verifyRecord, type SignatureState} from './signing';
 import {maskPhone, otpSms, sendSms, smsChannels, smsConfig, SmsError, type SmsChannel} from './sms';
 
 export type OtpChannel = 'email' | SmsChannel;
@@ -89,7 +89,7 @@ export class OtpDeliveryError extends Error {}
 
 export type {IdentityEvidence} from './otp-evidence';
 export async function evidenceMessage(anchor: string, evidence: IdentityEvidence) { return evidenceMessageSync(anchor, evidence); }
-export async function signEvidence(anchor: string, evidence: IdentityEvidence) { return signRecord(await evidenceMessage(anchor, evidence)); }
+export async function signEvidence(anchor: string, evidence: IdentityEvidence) { return sealRecord(await evidenceMessage(anchor, evidence)); }
 export async function verifyEvidence(anchor: string, evidence: IdentityEvidence, signature: string | null | undefined): Promise<SignatureState> {
   return verifyRecord(await evidenceMessage(anchor, evidence), signature);
 }

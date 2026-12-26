@@ -1,3 +1,4 @@
+import {aiAllowance} from '@/lib/ai-gate';
 import {z} from 'zod';
 import {limits} from '@/lib/plans';
 import {db, json, owner, body, safeOrigin, allowWrite, failure} from '@/lib/server';
@@ -22,8 +23,11 @@ export async function POST(request: Request, ctx: Ctx) {
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     const parsed = input.safeParse(raw);
     if (!parsed.success) return json({error: 'Paste the client’s request (5–4000 characters).'}, 400);
-    const config = llmConfig(process.env, parsed.data.quality), careful = !!config && parsed.data.quality === 'careful';
+    let config = llmConfig(process.env, parsed.data.quality);
+    const careful = !!config && parsed.data.quality === 'careful';
     if (!await allowWrite((careful ? 'radar-careful:' : config ? 'radar-ai:' : 'radar:') + user, careful ? limits().ai_careful_per_minute : config ? limits().ai_per_minute : 30)) return json({error: 'Too many checks. Try again in a minute.'}, 429);
+    // Out of AI for today: the check still runs, on the wording alone.
+    if (config && await aiAllowance(user)) config = null;
     const found = await radarBasis(id);
     if (!found) return json({error: 'Project not found.'}, 404);
     const {scope, agreement, basis} = found;

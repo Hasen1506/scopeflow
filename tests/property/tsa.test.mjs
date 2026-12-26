@@ -4,6 +4,7 @@ import '../support/fc-setup.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {fc} from '../support/property.mjs';
 import {makeTsa} from '../support/tsa.mjs';
 
@@ -45,6 +46,33 @@ test('a token from an RFC 3161 authority covers the fingerprint, verifies here a
   const at = Buffer.from(tampered).indexOf(Buffer.from(digest, 'hex'));
   tampered[at] ^= 1;
   assert.equal(tsa.verifyToken(tampered), false);
+});
+
+// Anyone can make a certificate that says "timestamping" and sign any date with it. Such a token used to
+// count as valid, so whoever runs the database could have dated a rewritten record to the past.
+test('a token counts only when its authority leads to a certificate authority this server trusts', async () => {
+  const digest = createHash('sha256').update('scopeflow-anchor').digest('hex');
+  const own = await tsa.requestTimestamp(digest, {url: 'https://tsa.test/', auth: null}, authority.fetchImpl);
+  assert.equal(tsa.verifyToken(own.token), true, 'the signature itself is fine');
+  assert.equal(tsa.authorityTrusted(own.token, {}), false, 'a made-up authority is not believed');
+  assert.equal(tsa.authorityTrusted(own.token, {SCOPEFLOW_TSA_CA: authority.cert}), true, 'unless the operator names it');
+  // Real answers of two public authorities to the same request (recorded 25 December 2026).
+  const fixture = name => new Uint8Array(readFileSync(new URL(`../fixtures/tsa/${name}.der`, import.meta.url)));
+  const recorded = createHash('sha256').update('contractlock-test-fixture').digest('hex');
+  for (const name of ['digicert', 'freetsa']) {
+    assert.equal(tsa.readToken(fixture(name), recorded).gen_time.slice(0, 10), '2026-12-25');
+    assert.equal(tsa.verifyToken(fixture(name)), true, name);
+  }
+  assert.match(tsa.readToken(fixture('digicert')).tsa, /DigiCert/);
+  assert.equal(tsa.authorityTrusted(fixture('digicert'), {}), true, 'DigiCert leads to a public root');
+  assert.equal(tsa.authorityTrusted(fixture('freetsa'), {}), false, 'FreeTSA is its own root: SCOPEFLOW_TSA_CA is needed');
+});
+
+test('a public server has a witness without any set-up; tests and local servers never call one', () => {
+  assert.equal(tsa.tsaConfig({NODE_ENV: 'production', APP_URL: 'https://contractlock.ai.studio'}).url, tsa.DEFAULT_TSA);
+  assert.equal(tsa.tsaConfig({NODE_ENV: 'production', APP_URL: 'https://contractlock.ai.studio', SCOPEFLOW_TSA_URL: 'off'}), null);
+  assert.equal(tsa.tsaConfig({NODE_ENV: 'production', APP_URL: 'http://localhost:5173'}), null);
+  assert.equal(tsa.tsaConfig({NODE_ENV: 'development', APP_URL: 'https://contractlock.ai.studio'}), null);
 });
 
 test('authority failures become safe TsaErrors', async () => {

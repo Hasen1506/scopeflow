@@ -362,7 +362,7 @@ freshLimits();
   eq(view.verify_url, `/verify?p=${encodeURIComponent(s.project_id)}&v=1&a=${anchor}`);
 }
 
-// ---- C6: a record sealed with the cookie-derived key does not verify as "valid" in production ------
+// ---- C6: a record sealed with a key this server does not list does not verify as "valid" in production ------
 // @covers C6
 freshLimits();
 {
@@ -372,12 +372,10 @@ freshLimits();
   const decided = new Date().toISOString();
   const stored = JSON.parse(localSql(`SELECT content FROM scopeflow.versions WHERE id=${q(s.id)}`)[0].results[0].content);
   const anchor = await L.anchorHash({project_id: s.project_id, version: 1, content: stored, signer: 'Legacy Client', decided});
-  const saved = {...process.env};
-  delete process.env.SCOPEFLOW_SIGNING_SECRET; process.env.NODE_ENV = 'development';
+  const now = process.env.SCOPEFLOW_SIGNING_SECRET;
+  process.env.SCOPEFLOW_SIGNING_SECRET = 'ws02-another-signing-secret-0123456789abcdef';
   const sig = S.signRecord(S.anchorMessage(anchor));
-  for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
-  Object.assign(process.env, saved);
-  ok(sig.startsWith(S.cookieKeyId(process.env) + '.'), 'signed with the cookie-derived key');
+  process.env.SCOPEFLOW_SIGNING_SECRET = now;
   localSql(`UPDATE scopeflow.versions SET status='approved',signer='Legacy Client',decided=${q(decided)},signature=${q(sig)},comment='' WHERE id=${q(s.id)}`);
   const r = await call(`/api/verify?p=${s.project_id}&v=1&a=${anchor}`);
   eq(r.data.record, 'match');

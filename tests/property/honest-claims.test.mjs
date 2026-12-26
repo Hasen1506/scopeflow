@@ -102,7 +102,9 @@ test('emails to the owner say what happened, one per happening', async () => {
 
 test('plan limits on the cards are limits the server applies per plan', async () => {
   const P = await import('../../lib/plans.ts');
-  for (const c of P.planCards('INR', n => '₹' + n)) assert.ok(!c.lines.some(l => /\bAI\b/.test(l)), c.id + ' sells an AI allowance that is the same on every plan');
+  const cards = P.planCards('INR', n => '₹' + n);
+  // A line that reads the same on every card is not a difference between plans, so it is not sold as one.
+  for (let i = 0; i < cards[0].lines.length; i++) assert.equal(new Set(cards.map(c => c.lines[i])).size, cards.length, cards[0].lines[i]);
 });
 
 test('a quick start or a checked quote never puts an example name, price or date into an agreement', async () => {

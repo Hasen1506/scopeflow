@@ -20,6 +20,7 @@ import {approvalStep} from './approval';
 import {changesStep} from './changes';
 import {paymentStep} from './money';
 import {settingsStep} from './settings';
+import {Upkeep} from './upkeep';
 import ClientPreviewModal from '../components/client-preview-modal';
 import GuidedBuilder from '../components/guided-builder';
 import {useAppLang} from '../components/app-lang-provider';
@@ -52,6 +53,7 @@ export default function Workspace(){
  return <><Header/><main className={'shell'+(wideShell?' shell-wide':'')} id="content" tabIndex={-1}>
   {showLanding||(!hasSessionUser&&!trying)?<>{!showLanding&&(loading||authLoading)&&authHint&&<div className="boot-skeleton" aria-hidden="true"><Skeleton cards={2} lines={2}/></div>}<div className={!showLanding&&(loading||authLoading)&&authHint?'boot-guard':undefined}><Landing signedIn={hasSessionUser} onTry={tryEditor} onStart={scope=>applyGuidedScope(scope,'Your draft is ready. Check each line, then save to get the link.')} onOpenWorkspace={openWorkspace}/></div></>:<>
   {!hasSessionUser&&(!authHint||(!loading&&!authPending))&&<div className="try-banner" role="note"><p><b>{E.tryBannerBold}</b> {E.tryBannerBody}</p><div className="actions"><button className="help-link" onClick={()=>{setTrying(false);window.scrollTo({top:0});}}>{E.backOverview}</button></div></div>}
+  {hasSessionUser&&!loading&&<Upkeep/>}
   {hasSessionUser&&!loading&&fbUser&&!fbUser.emailVerified&&<div className="try-banner" role="note"><p><b>Confirm your email.</b> Until then ContractLock can’t email clients for you; you can still copy the review link and send it yourself.</p><div className="actions"><Link className="secondary" href="/auth/confirm-email">Send the link again</Link></div></div>}
   <Tabs value={tab} onValueChange={v=>v==='home'?goHome():setTab('project')} className="ws-tabs">
    <div className="ws-bar"><TabsList variant="line" aria-label="Workspace"><TabsTrigger value="home">{strings.nav.projects} ({cards.filter(c=>c.stage!=='archived').length}){totalDraftCount>0?` · ${totalDraftCount} ${totalDraftCount===1?'draft':'drafts'}`:''}</TabsTrigger>{(tab==='project'||active||!isSample||cards.length===0)&&<TabsTrigger value="project" className="tab-project"><span className="tab-ellipsis">{active?active.content.title:isSample?'Example scope':draft.title.trim()||E.newScopeBtn}</span></TabsTrigger>}</TabsList><div className="actions no-print"><button className="secondary quick-start" onClick={()=>setGuidedOpen(true)}><Zap size={15}/>{E.quickFillBtn}</button><button className="secondary kbd-hint" onClick={()=>setKeysOpen(true)} aria-label="Keyboard shortcuts" title={shortcutsOn?'Keyboard shortcuts (?)':'Keyboard shortcuts'} aria-keyshortcuts={shortcutsOn?'?':undefined}><Keyboard size={16}/></button><button className="primary" onClick={()=>void parkAndNewScope()} aria-keyshortcuts={shortcutsOn?'N':undefined}><Plus size={16}/><span className="ws-new">{E.newScopeBtn}</span></button></div></div>

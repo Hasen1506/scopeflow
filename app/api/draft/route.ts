@@ -1,3 +1,4 @@
+import {aiAllowance} from '@/lib/ai-gate';
 import {z} from 'zod';
 import {limits} from '@/lib/plans';
 import {json, ownerAuth, body, safeOrigin, allowWrite, failure} from '@/lib/server';
@@ -23,6 +24,8 @@ export async function POST(request: Request) {
     if (!parsed.success) return json({error: `Describe the project in ${BRIEF_MIN}–${BRIEF_MAX} characters.`}, 400);
     const careful = parsed.data.quality === 'careful';
     if (!await allowWrite((careful ? 'ai-careful:' : 'ai:') + auth.user, careful ? limits().ai_careful_per_minute : limits().ai_per_minute)) return json({error: 'AI drafting limit reached. Try again in a minute.'}, 429);
+    const spent = await aiAllowance(auth.user);
+    if (spent) return spent;
     try {
       const [defaults, mode] = await Promise.all([ownerDefaults(auth.user), currentMode(auth.user)]);
       // M11: request > owner default > mode default.

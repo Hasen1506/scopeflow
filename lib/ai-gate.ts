@@ -1,18 +1,23 @@
 import {allowDaily, allowWrite, json, ownerAuth, safeOrigin} from './server';
 import {limits} from './plans';
+import {limitsFor} from './billing';
 
+/** Counts one AI request against the account's daily allowance (its plan's `ai_per_day`): null, or the refusal to send. */
+export async function aiAllowance(user: string): Promise<Response | null> {
+  const {ai_per_day: cap} = await limitsFor(user);
+  if (await allowDaily('ai:' + user, cap)) return null;
+  return json({error: `You’ve used today’s ${cap} AI requests. They start again at midnight UTC. Everything else keeps working.`, code: 'daily_limit'}, 429);
+}
 /**
- * Every call to the paid AI model goes through here (SEC): this site's own pages, signed in, at most
- * a few a minute and AI_PER_DAY a day per account. Returns the account id, or the refusal to send.
+ * Every call to the AI Advisor goes through here (SEC): this site's own pages, signed in, at most a
+ * few a minute and the plan's allowance a day. Returns the account id, or the refusal to send.
  */
-export const AI_PER_DAY = 100;
 export async function aiGate(request: Request): Promise<string | Response> {
   if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
   const auth = await ownerAuth(request);
   if (auth?.via !== 'session') return json({error: 'Sign in to use the AI advisor. It’s free, and the clause check works without an account.', code: 'sign_in'}, 401);
   if (!await allowWrite('ai:' + auth.user, limits().ai_per_minute)) return json({error: 'That’s a lot of questions at once. Wait a minute, then try again.', code: 'rate_limited'}, 429);
-  if (!await allowDaily('ai:' + auth.user, AI_PER_DAY)) return json({error: 'You’ve reached today’s AI limit. It resets at midnight UTC.', code: 'daily_limit'}, 429);
-  return auth.user;
+  return await aiAllowance(auth.user) ?? auth.user;
 }
 /** What a visitor sees when the model fails: never the provider's own text, never setup instructions. */
 export function aiFailure(e: unknown, what: string) {

@@ -3,7 +3,7 @@
   {
    "id": "free",
    "name": "Free",
-   "blurb": "For renters, families, and your first client scopes.",
+   "blurb": "For your first clients, with the full record and every feature.",
    "purchasable": false,
    "seats": 1,
    "price": "₹0",
@@ -13,15 +13,14 @@
    "yearlyMonthlyEq": null,
    "lines": [
     "5 active projects (archived ones don’t count)",
-    "25 versions per project",
-    "100 record entries per project"
+    "20 AI requests a day"
    ],
    "soon": []
   },
   {
    "id": "pro",
    "name": "Pro",
-   "blurb": "For freelancers, consultants, and full wedding or renovation chains.",
+   "blurb": "For freelancers and consultants with work running side by side.",
    "purchasable": true,
    "seats": 1,
    "price": "₹299",
@@ -30,16 +29,15 @@
    "yearlyPrice": "₹2,990",
    "yearlyMonthlyEq": "₹249",
    "lines": [
-    "100 active projects (archived ones don’t count)",
-    "200 versions per project",
-    "1,000 record entries per project"
+    "50 active projects (archived ones don’t count)",
+    "100 AI requests a day"
    ],
    "soon": []
   },
   {
    "id": "agency",
    "name": "Studio & Agency",
-   "blurb": "High-volume limits for studios, event planners, and property managers.",
+   "blurb": "For studios and agencies with many clients at once.",
    "purchasable": true,
    "seats": 1,
    "price": "₹999",
@@ -48,9 +46,8 @@
    "yearlyPrice": "₹9,990",
    "yearlyMonthlyEq": "₹833",
    "lines": [
-    "1,000 active projects (archived ones don’t count)",
-    "500 versions per project",
-    "2,500 record entries per project"
+    "300 active projects (archived ones don’t count)",
+    "300 AI requests a day"
    ],
    "soon": [
     "Team seats with roles (owner, manager, member, finance)",
@@ -63,7 +60,7 @@
   {
    "id": "free",
    "name": "Free",
-   "blurb": "For renters, families, and your first client scopes.",
+   "blurb": "For your first clients, with the full record and every feature.",
    "purchasable": false,
    "seats": 1,
    "price": "$0",
@@ -73,15 +70,14 @@
    "yearlyMonthlyEq": null,
    "lines": [
     "5 active projects (archived ones don’t count)",
-    "25 versions per project",
-    "100 record entries per project"
+    "20 AI requests a day"
    ],
    "soon": []
   },
   {
    "id": "pro",
    "name": "Pro",
-   "blurb": "For freelancers, consultants, and full wedding or renovation chains.",
+   "blurb": "For freelancers and consultants with work running side by side.",
    "purchasable": true,
    "seats": 1,
    "price": "$5",
@@ -90,16 +86,15 @@
    "yearlyPrice": "$49",
    "yearlyMonthlyEq": "$4",
    "lines": [
-    "100 active projects (archived ones don’t count)",
-    "200 versions per project",
-    "1,000 record entries per project"
+    "50 active projects (archived ones don’t count)",
+    "100 AI requests a day"
    ],
    "soon": []
   },
   {
    "id": "agency",
    "name": "Studio & Agency",
-   "blurb": "High-volume limits for studios, event planners, and property managers.",
+   "blurb": "For studios and agencies with many clients at once.",
    "purchasable": true,
    "seats": 1,
    "price": "$15",
@@ -108,9 +103,8 @@
    "yearlyPrice": "$149",
    "yearlyMonthlyEq": "$12",
    "lines": [
-    "1,000 active projects (archived ones don’t count)",
-    "500 versions per project",
-    "2,500 record entries per project"
+    "300 active projects (archived ones don’t count)",
+    "300 AI requests a day"
    ],
    "soon": [
     "Team seats with roles (owner, manager, member, finance)",

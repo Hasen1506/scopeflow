@@ -1,23 +1,21 @@
 # Deploying ContractLock: what each feature needs
 
-The base set-up (Render, PostgreSQL, Firebase sign-in) is in [render-deployment.md](render-deployment.md); this page adds what the features need. Every variable
+The live app runs at `https://contractlock.ai.studio` (Google AI Studio on Cloud Run with Cloud SQL); its settings are
+the service's environment variables, and `APP_URL` must be exactly that address. A set-up on Render is in
+[render-deployment.md](render-deployment.md). This page adds what the features need. Every variable
 below is also listed, with comments, in [`.env.example`](../.env.example), and `render.yaml` declares them.
 
-Put the variables on the Render web service (Environment). None of them may be committed. Everything except
+Put the variables on the web service. None of them may be committed. Everything except
 the first table is optional: a feature without its variables is off, and the UI says so.
 
 ## Required
 
 | Variable | What it does | Notes |
 | --- | --- | --- |
-| `SCOPEFLOW_SIGNING_SECRET` | Seeds the Ed25519 key that signs client decisions, ledger entries and PDF receipts; `/verify` checks receipts against it. | Generate once: `openssl rand -base64 48`. **Never change it casually**: records signed with an old key only keep verifying if the old value is kept in `SCOPEFLOW_SIGNING_SECRET_PREVIOUS` (comma-separated). **A production build no longer signs with `NEON_AUTH_COOKIE_SECRET`**: without this variable new records are unsigned (records signed earlier with the cookie-derived key still verify). `SCOPEFLOW_ALLOW_COOKIE_SIGNING=1` restores the old fallback while you migrate. `/api/health` reports `signing: dedicated | cookie_fallback | off`. |
-| `SCOPEFLOW_CRON_SECRET` | Authorizes the cron jobs' calls to the web service (reconciliation, head digest, housekeeping, analytics export). | `render.yaml` generates it and shares it with the cron services. |
+| `SCOPEFLOW_SIGNING_SECRET`, or `SCOPEFLOW_SIGNING_KMS_KEY` with `SCOPEFLOW_SIGNING_PUBLIC_KEY` | The Ed25519 key that signs decisions, entries and receipts. Without it nobody can approve anything. | Set-up, changing it and what it proves: [signing-key.md](signing-key.md). |
+| `SCOPEFLOW_CRON_SECRET` | Optional. Authorizes running one job by hand over HTTP. | The scheduled work needs no secret; see "Scheduled work". |
 | `SCOPEFLOW_ADMIN_TOKEN` | Operator token for `/api/readiness`, `/api/analytics` and the cron callbacks. | `render.yaml` generates it. |
 | `DATABASE_MIGRATION_URL` | Owner-role connection used only by the pre-deploy migration step. | Set in the dashboard (docs/ws-10.md). |
-
-Keys in a KMS or HSM: the signing key is derived in process from the secret. Moving it into a cloud KMS or an
-HSM needs that service's account and its signing API (AWS KMS, Google Cloud KMS or a PKCS#11 device); the
-`signRecord`/`verifyRecord` functions in `lib/signing.ts` are the single place to change.
 
 ## Email: Send for signature, one-time codes, reminders
 
@@ -94,7 +92,7 @@ between the freelancer and the provider; ContractLock does not do this.
 
 | Variable | What it does |
 | --- | --- |
-| `SCOPEFLOW_TSA_URL` (optional `SCOPEFLOW_TSA_AUTH`) | RFC 3161 timestamps on decisions and PDFs (PAdES B-T). Use a qualified TSA for legal weight. |
+| `SCOPEFLOW_TSA_URL` (optional `SCOPEFLOW_TSA_AUTH`, `SCOPEFLOW_TSA_CA`) | RFC 3161 timestamps on decisions and PDFs (PAdES B-T). A public server uses DigiCert unless this names another authority or says `off`; only a fingerprint is sent. A timestamp counts only when its certificate leads to a known root; `SCOPEFLOW_TSA_CA` adds one. Use a qualified authority for legal weight in the EU. |
 | `SCOPEFLOW_PDF_SIGN_CERT`, `SCOPEFLOW_PDF_SIGN_KEY` (optional `SCOPEFLOW_PDF_SIGN_KEY_PASSPHRASE`) | PAdES-signs every PDF so it verifies in Acrobat. A DSC (Class 3 document signer) from an Indian CA, or any document-signing certificate. |
 | `SCOPEFLOW_PDF_EXTRA_FONTS` | Extra TrueType fonts for scripts the bundled Noto fonts do not cover. |
 
@@ -109,15 +107,6 @@ Digio or Leegality) and their API keys; it is not built in.
 | `SCOPEFLOW_CONTEXT_RETENTION_DAYS` | Server-wide default (1–3650 days) for owners who set no retention. After that many days the IP address and user agent on client decisions and client ledger entries become `redacted`. Owners can set their own period, a per-project period, and legal holds. |
 | `SCOPEFLOW_PLAN`, `SCOPEFLOW_LIMIT_<NAME>` | Plan tier (`beta`, `free`, `solo`) and per-limit overrides (`lib/plans.ts`). |
 
-## Plan and cost (founder decision, H15)
-
-Render's free web plan spins down after 15 idle minutes (a cold start of tens of seconds for the next client
-who opens a review link) and has no cron jobs. `render.yaml` therefore puts the web service and the four
-cron services on **Starter**: about US$7/month for the web service plus a small per-minute charge for each
-cron run (the four daily jobs run for seconds; budget a few US$ a month in total). Check Render's current
-price list before switching; the alternative is to keep the free plan and run `node scripts/cron.mjs <job>`
-by hand, accepting cold starts and stale reconciliation.
-
 ## Deploys and migrations
 
 `preDeployCommand: npm run db:migrate:deploy` runs the migrations once per deploy, before traffic moves, as
@@ -125,20 +114,23 @@ the owner role in `DATABASE_MIGRATION_URL` (falls back to `DATABASE_URL` with a 
 only runs `npm start`. The role split (runtime role `scopeflow_app`, C7) and its operator steps are in
 [ws-10.md](ws-10.md).
 
-## The cron jobs
+## Scheduled work
 
-`render.yaml` defines four cron services (Starter). Each runs `node scripts/cron.mjs <job...>`: every job in
-its own process, recorded in `scopeflow.cron_runs`, so one failing job never skips another and
-`/api/readiness` shows the last run, staleness and failures per job.
+The app does its own scheduled work: `POST /api/jobs/tick` runs whatever is due and records it in
+`scopeflow.cron_runs`. The workspace calls it when an owner opens the app, and `.github/workflows/cron.yml`
+calls it every hour. It needs no secret, because a caller can only make due work happen on time.
 
-| Service | Schedule (UTC) | Jobs |
+| Job | At most every | What it does |
 | --- | --- | --- |
-| `scopeflow-retention` | `30 20 * * *` (02:00 IST) | `retention` (`scripts/redact-expired.mjs`: redaction, draft expiry, stale unsaved drafts), `heads` (publish yesterday's signed ledger-head digest), `housekeeping` (expired idempotency keys, OAuth codes and tokens, old cron runs) |
-| `scopeflow-reminders` | `30 3 * * *` (09:00 IST) | `reminders` (`scripts/send-reminders.mjs`; needs the email variables, `--dry-run` lists what it would send) |
-| `scopeflow-reconcile` | `0 */6 * * *` | `reconcile` (`scripts/reconcile-payments.mjs`; no mail dependency) |
-| `scopeflow-check-models` | `0 22 * * *` | `check-models`, then `analytics` (PostHog export when `POSTHOG_KEY` is set; purges events older than 400 days) |
+| `notify` | 10 minutes | queued client notices, retried emails |
+| `heads` | 6 hours | publishes yesterday's signed list of records |
+| `reminders` | 4 hours | review and invoice reminders, 8:00 to 20:00 in the project's time zone |
+| `reconcile` | 6 hours | payments whose webhook was lost, unfinished refunds |
+| `retention` | 20 hours | removes client IP addresses and browsers after their period, old drafts |
+| `housekeeping`, `analytics`, `check-models` | 20 hours | expired keys and codes, old events, model warnings |
 
-Every job is idempotent. Manual setup: build `npm ci --omit=dev --ignore-scripts`, start command as above.
+A failed job is tried again after an hour. `node scripts/cron.mjs <job...>` still runs jobs from a machine with
+database access (`render.yaml` uses it).
 
 ## Cloud SQL and Cloud Run (the `SQL_*` variables)
 
@@ -186,7 +178,7 @@ Render and out of shared environment groups.
 5. With Razorpay or Stripe: pay one test-mode deposit and one invoice, refund part of one, and check the
    ledger entries.
 6. With forwarding: create a forwarding address on a test project and forward one email to it.
-7. Run each cron service once by hand and check `/api/readiness` → `checks.cron.jobs`.
+7. Open the workspace once, wait a minute and check `/api/readiness` → `checks.cron.jobs`.
 8. WS-10: migration 0016 (runtime role, deletion audit, head digests, cron runs, idempotency keys, OAuth
    grants, analytics). Follow the operator steps in [ws-10.md](ws-10.md); check that the onrender host
    answers 308 and `/api/readiness` shows no `fail`.

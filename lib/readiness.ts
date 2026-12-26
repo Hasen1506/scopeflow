@@ -16,7 +16,7 @@ import {otpDevMode} from '@/lib/otp';
 import {llmStatus} from '@/lib/llm';
 import {razorpayConfig, webhookSecret} from '@/lib/razorpay';
 import {stripeConfig, stripeWebhookSecret} from '@/lib/stripe';
-import {tsaConfig} from '@/lib/tsa';
+import {authorityTrusted, tsaConfig} from '@/lib/tsa';
 import {encryptionConfigured} from '@/lib/crypto-box';
 import {analyticsEnabled, posthogConfig} from '@/lib/analytics';
 import {keepPublishedHeads} from '@/lib/heads';
@@ -50,8 +50,8 @@ export async function health(env: Env = process.env): Promise<{ok: boolean; data
   return {ok: true, database, signing};
 }
 
-/** Cron jobs and the longest gap (hours) that still counts as fresh. Renders' schedules are daily. */
-export const CRON_JOBS: Record<string, number> = {retention: 26, reminders: 26, reconcile: 26, 'check-models': 26, heads: 26, housekeeping: 26, analytics: 26};
+/** Cron jobs and the longest gap (hours) that still counts as fresh. The app runs them itself (lib/jobs/index.ts), at least daily once anyone uses it. */
+export const CRON_JOBS: Record<string, number> = {notify: 26, retention: 26, reminders: 26, reconcile: 26, 'check-models': 26, heads: 26, housekeeping: 26, analytics: 26};
 
 async function tableExists(name: string) {
   const r = await db().prepare('SELECT to_regclass(?) IS NOT NULL AS present').bind('scopeflow.' + name).first<{present: boolean}>();
@@ -109,9 +109,10 @@ const checks: Record<string, (env: Env) => Promise<Check> | Check> = {
   },
   tsa: async env => {
     const c = tsaConfig(env);
-    if (!c) return {status: env.NODE_ENV === 'production' ? 'warn' : 'off', hint: 'Set SCOPEFLOW_TSA_URL (RFC 3161) so anchors and ledger heads carry independent timestamps.'};
-    const r = await db().prepare('SELECT MAX(created) AS last FROM timestamps').first<{last: string | null}>().catch(() => null);
-    return {status: 'ok', url_host: new URL(c.url).host, last_token: r?.last ?? null};
+    if (!c) return {status: env.NODE_ENV === 'production' ? 'warn' : 'off', hint: 'Timestamps are switched off: nobody outside this server dates the record. Remove SCOPEFLOW_TSA_URL=off.'};
+    const r = await db().prepare('SELECT created AS last, token FROM timestamps ORDER BY created DESC LIMIT 1').first<{last: string; token: string}>().catch(() => null);
+    const trusted = r ? authorityTrusted(new Uint8Array(Buffer.from(r.token, 'base64')), env) : null;
+    return {status: trusted === false ? 'warn' : 'ok', url_host: new URL(c.url).host, last_token: r?.last ?? null, ...(trusted === false ? {hint: 'The authority’s certificate leads to no known certificate authority. Put its CA certificate in SCOPEFLOW_TSA_CA.'} : {})};
   },
   heads: async () => {
     const r = await db().prepare('SELECT MAX(date) AS last FROM scopeflow.head_digests').first<{last: string | null}>();

@@ -88,11 +88,10 @@ test('mail: the brand header escapes the owner’s name and only accepts a hex c
   assert.match(mail.brandEmail(message, {name: 'Asha', color: '#1f6feb', logoUrl: 'https://app.example/api/brand/' + 'a'.repeat(32)}).html, /<img src="https:\/\/app\.example\/api\/brand\/a{32}" alt="Asha"/);
 });
 
-test('signing: production never signs with the cookie secret unless explicitly allowed', () => {
-  const cookie = {NEON_AUTH_COOKIE_SECRET: 'c'.repeat(40)};
-  assert.equal(signingSource({...cookie, NODE_ENV: 'development'}), 'cookie_fallback');
+test('signing: the old sign-in cookie secret never signs', () => {
+  const cookie = {NEON_AUTH_COOKIE_SECRET: 'c'.repeat(40), SCOPEFLOW_ALLOW_COOKIE_SIGNING: '1'};
+  assert.equal(signingSource({...cookie, NODE_ENV: 'development'}), 'off');
   assert.equal(signingSource({...cookie, NODE_ENV: 'production'}), 'off');
-  assert.equal(signingSource({...cookie, NODE_ENV: 'production', SCOPEFLOW_ALLOW_COOKIE_SIGNING: '1'}), 'cookie_fallback');
   assert.equal(signingSource({...cookie, NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: 's'.repeat(40)}), 'dedicated');
   assert.equal(signingSource({NODE_ENV: 'production', SCOPEFLOW_SIGNING_SECRET: 'short'}), 'off');
 });

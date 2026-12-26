@@ -16,21 +16,18 @@ const active = plan => ({plan, status: 'active', period_end: '2026-11-13T00:00:0
 // The limits the server enforces for an owner: what limitsFor(owner) returns (lib/billing.ts), minus the DB read.
 const enforced = (row, env = {}) => P.resolvePlan(row, NOW, env).plan.limits;
 
-test('R4-01: Pro and Agency owners get their own version and record-entry caps, above the beta default', () => {
-  const beta = enforced(null), pro = enforced(active('pro')), agency = enforced(active('agency'));
-  assert.deepEqual([beta.versions, beta.ledger_entries], [100, 500], 'beta default');
-  assert.deepEqual([pro.versions, pro.ledger_entries], [200, 1000]);
-  assert.deepEqual([agency.versions, agency.ledger_entries], [500, 2500]);
-  // A Pro project at 150 versions / 500 entries may grow; the beta default refuses it.
-  assert.equal(P.versionCapError(150, pro), null);
-  assert.equal(P.ledgerCapError(500, pro), null);
-  assert.equal(P.ledgerCapError(1500, agency), null);
-  assert.match(P.versionCapError(150, beta), /up to 100 versions per project/);
-  assert.match(P.ledgerCapError(500, beta), /500 ledger entries per project/);
-  assert.match(P.ledgerCapError(1000, pro), /1000 ledger entries per project/);
+test('R4-01: plans differ in projects and AI; how long a signed record may grow is the same for everyone', () => {
+  const beta = enforced(null), free = enforced(active('free')), pro = enforced(active('pro')), agency = enforced(active('agency'));
+  assert.deepEqual([free, beta, pro, agency].map(l => l.projects), [5, 50, 50, 300]);
+  assert.deepEqual([free, beta, pro, agency].map(l => l.ai_per_day), [20, 100, 100, 300]);
+  // An agreement a client signed can always take its next change or payment, whatever happens to the plan.
+  for (const l of [free, beta, pro, agency]) assert.deepEqual([l.versions, l.ledger_entries], [200, 1000]);
+  assert.equal(P.ledgerCapError(999, free), null);
+  assert.match(P.versionCapError(200, pro), /most one project can hold/);
+  assert.match(P.ledgerCapError(1000, free), /this record stays as it is/);
   // Lapsed subscriptions drop to Free; a pending checkout keeps the default.
-  assert.equal(enforced({...active('pro'), status: 'expired'}).ledger_entries, P.PLANS.free.limits.ledger_entries);
-  assert.equal(enforced({...active('pro'), status: 'pending'}).versions, 100);
+  assert.equal(enforced({...active('pro'), status: 'expired'}).projects, P.PLANS.free.limits.projects);
+  assert.equal(enforced({...active('pro'), status: 'pending'}).projects, 50);
   // The env overrides still shape only the default plan.
   assert.equal(enforced(null, {SCOPEFLOW_LIMIT_LEDGER_ENTRIES: '50'}).ledger_entries, 50);
   assert.equal(enforced(active('pro'), {SCOPEFLOW_LIMIT_LEDGER_ENTRIES: '50'}).ledger_entries, 1000);
@@ -39,9 +36,12 @@ test('R4-01: Pro and Agency owners get their own version and record-entry caps, 
 test('R4-01: every number on a plan card is the cap the server enforces for that plan', () => {
   for (const c of P.planCards('INR', n => '₹' + n)) {
     const l = enforced(active(c.id));
-    assert.ok(c.lines.includes(`${l.versions} versions per project`), c.id);
-    assert.ok(c.lines.includes(`${l.ledger_entries.toLocaleString('en-IN')} record entries per project`), c.id);
+    assert.deepEqual(c.lines, [P.projectCapLine(l), `${l.ai_per_day} AI requests a day`], c.id);
   }
+  assert.ok(P.ALL_PLANS_INCLUDE.includes('Room for 200 versions and 1,000 record entries in every project'));
+  // Every AI feature counts against the same daily allowance.
+  assert.match(read('lib/ai-gate.ts'), /allowDaily\('ai:' \+ user, cap\)/);
+  for (const route of ['app/api/draft/route.ts', 'app/api/scopes/[id]/radar/route.ts']) assert.match(read(route), /await aiAllowance\(/, route);
 });
 
 test('R4-01: the cap helpers refuse exactly at the cap', () => {
