@@ -1,6 +1,7 @@
 import {db,json,ownerAuth,allowRead,parseRow,failure} from '@/lib/server';
 import {anchorOf} from '@/lib/ledger-server';
 import {decisionFacts} from '@/lib/decision-seal';
+import {sideFileSection} from '@/lib/side-record-server';
 type Ctx={params:Promise<{id:string}>};
 export async function GET(request:Request,ctx:Ctx){try{
  const auth=await ownerAuth(request);if(!auth)return json({error:'Sign in or provide a valid API token.'},401);const user=auth.user;
@@ -15,5 +16,5 @@ export async function GET(request:Request,ctx:Ctx){try{
  if(!projects.results.length)return json({error:'Project not found.'},404);
  // LED-06: the seals used to be left out, so an export could not be checked. `anchor` is what the seal covers.
  const sealed=await Promise.all(versions.results.map(async row=>({...parseRow(row,{withToken:auth.via==='session'}),...(row.status!=='pending'&&row.decided?{anchor:await anchorOf(row as never),signature:row.signature??null,decision_facts:decisionFacts(row as never)}:{})})));
- return json({exported_at:new Date().toISOString(),format_version:1,project_id:id,versions:sealed,ledger_entries:entries.results.map(e=>({...e,payload:JSON.parse(e.payload as string)}))});
+ return json({exported_at:new Date().toISOString(),format_version:1,project_id:id,versions:sealed,ledger_entries:entries.results.map(e=>({...e,payload:JSON.parse(e.payload as string)})),side:await sideFileSection(id,{forClient:false})});
 }catch(e){return failure(e);}}

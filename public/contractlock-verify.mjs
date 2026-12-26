@@ -1,6 +1,7 @@
 // ContractLock record checker. No dependencies, no network, nothing from ContractLock's servers.
 //
 //   node contractlock-verify.mjs my-record.json --keys signing-keys.json
+//   node contractlock-verify.mjs my-record.json --keys signing-keys.json --file photo.jpg     is this photo on it?
 //
 // my-record.json is the file behind "Download the full record" on the client's page.
 // signing-keys.json is what https://<the ContractLock site>/api/signing-key returned. Save it yourself,
@@ -12,8 +13,9 @@
 
 const GENESIS = '0'.repeat(64);
 const encode = s => new TextEncoder().encode(s);
-async function sha256(text) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encode(text))), b => b.toString(16).padStart(2, '0')).join('');
+const sha256 = text => sha256Bytes(encode(text));
+async function sha256Bytes(bytes) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
 }
 function fromBase64Url(s) {
   if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error('not base64url');
@@ -49,6 +51,46 @@ const factsJson = f => JSON.stringify({
   identity: f.identity ? JSON.parse(identityJson(f.identity)) : null,
 });
 
+/** Checks the side record: photos and messages kept, questions and answers, in a chain of their own. */
+async function checkSide(side, ring, seal, add) {
+  const {project_id: p, entries} = side;
+  let prev = GENESIS, broken = '';
+  const states = [];
+  for (const [n, e] of entries.entries()) {
+    const at = `Entry ${n + 1}`;
+    if (e.seq !== n + 1 || e.prev_hash !== prev) { broken = `${at} does not follow the one before it.`; break; }
+    if (e.payload !== null && await sha256(JSON.stringify(e.payload)) !== e.payload_hash) { broken = `${at}: its contents do not match its fingerprint.`; break; }
+    if (await sha256(['contractlock-side-v1', e.prev_hash, e.seq, p, e.kind, e.actor, e.created, e.payload_hash].join('|')) !== e.hash) { broken = `${at}: its fingerprint does not match.`; break; }
+    states.push(await checkSignature(ring, 'contractlock-side-entry-v1:' + e.hash, e.signature));
+    prev = e.hash;
+  }
+  if (broken) add('Kept, asked and answered', 'fail', broken);
+  else {
+    const late = states.findIndex((s, i) => s === 'unsigned' && states.slice(0, i).includes('valid'));
+    if (late >= 0) add('Kept, asked and answered', 'fail', `Entry ${late + 1} has no seal although earlier ones do.`);
+    else seal('Kept, asked and answered', ['invalid', 'unknown_key', 'unsupported', 'unsigned'].find(s => states.includes(s)) ?? 'valid', `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} in an unbroken chain, each one sealed.`);
+    const hidden = entries.filter(e => e.payload === null && e.kind === 'kept').length;
+    if (hidden) add('Private entries', 'pass', `${hidden} private ${hidden === 1 ? 'entry is' : 'entries are'} in the chain by fingerprint only.`);
+  }
+  const c = side.checkpoint;
+  if (!c) add('Length of what was kept', 'warn', 'No sealed count: entries could be missing from the end.');
+  else if (c.count !== entries.length || (!broken && c.head !== prev)) add('Length of what was kept', 'fail', `The sealed count says ${c.count} entries, but this file has ${entries.length}.`);
+  else seal('Length of what was kept', await checkSignature(ring, `contractlock-side-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}.`);
+  for (const t of side.timestamps ?? []) {
+    const covers = entries.some(e => 'side:' + e.seq === t.subject && e.hash === t.digest);
+    add(`Timestamp by ${t.tsa}`, covers ? 'pass' : 'fail', covers ? `${t.gen_time}: ${t.subject.replace('side:', 'entry ')} already existed. To check the authority's own signature: openssl ts -verify -digest ${t.digest} -in token.tst -token_in -CAfile <authority CA>.` : 'This timestamp is for something else.');
+  }
+}
+/** Which kept entry a file on your own device belongs to: the original or the copy ContractLock stored. */
+export async function findKeptFile(record, bytes) {
+  const fingerprint = await sha256Bytes(bytes);
+  for (const e of record?.side?.entries ?? []) for (const f of (e.kind === 'kept' && e.payload?.files) || []) {
+    if (f.sha256 === fingerprint) return {entry: e.seq, title: e.payload.title, kept: e.created, which: 'original', fingerprint};
+    if (f.copy_sha256 === fingerprint) return {entry: e.seq, title: e.payload.title, kept: e.created, which: 'copy', fingerprint};
+  }
+  return null;
+}
+
 /**
  * Checks one record file. `options.keys`: the public keys you trust ([{kid, x}] from /api/signing-key).
  * Without them the keys inside the file are used and the result can only be "self-consistent".
@@ -59,7 +101,8 @@ export async function verifyRecordFile(record, options = {}) {
   const checks = [];
   const add = (name, result, detail) => { checks.push({name, result, detail}); };
   const done = () => ({verdict: checks.some(c => c.result === 'fail') ? 'failed' : checks.some(c => c.result === 'warn') ? 'incomplete' : 'verified', checks});
-  if (!record || record.format !== 'contractlock-record-v1' || !record.decision) { add('File', 'fail', 'This is not a ContractLock record file (contractlock-record-v1).'); return done(); }
+  const sideOnly = record?.format === 'contractlock-side-v1' && Array.isArray(record.side?.entries);
+  if (!sideOnly && (!record || record.format !== 'contractlock-record-v1' || !record.decision)) { add('File', 'fail', 'This is not a ContractLock record file (contractlock-record-v1).'); return done(); }
   const trusted = Array.isArray(options.keys) && options.keys.length > 0;
   const ring = await keyring(trusted ? options.keys : record.keys);
   if (!trusted) add('Public key', 'warn', 'The key came from the file itself. Compare it with /api/signing-key on the ContractLock site, or with a copy you saved earlier.');
@@ -72,6 +115,14 @@ export async function verifyRecordFile(record, options = {}) {
     else add(name, 'warn', 'Not sealed, so a change could not be detected.');
     return state === 'valid';
   };
+  const side = Array.isArray(record.side?.entries) ? record.side : null;
+  if (side && side.project_id !== record.project_id) add('Kept, asked and answered', 'fail', 'This part belongs to another agreement.');
+  if (sideOnly) {
+    add('Agreement', 'pass', 'Nothing had been agreed yet when this copy was made: it holds only what was kept, asked and answered.');
+    await checkSide(side, ring, seal, add);
+    if (options.expect_side) add('Compared with your earlier copy', side.entries.some(e => e.seq === options.expect_side.count && e.hash === options.expect_side.head) ? 'pass' : 'fail', `The earlier copy had ${options.expect_side.count}.`);
+    return done();
+  }
 
   const p = record.project_id, d = record.decision, f = d.facts;
   const anchor = await sha256(['scopeflow-baseline-v1', p, d.version, JSON.stringify(d.content), d.signer ?? '', d.decided ?? ''].join('|'));
@@ -129,6 +180,8 @@ export async function verifyRecordFile(record, options = {}) {
     const covers = digests.get(t.subject)?.has(t.digest) || (String(t.subject).startsWith('ledger:') && entries.some(e => e.hash === t.digest));
     add(`Timestamp by ${t.tsa}`, covers ? 'pass' : 'fail', covers ? `Covers this record. To check the authority's own signature: openssl ts -verify -digest ${t.digest} -in token.tst -token_in -CAfile <authority CA>.` : 'This timestamp is for something else.');
   }
+  if (side) await checkSide(side, ring, seal, add);
+  if (options.expect_side) add('What was kept, compared with your earlier copy', side?.entries.some(e => e.seq === options.expect_side.count && e.hash === options.expect_side.head) ? 'pass' : 'fail', `The earlier copy had ${options.expect_side.count}.`);
   return done();
 }
 
@@ -136,13 +189,19 @@ export async function verifyRecordFile(record, options = {}) {
 async function main(args) {
   const {readFile} = await import('node:fs/promises');
   const option = name => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : null; };
-  const keysFile = option('--keys'), older = option('--earlier-copy'), file = args[0];
-  if (!file) { console.log('Usage: node contractlock-verify.mjs <record.json> [--keys signing-keys.json] [--earlier-copy older-record.json]'); return 2; }
+  const keysFile = option('--keys'), older = option('--earlier-copy'), photo = option('--file'), file = args[0];
+  if (!file) { console.log('Usage: node contractlock-verify.mjs <record.json> [--keys signing-keys.json] [--earlier-copy older-record.json] [--file photo.jpg]'); return 2; }
   const read = async path => JSON.parse(await readFile(path, 'utf8'));
   const keys = keysFile ? await read(keysFile) : null, before = older ? await read(older) : null;
-  const {verdict, checks} = await verifyRecordFile(await read(file), {keys: keys ? keys.keys ?? [].concat(keys) : undefined, expect: before?.checkpoint});
+  const record = await read(file);
+  const {verdict, checks} = await verifyRecordFile(record, {keys: keys ? keys.keys ?? [].concat(keys) : undefined, expect: before?.checkpoint, expect_side: before?.side?.checkpoint});
   for (const c of checks) console.log(`${{pass: 'OK  ', fail: 'FAIL', warn: 'NOTE'}[c.result]}  ${c.name}: ${c.detail}`);
   console.log(`\n${{verified: 'VERIFIED: every part of this record holds.', incomplete: 'NOT FULLY VERIFIED: nothing is broken, but see the notes above.', failed: 'FAILED: do not rely on this record.'}[verdict]}`);
+  if (photo) {
+    const found = await findKeptFile(record, await readFile(photo));
+    console.log(found ? `\nON THE RECORD: this file is the ${found.which === 'original' ? 'original' : 'stored copy'} of "${found.title}" (entry ${found.entry}, kept ${found.kept}).` : '\nNOT ON THE RECORD: no kept entry has this fingerprint.');
+    if (!found) return 1;
+  }
   return verdict === 'verified' ? 0 : verdict === 'incomplete' ? 2 : 1;
 }
 // Run as a program, whatever the file is called: a second download is saved as "contractlock-verify (1).mjs", and a

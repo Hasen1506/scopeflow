@@ -2,7 +2,7 @@ import {db, hash} from './server';
 import {OTP_SESSION_TTL_MS, type IdentityEvidence} from './otp';
 import {OTP_UNIT_COST, OTP_WINDOW_MS, otpDailyBudget, otpSendAllowed, type OtpLimit} from './otp-limits';
 
-export type OtpAction = 'decision' | 'change_order' | 'delivery' | 'payment' | 'cosign';
+export type OtpAction = 'decision' | 'change_order' | 'delivery' | 'payment' | 'kept' | 'cosign';
 export type OtpBinding = {action?: OtpAction; target?: string | number | null};
 type OtpRow = {id: string; email: string; channel: string | null; verified: string; action: string | null; target: string | null; consumed: string | null};
 

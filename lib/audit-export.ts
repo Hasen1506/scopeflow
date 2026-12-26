@@ -16,7 +16,7 @@ export type AccessRow = {project_id: string; version: number; first_viewed: stri
 export type AdminRow = {id: string; kind: string; detail: string; actor: string; created: string};
 export type ContactRow = {project_id: string; at: string; detail: Record<string, unknown>};
 export type ProjectRow = {id: string; title: string; created: string; archived: string | null; legal_hold: boolean; legal_hold_reason: string | null; legal_hold_set: string | null; retention_days: number | null; owner_deleted: string | null; retain_until: string | null};
-export type AuditRows = {decisions: DecisionRow[]; entries: EntryRow[]; cosigns: CosignRow[]; access: AccessRow[]; admin: AdminRow[]; contacts: ContactRow[]; projects: ProjectRow[]};
+export type AuditRows = {decisions: DecisionRow[]; entries: EntryRow[]; /** What was kept, asked and answered (lib/side-record.ts). */ side?: Omit<EntryRow, 'baseline_version'>[]; cosigns: CosignRow[]; access: AccessRow[]; admin: AdminRow[]; contacts: ContactRow[]; projects: ProjectRow[]};
 export type AuditMeta = {owner_ref: string; from: string; to: string; generated: string; account_retention_days: number | null; mode: string; key_id: string | null};
 
 export type AuditRecord =
@@ -24,6 +24,7 @@ export type AuditRecord =
   | {type: 'project'; project_id: string; title: string; created: string; archived: string | null; legal_hold: boolean; legal_hold_reason: string | null; legal_hold_set: string | null; retention_days: number | null; effective_retention_days: number | null; closed_account: boolean; owner_deleted: string | null; retain_until: string | null; ledger_head: string; ledger_count: number}
   | {type: 'decision'; project_id: string; version: number; status: string; signer: string | null; at: string; anchor: string; decision_sha256?: string; signature: string | null; verify: string}
   | {type: 'ledger_entry'; project_id: string; seq: number; kind: string; baseline_version: number; actor: string; at: string; prev_hash: string; hash: string; signature: string | null; payload: unknown}
+  | {type: 'side_entry'; project_id: string; seq: number; kind: string; actor: string; at: string; prev_hash: string; hash: string; signature: string | null; payload: unknown}
   | {type: 'cosign'; project_id: string; version: number; cosigner_id: string; role: string; signer: string; at: string; signature: string | null}
   | {type: 'contact_change'; project_id: string; at: string; detail: Record<string, unknown>}
   | {type: 'access'; project_id: string; version: number; at: string; first_viewed: string; views: number}
@@ -46,6 +47,7 @@ export function buildAuditExport(rows: AuditRows, meta: AuditMeta, sha256: (s: s
     ...rows.decisions.filter(d => r(d.decided)).map(d => ({type: 'decision' as const, project_id: d.project_id, version: d.version, status: d.status, signer: d.signer, at: d.decided, anchor: d.anchor, ...(d.decision_sha256 ? {decision_sha256: d.decision_sha256} : {}), signature: d.signature,
       verify: `/api/verify?p=${encodeURIComponent(d.project_id)}&v=${d.version}&a=${d.anchor}`})),
     ...rows.entries.filter(e => r(e.created)).map(e => ({type: 'ledger_entry' as const, project_id: e.project_id, seq: e.seq, kind: e.kind, baseline_version: e.baseline_version, actor: e.actor, at: e.created, prev_hash: e.prev_hash, hash: e.hash, signature: e.signature, payload: parse(e.payload)})),
+    ...(rows.side ?? []).filter(e => r(e.created)).map(e => ({type: 'side_entry' as const, project_id: e.project_id, seq: e.seq, kind: e.kind, actor: e.actor, at: e.created, prev_hash: e.prev_hash, hash: e.hash, signature: e.signature, payload: parse(e.payload)})),
     ...rows.cosigns.filter(c => r(c.signed)).map(c => ({type: 'cosign' as const, project_id: c.project_id, version: c.version, cosigner_id: c.cosigner_id, role: c.role, signer: c.signer, at: c.signed, signature: c.signature})),
     ...rows.contacts.filter(c => r(c.at)).map(c => ({type: 'contact_change' as const, project_id: c.project_id, at: c.at, detail: c.detail})),
     ...rows.access.filter(a => r(a.last_viewed)).map(a => ({type: 'access' as const, project_id: a.project_id, version: a.version, at: a.last_viewed, first_viewed: a.first_viewed, views: a.views})),

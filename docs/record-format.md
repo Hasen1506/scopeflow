@@ -71,6 +71,37 @@ When the sender pays (`payer: "sender"`), the person who was paid answers each r
 `missing`, and `note` and the name typed go with it. The last answer counts, and `arrived` is final. It never
 changes an amount: a payment said to be missing still stands as recorded, with both statements beside it.
 
+## Kept, asked and answered (the side record)
+
+Photos, screenshots, questions and answers live in a **second chain** of the same project. It can start
+before anything is agreed, so it does not name an agreed version, and it never changes the first one. It
+stands under `side` in the record file; a file made before there is a decision holds only this
+(`"format": "contractlock-side-v1"`).
+
+    payload_hash = SHA-256( JSON(payload) )
+    hash         = SHA-256( contractlock-side-v1|prev_hash|seq|project_id|kind|actor|created|payload_hash )
+    message      = contractlock-side-entry-v1:<hash>
+    end          = contractlock-side-head-v1:<project_id>:<count>:<head>:<at>
+
+`actor` is `owner` or `client`. The kinds:
+
+- `kept`: a photo, message, document or note. Each file carries two fingerprints: `sha256` of the original
+  on that person's own device, and `copy_sha256` of the smaller copy ContractLock stores. `happened` is the
+  day the person says it happened; `created` is when it was kept. `payload` is null when it is private.
+- `kept_answer` (`client`): the other side says entry `ref_seq` is `right` or `wrong`, with a name.
+- `shown`: a private entry was shown from now on. `file_removed`: a stored copy was deleted; its
+  fingerprints stay in the `kept` entry, so an original can still be matched.
+- `point` and `point_reply`: a question and what was said to it. `to_seq` names the words being answered.
+  A settled point is what both said, not a change to the agreement: that still takes a change order or a
+  new version. If the asker listed `options`, answering with one of them word for word settles the point at
+  once, because both have then said the same thing.
+
+A change order in the agreement's own chain may name the point it came from as `point_seq`. That point must be
+settled, and a point can be behind only one proposed or approved change at a time.
+
+`--file photo.jpg` tells whether a file you hold is on the record, and since when. A timestamp's subject
+is `side:<seq>` and its digest that entry's `hash`.
+
 ## The end of the record
 
 A chain that lost its last entries still looks perfect, so each file states how long it was:
@@ -92,6 +123,8 @@ message, or an entry's `hash`. `token` is an RFC 3161 token; check the authority
 
 ## What a valid record does not prove
 
+- **That a photo is genuine, or was taken that day.** It proves the file existed when it was kept and has
+  not changed since. What it shows is the word of the person who kept it, until the other side says it is right.
 - **Who typed the name.** Only a one-time code links the answer to an address, and only to whoever
   could read that address then.
 - **That ContractLock itself is honest.** ContractLock holds the signing key. The outside timestamp,

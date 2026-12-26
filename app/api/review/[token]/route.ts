@@ -6,7 +6,7 @@ import {senderName} from '@/lib/sender';
 import {textSafe} from '@/lib/brand';
 import {notify} from '@/lib/notify';
 import {timestampRecord} from '@/lib/timestamps';
-import {db, json, body, safeOrigin, allowWrite, allowRead, failure, ipKey} from '@/lib/server';
+import {db, json, body, safeOrigin, allowWrite, CLIENT_WRITES, allowRead, failure, ipKey} from '@/lib/server';
 import {loadLedger, anchorOf} from '@/lib/ledger-server';
 import {sha256, paymentsOf} from '@/lib/ledger';
 import {publicSigningKey} from '@/lib/signing';
@@ -22,6 +22,7 @@ import {signEvidence, type OtpChannel} from '@/lib/otp';
 import {checkDecisionProof, maskAddress, signingBlocked, signingUnavailable} from '@/lib/identity';
 import {canonical, formatExpiry} from '@/lib/evidence';
 import {resolveReviewToken, linkStateOf, diffBaseFor, newerPointer, senderOf, markSent, rolesFor, inviteCosigners, type ReviewLink} from '@/lib/review-link';
+import {sideView} from '@/lib/side-record-server';
 import {onBaselineApproved} from '@/lib/ledger-hooks';
 import {withIdempotency} from '@/lib/idempotency';
 import {toResponse} from '@/lib/errors';
@@ -101,6 +102,9 @@ export async function GET(request: Request, ctx: Ctx) {
     const evidence = row.status !== 'pending' && row.decided ? await recordEvidence(row, esignRow?.status === 'signed' ? {provider: esignRow.provider} : null) : null;
     // C5: changes of the client contact, shown in the client timeline (masked).
     const contactHistory = (await db().prepare('SELECT field,from_masked,to_masked,reason,at FROM scopeflow.contact_history WHERE project_id=? ORDER BY at').bind(row.project_id).all<{field: string; from_masked: string | null; to_masked: string | null; reason: string; at: string}>()).results;
+    // Photos and messages kept with this agreement, and open questions: before there is a yes and after.
+    const side = await sideView(row.project_id, {forClient: true});
+    const kept_check = !row.readonly && row.require_otp && side.items.some(i => i.by === 'owner' && !i.answer) ? {method: channel + '_otp', channel, to: to ? maskAddress(channel, to) : null} : null;
     const newer = row.version < row.latest ? await newerPointer(row.project_id, row.latest) : null;
     return json({
       scope, ...(brand ? {brand} : {}), sender: await senderName(row.owner), ...(own ? {own: true} : {}),
@@ -112,6 +116,7 @@ export async function GET(request: Request, ctx: Ctx) {
       readonly: row.readonly, readonly_reason: row.readonly_reason, kept_until: row.readonly_reason === 'account_closed' ? row.retain_until : null,
       // No key to sign with: say so before the client fills anything in (POST refuses with signing_unavailable).
       ...(!row.readonly && signingBlocked() ? {paused: true} : {}),
+      ...(side.count ? {side} : {}), ...(kept_check ? {kept_check} : {}),
       ...(evidence ? {evidence} : {}),
       ...(esignRow ? {esign: {provider: esignRow.provider, status: esignRow.status, signing_url: !row.readonly && esignRow.status === 'requested' ? esignRow.signing_url : null}} : {}),
       ...(contactHistory.length ? {contact_history: contactHistory} : {}),
@@ -137,7 +142,7 @@ export async function POST(request: Request, ctx: Ctx) {
     // C1: in production a record that cannot be sealed with the dedicated key is never created.
     if (signingBlocked()) return signingUnavailable();
     if (linkExpired(linkStateOf(row))) return expiredReply(row);
-    if (!await allowWrite('review:' + row.id, 10)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
+    if (!await allowWrite('review:' + row.id, CLIENT_WRITES)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     // M28 (WS-10): a retried decision with the same Idempotency-Key gets the original answer.

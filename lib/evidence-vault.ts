@@ -55,6 +55,8 @@ export type VaultDeal = {
   proofState?: ProofChannelState;
   createdAt: string;
   entries: EvidenceEntry[];
+  /** The agreement these notes were copied to, and which ones (app/vault/to-record.tsx). */
+  onRecord?: {project_id: string; entries: string[]};
 };
 
 export type ChainVerificationResult = {

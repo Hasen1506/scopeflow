@@ -138,5 +138,6 @@
         "via_api": false
       }
     }
-  ]
+  ],
+  "side": null
 }

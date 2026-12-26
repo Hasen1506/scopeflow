@@ -18,12 +18,15 @@ before(async () => {
   await db.query(`INSERT INTO scopeflow.ledger_entries (id,project_id,seq,kind,baseline_version,actor,payload,ref,prev_hash,hash,created,signature) VALUES
     ($1||'-e1',$1,1,'change_order',1,'owner','{"title":"CO"}',NULL,repeat('0',64),repeat('a',64),'2026-10-07T09:06:00.000Z','kid.s1'),
     ($1||'-e2',$1,2,'settle',1,'client','{"ref_seq":1}','settle:1',repeat('a',64),repeat('b',64),'2026-10-07T09:07:00.000Z','kid.s2')`, [P]);
+  await db.query(`INSERT INTO scopeflow.side_entries (id,project_id,seq,kind,actor,payload,ref,prev_hash,hash,created,signature,context) VALUES
+    ($1||'-s1',$1,1,'kept','owner','{"title":"Wall"}',NULL,repeat('0',64),repeat('a',64),'2026-10-07T09:06:00.000Z','kid.s1','{"ip":"203.0.113.9"}')`, [P]);
   await db.query('COMMIT');
 });
 after(async () => {
   await db.query('BEGIN');
   await db.query(`SELECT set_config('scopeflow.allow_delete','on',true), set_config('scopeflow.account_delete','on',true)`);
   await db.query('DELETE FROM scopeflow.ledger_entries WHERE project_id=$1', [P]);
+  await db.query('DELETE FROM scopeflow.side_entries WHERE project_id=$1', [P]);
   await db.query('DELETE FROM scopeflow.versions WHERE project_id=$1', [P]);
   await db.query('DELETE FROM scopeflow.projects WHERE id=$1', [P]);
   await db.query('COMMIT');
@@ -99,4 +102,16 @@ test('a project cannot be re-owned, re-dated or rolled back to an older version'
     assert.equal((await attempt(`UPDATE scopeflow.projects SET ${col}=$1 WHERE id=$2`, [v, P])).code, 'P0001', col);
   }
   assert.equal((await attempt(`UPDATE scopeflow.projects SET archived='2026-10-07T11:00:00.000Z' WHERE id=$1`, [P])).code, 'ok');
+});
+
+test('the side record is append-only too: no UPDATE of what was kept or said, no delete, no truncate', async () => {
+  const columns = ['id', 'project_id', 'seq', 'kind', 'actor', 'payload', 'ref', 'prev_hash', 'hash', 'created', 'signature', 'context'];
+  await fc.assert(fc.asyncProperty(fc.constantFrom(...columns), textValue, fc.integer({min: 3, max: 1000}), fc.constantFrom([], ['scopeflow.allow_delete'], ['scopeflow.allow_delete', 'scopeflow.account_delete']), async (col, s, n, settings) => {
+    const r = await attempt(`UPDATE scopeflow.side_entries SET ${col}=$1 WHERE id=$2`, [col === 'seq' ? n : s, P + '-s1'], settings);
+    assert.notEqual(r.code, 'ok', `${col}=${JSON.stringify(s)} was accepted under ${settings.join('+') || 'no bypass'}`);
+  }), {numRuns: 100});
+  assert.equal((await attempt(`DELETE FROM scopeflow.side_entries WHERE id=$1`, [P + '-s1'])).code, 'P0001');
+  assert.equal((await attempt('TRUNCATE scopeflow.side_entries CASCADE')).code, 'P0001');
+  // Only the network address may be taken out, as in the ledger.
+  assert.equal((await attempt(`UPDATE scopeflow.side_entries SET context=$1 WHERE id=$2`, ['{"ip":"198.51.100.7"}', P + '-s1'])).code, 'P0001');
 });

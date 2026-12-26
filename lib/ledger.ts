@@ -38,6 +38,8 @@ export const changeOrderSchema = z.object({
   rate_card: z.object({item_id: z.string().min(1).max(40), qty: z.number().finite().positive().max(100000), unit_price_minor: z.number().int().min(0), multipliers: z.array(z.string().min(1).max(40)).max(10).default([])}).strict().optional(),
   // The client's own request (a `change_request` entry) this change order puts a price on. Optional, so older entries keep their exact payload.
   request_seq: z.number().int().min(1).optional(),
+  // A question both sides settled on the side record (lib/side-record.ts) that this change order carries out. Optional, for the same reason.
+  point_seq: z.number().int().min(1).optional(),
 }).strict().refine(
   c => c.add_items.length || c.remove_item_ids.length || c.fee_delta || c.days_delta || c.revisions_delta || c.bank_delta,
   'A change order must change deliverables, fee, timeline, revision rounds or the revision bank.',
@@ -524,7 +526,7 @@ export function refundableOf(line: PaymentLine, lines: PaymentLine[]) {
  * project's time zone; `approved_on` the date (same zone) the baseline was approved. Omitted by
  * pure callers that only fold, in which case dates are not bounded.
  */
-export type EntryContext = {today?: string; approved_on?: string; /** Recorded deliveries of this agreement (AGR-05). */ deliveries?: readonly DeliveryView[]; /** What the client asked for (requestsOf). */ requests?: readonly RequestView[]; /** Recorded payments with the payee's answers (paymentAnswers). */ payments?: readonly PaymentAnswerView[]};
+export type EntryContext = {today?: string; approved_on?: string; /** Recorded deliveries of this agreement (AGR-05). */ deliveries?: readonly DeliveryView[]; /** What the client asked for (requestsOf). */ requests?: readonly RequestView[]; /** Recorded payments with the payee's answers (paymentAnswers). */ payments?: readonly PaymentAnswerView[]; /** Questions settled on the side record, when the change names one. */ points?: readonly {seq: number; state: string}[]};
 export type DeliveryView = Delivery & {seq: number; state: 'open' | 'recorded' | 'accepted' | 'objected'; by: string; on: string; reason: string; answer_seq: number | null};
 /**
  * AGR-05: every recorded delivery with its latest answer. `accepted` and `objected` come only from the
@@ -639,6 +641,11 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
       const q = ctx.requests.find(x => x.seq === co.request_seq);
       if (!q) return 'That request was not found.';
       if (q.state !== 'open' && !(q.state === 'priced' && q.co === co.revises)) return 'That request has already been answered.';
+    }
+    if (co.point_seq !== undefined && ctx.points) {
+      if (ctx.points.find(p => p.seq === co.point_seq)?.state !== 'settled') return 'That question is not settled yet.';
+      const used = agreement.change_orders.find(c => c.point_seq === co.point_seq && (c.status === 'proposed' || c.status === 'approved') && c.seq !== co.revises);
+      if (used) return `That question is already on CO-${used.seq}.`;
     }
     const current = new Set(agreement.items.map(i => i.id));
     const everUsed = new Set([...current, ...agreement.removed.map(i => i.id), ...agreement.change_orders.flatMap(c => c.add_items.map(i => i.id))]);

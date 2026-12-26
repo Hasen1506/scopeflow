@@ -49,6 +49,7 @@ import {classifyMediaKind, formatFileSize, loadMediaBlob, saveMediaBlob} from '@
 import {useAuth} from '@/lib/auth/client';
 import {readPrivate, writePrivate} from '@/lib/private-storage';
 import {useAppLang} from '@/app/components/app-lang-provider';
+import {ToRecord} from './to-record';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
 import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
 
@@ -724,6 +725,8 @@ export default function EvidenceVaultClient() {
                     </div>
                   </div>
                 </div>
+
+                <ToRecord key={selectedDeal.id} deal={selectedDeal} onMoved={(project_id, ids) => updateSelectedDealField('onRecord', {project_id, entries: [...(selectedDeal.onRecord?.entries ?? []), ...ids]})} />
 
                 {/* Live Confirmation Status & Fallback Tracker Bar */}
                 <div className="mt-4 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3.5">

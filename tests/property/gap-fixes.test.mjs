@@ -60,7 +60,9 @@ test('H1: no route reads a raw body unbounded; proxy buffering is capped at 1 MB
   const hits = files.filter(f => /request\.(text|formData|arrayBuffer|json|blob)\(\)/.test(read(f)));
   assert.deepEqual(hits, []);
   assert.match(read('next.config.ts'), /proxyClientMaxBodySize:\s*"1mb"/);
-  assert.match(read('proxy.ts'), /art\/\|api\/esign\/\)/);
+  assert.match(read('proxy.ts'), /art\/\|api\/esign\/\|api\/side-files\$\)/, 'only the two routes that read larger bodies themselves skip the proxy');
+  assert.match(read('app/api/side-files/route.ts'), /readBytes\(request, BODY_LIMITS\.side_file\)/);
+  assert.equal(B.BODY_LIMITS.side_file, 4_000_000);
   assert.match(read('app/api/esign/[provider]/callback/route.ts'), /readText\(request, BODY_LIMITS\.esign\)/);
   assert.equal(B.BODY_LIMITS.share, 1024 * 1024);
   // /api/share: the session is checked before the form is read.

@@ -9,7 +9,7 @@ export class BodyTooLarge extends Error {
 }
 
 /** Request body limits in bytes, by kind of caller. */
-export const BODY_LIMITS = {json: 24_000, oauth: 8_000, webhook: 256 * 1024, share: 1024 * 1024, esign: 8_000_000} as const;
+export const BODY_LIMITS = {json: 24_000, oauth: 8_000, webhook: 256 * 1024, share: 1024 * 1024, esign: 8_000_000, side_file: 4_000_000} as const;
 
 /**
  * The body as bytes, at most `limit` of them. A declared Content-Length over the limit is refused

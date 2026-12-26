@@ -134,8 +134,8 @@ test('notify.ts lists the events and refuses unknown ones without sending; mode.
   for (const m of MODES) assert.equal(modeDefaults(m).mode, m);
 });
 
-test('OpenAPI fragments: ten, each a {paths, schemas} pair of objects; merging keeps order and refuses redefinitions', () => {
-  assert.equal(O.fragments.length, 10);
+test('OpenAPI fragments: one per workstream and one for the side record, each a {paths, schemas} pair of objects; merging keeps order and refuses redefinitions', () => {
+  assert.equal(O.fragments.length, 11);
   // changed by WS-10: workstreams now fill their own fragment (WS-10's documents /api/heads, /api/readiness, /api/analytics, /api/oauth/grants); each is still a {paths, schemas} object. // integration: also covers WS-05's fragment (index 4: periods + rate-card routes) and WS-04's (payment routes); WS-03's fragment; WS-06's fragment; WS-08's fragment; WS-07's fragment; WS-09's fragment
   // changed by WS-07: owners fill their fragments, so a fragment only needs to be objects (it was "all empty"). // integration: WS-07's stricter non-array check kept.
   for (const f of O.fragments) for (const part of [f.paths, f.schemas]) assert.ok(part && typeof part === 'object' && !Array.isArray(part));

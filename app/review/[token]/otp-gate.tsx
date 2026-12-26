@@ -22,7 +22,7 @@ export function CodeNote({check, t}: {check: CodeCheck; t: Translate}) {
  */
 export function OtpGate({token, check, onVerified, onCancel, endpoint, target, step, t}: {
   token: string; check: NonNullable<CodeCheck>; onVerified: (session: string) => void; onCancel: () => void;
-  endpoint?: string; target?: number | null; step?: 'delivery' | 'payment'; t: Translate;
+  endpoint?: string; target?: number | null; step?: 'delivery' | 'payment' | 'kept'; t: Translate;
 }) {
   const channel = check.channel ?? 'email', path = endpoint ?? `/api/review/${token}/otp`, where = check.to ?? t(WHERE[channel]);
   const [ready, setReady] = useState(false), [code, setCode] = useState(''), [busy, setBusy] = useState<'send' | 'verify' | null>('send'), [error, setError] = useState(''), [note, setNote] = useState(''), [wait, setWait] = useState(0);

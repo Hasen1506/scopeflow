@@ -84,7 +84,9 @@ export function packReadme(m: Section63Model) {
     `     change and payment since. Save signing-key.json from ${m.origin}/api/signing-key yourself: a key that arrives in the same`,
     '     pack as the record proves nothing on its own. chain-proof.json holds the same hashes and signatures with their formulas.',
     '  3. Receipts carry a QR code to the public /verify page and, when configured, a PAdES signature that PDF readers check.',
-    '  4. timestamps/*.tst are RFC 3161 tokens from an independent authority: openssl ts -verify -digest <hex> -in <file> -token_in -CAfile <authority CA>.',
+    '  4. kept/ holds the stored copies of photos and messages. sha256sum of each matches stored_copy_sha256 in kept/list.csv and',
+    '     the entry in records/. The original on the phone that took it matches original_sha256.',
+    '  5. timestamps/*.tst are RFC 3161 tokens from an independent authority: openssl ts -verify -digest <hex> -in <file> -token_in -CAfile <authority CA>.',
     '',
     'The Section 63 certificate is a template, not legal advice: complete, sign and check it against the current Schedule before use.',
   ].join('\n') + '\n';
@@ -161,7 +163,7 @@ export function consumerSummary(m: ConsumerModel) {
     `What was paid: ${m.paid} (${m.payments.length} stage payment${m.payments.length === 1 ? '' : 's'}, each listed with its UTR or reference in payments.csv). Still due under the agreement: ${m.balance}.`,
     m.change_orders.length ? `Changes: ${m.change_orders.map(c => `${c.title} (${c.status}, ${c.amount})`).join('; ')}.` : 'Changes: none were agreed.',
     m.inspections.length ? `Inspections and sign-offs: ${m.inspections.map(i => `${i.date} ${i.what}`).join('; ')}.` : 'Inspections and sign-offs: none are on the record.',
-    m.photos ? `Site photos: ${m.photos} in photos/.` : 'Site photos: none are on the record; add your own photos when you file.',
+    m.photos ? `Site photos: ${m.photos} in kept/, listed with the day each was kept in kept/list.csv.` : 'Site photos: none are on the record; add your own photos when you file.',
     'How to use this pack: file the complaint online at https://edaakhil.nic.in (the District Commission hears claims up to ₹50 lakh). Attach the files listed in MANIFEST.txt. This summary is not legal advice.',
     `Prepared by ContractLock on ${packDate(m.generated, m.timezone)}.`,
   ].join('\n\n') + '\n';
@@ -176,7 +178,7 @@ export function consumerPackManifest(photos: string[] = []): PackManifestEntry[]
     {name: 'payments.csv', description: 'Stage payments and refunds with dates, methods and UTR / references'},
     {name: 'inspections.csv', description: 'Inspection sign-offs and inputs recorded on the agreement'},
     {name: 'timeline.txt', description: 'Timeline of the record, oldest first'},
-    ...photos.map(p => ({name: `photos/${p}`, description: 'Site photo'})),
+    ...photos.map(p => ({name: p, description: 'Site photo'})),
     {name: 'statement.pdf', description: 'Statement of account'},
     {name: 'records.json', description: 'Every version, decision and ledger entry (JSON)'},
     {name: 'chain-proof.json', description: 'Fingerprints, signatures and the chain check'},

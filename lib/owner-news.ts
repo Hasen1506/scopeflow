@@ -13,7 +13,7 @@ const text = (v: unknown, max = 600) => typeof v === 'string' ? v.trim().slice(0
 const amount = (d: Data) => typeof d.amount_minor === 'number' && typeof d.currency === 'string' ? formatMoney(fromMinor(d.amount_minor, d.currency), d.currency) : '';
 const METHOD: Record<string, string> = {upi: 'UPI', bank_transfer: 'bank transfer', other: 'another way'};
 
-export const CLIENT_ANSWERS = ['approved', 'changes_requested', 'co_approved', 'co_declined', 'delivery_accepted', 'delivery_objected', 'change_request', 'payment_arrived', 'payment_missing'] as const;
+export const CLIENT_ANSWERS = ['approved', 'changes_requested', 'co_approved', 'co_declined', 'delivery_accepted', 'delivery_objected', 'change_request', 'payment_arrived', 'payment_missing', 'kept_right', 'kept_wrong', 'point_asked', 'point_answered'] as const;
 export type ClientAnswer = typeof CLIENT_ANSWERS[number];
 const ANSWER: Record<ClientAnswer, {head: (t: string, what: string) => string; action: string}> = {
   approved: {head: t => `${t} was approved`, action: 'Open the project:'},
@@ -24,6 +24,10 @@ const ANSWER: Record<ClientAnswer, {head: (t: string, what: string) => string; a
   delivery_objected: {head: t => `Something is wrong with a delivery on ${t}`, action: 'Open the project to put it right:'},
   payment_arrived: {head: (t, what) => `${what} for ${t} arrived`, action: 'Open the project:'},
   payment_missing: {head: (t, what) => `${what} for ${t} has not arrived`, action: 'Check the transfer, then tell them its reference:'},
+  kept_right: {head: (t, what) => `${what} on ${t} was confirmed`, action: 'Open the project:'},
+  kept_wrong: {head: (t, what) => `${what} on ${t}: they say it is not right`, action: 'Read what they wrote:'},
+  point_asked: {head: (t, what) => `A question about ${what} on ${t}`, action: 'Answer it on the project:'},
+  point_answered: {head: (t, what) => `${what} on ${t} was answered`, action: 'Read the answer on the project:'},
   change_request: {head: t => `Your client asked for something more on ${t}`, action: 'See whether it is covered, then price it or say it is included:'},
 };
 const ALERT: Record<string, string> = {

@@ -13,9 +13,9 @@ export async function listCollections(owner: string): Promise<EventCollection[]>
   const [cols, subs, vendors] = await db().batch([
     db().prepare('SELECT id,kind,title,jurisdiction,currency,start_date AS "startDate",end_date AS "endDate",city,primary_contact_name AS "primaryContactName",primary_contact_phone AS "primaryContactPhone",notes FROM scopeflow.event_collections WHERE owner_uid=? ORDER BY updated_at DESC').bind(owner),
     db().prepare('SELECT id,collection_id AS "collectionId",sort_order AS "sortOrder",title,event_date AS "eventDate",time_slot AS "timeSlot",venue_name AS "venueName",venue_address AS "venueAddress",guest_count AS "guestCount",coordinator_name AS "coordinatorName",coordinator_phone AS "coordinatorPhone",status,notes FROM scopeflow.sub_events WHERE owner_uid=? ORDER BY sort_order,created_at').bind(owner),
-    db().prepare('SELECT id,collection_id AS "collectionId",sub_event_id AS "subEventId",category,vendor_name AS "vendorName",contact_person AS "contactPerson",contact_phone AS "contactPhone",contact_email AS "contactEmail",whatsapp_number AS "whatsappNumber",agreed_fee AS "agreedFee",advance_paid AS "advancePaid",payment_due_date AS "paymentDueDate",utr_reference AS "utrReference",agreement_status AS "agreementStatus",clause_summary AS "clauseSummary",deliverables FROM scopeflow.event_vendors WHERE owner_uid=? ORDER BY created_at').bind(owner),
+    db().prepare('SELECT id,collection_id AS "collectionId",sub_event_id AS "subEventId",category,vendor_name AS "vendorName",contact_person AS "contactPerson",contact_phone AS "contactPhone",contact_email AS "contactEmail",whatsapp_number AS "whatsappNumber",agreed_fee AS "agreedFee",advance_paid AS "advancePaid",payment_due_date AS "paymentDueDate",utr_reference AS "utrReference",CASE WHEN EXISTS (SELECT 1 FROM scopeflow.versions v WHERE v.project_id=event_vendors.project_id AND v.status=\'approved\') THEN \'confirmed\' ELSE agreement_status END AS "agreementStatus",clause_summary AS "clauseSummary",deliverables,project_id AS "projectId" FROM scopeflow.event_vendors WHERE owner_uid=? ORDER BY created_at').bind(owner),
   ]);
-  const text = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v === null && k !== 'subEventId' ? '' : v]));
+  const text = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v === null && k !== 'subEventId' && k !== 'projectId' ? '' : v]));
   return cols.results.map(c => cleanLegacyPhantomGuests({
     ...text(c),
     subEvents: subs.results.filter(s => s.collectionId === c.id).map(text),
@@ -32,7 +32,9 @@ export async function saveCollection(owner: string, c: EventCollection): Promise
   const mine = 'EXISTS (SELECT 1 FROM scopeflow.event_collections WHERE id=? AND owner_uid=?)';
   const subIds = new Set(c.subEvents.map(s => s.id));
   const subs = c.subEvents.map((s, i) => ({...s, guestCount: whole(s.guestCount), sortOrder: i}));
-  const vendors = c.vendors.map(v => ({...v, agreedFee: eventAmount(v.agreedFee, c.currency), advancePaid: eventAmount(v.advancePaid, c.currency), subEventId: v.subEventId && subIds.has(v.subEventId) ? v.subEventId : null}));
+  // An older page that does not know about the link must not undo it: a vendor sent without one keeps what it had.
+  const linked = new Map((await db().prepare('SELECT id,project_id FROM scopeflow.event_vendors WHERE collection_id=? AND owner_uid=? AND project_id IS NOT NULL').bind(c.id, owner).all<{id: string; project_id: string}>()).results.map(r => [r.id, r.project_id]));
+  const vendors = c.vendors.map(v => ({...v, projectId: v.projectId === undefined ? linked.get(v.id) ?? null : v.projectId, agreedFee: eventAmount(v.agreedFee, c.currency), advancePaid: eventAmount(v.advancePaid, c.currency), subEventId: v.subEventId && subIds.has(v.subEventId) ? v.subEventId : null}));
   let result;
   try {
     result = await db().batch<{id: string}>([
@@ -48,10 +50,10 @@ export async function saveCollection(owner: string, c: EventCollection): Promise
         SELECT r.id,?,?,r."sortOrder",r.title,r."eventDate",r."timeSlot",r."venueName",r."venueAddress",r."guestCount",r."coordinatorName",r."coordinatorPhone",r.status,r.notes
         FROM jsonb_to_recordset(?::jsonb) AS r(id text,"sortOrder" int,title text,"eventDate" text,"timeSlot" text,"venueName" text,"venueAddress" text,"guestCount" int,"coordinatorName" text,"coordinatorPhone" text,status text,notes text) WHERE ${mine}`)
         .bind(c.id, owner, JSON.stringify(subs), c.id, owner),
-      db().prepare(`INSERT INTO scopeflow.event_vendors (id,collection_id,owner_uid,sub_event_id,category,vendor_name,contact_person,contact_phone,contact_email,whatsapp_number,agreed_fee,advance_paid,payment_due_date,utr_reference,agreement_status,clause_summary,deliverables)
-        SELECT r.id,?,?,r."subEventId",r.category,r."vendorName",r."contactPerson",r."contactPhone",r."contactEmail",r."whatsappNumber",r."agreedFee",r."advancePaid",r."paymentDueDate",r."utrReference",r."agreementStatus",r."clauseSummary",r.deliverables
-        FROM jsonb_to_recordset(?::jsonb) AS r(id text,"subEventId" text,category text,"vendorName" text,"contactPerson" text,"contactPhone" text,"contactEmail" text,"whatsappNumber" text,"agreedFee" numeric,"advancePaid" numeric,"paymentDueDate" text,"utrReference" text,"agreementStatus" text,"clauseSummary" text,deliverables text) WHERE ${mine}`)
-        .bind(c.id, owner, JSON.stringify(vendors), c.id, owner),
+      db().prepare(`INSERT INTO scopeflow.event_vendors (id,collection_id,owner_uid,sub_event_id,category,vendor_name,contact_person,contact_phone,contact_email,whatsapp_number,agreed_fee,advance_paid,payment_due_date,utr_reference,agreement_status,clause_summary,deliverables,project_id)
+        SELECT r.id,?,?,r."subEventId",r.category,r."vendorName",r."contactPerson",r."contactPhone",r."contactEmail",r."whatsappNumber",r."agreedFee",r."advancePaid",r."paymentDueDate",r."utrReference",r."agreementStatus",r."clauseSummary",r.deliverables,(SELECT p.id FROM scopeflow.projects p WHERE p.id=r."projectId" AND p.owner=?)
+        FROM jsonb_to_recordset(?::jsonb) AS r(id text,"subEventId" text,category text,"vendorName" text,"contactPerson" text,"contactPhone" text,"contactEmail" text,"whatsappNumber" text,"agreedFee" numeric,"advancePaid" numeric,"paymentDueDate" text,"utrReference" text,"agreementStatus" text,"clauseSummary" text,deliverables text,"projectId" text) WHERE ${mine}`)
+        .bind(c.id, owner, owner, JSON.stringify(vendors), c.id, owner),
     ], {lock: lockKey('owner', owner)});
   } catch (e) {
     // A sub-event or vendor id already used in someone else's collection: nothing was written.

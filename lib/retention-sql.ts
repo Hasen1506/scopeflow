@@ -8,7 +8,7 @@
 //
 // Archived drafts: with the owner's draft_expiry_days set, an archived project that never got a
 // client decision or ledger entry is deleted that many days after it was archived, unless it is
-// on legal hold. Queries use positional ? parameters (lib/server's convention).
+// on legal hold or something was kept with it (photos and notes are never deleted by a timer). Queries use positional ? parameters (lib/server's convention).
 
 type Param = string | number | boolean | null;
 
@@ -26,13 +26,14 @@ const redactPatch = (column: string) => `(${column}::jsonb || jsonb_build_object
 const notRedacted = (column: string) => `${column} IS NOT NULL AND ${column} LIKE '{%' AND coalesce(${column}::jsonb->>'ip','redacted') <> 'redacted'`;
 
 /** [sql, params] for both redaction updates. `owner` limits them to one owner; null runs for everyone. */
-export function redactionQueries(owner: string | null, serverDefault: number | null, now: string): {versions: [string, Param[]]; entries: [string, Param[]]} {
+export function redactionQueries(owner: string | null, serverDefault: number | null, now: string): {versions: [string, Param[]]; entries: [string, Param[]]; side: [string, Param[]]} {
   const scope = owner ? ' AND p.owner=?' : '';
   const where = (time: string) => `NOT p.legal_hold${scope} AND ${days} IS NOT NULL AND ${time}::timestamptz < ?::timestamptz - make_interval(days => ${days})`;
   const params = [now, ...(owner ? [owner] : []), serverDefault, now, serverDefault];
   return {
     versions: [`UPDATE versions v SET decision_context=${redactPatch('v.decision_context')} FROM projects p LEFT JOIN account_settings s ON s.owner=p.owner WHERE p.id=v.project_id AND ${where('v.decided')} AND v.decided IS NOT NULL AND ${notRedacted('v.decision_context')}`, params],
     entries: [`UPDATE ledger_entries e SET context=${redactPatch('e.context')} FROM projects p LEFT JOIN account_settings s ON s.owner=p.owner WHERE p.id=e.project_id AND ${where('e.created')} AND ${notRedacted('e.context')}`, params],
+    side: [`UPDATE scopeflow.side_entries e SET context=${redactPatch('e.context')} FROM projects p LEFT JOIN account_settings s ON s.owner=p.owner WHERE p.id=e.project_id AND ${where('e.created')} AND ${notRedacted('e.context')}`, params],
   };
 }
 
@@ -41,7 +42,8 @@ export function expiredDraftsQuery(owner: string | null, now: string): [string, 
   return [`SELECT p.id, p.owner FROM projects p JOIN account_settings s ON s.owner=p.owner WHERE s.draft_expiry_days IS NOT NULL AND p.archived IS NOT NULL AND NOT p.legal_hold${owner ? ' AND p.owner=?' : ''}
     AND p.archived::timestamptz < ?::timestamptz - make_interval(days => s.draft_expiry_days)
     AND NOT EXISTS (SELECT 1 FROM versions x WHERE x.project_id=p.id AND x.status<>'pending')
-    AND NOT EXISTS (SELECT 1 FROM ledger_entries x WHERE x.project_id=p.id) ORDER BY p.archived LIMIT 500`, [...(owner ? [owner] : []), now]];
+    AND NOT EXISTS (SELECT 1 FROM ledger_entries x WHERE x.project_id=p.id)
+    AND NOT EXISTS (SELECT 1 FROM scopeflow.side_entries x WHERE x.project_id=p.id) ORDER BY p.archived LIMIT 500`, [...(owner ? [owner] : []), now]];
 }
 
 /**

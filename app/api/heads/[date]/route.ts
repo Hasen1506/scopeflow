@@ -1,5 +1,5 @@
 import { json, failure, allowRead, ipKey } from '@/lib/server';
-import { isDate, isFinal, storedDigest, previewDigest, publishDigest, projectKey, verifyDigest } from '@/lib/heads';
+import { isDate, isFinal, storedDigest, previewDigest, publishDigest, projectKey, sideKey, verifyDigest } from '@/lib/heads';
 import { adminAuthorized } from '@/lib/readiness';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,7 +21,8 @@ export async function GET(request: Request, ctx: Ctx) {
     const digest = stored ?? await previewDigest(date);
     const project = new URL(request.url).searchParams.get('project');
     const mine = project ? digest.heads.find(h => h.p === projectKey(project)) ?? null : undefined;
-    return json({ ...digest, signature_state: verifyDigest(digest), message: `scopeflow-heads-v1:${digest.date}:${digest.digest}`, ...(mine !== undefined ? { project_head: mine } : {}) }, 200, { 'Cache-Control': digest.published ? 'public, max-age=86400, immutable' : 'no-store' });
+    const side = project ? digest.heads.find(h => h.p === sideKey(project)) ?? null : undefined;
+    return json({ ...digest, signature_state: verifyDigest(digest), message: `scopeflow-heads-v1:${digest.date}:${digest.digest}`, ...(mine !== undefined ? { project_head: mine, side_head: side } : {}) }, 200, { 'Cache-Control': digest.published ? 'public, max-age=86400, immutable' : 'no-store' });
   } catch (e) { return failure(e); }
 }
 

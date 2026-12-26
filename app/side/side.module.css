@@ -1,0 +1,31 @@
+/* What is kept and what is asked, in both looks: tokens only. */
+.panel{display:grid;gap:var(--s4)}
+.card{margin-block:var(--s5)}
+.items,.points{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.items>li,.points>li{display:grid;gap:10px;padding:var(--s4) 0;border-top:1px solid var(--rule)}
+.itemHead{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
+.itemHead strong{font-weight:var(--fw-3)}
+.items .itemHead :global(.tag),.points .itemHead :global(.tag){white-space:normal;text-align:left}
+.files{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.files li{position:relative;margin:0;padding:0;border:0}
+.files a{display:block;height:100%}
+.files img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--rule)}
+.files .paper{grid-column:span 2;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:var(--r-sm);overflow-wrap:anywhere;font-size:var(--fs-1)}
+.files .paper a{display:flex;align-items:center;gap:8px;min-width:0}
+.drop{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:var(--ink);color:var(--bg)}
+.paper .drop{position:static;margin-left:auto;flex:none}
+.quote{border-left:3px solid var(--rule-strong);padding-left:12px;overflow-wrap:anywhere;white-space:pre-line}
+.form{display:grid;gap:var(--s3);padding:var(--s4);border:1px solid var(--rule);border-radius:var(--r);background:var(--surface-2)}
+.form label{margin:0}
+.two,.three{display:grid;gap:var(--s3);grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end}
+.said{display:grid;gap:2px;overflow-wrap:anywhere}
+.said b{font-size:var(--fs-1);font-weight:var(--fw-3);color:var(--ink-2)}
+.said span{white-space:pre-line}
+.before summary{cursor:pointer;font-size:var(--fs-1);color:var(--ink-2)}
+.before .said{margin-top:10px;padding-left:12px;border-left:2px solid var(--rule)}
+.outcome{overflow-wrap:anywhere}
+.tell{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:var(--fs-2)}
+.answers{display:grid;gap:8px}
+.name{font-family:var(--font-ui);font-size:var(--fs-3);font-weight:var(--fw-3);line-height:var(--lh-3)}
+.panel>button,.items>li>button,.points>li>button{justify-self:start}
+.panel>p{margin:0}
