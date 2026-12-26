@@ -173,6 +173,7 @@
   "now.paid": "भुगतान हुआ",
   "now.balance": "बकाया राशि",
   "now.paidInFull": "पूरा भुगतान हो गया",
+  "now.paidOver": "पूरा भुगतान हो गया, और तय रकम से {amount} ज़्यादा",
   "chip.sealed": "सत्यापित · ContractLock की मुहर",
   "chip.unsealed": "मुहर नहीं है · बदलाव का पता नहीं चल सकता",
   "chip.failed": "रिकॉर्ड जाँच विफल",

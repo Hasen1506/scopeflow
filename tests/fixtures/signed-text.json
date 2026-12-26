@@ -1,0 +1,287 @@
+[
+{
+"kind": "scope",
+"input": "{\"retainer\":{\"carry_over\":\"cap\",\"quotas\":[{\"qty\":2,\"item_id\":\"ab\"},{\"qty\":3,\"item_id\":\"2026-02-30\"}],\"period\":\"monthly\"},\"exclusions\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"client\":\"  Label design \",\"notes\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"revisions\":3,\"msmed\":{},\"items\":[{\"id\":\"2026-12-31\",\"qty\":2,\"acceptance\":\"﻿bom\",\"title\":\"USD\",\"unit_price\":1500.5},{\"unit\":\"USD\",\"id\":\"USD\",\"price\":null,\"unit_price\":0,\"title\":\"INR\"}],\"due\":\"\",\"language\":\"en\",\"currency\":\"HKD\",\"deliverables\":\"Label design\",\"fx\":{\"currency\":\"IDR\",\"rate\":33.333,\"as_of\":\"2026-12-31\",\"source\":\"USD\"},\"revision_bank\":{\"unit\":\"money\",\"amount\":1},\"tax_pct\":3,\"engagement\":\"project\",\"fee\":3,\"client_country\":\"IN\",\"client_inputs\":[],\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+"signed": "{\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"client\":\"Label design\",\"deliverables\":\"USD (2)\\nINR (1 USD)\",\"items\":[{\"id\":\"2026-12-31\",\"title\":\"USD\",\"qty\":2,\"unit\":\"\",\"price\":null,\"acceptance\":\"bom\",\"unit_price\":1500.5},{\"id\":\"USD\",\"title\":\"INR\",\"qty\":1,\"unit\":\"USD\",\"price\":null,\"acceptance\":\"\",\"unit_price\":0}],\"client_inputs\":[],\"exclusions\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"fee\":3,\"currency\":\"HKD\",\"revisions\":3,\"due\":\"\",\"notes\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"tax_pct\":3,\"fx\":{\"currency\":\"IDR\",\"rate\":33.333,\"as_of\":\"2026-12-31\",\"source\":\"USD\"},\"revision_bank\":{\"unit\":\"money\",\"amount\":1},\"client_country\":\"IN\",\"engagement\":\"project\",\"retainer\":{\"period\":\"monthly\",\"quotas\":[{\"item_id\":\"ab\",\"qty\":2},{\"item_id\":\"2026-02-30\",\"qty\":3}],\"carry_over\":\"cap\"},\"msmed\":{},\"language\":\"en\"}"
+},
+{
+"kind": "scope",
+"input": "{\"fee\":10,\"items\":[],\"notes\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"payment_terms\":\"item-1\",\"tds\":{\"legacy_label\":\"194J(b)\",\"base\":\"taxable_value\",\"section_2025\":\"393(1) Sl.6(iii)-technical\",\"rate_pct\":1.5},\"client_country\":\"IN\",\"deliverables\":\"2026-12-31\",\"client_inputs\":[{\"title\":\"USD\",\"id\":\"2026-02-30\"},{\"title\":\"Label design\",\"id\":\"a\"}],\"revisions\":3,\"revision_bank\":{\"unit\":\"money\",\"amount\":40000},\"client\":\"  Label design \",\"title\":\"2026-12-31\",\"currency\":\"INR\",\"tax_label\":\"USD\",\"due\":\"2026-12-31\",\"language\":\"hi\",\"exclusions\":\"ab\"}",
+"signed": "{\"title\":\"2026-12-31\",\"client\":\"Label design\",\"deliverables\":\"2026-12-31\",\"items\":[],\"client_inputs\":[{\"id\":\"2026-02-30\",\"title\":\"USD\",\"due\":\"\"},{\"id\":\"a\",\"title\":\"Label design\",\"due\":\"\"}],\"exclusions\":\"ab\",\"fee\":10,\"currency\":\"INR\",\"revisions\":3,\"due\":\"2026-12-31\",\"notes\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"tax_label\":\"USD\",\"payment_terms\":\"item-1\",\"revision_bank\":{\"unit\":\"money\",\"amount\":40000},\"client_country\":\"IN\",\"tds\":{\"section_2025\":\"393(1) Sl.6(iii)-technical\",\"legacy_label\":\"194J(b)\",\"rate_pct\":1.5,\"base\":\"taxable_value\"},\"language\":\"hi\"}"
+},
+{
+"kind": "scope",
+"input": "{\"notes\":\"₹ é 👍 தமிழ்\",\"payer\":\"sender\",\"client_inputs\":[],\"engagement\":\"project\",\"language\":\"en\",\"deliverables\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"revisions\":0,\"tds\":{\"rate_pct\":1.5,\"legacy_label\":\"194M\",\"base\":\"taxable_value\",\"section_2025\":\"393(1) Sl.6(i)-contractor-ind-huf\"},\"deposit_pct\":0.30000000000000004,\"tax_label\":\"USD\",\"currency\":\"SGD\",\"title\":\" nbsp \",\"exclusions\":\"₹ é 👍 தமிழ்\",\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"due\":\"2026-12-31\",\"fee\":1.5}",
+"signed": "{\"title\":\"nbsp\",\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"deliverables\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"client_inputs\":[],\"exclusions\":\"₹ é 👍 தமிழ்\",\"fee\":1.5,\"currency\":\"SGD\",\"revisions\":0,\"due\":\"2026-12-31\",\"notes\":\"₹ é 👍 தமிழ்\",\"tax_label\":\"USD\",\"deposit_pct\":0.30000000000000004,\"engagement\":\"project\",\"tds\":{\"section_2025\":\"393(1) Sl.6(i)-contractor-ind-huf\",\"legacy_label\":\"194M\",\"rate_pct\":1.5,\"base\":\"taxable_value\"},\"language\":\"en\",\"payer\":\"sender\"}"
+},
+{
+"kind": "scope",
+"input": "{\"deliverables\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"tds\":{\"section_2025\":\"393(1) Sl.6(ii)\",\"rate_pct\":10,\"base\":\"taxable_value\",\"legacy_label\":\"194M\"},\"revisions\":0,\"language\":\"hi\",\"tax_label\":\"a\",\"client_inputs\":[{\"id\":\"2026-12-31\",\"title\":\"2026-12-31\",\"due\":\"\"}],\"payment_terms\":\"ab\",\"exclusions\":\"INR\",\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"notes\":\"﻿bom\",\"fee\":1500.5,\"currency\":\"CHF\",\"due\":\"\",\"title\":\"﻿bom\"}",
+"signed": "{\"title\":\"bom\",\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"deliverables\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"client_inputs\":[{\"id\":\"2026-12-31\",\"title\":\"2026-12-31\",\"due\":\"\"}],\"exclusions\":\"INR\",\"fee\":1500.5,\"currency\":\"CHF\",\"revisions\":0,\"due\":\"\",\"notes\":\"bom\",\"tax_label\":\"a\",\"payment_terms\":\"ab\",\"tds\":{\"section_2025\":\"393(1) Sl.6(ii)\",\"legacy_label\":\"194M\",\"rate_pct\":10,\"base\":\"taxable_value\"},\"language\":\"hi\"}"
+},
+{
+"kind": "scope",
+"input": "{\"fee\":1,\"title\":\"line\\nbreak\",\"client\":\" nbsp \",\"currency\":\"PKR\",\"due\":\"\",\"payment_terms\":\"2026-02-30\",\"exclusions\":\"a\\u0000b\",\"deliverables\":\"﻿bom\",\"items\":[{\"id\":\"IN\",\"qty\":2,\"unit_price\":0,\"price\":null,\"title\":\"IN\"}],\"revisions\":10,\"retainer\":{\"period\":\"monthly\",\"quotas\":[{\"qty\":40000,\"item_id\":\"INR\"}],\"carry_over\":\"cap\"},\"notes\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"msmed\":{\"agreed_days\":10}}",
+"signed": "{\"title\":\"line\\nbreak\",\"client\":\"nbsp\",\"deliverables\":\"IN (2)\",\"items\":[{\"id\":\"IN\",\"title\":\"IN\",\"qty\":2,\"unit\":\"\",\"price\":null,\"acceptance\":\"\",\"unit_price\":0}],\"exclusions\":\"a\\u0000b\",\"fee\":1,\"currency\":\"PKR\",\"revisions\":10,\"due\":\"\",\"notes\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"payment_terms\":\"2026-02-30\",\"retainer\":{\"period\":\"monthly\",\"quotas\":[{\"item_id\":\"INR\",\"qty\":40000}],\"carry_over\":\"cap\"},\"msmed\":{\"agreed_days\":10}}"
+},
+{
+"kind": "scope",
+"input": "{\"revisions\":1,\"msmed\":{\"agreed_days\":2},\"revision_bank\":{\"amount\":1,\"unit\":\"money\"},\"currency\":\"SEK\",\"client\":\"ab\",\"title\":\"﻿bom\",\"exclusions\":\"INR\",\"client_country\":\"IN\",\"items\":[{\"acceptance\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"id\":\"2026-02-30\",\"title\":\"INR\"}],\"due\":\"2026-12-31\",\"deliverables\":\"a\\u0000b\",\"payer\":\"sender\",\"notes\":\" nbsp \",\"fee\":1,\"tax_label\":\"a\"}",
+"signed": "{\"title\":\"bom\",\"client\":\"ab\",\"deliverables\":\"INR\",\"items\":[{\"id\":\"2026-02-30\",\"title\":\"INR\",\"qty\":1,\"unit\":\"\",\"price\":null,\"acceptance\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}],\"exclusions\":\"INR\",\"fee\":1,\"currency\":\"SEK\",\"revisions\":1,\"due\":\"2026-12-31\",\"notes\":\"nbsp\",\"tax_label\":\"a\",\"revision_bank\":{\"unit\":\"money\",\"amount\":1},\"client_country\":\"IN\",\"msmed\":{\"agreed_days\":2},\"payer\":\"sender\"}"
+},
+{
+"kind": "scope",
+"input": "{\"title\":\"  Label design \",\"client\":\"ab\",\"tds\":{\"base\":\"taxable_value\",\"rate_pct\":0,\"legacy_label\":\"194J(b)\",\"section_2025\":\"393(1) Sl.6(i)-contractor-other\"},\"fee\":1.5,\"language\":\"en\",\"notes\":\"item-1\",\"revisions\":10,\"payer\":\"sender\",\"due\":\"2026-12-31\",\"tax_pct\":18,\"currency\":\"KES\",\"deliverables\":\"  Label design \",\"client_inputs\":[],\"exclusions\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"deposit_pct\":1.5,\"client_country\":\"IN\"}",
+"signed": "{\"title\":\"Label design\",\"client\":\"ab\",\"deliverables\":\"Label design\",\"client_inputs\":[],\"exclusions\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"fee\":1.5,\"currency\":\"KES\",\"revisions\":10,\"due\":\"2026-12-31\",\"notes\":\"item-1\",\"tax_pct\":18,\"deposit_pct\":1.5,\"client_country\":\"IN\",\"tds\":{\"section_2025\":\"393(1) Sl.6(i)-contractor-other\",\"legacy_label\":\"194J(b)\",\"rate_pct\":0,\"base\":\"taxable_value\"},\"language\":\"en\",\"payer\":\"sender\"}"
+},
+{
+"kind": "scope",
+"input": "{\"title\":\"Label design\",\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"engagement\":\"project\",\"due\":\"\",\"client_country\":\"IN\",\"deliverables\":\"2026-02-30\",\"client_inputs\":[{\"due\":\"2026-12-31\",\"title\":\"INR\",\"id\":\"INR\"}],\"exclusions\":\"IN\",\"fee\":1.5,\"currency\":\"PKR\",\"notes\":\"ab\",\"tds\":{\"section_2025\":\"other\",\"base\":\"taxable_value\",\"rate_pct\":2,\"legacy_label\":\"194J(b)\"},\"revisions\":2,\"language\":\"hi\"}",
+"signed": "{\"title\":\"Label design\",\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"deliverables\":\"2026-02-30\",\"client_inputs\":[{\"id\":\"INR\",\"title\":\"INR\",\"due\":\"2026-12-31\"}],\"exclusions\":\"IN\",\"fee\":1.5,\"currency\":\"PKR\",\"revisions\":2,\"due\":\"\",\"notes\":\"ab\",\"client_country\":\"IN\",\"engagement\":\"project\",\"tds\":{\"section_2025\":\"other\",\"legacy_label\":\"194J(b)\",\"rate_pct\":2,\"base\":\"taxable_value\"},\"language\":\"hi\"}"
+},
+{
+"kind": "scope",
+"input": "{\"deliverables\":\"  Label design \",\"msmed\":{},\"deposit_pct\":1,\"exclusions\":\"\",\"language\":\"en\",\"revisions\":10,\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"retainer\":{\"carry_over\":\"none\",\"quotas\":[],\"period\":\"monthly\"},\"engagement\":\"retainer\",\"payment_terms\":\"﻿bom\",\"title\":\"2026-12-31\",\"currency\":\"MYR\",\"tax_pct\":1.5,\"notes\":\"  Label design \",\"due\":\"2026-12-31\",\"fee\":1.5}",
+"signed": "{\"title\":\"2026-12-31\",\"client\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"deliverables\":\"Label design\",\"exclusions\":\"\",\"fee\":1.5,\"currency\":\"MYR\",\"revisions\":10,\"due\":\"2026-12-31\",\"notes\":\"Label design\",\"tax_pct\":1.5,\"deposit_pct\":1,\"payment_terms\":\"bom\",\"engagement\":\"retainer\",\"retainer\":{\"period\":\"monthly\",\"quotas\":[],\"carry_over\":\"none\"},\"msmed\":{},\"language\":\"en\"}"
+},
+{
+"kind": "scope",
+"input": "{\"title\":\"item-1\",\"client\":\"2026-12-31\",\"deposit_pct\":1.5,\"revisions\":0,\"deliverables\":\"₹ é 👍 தமிழ்\",\"exclusions\":\"USD\",\"language\":\"en\",\"fee\":2,\"payment_terms\":\"Label design\",\"currency\":\"PLN\",\"client_country\":\"IN\",\"engagement\":\"retainer\",\"notes\":\"INR\",\"due\":\"\",\"retainer\":{\"period\":\"monthly\",\"quotas\":[],\"carry_over\":\"none\",\"renewal\":\"auto\"},\"msmed\":{}}",
+"signed": "{\"title\":\"item-1\",\"client\":\"2026-12-31\",\"deliverables\":\"₹ é 👍 தமிழ்\",\"exclusions\":\"USD\",\"fee\":2,\"currency\":\"PLN\",\"revisions\":0,\"due\":\"\",\"notes\":\"INR\",\"deposit_pct\":1.5,\"payment_terms\":\"Label design\",\"client_country\":\"IN\",\"engagement\":\"retainer\",\"retainer\":{\"period\":\"monthly\",\"quotas\":[],\"carry_over\":\"none\",\"renewal\":\"auto\"},\"msmed\":{},\"language\":\"en\"}"
+},
+{
+"kind": "scope",
+"input": "{\"notes\":\"a\\u0000b\",\"fee\":10,\"due\":\"\",\"title\":\"Label design\",\"currency\":\"BDT\",\"payment_terms\":\"INR\",\"client\":\"2026-02-30\",\"client_inputs\":[{\"due\":\"\",\"title\":\"2026-12-31\",\"id\":\"2026-12-31\"}],\"engagement\":\"project\",\"payer\":\"sender\",\"exclusions\":\"﻿bom\",\"deliverables\":\"line\\nbreak\",\"revisions\":18,\"msmed\":{},\"language\":\"ta\"}",
+"signed": "{\"title\":\"Label design\",\"client\":\"2026-02-30\",\"deliverables\":\"line\\nbreak\",\"client_inputs\":[{\"id\":\"2026-12-31\",\"title\":\"2026-12-31\",\"due\":\"\"}],\"exclusions\":\"bom\",\"fee\":10,\"currency\":\"BDT\",\"revisions\":18,\"due\":\"\",\"notes\":\"a\\u0000b\",\"payment_terms\":\"INR\",\"engagement\":\"project\",\"msmed\":{},\"language\":\"ta\",\"payer\":\"sender\"}"
+},
+{
+"kind": "scope",
+"input": "{\"title\":\"﻿bom\",\"deliverables\":\"2026-12-31\",\"notes\":\"2026-12-31\",\"fee\":1500.5,\"msmed\":{},\"revisions\":0,\"tax_pct\":10,\"revision_bank\":{\"amount\":18,\"unit\":\"money\"},\"client\":\"a\\u0000b\",\"client_inputs\":[],\"payer\":\"sender\",\"exclusions\":\"item-1\",\"due\":\"2026-12-31\",\"currency\":\"NOK\"}",
+"signed": "{\"title\":\"bom\",\"client\":\"a\\u0000b\",\"deliverables\":\"2026-12-31\",\"client_inputs\":[],\"exclusions\":\"item-1\",\"fee\":1500.5,\"currency\":\"NOK\",\"revisions\":0,\"due\":\"2026-12-31\",\"notes\":\"2026-12-31\",\"tax_pct\":10,\"revision_bank\":{\"unit\":\"money\",\"amount\":18},\"msmed\":{},\"payer\":\"sender\"}"
+},
+{
+"kind": "ledger.change_order",
+"input": "{\"rate_card\":{\"qty\":18,\"item_id\":\"line\\nbreak\",\"unit_price_minor\":10000001,\"multipliers\":[\"item-1\",\"Label design\"]},\"reason\":\"ab\",\"revisions_delta\":0,\"add_items\":[{\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"id\":\"2026-02-30\"},{\"acceptance\":\"2026-02-30\",\"unit_price\":3,\"title\":\"  Label design \",\"id\":\"a\"}],\"remove_item_ids\":[],\"fee_delta\":0.30000000000000004,\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+"signed": "{\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"reason\":\"ab\",\"request_quote\":\"\",\"add_items\":[{\"id\":\"2026-02-30\",\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"qty\":1,\"unit\":\"\",\"price\":null,\"acceptance\":\"\"},{\"id\":\"a\",\"title\":\"Label design\",\"qty\":1,\"unit\":\"\",\"price\":null,\"acceptance\":\"2026-02-30\",\"unit_price\":3}],\"remove_item_ids\":[],\"fee_delta\":0.30000000000000004,\"days_delta\":0,\"revisions_delta\":0,\"rate_card\":{\"item_id\":\"line\\nbreak\",\"qty\":18,\"unit_price_minor\":10000001,\"multipliers\":[\"item-1\",\"Label design\"]}}"
+},
+{
+"kind": "ledger.change_order",
+"input": "{\"request_quote\":\"USD\",\"reason\":\"item-1\",\"rate_card\":{\"multipliers\":[\"INR\"],\"qty\":33.333,\"unit_price_minor\":1,\"item_id\":\"Label design\"},\"revisions_delta\":3,\"title\":\"a\\u0000b\",\"revises\":2}",
+"signed": "{\"title\":\"a\\u0000b\",\"reason\":\"item-1\",\"request_quote\":\"USD\",\"add_items\":[],\"remove_item_ids\":[],\"fee_delta\":0,\"days_delta\":0,\"revisions_delta\":3,\"revises\":2,\"rate_card\":{\"item_id\":\"Label design\",\"qty\":33.333,\"unit_price_minor\":1,\"multipliers\":[\"INR\"]}}"
+},
+{
+"kind": "ledger.change_order",
+"input": "{\"days_delta\":0,\"title\":\"Label design\",\"add_items\":[{\"id\":\"USD\",\"title\":\"2026-12-31\",\"unit\":\"  Label design \"}]}",
+"signed": "{\"title\":\"Label design\",\"reason\":\"\",\"request_quote\":\"\",\"add_items\":[{\"id\":\"USD\",\"title\":\"2026-12-31\",\"qty\":1,\"unit\":\"Label design\",\"price\":null,\"acceptance\":\"\"}],\"remove_item_ids\":[],\"fee_delta\":0,\"days_delta\":0,\"revisions_delta\":0}"
+},
+{
+"kind": "ledger.settle",
+"input": "{\"ref_seq\":99999999,\"outcome\":\"declined\",\"total_incl_tax_minor\":18,\"signer\":\"2026-12-31\",\"acknowledged\":true,\"comment\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+"signed": "{\"ref_seq\":99999999,\"outcome\":\"declined\",\"signer\":\"2026-12-31\",\"comment\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"acknowledged\":true,\"total_incl_tax_minor\":18}"
+},
+{
+"kind": "ledger.settle",
+"input": "{\"acknowledged\":true,\"outcome\":\"approved\",\"comment\":\"  Label design \",\"ref_seq\":1}",
+"signed": "{\"ref_seq\":1,\"outcome\":\"approved\",\"signer\":\"\",\"comment\":\"Label design\",\"acknowledged\":true}"
+},
+{
+"kind": "ledger.settle",
+"input": "{\"total_incl_tax_minor\":-1,\"ref_seq\":2,\"outcome\":\"declined\"}",
+"signed": "{\"ref_seq\":2,\"outcome\":\"declined\",\"signer\":\"\",\"comment\":\"\",\"total_incl_tax_minor\":-1}"
+},
+{
+"kind": "ledger.goodwill",
+"input": "{\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"visible\":false,\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"value\":0.30000000000000004}",
+"signed": "{\"title\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"value\":0.30000000000000004,\"hours\":0,\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"visible\":false}"
+},
+{
+"kind": "ledger.goodwill",
+"input": "{\"title\":\"USD\",\"note\":\"2026-02-30\",\"value\":40000,\"visible\":true}",
+"signed": "{\"title\":\"USD\",\"value\":40000,\"hours\":0,\"note\":\"2026-02-30\",\"visible\":true}"
+},
+{
+"kind": "ledger.goodwill",
+"input": "{\"visible\":false,\"value\":1.5,\"title\":\"item-1\"}",
+"signed": "{\"title\":\"item-1\",\"value\":1.5,\"hours\":0,\"note\":\"\",\"visible\":false}"
+},
+{
+"kind": "ledger.revision_round",
+"input": "{\"feedback_date\":\"2026-12-31\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"used\":0.30000000000000004}",
+"signed": "{\"feedback_date\":\"2026-12-31\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"used\":0.30000000000000004}"
+},
+{
+"kind": "ledger.revision_round",
+"input": "{\"feedback_date\":\"2026-12-31\",\"used\":1500.5}",
+"signed": "{\"feedback_date\":\"2026-12-31\",\"note\":\"\",\"used\":1500.5}"
+},
+{
+"kind": "ledger.revision_round",
+"input": "{\"feedback_date\":\"2026-12-31\"}",
+"signed": "{\"feedback_date\":\"2026-12-31\",\"note\":\"\"}"
+},
+{
+"kind": "ledger.client_input",
+"input": "{\"shift\":false,\"received\":\"2026-12-31\",\"input_id\":\"line\\nbreak\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+"signed": "{\"input_id\":\"line\\nbreak\",\"received\":\"2026-12-31\",\"shift\":false,\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"
+},
+{
+"kind": "ledger.client_input",
+"input": "{\"note\":\"line\\nbreak\",\"received\":\"2026-12-31\",\"input_id\":\"INR\"}",
+"signed": "{\"input_id\":\"INR\",\"received\":\"2026-12-31\",\"shift\":true,\"note\":\"line\\nbreak\"}"
+},
+{
+"kind": "ledger.client_input",
+"input": "{\"received\":\"2026-12-31\",\"input_id\":\"Label design\"}",
+"signed": "{\"input_id\":\"Label design\",\"received\":\"2026-12-31\",\"shift\":true,\"note\":\"\"}"
+},
+{
+"kind": "ledger.payment",
+"input": "{\"order_baseline\":3,\"payment_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"currency\":\"USD\",\"order_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"purpose\":\"deposit\",\"provider\":\"stripe\",\"amount\":99999999,\"invoice_number\":\"₹ é 👍 தமிழ்\"}",
+"signed": "{\"provider\":\"stripe\",\"purpose\":\"deposit\",\"order_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"payment_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"amount\":99999999,\"currency\":\"USD\",\"invoice_number\":\"₹ é 👍 தமிழ்\",\"order_baseline\":3}"
+},
+{
+"kind": "ledger.payment",
+"input": "{\"provider\":\"stripe\",\"currency\":\"USD\",\"purpose\":\"deposit\",\"payment_id\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"amount\":10000001,\"order_id\":\"USD\"}",
+"signed": "{\"provider\":\"stripe\",\"purpose\":\"deposit\",\"order_id\":\"USD\",\"payment_id\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"amount\":10000001,\"currency\":\"USD\"}"
+},
+{
+"kind": "ledger.payment",
+"input": "{\"order_baseline\":18,\"provider\":\"stripe\",\"purpose\":\"balance\",\"order_id\":\"IN\",\"payment_id\":\"₹ é 👍 தமிழ்\",\"currency\":\"INR\",\"amount\":0}",
+"signed": "{\"provider\":\"stripe\",\"purpose\":\"balance\",\"order_id\":\"IN\",\"payment_id\":\"₹ é 👍 தமிழ்\",\"amount\":0,\"currency\":\"INR\",\"order_baseline\":18}"
+},
+{
+"kind": "ledger.payment_received",
+"input": "{\"reference\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"amount\":10000000,\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"method\":\"card\",\"received\":\"2026-12-31\"}",
+"signed": "{\"amount\":10000000,\"method\":\"card\",\"received\":\"2026-12-31\",\"reference\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"
+},
+{
+"kind": "ledger.payment_received",
+"input": "{\"reference\":\"item-1\",\"method\":\"cash\",\"amount\":10000000,\"received\":\"2026-12-31\"}",
+"signed": "{\"amount\":10000000,\"method\":\"cash\",\"received\":\"2026-12-31\",\"reference\":\"item-1\",\"note\":\"\"}"
+},
+{
+"kind": "ledger.payment_received",
+"input": "{\"received\":\"2026-12-31\",\"method\":\"upi\",\"amount\":10,\"note\":\"IN\"}",
+"signed": "{\"amount\":10,\"method\":\"upi\",\"received\":\"2026-12-31\",\"reference\":\"\",\"note\":\"IN\"}"
+},
+{
+"kind": "ledger.refund",
+"input": "{\"refunded\":\"2026-12-31\",\"method\":\"upi\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"amount\":18,\"provider_refund_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"refund_of\":2}",
+"signed": "{\"amount\":18,\"method\":\"upi\",\"refunded\":\"2026-12-31\",\"reference\":\"\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"provider_refund_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"refund_of\":2}"
+},
+{
+"kind": "ledger.refund",
+"input": "{\"refunded\":\"2026-12-31\",\"amount\":10000000,\"method\":\"razorpay\",\"order_baseline\":3,\"provider_refund_id\":\"2026-12-31\"}",
+"signed": "{\"amount\":10000000,\"method\":\"razorpay\",\"refunded\":\"2026-12-31\",\"reference\":\"\",\"note\":\"\",\"provider_refund_id\":\"2026-12-31\",\"order_baseline\":3}"
+},
+{
+"kind": "ledger.refund",
+"input": "{\"amount\":1.5,\"refunded\":\"2026-12-31\",\"note\":\"\",\"method\":\"stripe\",\"order_baseline\":40000}",
+"signed": "{\"amount\":1.5,\"method\":\"stripe\",\"refunded\":\"2026-12-31\",\"reference\":\"\",\"note\":\"\",\"order_baseline\":40000}"
+},
+{
+"kind": "ledger.baseline_superseded",
+"input": "{\"currency\":\"USD\",\"entries_before\":10000000,\"to\":10000000,\"tds_minor\":10000000,\"from\":10000001,\"received_minor\":99999999,\"refunded_minor\":2,\"paid_minor\":10000000,\"invoiced_minor\":10000001}",
+"signed": "{\"from\":10000001,\"to\":10000000,\"currency\":\"USD\",\"received_minor\":99999999,\"refunded_minor\":2,\"paid_minor\":10000000,\"tds_minor\":10000000,\"invoiced_minor\":10000001,\"entries_before\":10000000}"
+},
+{
+"kind": "ledger.baseline_superseded",
+"input": "{\"paid_minor\":0,\"received_minor\":10,\"entries_before\":40000,\"invoiced_minor\":99999999,\"currency\":\"USD\",\"tds_minor\":10,\"from\":40000,\"refunded_minor\":10000001,\"to\":3}",
+"signed": "{\"from\":40000,\"to\":3,\"currency\":\"USD\",\"received_minor\":10,\"refunded_minor\":10000001,\"paid_minor\":0,\"tds_minor\":10,\"invoiced_minor\":99999999,\"entries_before\":40000}"
+},
+{
+"kind": "ledger.baseline_superseded",
+"input": "{\"from\":10000001,\"refunded_minor\":99999999,\"paid_minor\":3,\"currency\":\"USD\",\"received_minor\":2,\"to\":10,\"entries_before\":2,\"invoiced_minor\":10,\"tds_minor\":0}",
+"signed": "{\"from\":10000001,\"to\":10,\"currency\":\"USD\",\"received_minor\":2,\"refunded_minor\":99999999,\"paid_minor\":3,\"tds_minor\":0,\"invoiced_minor\":10,\"entries_before\":2}"
+},
+{
+"kind": "ledger.tds_credit",
+"input": "{\"certificate\":\"  Label design \",\"order_baseline\":40000,\"amount_minor\":10000001,\"section\":\"﻿bom\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"invoice_number\":\"2026-02-30\",\"currency\":\"USD\",\"credited\":\"2026-12-31\"}",
+"signed": "{\"amount_minor\":10000001,\"currency\":\"USD\",\"credited\":\"2026-12-31\",\"section\":\"bom\",\"certificate\":\"Label design\",\"invoice_number\":\"2026-02-30\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"order_baseline\":40000}"
+},
+{
+"kind": "ledger.tds_credit",
+"input": "{\"amount_minor\":10000000,\"section\":\"line\\nbreak\",\"currency\":\"USD\",\"credited\":\"2026-12-31\",\"invoice_number\":\"a\\u0000b\"}",
+"signed": "{\"amount_minor\":10000000,\"currency\":\"USD\",\"credited\":\"2026-12-31\",\"section\":\"line\\nbreak\",\"certificate\":\"\",\"invoice_number\":\"a\\u0000b\",\"note\":\"\"}"
+},
+{
+"kind": "ledger.tds_credit",
+"input": "{\"order_baseline\":99999999,\"currency\":\"INR\",\"credited\":\"2026-12-31\",\"amount_minor\":10000001}",
+"signed": "{\"amount_minor\":10000001,\"currency\":\"INR\",\"credited\":\"2026-12-31\",\"section\":\"\",\"certificate\":\"\",\"note\":\"\",\"order_baseline\":99999999}"
+},
+{
+"kind": "ledger.excess_payment",
+"input": "{\"amount_minor\":10000001,\"note\":\"  Label design \",\"currency\":\"USD\",\"payment_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"order_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"reason\":\"superseded_order\"}",
+"signed": "{\"amount_minor\":10000001,\"currency\":\"USD\",\"reason\":\"superseded_order\",\"order_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"payment_id\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"note\":\"Label design\"}"
+},
+{
+"kind": "ledger.excess_payment",
+"input": "{\"order_baseline\":40000,\"provider\":\"stripe\",\"order_id\":\"a\",\"amount_minor\":40000,\"currency\":\"INR\",\"reason\":\"overpaid\"}",
+"signed": "{\"amount_minor\":40000,\"currency\":\"INR\",\"reason\":\"overpaid\",\"provider\":\"stripe\",\"order_id\":\"a\",\"note\":\"\",\"order_baseline\":40000}"
+},
+{
+"kind": "ledger.excess_payment",
+"input": "{\"note\":\"\",\"reason\":\"superseded_order\",\"payment_id\":\"a\",\"currency\":\"USD\",\"amount_minor\":3}",
+"signed": "{\"amount_minor\":3,\"currency\":\"USD\",\"reason\":\"superseded_order\",\"payment_id\":\"a\",\"note\":\"\"}"
+},
+{
+"kind": "ledger.delivery_accepted",
+"input": "{\"evidence\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"signer\":\"₹ é 👍 தமிழ்\",\"delivery_seq\":40000,\"note\":\"line\\nbreak\",\"item_ids\":[\"item-1\",\"﻿bom\"],\"accepted\":\"2026-12-31\"}",
+"signed": "{\"accepted\":\"2026-12-31\",\"deemed\":false,\"item_ids\":[\"item-1\",\"﻿bom\"],\"evidence\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"note\":\"line\\nbreak\",\"delivery_seq\":40000,\"signer\":\"₹ é 👍 தமிழ்\"}"
+},
+{
+"kind": "ledger.delivery_accepted",
+"input": "{\"delivery_seq\":10000000,\"item_ids\":[\"2026-12-31\",\"item-1\"],\"accepted\":\"2026-12-31\"}",
+"signed": "{\"accepted\":\"2026-12-31\",\"deemed\":false,\"item_ids\":[\"2026-12-31\",\"item-1\"],\"evidence\":\"\",\"note\":\"\",\"delivery_seq\":10000000}"
+},
+{
+"kind": "ledger.delivery_accepted",
+"input": "{\"delivery_seq\":10000001,\"accepted\":\"2026-12-31\",\"note\":\"a\"}",
+"signed": "{\"accepted\":\"2026-12-31\",\"deemed\":false,\"item_ids\":[],\"evidence\":\"\",\"note\":\"a\",\"delivery_seq\":10000001}"
+},
+{
+"kind": "ledger.payment_claim_confirmed",
+"input": "{\"claim_id\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"currency\":\"USD\",\"method\":\"cash\",\"reference\":\"₹ é 👍 தமிழ்\",\"amount_minor\":10000001,\"received\":\"2026-12-31\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+"signed": "{\"claim_id\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"amount_minor\":10000001,\"currency\":\"USD\",\"method\":\"cash\",\"received\":\"2026-12-31\",\"reference\":\"₹ é 👍 தமிழ்\",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"
+},
+{
+"kind": "ledger.payment_claim_confirmed",
+"input": "{\"note\":\"Label design\",\"method\":\"cheque\",\"received\":\"2026-12-31\",\"currency\":\"USD\",\"amount_minor\":18,\"claim_id\":\"line\\nbreak\"}",
+"signed": "{\"claim_id\":\"line\\nbreak\",\"amount_minor\":18,\"currency\":\"USD\",\"method\":\"cheque\",\"received\":\"2026-12-31\",\"reference\":\"\",\"note\":\"Label design\"}"
+},
+{
+"kind": "ledger.payment_claim_confirmed",
+"input": "{\"claim_id\":\"Label design\",\"amount_minor\":10000001,\"currency\":\"INR\",\"received\":\"2026-12-31\",\"method\":\"cash\"}",
+"signed": "{\"claim_id\":\"Label design\",\"amount_minor\":10000001,\"currency\":\"INR\",\"method\":\"cash\",\"received\":\"2026-12-31\",\"reference\":\"\",\"note\":\"\"}"
+},
+{
+"kind": "ledger.delivery",
+"input": "{\"delivered\":\"2026-12-31\",\"milestone_id\":\"  Label design \",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+"signed": "{\"delivered\":\"2026-12-31\",\"milestone_id\":\"  Label design \",\"note\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}"
+},
+{
+"kind": "ledger.delivery",
+"input": "{\"delivered\":\"2026-12-31\",\"milestone_id\":\" nbsp \"}",
+"signed": "{\"delivered\":\"2026-12-31\",\"milestone_id\":\" nbsp \",\"note\":\"\"}"
+},
+{
+"kind": "ledger.delivery",
+"input": "{\"delivered\":\"2026-12-31\"}",
+"signed": "{\"delivered\":\"2026-12-31\",\"note\":\"\"}"
+},
+{
+"kind": "ledger.delivery_objected",
+"input": "{\"signer\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"reason\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"objected\":\"2026-12-31\",\"delivery_seq\":10000001}",
+"signed": "{\"delivery_seq\":10000001,\"objected\":\"2026-12-31\",\"reason\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"signer\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+},
+{
+"kind": "ledger.delivery_objected",
+"input": "{\"signer\":\"a\\u0000b\",\"delivery_seq\":10000001,\"objected\":\"2026-12-31\",\"reason\":\"₹ é 👍 தமிழ்\"}",
+"signed": "{\"delivery_seq\":10000001,\"objected\":\"2026-12-31\",\"reason\":\"₹ é 👍 தமிழ்\",\"signer\":\"a\\u0000b\"}"
+},
+{
+"kind": "ledger.delivery_objected",
+"input": "{\"objected\":\"2026-12-31\",\"signer\":\"item-1\",\"delivery_seq\":2,\"reason\":\"₹ é 👍 தமிழ்\"}",
+"signed": "{\"delivery_seq\":2,\"objected\":\"2026-12-31\",\"reason\":\"₹ é 👍 தமிழ்\",\"signer\":\"item-1\"}"
+}
+]

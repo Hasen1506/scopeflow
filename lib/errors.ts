@@ -114,7 +114,7 @@ export function errorResponse(e: unknown, log: (id: string, e: unknown) => void 
 // LT-06 support: zod issues as human field messages, keyed by the dotted field path.
 // ---------------------------------------------------------------------------------------------
 
-type Issue = {path: (string | number)[]; message: string; code?: string; minimum?: unknown; maximum?: unknown; type?: string};
+type Issue = {path: PropertyKey[]; message: string; code?: string; minimum?: unknown; maximum?: unknown; origin?: string};
 const humanize = (key: string) => key.replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
 
 /** One message per field path (the first issue wins), with the field's label instead of its schema key. */
@@ -126,8 +126,8 @@ export function fieldErrors(issues: Issue[], labels: Record<string, string> = {}
     const top = String(issue.path[0] ?? '');
     const label = labels[path] ?? labels[top] ?? (top ? humanize(top) : 'This form');
     let message = issue.message;
-    if (issue.code === 'too_small' && issue.type === 'string') message = Number(issue.minimum) <= 1 ? `${label} is required.` : `${label}: use at least ${issue.minimum} characters.`;
-    else if (issue.code === 'too_big' && issue.type === 'string') message = `${label}: use at most ${issue.maximum} characters.`;
+    if (issue.code === 'too_small' && issue.origin === 'string') message = Number(issue.minimum) <= 1 ? `${label} is required.` : `${label}: use at least ${issue.minimum} characters.`;
+    else if (issue.code === 'too_big' && issue.origin === 'string') message = `${label}: use at most ${issue.maximum} characters.`;
     else if (issue.code === 'invalid_type' && /required/i.test(issue.message)) message = `${label} is required.`;
     else if (/^(?:Required|Invalid input|Expected .* received .*)$/i.test(issue.message)) message = `Check ${label.toLowerCase()}.`;
     out[path] = message;

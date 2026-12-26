@@ -141,7 +141,7 @@ test('error taxonomy: typed errors, bad input, races, final records, dependency 
   const db = await errors.errorResponse(Object.assign(new Error('down'), {code: 'ECONNREFUSED'})).json();
   assert.deepEqual([db.code, db.dependency], ['unavailable', 'database']);
   // LT-06 support: zod issues become field messages with human labels, never raw schema keys.
-  const fields = errors.fieldErrors([{path: ['title'], code: 'too_small', type: 'string', minimum: 3, message: 'String must contain at least 3 character(s)'}, {path: ['client'], code: 'invalid_type', message: 'Required'}, {path: ['items', 0, 'title'], message: 'Invalid input'}], {title: 'Title', client: 'Client'});
+  const fields = errors.fieldErrors([{path: ['title'], code: 'too_small', origin: 'string', minimum: 3, message: 'Use at least 3 characters'}, {path: ['client'], code: 'invalid_type', message: 'Required'}, {path: ['items', 0, 'title'], message: 'Invalid input'}], {title: 'Title', client: 'Client'});
   assert.deepEqual(fields, {title: 'Title: use at least 3 characters.', client: 'Client is required.', 'items.0.title': 'Check items.'});
   const v = errors.validationFromZod([{path: ['fee'], message: 'Use at most 2 decimals'}]);
   const r = errors.errorResponse(v);

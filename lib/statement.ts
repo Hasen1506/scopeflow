@@ -114,7 +114,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
 
   page();
   const branded = drawPdfBrand(doc, brand, {margin: MARGIN, top: y});
-  doc.text(MARGIN, y - 10, brand?.name ? `${brand.name.toUpperCase().slice(0, 50)} · STATEMENT OF ACCOUNT` : 'SCOPEFLOW · STATEMENT OF ACCOUNT', {size: 9, font: 'bold', gray: 0.35});
+  doc.text(MARGIN, y - 10, brand?.name ? `${brand.name.toUpperCase().slice(0, 50)} · STATEMENT OF ACCOUNT` : 'CONTRACTLOCK · STATEMENT OF ACCOUNT', {size: 9, font: 'bold', gray: 0.35});
   y -= Math.max(30, branded);
   para(m.title, {size: 18, font: 'bold', gap: 2});
   para(`Prepared for ${m.client} · Approved version ${m.version} · Issued ${stamp(m.generated, m.time_zone)}`, {size: 10, gray: 0.3, gap: 6});

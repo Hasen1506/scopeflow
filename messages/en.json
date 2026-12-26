@@ -173,6 +173,7 @@
   "now.paid": "Paid",
   "now.balance": "Balance due",
   "now.paidInFull": "Paid in full",
+  "now.paidOver": "Paid in full, and {amount} more than agreed",
   "chip.sealed": "Verified · sealed by ContractLock",
   "chip.unsealed": "Not sealed · changes could not be detected",
   "chip.failed": "Record check failed",

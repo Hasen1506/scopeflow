@@ -56,7 +56,7 @@ export function AgreementNowCard({now, t, toYou = false}: {now: AgreementNow; t:
         {now.heads.map((h, i) => <FragmentRow key={h.label + i} label={t('now.tax', {label: h.label, rate: h.rate})} value={fmt(h.amount, cur)} row={'tax-' + h.label.toLowerCase()} />)}
         <dt className={styles.total}>{now.heads.length ? t('now.total') : t('now.totalNoTax')}</dt><dd className={styles.total} data-row="total">{fmt(now.total, cur)}</dd>
         <dt>{t(toYou ? 'now.paidToYou' : 'now.paid')}</dt><dd data-row="paid">{fmt(now.paid, cur)}</dd>
-        <dt className={styles.balance}>{t(toYou ? 'now.dueToYou' : 'now.balance')}</dt><dd className={styles.balance} data-row="balance">{now.balance > 0 ? fmt(now.balance, cur) : t('now.paidInFull')}</dd>
+        <dt className={styles.balance}>{t(toYou ? 'now.dueToYou' : 'now.balance')}</dt><dd className={styles.balance} data-row="balance">{now.balance > 0 ? fmt(now.balance, cur) : now.paid > now.total ? t('now.paidOver', {amount: fmt(now.paid - now.total, cur)}) : t('now.paidInFull')}</dd>
       </dl>
     </section>
   );

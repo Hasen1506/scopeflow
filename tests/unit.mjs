@@ -155,8 +155,8 @@ test('Drafts belong to one account: never restored for another account or after 
  assert.deepEqual([...store.keys()],['scopeflow:signed-in'],'sign-out removes every draft');
 });
 test('Server drafts keep only the editor fields, in step with the scope schema',()=>{
- let inner=scopeSchema;while(inner._def.schema)inner=inner._def.schema; // unwrap superRefine/transform layers
- assert.deepEqual([...editor.DRAFT_FIELDS].sort(),Object.keys(typeof inner._def.shape==='function'?inner._def.shape():inner.shape).sort());
+ let inner=scopeSchema;while(inner._def.in)inner=inner._def.in; // unwrap the transform
+ assert.deepEqual([...editor.DRAFT_FIELDS].sort(),Object.keys(inner.shape).sort());
  const d=editor.draftForStorage({...sample,stray:'x',items:[{id:'a',title:'A'},{nope:1}]});
  assert.equal('stray' in d,false);assert.equal(d.items.length,1);assert.equal(d.items[0].qty,1);
  assert.equal(editor.draftForStorage({title:1}),null);assert.equal(editor.draftForStorage(null),null);
