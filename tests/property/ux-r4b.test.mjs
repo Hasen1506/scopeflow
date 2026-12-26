@@ -95,7 +95,7 @@ test('R4-02: the editor, change-order form, lint, diff and receipt read line tot
   const ed = read('app/items-editor.tsx');
   assert.match(ed, /itemsTotal\(items, currency\)/);
   assert.doesNotMatch(ed, /i\.price \?\? 0/);
-  assert.match(ed, /Price each \(\$\{currency\}\)/);
+  assert.match(ed, /w\('Price each \(\{cur\}\)', \{cur: currency\}\)/);
   // getByLabel('Unit') must find only the Unit field (e2e golden flow): no other label or name in a row says "unit".
   assert.doesNotMatch(ed.slice(ed.indexOf('function PriceField')), /aria-label=\{`[^`]*unit/i);
   assert.match(ed, /withUnitPrice\(item, unit\)/); assert.match(ed, /withLinePrice\(item, price\)/);
