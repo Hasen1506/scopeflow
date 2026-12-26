@@ -65,14 +65,22 @@ export const lockOwnerSeries = (tx: Sql, owner: string, series: string) => tx.un
 export const readSql = (): Sql => conn();
 
 // ---- Loading ------------------------------------------------------------------------------------
-export async function loadDocs(sql: Sql, projectId: string): Promise<Docs> {
+export const loadDocs = async (sql: Sql, projectId: string): Promise<Docs> => (await loadDocsOf(sql, [projectId])).get(projectId)!;
+/** The documents of several projects in one round of reads. */
+export async function loadDocsOf(sql: Sql, projectIds: string[]): Promise<Map<string, Docs>> {
   const [inv, cn, rv, tds, acc] = await Promise.all([
-    sql.unsafe('SELECT id,seq,number,version,amount,currency,issued,content,tds_minor,gross_minor FROM scopeflow.invoices WHERE project_id=$1 ORDER BY seq', [projectId]),
-    sql.unsafe('SELECT seq,number,invoice_seq,amount_minor,taxable_minor,issued,content FROM scopeflow.credit_notes WHERE project_id=$1 ORDER BY seq', [projectId]),
-    sql.unsafe('SELECT seq,number,ledger_seq,amount_minor,taxable_minor,issued,content FROM scopeflow.receipt_vouchers WHERE project_id=$1 ORDER BY seq', [projectId]),
-    sql.unsafe('SELECT invoice_seq,amount_minor,certificate_no,form,quarter,received FROM scopeflow.tds_credits WHERE project_id=$1 ORDER BY created', [projectId]),
-    sql.unsafe('SELECT milestone_id,delivered_on,accepted_on,objection_on,objection_removed_on,evidence,created FROM scopeflow.delivery_acceptances WHERE project_id=$1 ORDER BY created', [projectId]),
+    sql.unsafe('SELECT project_id,id,seq,number,version,amount,currency,issued,content,tds_minor,gross_minor FROM scopeflow.invoices WHERE project_id = ANY($1) ORDER BY seq', [projectIds]),
+    sql.unsafe('SELECT project_id,seq,number,invoice_seq,amount_minor,taxable_minor,issued,content FROM scopeflow.credit_notes WHERE project_id = ANY($1) ORDER BY seq', [projectIds]),
+    sql.unsafe('SELECT project_id,seq,number,ledger_seq,amount_minor,taxable_minor,issued,content FROM scopeflow.receipt_vouchers WHERE project_id = ANY($1) ORDER BY seq', [projectIds]),
+    sql.unsafe('SELECT project_id,invoice_seq,amount_minor,certificate_no,form,quarter,received FROM scopeflow.tds_credits WHERE project_id = ANY($1) ORDER BY created', [projectIds]),
+    sql.unsafe('SELECT project_id,milestone_id,delivered_on,accepted_on,objection_on,objection_removed_on,evidence,created FROM scopeflow.delivery_acceptances WHERE project_id = ANY($1) ORDER BY created', [projectIds]),
   ]);
+  const byProject = (rows: Iterable<Record<string, unknown>>) => Map.groupBy(rows, r => String(r.project_id));
+  const [invs, cns, rvs, tdss, accs] = [inv, cn, rv, tds, acc].map(byProject);
+  return new Map(projectIds.map(id => [id, docsFrom(invs.get(id) ?? [], cns.get(id) ?? [], rvs.get(id) ?? [], tdss.get(id) ?? [], accs.get(id) ?? [])]));
+}
+type Raw = Record<string, unknown>[];
+function docsFrom(inv: Raw, cn: Raw, rv: Raw, tds: Raw, acc: Raw): Docs {
   const credits: CreditDoc[] = cn.map(r => ({seq: Number(r.seq), number: String(r.number), invoice_seq: Number(r.invoice_seq), amount: Number(r.amount_minor), taxable: Number(r.taxable_minor), issued: String(r.issued), content: JSON.parse(String(r.content))}));
   const invoices: InvoiceDoc[] = inv.map(r => {
     const row = r as unknown as InvoiceRow, content = JSON.parse(row.content) as InvoiceContent;

@@ -1,0 +1,199 @@
+/* The new look: two slips of paper, whose turn it is, and one bar for money. Tokens only (app/globals.css, theme "e"). */
+.page{width:100%;max-width:var(--maxw);margin:0 auto;padding:28px max(20px,3vw) 88px;display:grid;gap:var(--s6);align-content:start;grid-template-columns:minmax(0,1fr)}
+.page h1,.page h2,.page h3{font-stretch:88%;letter-spacing:-.01em}
+.page p{text-wrap:pretty}
+.lead{color:var(--ink-2)}
+
+/* ---- Header --------------------------------------------------------------------------------- */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;min-height:76px;padding:12px max(20px,3vw);max-width:var(--maxw);width:100%;margin:0 auto}
+.brand{display:inline-flex;align-items:center;gap:12px;min-height:48px;text-decoration:none;font-weight:var(--fw-3);font-size:var(--fs-4);font-stretch:92%}
+.places{display:flex;gap:24px;flex:1 1 auto}
+.places a{display:inline-flex;align-items:center;min-height:48px;padding:0 4px;text-decoration:none;border-block:4px solid transparent}
+.places a:hover{border-bottom-color:var(--rule)}
+.places a[aria-current]{font-weight:var(--fw-3);border-bottom-color:var(--ink)}
+.guest{display:flex;align-items:center;gap:14px}
+.thumb{display:none}
+
+/* ---- Buttons on the slips take their colours from the slip --------------------------------- */
+.fill,.line{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:2px 20px 0;border:2px solid var(--b-line,var(--ink));border-radius:var(--r);font-family:var(--font-ui);font-weight:var(--fw-3);font-size:var(--fs-3);line-height:var(--lh-5);text-decoration:none;text-align:center}
+.fill{background:var(--b-fill,var(--accent));border-color:var(--b-fill,var(--accent));color:var(--b-ink,var(--on-accent))}
+.line{background:transparent;color:inherit}
+.fill:hover:not(:disabled),.line:hover:not(:disabled){text-decoration:underline;text-decoration-thickness:2px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.answer{display:grid;gap:12px}
+
+/* ---- The two slips -------------------------------------------------------------------------- */
+.slipsMark{width:40px;height:26px;flex:none}
+.big{width:120px;height:78px}
+.fYou{fill:var(--you)}.fThem{fill:var(--them)}.fBoth{fill:var(--both)}
+.fNone{fill:none;stroke:var(--ink-3);stroke-width:2;stroke-dasharray:3 3}
+.sheets{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);grid-template-rows:36px auto 36px}
+.you,.them{padding:28px}
+.you{grid-area:1/1/3/3;padding-right:60px;background:var(--you);color:var(--on-you);--b-fill:var(--on-you);--b-ink:var(--you);--b-line:var(--on-you);--focus:var(--on-you);--focus-halo:transparent}
+.them{grid-area:2/2/4/4;padding-left:60px;background:var(--them);color:var(--on-them);--b-fill:var(--on-them);--b-ink:var(--them);--b-line:var(--on-them);--focus:var(--on-them);--focus-halo:transparent}
+.both{position:relative;z-index:1;grid-area:2/2/3/3;background:var(--both);color:var(--on-both)}
+.sheets h2,.sheets h3{color:inherit;font-size:var(--fs-4);line-height:var(--lh-4)}
+.sheets section{display:grid;gap:18px;justify-items:start}
+.turns{list-style:none;margin:0;padding:0;display:grid;width:100%}
+.turns>li{display:grid;gap:8px;padding:20px 0;border-top:2px solid color-mix(in srgb,currentColor 38%,transparent);overflow-wrap:anywhere}
+.turns>li:last-child{padding-bottom:4px}
+.turns .fill,.turns .line{margin-top:6px;justify-self:start}
+.turns .answer p{max-width:52ch}
+.words{display:block;margin-top:4px}
+.calm{padding-top:18px;border-top:2px solid color-mix(in srgb,currentColor 38%,transparent);width:100%}
+
+/* One agreement: who said yes, when, and what both agreed */
+.head{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr);grid-template-rows:28px auto 28px}
+.head:not(.agreed){grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr)}
+.head .you,.head .them{padding:26px 28px}
+.head.agreed .you{grid-area:1/1/3/3;padding-right:calc(48% + 28px)}
+.head.agreed .them{grid-area:2/2/4/4;padding-left:calc(48% + 28px)}
+.head .both{padding:22px 28px}
+.head .both svg{display:none}
+.head:not(.agreed) .both{display:none}
+.head:not(.agreed) .them{grid-column:3;padding:0;background:none;color:var(--ink)}
+.gap{height:100%;padding:24px 26px;border:3px dashed var(--them)}
+.head:not(.agreed) .them:not(:has(.gap)){grid-column:2/4;padding:26px 28px 26px 60px;background:var(--them);color:var(--on-them)}
+
+/* ---- Money: one bar, said again in figures -------------------------------------------------- */
+.bar{display:flex;gap:3px;height:12px}
+.bar span{flex:1 1 0;min-width:6px}
+.tall{height:44px}
+.in{background:var(--both)}
+.bar .said,.swatch.said{background:repeating-linear-gradient(135deg,var(--them) 0 6px,var(--them-soft) 6px 12px)}
+.late{background:var(--them)}
+.due{box-shadow:inset 0 0 0 2px var(--both)}
+.key{display:flex;flex-wrap:wrap;gap:14px 40px;margin:0}
+.key dt{display:flex;align-items:center;gap:8px;color:var(--ink-2)}
+.key dd{margin:0;font-weight:var(--fw-3);font-size:var(--fs-4)}
+.swatch{width:14px;height:14px;flex:none}
+.pot{display:grid;gap:14px}
+.pot+.pot{margin-top:var(--s5)}
+.sub{margin-top:var(--s5)}
+
+/* ---- Lists --------------------------------------------------------------------------------- */
+.block{display:grid;gap:14px;justify-items:stretch}
+.rows{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--rule)}
+.rows>li{display:grid;grid-template-columns:40px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr);gap:6px 20px;align-items:center;padding:16px 0;border-top:1px solid var(--rule)}
+.rows>li.draft{grid-template-columns:40px minmax(0,1fr) auto}
+.rows h3{font-size:var(--fs-3);line-height:var(--lh-3);font-stretch:100%;letter-spacing:0}
+.rows p{color:var(--ink-2)}
+.name{padding:0;border:0;background:none;text-align:left;font-weight:var(--fw-3);font-size:var(--fs-3);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.name:hover{text-decoration:underline;text-decoration-thickness:2px}
+.sum{display:grid;gap:8px}
+.find{display:flex;align-items:center;gap:12px;margin:0;max-width:420px}
+.find input{margin:0}
+.fold{justify-self:start;padding:12px 0;border:0;background:none;font-weight:var(--fw-3);text-decoration:underline;text-underline-offset:4px}
+.first{display:grid;gap:18px;justify-items:start;max-width:620px;padding-block:var(--s6)}
+.first h1{max-width:14ch}
+
+/* ---- One agreement -------------------------------------------------------------------------- */
+.back{justify-self:start;margin-bottom:calc(-1*var(--s5));min-height:44px;padding:0;border:0;background:none;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+.titleRow{display:flex;flex-wrap:wrap;gap:14px 32px;align-items:end;justify-content:space-between}
+.titleRow h1{overflow-wrap:anywhere}
+.next{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;justify-content:space-between;padding:22px 26px;background:var(--you-soft)}
+.next>div:first-child{flex:1 1 380px;display:grid;gap:4px}
+.next h2{font-size:var(--fs-4);line-height:var(--lh-4)}
+.dock{display:grid;gap:10px}
+.dock :global(.muted-box){display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0}
+.dock:not(:has(*)){display:none}
+.tabs{display:flex;gap:8px 32px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
+.tabs button{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:4px 2px 0;border:0;border-bottom:4px solid transparent;background:none;font-size:var(--fs-4);white-space:nowrap;color:var(--ink-2)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:var(--fw-3);border-bottom-color:var(--ink)}
+.tabs button:focus-visible{outline-offset:-4px;box-shadow:none}
+.countYou,.countThem{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:2px 6px 0;font-size:var(--fs-2);font-weight:var(--fw-3)}
+.countYou{background:var(--you);color:var(--on-you)}
+.countThem{background:var(--them);color:var(--on-them)}
+.panel{display:grid;gap:var(--s6);grid-template-columns:minmax(0,1fr)}
+.panel[hidden]{display:none}
+.read{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:var(--s6);align-items:start}
+.write{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--s6);align-items:start}
+.live{position:sticky;top:20px}
+.forms{display:grid;gap:var(--s6);grid-template-columns:minmax(0,1fr)}
+.aside,.seal,.alarm{display:grid;gap:12px;justify-items:start;padding:24px}
+.aside{background:var(--surface)}
+.aside h2,.seal h2,.alarm h2{display:flex;align-items:center;gap:10px;font-size:var(--fs-4);line-height:var(--lh-4)}
+.seal{background:var(--band);color:var(--on-band)}
+.seal h2{color:inherit}
+.alarm{background:var(--bad-bg);color:var(--bad)}
+.alarm h2{color:inherit}
+.claims{display:grid;gap:14px}
+.claims>section{display:grid;gap:12px;padding:26px 28px;background:var(--you);color:var(--on-you);--b-fill:var(--on-you);--b-ink:var(--you);--b-line:var(--on-you);--focus:var(--on-you);--focus-halo:transparent}
+.claims h2{color:inherit;font-size:var(--fs-4);line-height:var(--lh-4)}
+.lines{width:100%;margin:14px 0;border-collapse:collapse;text-align:left}
+.lines th,.lines td{padding:12px 16px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}
+.lines thead th{border-bottom:2px solid var(--ink);font-weight:var(--fw-3)}
+.lines tbody th{font-weight:var(--fw-3);white-space:nowrap}
+.lines tbody th svg{display:inline-block;width:28px;height:18px;margin-right:10px;vertical-align:-3px}
+.lines td:last-child{color:var(--ink-2);width:12.5em}
+
+/* ---- New agreement, You --------------------------------------------------------------------- */
+.side{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;border:0}
+.side legend{padding:0;margin-bottom:10px;font-weight:var(--fw-3)}
+.side label{display:flex;align-items:center;gap:12px;margin:0;min-height:56px;padding:2px 22px 0 18px;border:2px solid var(--rule-strong);border-radius:var(--r);font-size:var(--fs-3);font-weight:var(--fw-3);cursor:pointer}
+.side label input{display:block;margin:0}
+.side label:has(input:checked){border-color:var(--accent);background:var(--you-soft)}
+.side label:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:3px}
+.startGrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(260px,1fr);gap:var(--s6);align-items:start}
+.startGrid .aside>*{width:100%}
+.ways{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 var(--s6)}
+.ways li{border-top:1px solid var(--rule)}
+.ways a{display:grid;gap:4px;align-content:start;height:100%;padding:20px 20px 18px 0;text-decoration:none}
+.ways a strong{font-weight:var(--fw-3);font-size:var(--fs-4);font-stretch:92%}
+.ways a span{color:var(--ink-2)}
+.ways a:hover strong{text-decoration:underline;text-decoration-thickness:2px}
+.settings{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--rule)}
+.settings>li{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:center;justify-content:space-between;padding:22px 0;border-top:1px solid var(--rule)}
+.settings>li>div:first-child{flex:1 1 420px;display:grid;gap:4px;color:var(--ink-2)}
+.settings h2{font-size:var(--fs-4);line-height:var(--lh-4)}
+.value{color:var(--ink);font-weight:var(--fw-3);white-space:pre-line;overflow-wrap:anywhere}
+.missing{color:var(--warn);font-weight:var(--fw-3)}
+.note{max-width:var(--maxw);margin:0 auto;padding:12px max(20px,3vw) 0;width:100%}
+.note p{padding:14px 18px;background:var(--you-soft)}
+
+@media (max-width:900px){
+  .read,.write,.startGrid{grid-template-columns:minmax(0,1fr)}
+  .live{position:static}
+}
+@media (max-width:760px){
+  .page{padding:12px 20px 116px;gap:var(--s5)}
+  .top{min-height:64px;padding-block:6px;gap:8px 12px;justify-content:space-between}
+  .wide{display:none}
+  .top .places{display:none}
+  .thumb{position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--rule)}
+  .thumb a{display:flex;align-items:center;justify-content:center;min-height:58px;border-top:4px solid transparent;text-decoration:none}
+  .thumb a[aria-current]{font-weight:var(--fw-3);border-top-color:var(--ink)}
+  .thumb .fill{min-height:46px;margin-top:8px;padding-inline:8px;border-top:0}
+  .guest{gap:10px}
+  .guest .line{padding-inline:12px}
+  .tight{gap:8px;font-size:var(--fs-3)}
+  /* The slips run off the edge of the page: yours to the left, theirs to the right. */
+  .sheets{grid-template-columns:20px minmax(0,1fr) 20px;grid-template-rows:auto 26px auto;margin-inline:-20px}
+  .you,.head .you{grid-area:1/1/3/3;padding:22px 20px 48px}
+  .them,.head .them{grid-area:2/2/4/4;padding:48px 20px 26px}
+  .both{grid-area:2/2/3/3}
+  .head.agreed{display:block;margin-inline:-20px}
+  .head.agreed .you,.head.agreed .them{display:none}
+  .head.agreed .both{display:flex;align-items:center;gap:16px;padding:16px 20px}
+  .head .both svg{display:block}
+  .head .both .fBoth{fill:var(--on-both)}
+  .head:not(.agreed){display:block}
+  .head:not(.agreed) .you{padding:16px 20px}
+  .head:not(.agreed) .them{padding:12px 0 0 20px}
+  .head:not(.agreed) .them:not(:has(.gap)){padding:16px 20px;margin-left:20px}
+  .rows>li{grid-template-columns:40px minmax(0,1fr)}
+  .rows>li>:nth-child(n+3){grid-column:2}
+  .rows>li.draft{grid-template-columns:40px minmax(0,1fr)}
+  .when:empty{display:none}
+  .find{max-width:none}
+  .tabs{gap:0;justify-content:space-between;margin-inline:-20px;padding-inline:20px;position:sticky;top:0;z-index:20;background:var(--bg)}
+  .tabs button{font-size:var(--fs-3);gap:6px}
+  .next{margin-inline:-20px;padding-inline:20px}
+  .titleRow{gap:12px}
+  .lines thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .lines tr{display:grid;gap:2px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .lines tbody th,.lines td{padding:0;border:0}
+  .lines td:last-child{width:auto}
+  .claims>section,.aside,.seal{padding:20px}
+}

@@ -66,7 +66,7 @@ test('H4: decided versions keep the client copy; pending links die', () => {
 });
 
 test('H4: the workspace dialog and notice use the shared copy', () => {
-  assert.match(src('shell.tsx'), /linkDialogCopy\(shownLink,decidedStatus\(active\?\.status\)\)/);
+  assert.match(src('dialogs.tsx'), /linkDialogCopy\(shownLink,decidedStatus\(active\?\.status\)\)/);
   assert.match(src('state.tsx'), /linkDialogCopy\(linkAction,decidedStatus\(active\.status\)\)\.done/);
-  assert.doesNotMatch(src('shell.tsx'), /The current link will stop working immediately/);
+  assert.doesNotMatch(src('dialogs.tsx'), /The current link will stop working immediately/);
 });

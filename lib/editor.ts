@@ -561,7 +561,7 @@ function classifyScopeKind(draft: Pick<Scope, 'title' | 'notes' | 'exclusions' |
 }
 
 /** Context-aware editor wording so an apartment deposit, wedding booking, or home renovation never reads like a generic agency project. Pure, zero-API. */
-export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusions' | 'deliverables' | 'items'>): ScopeFieldCopy {
+export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusions' | 'deliverables' | 'items' | 'payer'>): ScopeFieldCopy {
   const kind = classifyScopeKind(draft);
   const corpus = [
     draft.title,
@@ -572,7 +572,10 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
   ].join(' ');
   const hints = detectVerticalHints(corpus, kind);
 
-  if (kind === 'rental') {
+  // The other side is a vendor, a contractor or a landlord only when the writer is the one paying them. The same words
+  // in the title ("Diwali campaign", "Kitchen design") on a job the writer does make the other side a client.
+  const pays = draft.payer === 'sender';
+  if (pays && kind === 'rental') {
     return {
       kind: 'rental',
       ...hints,
@@ -591,7 +594,7 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
     };
   }
 
-  if (kind === 'event') {
+  if (pays && kind === 'event') {
     return {
       kind: 'event',
       ...hints,
@@ -610,7 +613,7 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
     };
   }
 
-  if (kind === 'renovation') {
+  if (pays && kind === 'renovation') {
     return {
       kind: 'renovation',
       ...hints,
@@ -630,7 +633,7 @@ export function scopeFieldCopy(draft: Pick<Scope, 'title' | 'notes' | 'exclusion
   }
 
   return {
-    kind: 'project',
+    kind,
     ...hints,
     title: 'Project name',
     titleHint: 'Give the project a name of at least 3 characters.',

@@ -64,7 +64,7 @@ test('UX-C45: single-key shortcuts can be turned off and never fire in fields, d
     const ok = a11y.singleKeyShortcutAllowed({key, enabled, inField, overlayOpen, altKey: mod});
     assert.equal(ok, enabled && !inField && !overlayOpen && !mod);
   }));
-  const shell = src('app/workspace/shell.tsx');
+  const shell = src('app/workspace/shell.tsx') + src('app/workspace/dialogs.tsx'); // both looks show the same dialogs
   assert.ok(shell.includes('setShortcutsOn(e.target.checked)'), 'the shortcuts dialog has an on/off switch');
   assert.ok(src('app/workspace/state.tsx').includes('singleKeyShortcutAllowed('), 'the key handler uses the rule');
 });
@@ -124,7 +124,7 @@ test('small UX items: CSS guards (C12 consequence, C17 archived, C48 targets, C5
 });
 
 test('small UX items: source guards (C25, C29, C32, C33, C47, C63, C65)', () => {
-  const ledger = src('app/ledger-panel.tsx'), shell = src('app/workspace/shell.tsx'), editor = src('app/workspace/editor.tsx');
+  const ledger = src('app/ledger-panel.tsx'), shell = src('app/workspace/shell.tsx') + src('app/workspace/dialogs.tsx'), editor = src('app/workspace/editor.tsx');
   assert.ok(ledger.includes('Nothing after the approval yet.'), 'C25 empty ledger');
   assert.ok(/<meter aria-label="Revision rounds used"/.test(ledger), 'C47 meter name');
   assert.ok(src('app/scope-check.tsx').includes("setTimeout(() => setCopied('idle')"), 'C29 copy resets');

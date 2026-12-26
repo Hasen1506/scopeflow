@@ -21,7 +21,7 @@ export interface AppStrings {
     dark: string;
     system: string;
     /** One line for each look in lib/theme.ts THEMES. */
-    lookHints: {a: string; b: string; c: string; d: string};
+    lookHints: {a: string; b: string; c: string; d: string; e: string};
   };
   chat: {
     typeIt: string; pasteIt: string; startTitle: string; startBody: string; button: string;
@@ -234,7 +234,7 @@ const EN: AppStrings = {
     light: 'Light',
     dark: 'Dark',
     system: 'Device',
-    lookHints: {a: 'Engraved lines, cream on blue', b: 'Serif headings, cream and blue', c: 'No serifs, rounded and roomy', d: 'Square and close, like an account book'},
+    lookHints: {a: 'Engraved lines, cream on blue', b: 'Serif headings, cream and blue', c: 'No serifs, rounded and roomy', d: 'Square and close, like an account book', e: 'Whose turn it is, first. Its own layout'},
   },
   chat: {
     typeIt: 'Type it', pasteIt: 'Paste a chat', startTitle: 'Start a scope', startBody: 'You have probably agreed most of it already. Paste the conversation, or answer a few questions.', button: 'Start from a chat',
@@ -464,7 +464,7 @@ const TA: AppStrings = {
     light: 'வெளிச்சம்',
     dark: 'இருள்',
     system: 'சாதனம்',
-    lookHints: {a: 'அடர் நீலத்தில் கிரீம் எழுத்து', b: 'கிரீம் தாளில் நீல எழுத்து', c: 'எளிமை, வட்ட மூலைகள், இடைவெளி', d: 'கணக்குப் புத்தகம் போல் நெருக்கமான வரிகள்'},
+    lookHints: {a: 'அடர் நீலத்தில் கிரீம் எழுத்து', b: 'கிரீம் தாளில் நீல எழுத்து', c: 'எளிமை, வட்ட மூலைகள், இடைவெளி', d: 'கணக்குப் புத்தகம் போல் நெருக்கமான வரிகள்', e: 'யாருடைய முறை என்பது முதலில்'},
   },
   chat: {
     typeIt: 'தட்டச்சு செய்', pasteIt: 'உரையாடலை ஒட்டு', startTitle: 'ஒப்பந்தத்தைத் தொடங்கு', startBody: 'பெரும்பாலானவற்றை ஏற்கெனவே பேசி முடித்திருப்பீர்கள். உரையாடலை ஒட்டுங்கள், அல்லது சில கேள்விகளுக்குப் பதிலளியுங்கள்.', button: 'உரையாடலிலிருந்து தொடங்கு',
@@ -694,7 +694,7 @@ const HI: AppStrings = {
     light: 'हल्का',
     dark: 'गहरा',
     system: 'डिवाइस',
-    lookHints: {a: 'गहरे नीले पर क्रीम अक्षर', b: 'क्रीम कागज़ पर नीले अक्षर', c: 'सादा, गोल कोने, खुली जगह', d: 'बही-खाते जैसी पास-पास पंक्तियां'},
+    lookHints: {a: 'गहरे नीले पर क्रीम अक्षर', b: 'क्रीम कागज़ पर नीले अक्षर', c: 'सादा, गोल कोने, खुली जगह', d: 'बही-खाते जैसी पास-पास पंक्तियां', e: 'सबसे पहले, अब किसकी बारी है'},
   },
   chat: {
     typeIt: 'खुद लिखें', pasteIt: 'चैट पेस्ट करें', startTitle: 'एग्रीमेंट शुरू करें', startBody: 'ज़्यादातर बातें आप पहले ही तय कर चुके होंगे। बातचीत पेस्ट करें, या कुछ सवालों के जवाब दें।', button: 'चैट से शुरू करें',

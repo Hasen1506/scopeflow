@@ -1,10 +1,8 @@
 'use client';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
-import {linkDialogCopy,decidedStatus} from '@/lib/review-link-copy';
 import Link from 'next/link';
 import {ArrowLeft,Columns2,Eye,FileText,PanelLeft,Plus,Printer,Keyboard,X,MessageSquareText} from 'lucide-react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
-import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {formatMoney,hasDepositScheduleConflict,DEPOSIT_SCHEDULE_CONFLICT} from '@/lib/scope';
 import {bannerAfterFix} from '@/lib/editor';
 import {computable} from '@/lib/money';
@@ -12,7 +10,6 @@ import {StageChip,StageTracker,NextStep} from '../workflow';
 import {Header,Paper,Skeleton} from '../ui';
 import Landing from '../landing';
 import {daysAgo} from '@/lib/time';
-import {localCurrency} from '@/lib/profile';
 import {BACK_LABELS,editorCameFrom} from '@/lib/deal-draft';
 import {sheetNow} from '../scope-sheet';
 import {useWorkspace} from './state';
@@ -24,24 +21,25 @@ import {paymentStep} from './money';
 import {settingsStep} from './settings';
 import {SideStep} from '../side/side-record';
 import {Upkeep} from './upkeep';
-import ClientPreviewModal from '../components/client-preview-modal';
-import GuidedBuilder from '../components/guided-builder';
-import {FromChat} from '../from-chat';
+import {WorkspaceDialogs} from './dialogs';
+import dynamic from 'next/dynamic';
+import {useNewLook} from '../components/slots/theme-switcher';
+import {sayNext} from '@/lib/i18n/next-strings';
 import {useAppLang} from '../components/app-lang-provider';
+import {useAuthHint} from '../use-auth-hint';
 
-/** Mirrors <html data-auth="in"> (set before first paint for returning signed-in owners) so signed-out try-editor renders immediately while signed-in owners never flash "Sign in". */
-const subscribeAuthHint=(cb:()=>void)=>{const obs=new MutationObserver(cb);obs.observe(document.documentElement,{attributes:true,attributeFilter:['data-auth']});return()=>obs.disconnect();};
-function useAuthHint(){return useSyncExternalStore(subscribeAuthHint,()=>document.documentElement.dataset.auth==='in',()=>false);}
+/** The new look: the same workspace arranged by whose turn it is. A separate download, for those who use it. */
+const LookShell=dynamic(()=>import('../look/shell'),{ssr:false,loading:()=><main className="shell" id="content"><Skeleton cards={2} lines={2}/></main>});
 
 /** The signed-in workspace and the try-without-account editor (split from app/workspace.tsx, L8: no behaviour change). */
 export default function Workspace(){
-  const authHint=useAuthHint();
-  const {strings}=useAppLang();
+  const authHint=useAuthHint(),newLook=useNewLook();
+  const {strings,lang}=useAppLang();
   const E=strings.editor,C=strings.chat;
   /* The page this unsaved draft came from (/hub, /check, /events), for the way back. */
   const cameFrom=useSyncExternalStore(()=>()=>{},editorCameFrom,()=>null);
   const [layoutMode,setLayoutMode]=useState<'split'|'edit'|'preview'>('split');
-  const w=useWorkspace();const {leaveGuided,fbUser,authLoading,confirmDialog,shortcutsOn,setShortcutsOn,cards,actionError,active,activeOv,applyGuidedScope,busy,changed,deleteText,draft,error,goHome,guidedOpen,importDraft,importError,importOpen,importText,isSample,keysOpen,linkAction,loading,manageLink,openWorkspace,parkAndNewScope,parkedDrafts,next,nextActions,notice,opening,preview,previewModalOpen,projectAction,runProjectAction,setDeleteText,setGuidedOpen,setImportOpen,setImportText,setKeysOpen,setLinkAction,setNotice,setPreviewModalOpen,setProjectAction,setTab,setTrying,setUndo,showLanding,shownAction,shownLink,signedIn,stage,steps,tab,tryEditor,trying,undo,undoReplace}=w;
+  const w=useWorkspace(),said=sayNext(w.next,lang);const {leaveGuided,fbUser,authLoading,shortcutsOn,cards,active,activeOv,applyGuidedScope,changed,draft,error,goHome,isSample,loading,openWorkspace,parkAndNewScope,parkedDrafts,next,nextActions,notice,opening,preview,setGuidedOpen,setKeysOpen,setNotice,setPreviewModalOpen,setTab,setTrying,setUndo,showLanding,signedIn,stage,steps,tab,tryEditor,trying,undo,undoReplace}=w;
   const totalDraftCount=(w.unsavedCard?1:0)+parkedDrafts.length;
   const hasSessionUser=signedIn||Boolean(fbUser);
   const authPending=authLoading||(Boolean(fbUser)&&loading);
@@ -52,12 +50,11 @@ export default function Workspace(){
   const wideShell=!showLanding&&(hasSessionUser||trying)&&tab==='project'&&layoutMode==='edit';
   // Visual re-audit #6: once the deposit/schedule conflict is fixed (Clear deposit), the banner stops naming it.
   const shownError=bannerAfterFix(error,DEPOSIT_SCHEDULE_CONFLICT,hasDepositScheduleConflict(draft));
-  // H4 (WS-02 semantics, WS-09 copy): a decided version's client keeps a read-only copy after revoke/replace.
-  const linkCopy=linkDialogCopy(shownLink,decidedStatus(active?.status));
   // X2: a save error that lands outside the viewport is scrolled into view (the dock is sticky, but only inside its column).
   const dock=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(!shownError)return;const el=dock.current?.querySelector('.error');if(!el)return;const r=el.getBoundingClientRect();if(r.top<0||r.bottom>window.innerHeight)el.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});},[shownError]);
  const sideStep=active&&<SideStep key={active.project_id} w={w}/>;
+ if(newLook&&!showLanding&&(hasSessionUser||trying||(authHint&&(loading||authLoading))))return <><Header/><LookShell w={w} waiting={holdForSignedIn||(authPending&&!trying)} error={shownError}/><WorkspaceDialogs w={w}/></>;
  return <><Header/><main className={'shell'+(wideShell?' shell-wide':'')} id="content" tabIndex={-1}>
   {showLanding||(!hasSessionUser&&!trying)?<>{!showLanding&&(loading||authLoading)&&authHint&&<div className="boot-skeleton" aria-hidden="true"><Skeleton cards={2} lines={2}/></div>}<div className={!showLanding&&(loading||authLoading)&&authHint?'boot-guard':undefined}><Landing signedIn={hasSessionUser} onTry={tryEditor} onStart={(scope,message)=>applyGuidedScope(scope,message??'Your draft is ready. Check each line, then save to get the link.')} onOpenWorkspace={openWorkspace}/></div></>:<>
   {!hasSessionUser&&(!authHint||(!loading&&!authPending))&&<div className="try-banner" role="note"><p><b>{E.tryBannerBold}</b> {E.tryBannerBody}</p><div className="actions"><button className="help-link" onClick={()=>{setTrying(false);window.scrollTo({top:0});}}>{E.backOverview}</button></div></div>}
@@ -78,7 +75,7 @@ export default function Workspace(){
      {cameFrom&&!active&&<Link className="back-link" href={cameFrom} onClick={leaveGuided}><ArrowLeft size={15} aria-hidden="true"/>{BACK_LABELS[cameFrom]}</Link>}
      <div className="ph-title"><div><h1>{(active?active.content.title:draft.title.trim())||(isSample?'Example scope':E.newScopeBtn)}</h1>{active&&<p className="quiet">{active.content.client} · Version {active.version}</p>}</div>{active&&<StageChip stage={stage}/>}</div>
      {opening?<Skeleton lines={2} label="Opening project…"/>:<StageTracker steps={steps}/>}
-     {active&&<NextStep tone={stage==='changes_requested'||stage==='change_pending'||stage==='archived'?'attention':stage==='approved'?'ok':'info'} title={next.title} actions={nextActions}>{next.kind==='send'&&activeOv?.last_sent?<>{/* X7: a status line, then the fine print */}<span className="block">Emailed {daysAgo(activeOv.last_sent).text}{activeOv.reminders?` (${activeOv.reminders} reminder${activeOv.reminders>1?'s':''} so far)`:''}. The decision appears here as soon as it is made.</span><span className="block fine flush">{activeOv.reminders>=3?'That is the most reminders ContractLock sends for one version, so contact your client directly.':'A reminder resends the same link with a short note, at most once a day.'}</span></>:next.detail}{stage==='approved'&&activeOv&&(activeOv.balance??0)>0&&<> <strong>{formatMoney(activeOv.balance??0,activeOv.currency)} is still to collect</strong>: record payments under Payment as they arrive.</>}</NextStep>}
+     {active&&<NextStep tone={stage==='changes_requested'||stage==='change_pending'||stage==='archived'?'attention':stage==='approved'?'ok':'info'} title={said.title} actions={nextActions}>{next.kind==='send'&&activeOv?.last_sent?<>{/* X7: a status line, then the fine print */}<span className="block">Emailed {daysAgo(activeOv.last_sent).text}{activeOv.reminders?` (${activeOv.reminders} reminder${activeOv.reminders>1?'s':''} so far)`:''}. The decision appears here as soon as it is made.</span><span className="block fine flush">{activeOv.reminders>=3?'That is the most reminders ContractLock sends for one version, so contact your client directly.':'A reminder resends the same link with a short note, at most once a day.'}</span></>:said.detail}{stage==='approved'&&activeOv&&(activeOv.balance??0)>0&&<> <strong>{formatMoney(activeOv.balance??0,activeOv.currency)} is still to collect</strong>: record payments under Payment as they arrive.</>}</NextStep>}
     </div>
     <div className="ws-layout-bar no-print">
       <div className="ws-layout-tabs" role="group" aria-label="Workspace layout">
@@ -98,8 +95,5 @@ export default function Workspace(){
     </div>
    </TabsContent>
   </Tabs></>}</main>
- <ClientPreviewModal open={previewModalOpen} onOpenChange={setPreviewModalOpen} scope={preview} version={active?active.version+(changed?1:0):1}/>
- <Dialog open={!!guidedOpen} onOpenChange={o=>{if(!o)setGuidedOpen(false);}}><DialogContent className={guidedOpen==='form'?'guided-dialog':'guided-dialog is-chat'}><DialogTitle>{C.startTitle}</DialogTitle><DialogDescription>{C.startBody}</DialogDescription><div className="lp-ways" role="group" aria-label={C.startTitle}><button type="button" aria-pressed={guidedOpen==='chat'} onClick={()=>setGuidedOpen('chat')}>{C.pasteIt}</button><button type="button" aria-pressed={guidedOpen==='form'} onClick={()=>setGuidedOpen('form')}>{E.quickFillBtn}</button></div>{guidedOpen==='form'?<GuidedBuilder compact onBuild={scope=>{applyGuidedScope(scope);setGuidedOpen(false);}}/>:<FromChat currency={w.defaults.currency??localCurrency(navigator.language,Intl.DateTimeFormat().resolvedOptions().timeZone)} defaults={w.defaults} ai={signedIn&&w.ai.enabled?w.ai:null} onStart={(scope,message)=>{applyGuidedScope(scope,message);setGuidedOpen(false);}}/>}</DialogContent></Dialog>
- <Dialog open={keysOpen} onOpenChange={setKeysOpen}><DialogContent><DialogTitle>Keyboard shortcuts</DialogTitle><DialogDescription>Shortcuts work when you are not typing in a field, except saving, which works everywhere in the editor.</DialogDescription><label className="check-row"><input type="checkbox" checked={shortcutsOn} onChange={e=>setShortcutsOn(e.target.checked)}/>Single-key shortcuts (N, P, /, ?, 1–4) <span className="quiet">· turn off if you use speech input or press keys by accident; Ctrl S / ⌘ S and Esc always work</span></label><dl className="verify-details"><dt><span className="kbd">Ctrl</span> <span className="kbd">S</span> / <span className="kbd">⌘</span> <span className="kbd">S</span></dt><dd>Save the scope (same as the save button)</dd><dt><span className="kbd">N</span></dt><dd>New scope</dd><dt><span className="kbd">P</span></dt><dd>Projects home</dd><dt><span className="kbd">/</span></dt><dd>Search your projects</dd><dt><span className="kbd">1</span>–<span className="kbd">4</span></dt><dd>In a project: jump to Scope, Approval, Changes, Payment</dd><dt><span className="kbd">?</span></dt><dd>Show this list</dd><dt><span className="kbd">Esc</span></dt><dd>Close a dialog or menu</dd></dl></DialogContent></Dialog>
- <Dialog open={!!linkAction} onOpenChange={open=>{if(!open&&!busy)setLinkAction(null);}}><DialogContent><DialogTitle>{linkCopy.title}</DialogTitle><DialogDescription>{linkCopy.body}</DialogDescription><div className="actions"><button className="secondary" disabled={busy} onClick={()=>setLinkAction(null)}>Cancel</button><button className="primary" disabled={busy} onClick={manageLink}>{linkCopy.confirm}</button></div></DialogContent></Dialog><Dialog open={importOpen} onOpenChange={setImportOpen}><DialogContent><DialogTitle>Import a draft from JSON</DialogTitle><DialogDescription>Paste the JSON produced using the prompt on the Connect &amp; API page. Importing fills a new draft; it does not save or share it.</DialogDescription><label>Scope JSON<textarea rows={10} value={importText} onChange={e=>setImportText(e.target.value)}/></label>{importError&&<p className="error" role="alert">{importError}</p>}<div className="actions"><button className="secondary" onClick={()=>setImportOpen(false)}>Cancel</button><button className="primary" onClick={importDraft}>Import draft</button></div></DialogContent></Dialog><Dialog open={!!projectAction} onOpenChange={open=>{if(!open&&!busy){setProjectAction(null);setDeleteText('');}}}><DialogContent><DialogTitle>{shownAction==='delete'?'Delete this project permanently?':shownAction==='archive'?'Archive this project?':'Restore this project?'}</DialogTitle><DialogDescription>{shownAction==='delete'?'This removes every version of this project and its review links. It is only possible because no client has made a decision on it yet. This cannot be undone.':shownAction==='archive'?'The project is hidden from your list and locked against new versions and ledger entries. Signed decisions, change orders and review links stay exactly as they are, and you can restore it at any time.':'The project returns to your list and can be edited again.'}</DialogDescription>{shownAction==='delete'&&<label>Type DELETE to confirm<input autoFocus value={deleteText} onChange={e=>setDeleteText(e.target.value)} autoComplete="off"/></label>}{actionError&&<p className="error" role="alert">{actionError}</p>}<div className="actions"><button className="secondary" disabled={busy} onClick={()=>{setProjectAction(null);setDeleteText('');}}>Cancel</button><button className={shownAction==='delete'?'primary danger':'primary'} disabled={busy||!projectAction||(shownAction==='delete'&&deleteText!=='DELETE')} onClick={runProjectAction}>{shownAction==='delete'?'Delete project':shownAction==='archive'?'Archive project':'Restore project'}</button></div></DialogContent></Dialog>{confirmDialog}</>;
+ <WorkspaceDialogs w={w}/></>;
 }

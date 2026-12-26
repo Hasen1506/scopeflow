@@ -1,4 +1,4 @@
-// WS-09 L9 / LT-18 / SF-21 pure checks: the four looks (A Etched, B original, C Plain, D Ledger) in light and dark keep
+// WS-09 L9 / LT-18 / SF-21 pure checks: the five looks (A Etched, B original, C Plain, D Ledger, E the new look) in light and dark keep
 // every token text/background pair at WCAG AA (>= 4.5:1), cross-family pairs (text on paper, text on cards and
 // callouts, every rule that sets colour + background) too, field/button edges >= 3:1, nested panels distinct, theme B light (the default) is the untouched :root
 // block, the theme blocks only re-point tokens (no fonts), and the theme preference parses strictly.
@@ -23,6 +23,8 @@ const COMBOS = {
   'C dark': [':root[data-theme="c"]', ':root[data-scheme="dark"]', ':root[data-theme="c"][data-scheme="dark"]'],
   'D light': [':root[data-theme="d"]'],
   'D dark': [':root[data-theme="d"]', ':root[data-scheme="dark"]', ':root[data-theme="d"][data-scheme="dark"]'],
+  'E light': [':root[data-theme="e"]'],
+  'E dark': [':root[data-theme="e"]', ':root[data-scheme="dark"]', ':root[data-theme="e"][data-scheme="dark"]'],
 };
 const tokensFor = name => Object.assign({}, BASE, ...COMBOS[name].map(pick));
 function color(tokens, name, seen = new Set()) {
@@ -70,7 +72,7 @@ for (const name of Object.keys(COMBOS)) {
 // are re-pointed by the paper scope blocks, so text that lands on paper is checked with those tokens.
 const PAPER_SCOPE = ['.paper'];
 const PAPER_COMBOS = {
-  'B light': [], 'B dark': [], 'A dark': [], 'C light': [], 'C dark': [], 'D light': [], 'D dark': [],
+  'B light': [], 'B dark': [], 'A dark': [], 'C light': [], 'C dark': [], 'D light': [], 'D dark': [], 'E light': [], 'E dark': [],
   'A light': [':root[data-theme="a"]:not([data-scheme="dark"]) .paper'],
 };
 const paperTokensFor = name => Object.assign(tokensFor(name), ...PAPER_SCOPE.map(pick), ...PAPER_COMBOS[name].map(pick));
@@ -194,7 +196,7 @@ test('colour blocks re-point colour/shape tokens only: no fonts, and the default
 
 test('looks: the menu shows each look’s real colours, the database accepts each one, and C and D set type only through tokens', () => {
   assert.deepEqual(T.THEMES.map(t => t.id), [...T.THEME_IDS]);
-  const allowed = readFileSync(new URL('../../db/migrations/0031_more_looks.sql', import.meta.url), 'utf8').match(/theme_style IN \(([^)]*)\)/)[1];
+  const allowed = readFileSync(new URL('../../db/migrations/0035_new_look.sql', import.meta.url), 'utf8').match(/theme_style IN \(([^)]*)\)/)[1];
   assert.deepEqual(allowed.split(',').map(x => x.replace(/'/g, '')), [...T.THEME_IDS]);
   for (const t of T.THEMES) {
     for (const scheme of ['light', 'dark']) {
@@ -204,7 +206,7 @@ test('looks: the menu shows each look’s real colours, the database accepts eac
     assert.deepEqual(T.validChoice({theme: t.id, mode: 'system'}), {theme: t.id, mode: 'system'});
     assert.equal(T.normalizeTheme(t.id), t.id);
   }
-  for (const id of ['c', 'd']) {
+  for (const id of ['c', 'd', 'e']) {
     const type = blocks.filter(b => b.sel === `html[data-theme="${id}"]`).map(b => b.body).join(';');
     assert.match(type, /--fs-6:/, id + ' has its own heading size');
     assert.doesNotMatch(type, /--fs-[123]:/, id + ' keeps the reading sizes');
@@ -224,6 +226,28 @@ test('looks: the script that runs before first paint applies the stored look, an
   }
 });
 
+test('new look: you, them and what both agreed are readable, and tell apart without colour vision', () => {
+  for (const name of ['E light', 'E dark']) {
+    const t = tokensFor(name), bad = [];
+    for (const [fg, bg, min] of [['--on-you', '--you', 4.5], ['--on-them', '--them', 4.5], ['--on-both', '--both', 4.5], ['--ink', '--you-soft', 4.5], ['--ink', '--them-soft', 4.5], ['--ink-2', '--you-soft', 4.5], ['--ink-2', '--them-soft', 4.5], ['--you', '--them', 1.8], ['--both', '--you', 1.8], ['--both', '--them', 1.8]]) { const r = ratio(t, fg, bg); if (r < min) bad.push(`${name} ${fg} on ${bg}: ${r.toFixed(2)}`); }
+    assert.deepEqual(bad, []);
+  }
+});
+
+test('switching looks: each keeps its own light or dark, and the first time the new one opens in daylight', () => {
+  const kept = {}; globalThis.localStorage = {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }};
+  try {
+    assert.deepEqual(T.otherLook({theme: 'd', mode: 'system'}), {theme: 'e', mode: 'light'});
+    T.keepOther({theme: 'd', mode: 'system'}, {theme: 'e', mode: 'light'});
+    T.keepOther({theme: 'e', mode: 'light'}, {theme: 'e', mode: 'dark'}); // a change inside one look forgets nothing
+    assert.deepEqual(T.otherLook({theme: 'e', mode: 'dark'}), {theme: 'd', mode: 'system'});
+    T.keepOther({theme: 'e', mode: 'dark'}, {theme: 'd', mode: 'system'});
+    assert.deepEqual(T.otherLook({theme: 'd', mode: 'system'}), {theme: 'e', mode: 'dark'});
+    for (const k of Object.keys(kept)) kept[k] = 'not json';
+    assert.deepEqual(T.otherLook({theme: 'e', mode: 'dark'}), T.DEFAULT_CHOICE);
+  } finally { delete globalThis.localStorage; }
+});
+
 test('theme preference: strict on write, forgiving on read; client pages follow the system', () => {
   assert.deepEqual(T.validChoice({theme: 'a', mode: 'dark'}), {theme: 'a', mode: 'dark'});
   for (const bad of [null, {}, {theme: 'z', mode: 'dark'}, {theme: 'a', mode: 'dim'}, {theme: 'a'}]) assert.equal(T.validChoice(bad), null);
@@ -234,7 +258,8 @@ test('theme preference: strict on write, forgiving on read; client pages follow 
   assert.equal(T.resolveScheme('light', true), 'light');
   assert.equal(T.resolveScheme('dark', false), 'dark');
   assert.ok(T.isClientPath('/review/' + 'a'.repeat(64)));
+  assert.ok(T.isClientPath('/pay/x') && T.isClientPath('/cosign/x'));
   assert.ok(!T.isClientPath('/templates'));
   assert.match(T.themeScript, /prefers-color-scheme: dark/);
-  assert.match(T.themeScript, /\^\\\/review\\\//, 'script forces the default Etched dark scheme on client pages');
+  assert.match(T.themeScript, /\^\\\/\(review\|pay\|cosign\)\\\//, 'script forces the default Etched dark scheme on client pages');
 });

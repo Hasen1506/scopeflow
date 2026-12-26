@@ -72,6 +72,9 @@ test('ws-09: templates section — history r1..r3, diff, restore, tag filter, sh
   await page.getByRole('group', {name: 'Suggested for'}).getByRole('button', {name: 'Home & events'}).click();
   await page.getByLabel('Search templates').fill('wedding');
   await page.getByRole('link', {name: 'Use template Wedding photography package'}).click();
-  // The weddings pack opens in events mode, where the field is called "Event / Vendor agreement".
+  // The pack is the photographer's own offer, so the other side is a client. It is a vendor's only once the writer says "I pay".
+  await expect(page.getByLabel('Project name')).toHaveValue('Wedding photography package');
+  await page.locator('#money-terms-disclosure > summary').click();
+  await page.locator('[data-scope-field="payer"]').selectOption('sender');
   await expect(page.getByLabel('Event / Vendor agreement')).toHaveValue('Wedding photography package');
 });

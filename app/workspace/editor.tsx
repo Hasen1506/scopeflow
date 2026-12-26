@@ -78,7 +78,7 @@ function focusScopeField(field: string, itemId?: string, subfield?: 'title' | 'a
 function EditorFieldsView({w}: {w: Ws}) {
   const advisorOn = useAdvisorAvailable();
   const {strings} = useAppLang();
-  const {emailTouched,setEmailTouched,fieldErrs,active,ai,aiQuality,applyTemplate,blockReason,brief,busy,clientEmail,deleteTemplate,draft,draftSync,draftWithAi,fees,field,fromTemplate,isSample,library,loading,moneySummary,optional,preview,problems,save,saveEmail,saveTemplate,savedEmail,setAiQuality,setBrief,setClientEmail,setDraft,setGuidedOpen,setImportError,setImportOpen,setIsSample,setItems,setNotice,setSendFallback,setSupersede,setTplName,setTplOpen,signedIn,startFromAgreement,supersede,tplName,tplOpen}=w;
+  const {emailTouched,setEmailTouched,fieldErrs,active,ai,aiQuality,applyTemplate,blockReason,brief,busy,clientEmail,deleteTemplate,draft,draftSync,draftWithAi,fees,field,fromTemplate,isSample,library,loading,moneySummary,optional,otpChannels,preview,problems,save,saveEmail,saveTemplate,savedEmail,setAiQuality,setBrief,setClientEmail,setDraft,setGuidedOpen,setImportError,setImportOpen,setIsSample,setItems,setNotice,setSendFallback,setSupersede,setTplName,setTplOpen,signedIn,startFromAgreement,supersede,tplName,tplOpen}=w;
   const place = usePlace();
   const [dirOpen, setDirOpen] = useState(false);
   const [showMoreTemplates, setShowMoreTemplates] = useState(false);
@@ -151,7 +151,7 @@ function EditorFieldsView({w}: {w: Ws}) {
        </div>
        <div className="field-stack">
          <label>{copy.email} <span className="quiet">· optional</span><input type="email" maxLength={254} autoComplete="off" placeholder={copy.emailPlaceholder} value={clientEmail} aria-invalid={emailShown} aria-describedby={describedBy(emailShown&&errorId('client_email'),!emailShown&&'hint-client-email')} onBlur={()=>setEmailTouched(true)} onChange={e=>{setClientEmail(e.target.value);setSendFallback(null);}}/>{emailShown&&<span id={errorId('client_email')} className="error-text">Enter a full address like name@example.com, or leave it empty.</span>}</label>
-         {!emailShown&&<span id="hint-client-email" className="fine block flush">{copy.emailHint}</span>}
+         {!emailShown&&<span id="hint-client-email" className="fine block flush">{copy.emailHint}{otpChannels.includes('email')?' They confirm their yes with a 6-digit code sent here, so the record shows it was them.':''}</span>}
        </div>
      </div>
      {active&&clientEmail.trim().toLowerCase()!==savedEmail&&<p className="fine pull-up">Not saved yet. <button type="button" className="help-link" disabled={busy} onClick={saveEmail}>Save email</button> (no new version needed)</p>}

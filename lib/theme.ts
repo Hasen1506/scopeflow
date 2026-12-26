@@ -1,14 +1,16 @@
-// Looks (L9 / LT-18 / SF-21). Four looks share every component; they differ in tokens, and "c" and "d" also in type,
+// Looks (L9 / LT-18 / SF-21). "e" is the new look: its own layout (app/look), places instead of menus, and its own type.
+// The other four are the look the app has always had, in four colourings; both stay, and one press switches. Those four share every component; they differ in tokens, and "c" and "d" also in type,
 // density and small layout rules (app/globals.css): "a" = Etched (default, dark: cream on grained cobalt), "b" = ContractLock
 // original (cobalt ink on cream), "c" = Plain (white sheets, black ink), "d" = Ledger (green, close rows). Each has a light
 // and a dark scheme. The owner picks the look and a mode (light / dark / follow the system); the choice lives on
 // <html data-theme data-mode data-scheme>, is kept in this browser and, when signed in, with the account (GET/PUT
 // /api/theme, account_settings.theme_style/theme_mode).
-// Client pages (/review/...) always use the default look, whatever is stored in this browser.
+// Client pages (/review, /pay, /cosign) never use what is stored in this browser: they are Etched dark, or the new look in the
+// reader's own light or dark when the person who sent the link uses it (data-sender-look, set by the page itself).
 // Pure module (no React import), so the root layout (a server component) can import the constants.
 export const THEME_KEY = 'termslock:theme';
 export const MODE_KEY = 'termslock:mode';
-export const THEME_IDS = ['a', 'b', 'c', 'd'] as const;
+export const THEME_IDS = ['a', 'b', 'c', 'd', 'e'] as const;
 export type ThemeId = typeof THEME_IDS[number];
 export type ModeId = 'light' | 'dark' | 'system';
 export type Scheme = 'light' | 'dark';
@@ -19,13 +21,15 @@ export const THEMES: {id: ThemeId; name: string; serif: boolean; light: [bg: str
   {id: 'b', name: 'Original', serif: true, light: ['#F4EEE1', '#1A2452'], dark: ['#11152A', '#EEE8DA']},
   {id: 'c', name: 'Plain', serif: false, light: ['#F0F0EE', '#17181C'], dark: ['#101114', '#F1F1EF']},
   {id: 'd', name: 'Ledger', serif: true, light: ['#E6EEE0', '#12291D'], dark: ['#0B1510', '#E8F1E6']},
+  {id: 'e', name: 'New look', serif: false, light: ['#FFFFFF', '#14211D'], dark: ['#0E1513', '#EAF2EF']},
 ];
+export const isNewLook = (theme: ThemeId) => theme === 'e';
 export const DEFAULT_CHOICE: ThemeChoice = {theme: 'a', mode: 'dark'};
 export const normalizeTheme = (value: unknown): ThemeId => (THEME_IDS.includes(value as ThemeId) ? value as ThemeId : 'a');
 export const normalizeMode = (value: unknown): ModeId => (value === 'light' || value === 'system' ? value : 'dark');
 export const resolveScheme = (mode: ModeId, prefersDark: boolean): Scheme => (mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode);
 /** Pages a client sees: they always render in the default Etched dark theme, never a choice stored in this browser. */
-export const isClientPath = (path: string) => /^\/review\//.test(path);
+export const isClientPath = (path: string) => /^\/(review|pay|cosign)\//.test(path);
 /** Parses a stored or posted preference; anything unknown becomes the default. */
 export function parseChoice(raw: unknown): ThemeChoice {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -39,17 +43,34 @@ export function validChoice(raw: unknown): ThemeChoice | null {
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 // Applies the saved theme before first paint (inline in app/layout.tsx), so there is no flash and no shift.
-export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/review\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c||!/^[abcd]$/.test(t)?'a':t;m=c?'dark':(m==='light'||m==='system'?m:'dark');d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
+export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/(review|pay|cosign)\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c||!/^[abcde]$/.test(t)?'a':t;m=c?'dark':(m==='light'||m==='system'?m:'dark');d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
 
 const prefersDark = () => typeof matchMedia === 'function' && matchMedia(DARK_QUERY).matches;
 const onClientPage = () => typeof location !== 'undefined' && isClientPath(location.pathname);
+/** What a client's page shows: the sender's look, never the one stored in this browser. */
+const clientChoice = (): ThemeChoice => document.documentElement.dataset.senderLook === 'e' ? {theme: 'e', mode: 'system'} : DEFAULT_CHOICE;
+/** Inline at the top of a client's page when its sender uses the new look, so it is right before anything is painted. */
+export const SENDER_LOOK_SCRIPT = `try{var d=document.documentElement;d.dataset.senderLook='e';d.dataset.theme='e';d.dataset.mode='system';d.dataset.scheme=matchMedia('${DARK_QUERY}').matches?'dark':'light'}catch(e){}`;
 
-/** Writes the choice to <html> (and this browser unless `store` is false). Client pages keep the default Etched dark look. */
+// Each look keeps its own light or dark, so going back finds the old one as it was.
+const OTHER_LOOK = 'termslock:other-look';
+/** The choice behind "Try the new look" and "Back to the old look": what was used there last, else daylight in the new look and Etched in the old. */
+export function otherLook(now: ThemeChoice): ThemeChoice {
+  let kept: ThemeChoice | null = null;
+  try { kept = validChoice(JSON.parse(localStorage.getItem(OTHER_LOOK) ?? 'null')); } catch { /* storage unavailable */ }
+  return kept && isNewLook(kept.theme) !== isNewLook(now.theme) ? kept : isNewLook(now.theme) ? DEFAULT_CHOICE : {theme: 'e', mode: 'light'};
+}
+/** Remembers the look being left. */
+export function keepOther(left: ThemeChoice, chosen: ThemeChoice) {
+  if (isNewLook(left.theme) === isNewLook(chosen.theme)) return;
+  try { localStorage.setItem(OTHER_LOOK, JSON.stringify({theme: left.theme, mode: left.mode})); } catch { /* storage unavailable */ }
+}
+
+/** Writes the choice to <html> (and this browser unless `store` is false). Client pages keep their sender's look. */
 export function applyTheme(choice: ThemeChoice, {store = true}: {store?: boolean} = {}) {
   if (typeof document === 'undefined') return;
   const d = document.documentElement;
-  const theme = onClientPage() ? DEFAULT_CHOICE.theme : choice.theme;
-  const mode = onClientPage() ? DEFAULT_CHOICE.mode : choice.mode;
+  const {theme, mode} = onClientPage() ? clientChoice() : choice;
   d.dataset.theme = theme;
   d.dataset.mode = mode;
   d.dataset.scheme = resolveScheme(mode, prefersDark());
