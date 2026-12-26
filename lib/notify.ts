@@ -3,7 +3,7 @@ import type {NotifyEvent, NotifyPayload, NotifyResult} from './contracts';
 // Notifications (owner: WS-06; H18, SF-13). notify(event, payload) is the one way any workstream
 // tells a client or an owner that something happened. Email goes through the outbox and the mail
 // router (lib/mail-outbox.ts, lib/mail-router.ts); for client notices the owner also gets a
-// prefilled wa.me link to share the same news on WhatsApp themselves (ScopeFlow never messages a
+// prefilled wa.me link to share the same news on WhatsApp themselves (ContractLock never messages a
 // client on WhatsApp). Delivery lives in lib/notify-delivery.ts and is loaded on first use, so this
 // module (the event list and the types) stays importable without a database.
 //
@@ -14,7 +14,7 @@ import type {NotifyEvent, NotifyPayload, NotifyResult} from './contracts';
 export type {NotifyEvent, NotifyPayload, NotifyResult};
 export const NOTIFY_EVENTS: readonly NotifyEvent[] = [
   'co_proposed', 'invoice_issued', 'payment_reminder', 'contact_changed_old_address',
-  'cosign_invite', 'payment_claim', 'payment_alert', 'account_closed_client_notice',
+  'cosign_invite', 'payment_claim', 'payment_alert', 'client_answered', 'account_closed_client_notice',
 ];
 /** Events that inform the client about money or scope; the owner can switch them off per project. */
 export const OPTIONAL_CLIENT_EVENTS: readonly NotifyEvent[] = ['co_proposed', 'invoice_issued', 'payment_reminder'];

@@ -48,7 +48,7 @@ export function maskPhone(phone: string) {
 /** The text of a code message. Pure; header-free, one line, no link (SMS templates rarely allow one). */
 export function otpSms({code, title}: {code: string; title: string}) {
   const t = title.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
-  return `${code} is your Scopeflow code to confirm your decision on "${t}". It expires in 10 minutes. Do not share it.`;
+  return `${code} is your ContractLock code to confirm your decision on "${t}". It expires in 10 minutes. Do not share it.`;
 }
 
 export class SmsError extends Error {}
@@ -80,7 +80,7 @@ export async function sendSms(config: SmsConfig, channel: SmsChannel, to: string
 // ---- WS-06: one-time-code transport for WS-02 (SF-10) ------------------------------------------
 // sendOtpMessage(channel, to, code) delivers a code on the channel WS-02 chose (WS-02 picks the
 // channel per owner, WhatsApp -> email -> SMS by default, and enforces the limits). WhatsApp goes
-// through ScopeFlow's own WABA (Meta Cloud API "authentication" template with a copy-code button)
+// through ContractLock's own WABA (Meta Cloud API "authentication" template with a copy-code button)
 // and falls back to Twilio's WhatsApp sender when only that is configured; SMS uses MSG91 or
 // Twilio; email uses the mail router's `auth` class (Postmark first). When a delivery fails, the
 // `fallbacks` the caller passes (for example {channel: 'email', to: client_email}) are tried in
@@ -101,8 +101,8 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({'&': '&am
 /** The default code email when the caller passes none. */
 export function otpCodeEmail(code: string, title = '') {
   const t = title.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120);
-  return {subject: `${code} is your Scopeflow code${t ? ` for "${t}"` : ''}`, text: `Your Scopeflow code is ${code}. It expires in 10 minutes. If you did not ask for it, ignore this email.\n\nSent with Scopeflow`,
-    html: `<p>Your Scopeflow code is:</p><p style="font-size:24px;letter-spacing:4px"><strong>${escapeHtml(code)}</strong></p><p style="color:#666;font-size:13px">It expires in 10 minutes. If you did not ask for it, ignore this email.<br>Sent with Scopeflow</p>`};
+  return {subject: `${code} is your ContractLock code${t ? ` for "${t}"` : ''}`, text: `Your ContractLock code is ${code}. It expires in 10 minutes. If you did not ask for it, ignore this email.\n\nSent with ContractLock`,
+    html: `<p>Your ContractLock code is:</p><p style="font-size:24px;letter-spacing:4px"><strong>${escapeHtml(code)}</strong></p><p style="color:#666;font-size:13px">It expires in 10 minutes. If you did not ask for it, ignore this email.<br>Sent with ContractLock</p>`};
 }
 
 type OtpOptions = {

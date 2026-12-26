@@ -1,5 +1,5 @@
 // Third-party escrow (IMPLEMENTATION_PLAN §11.3 tier 3, SF-20). Money sits in an escrow account at
-// a bank, under a trustee, and is released per milestone; ScopeFlow never holds it. Pure types.
+// a bank, under a trustee, and is released per milestone; ContractLock never holds it. Pure types.
 
 export type EscrowMilestone = {id: string; title: string; amount_minor: number};
 export type EscrowParty = {name: string; email?: string; phone?: string};

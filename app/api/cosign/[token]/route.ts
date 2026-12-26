@@ -80,7 +80,7 @@ export async function POST(request: Request, ctx: Ctx) {
         .bind(crypto.randomUUID(), r.project_id, r.version, r.cosigner_id, r.role, cosign.signer, signed, signature, JSON.stringify(context)).run();
     } catch (e) {
       if (String(e).includes('UNIQUE') || String(e).includes('duplicate')) return json({error: `${r.role} has already countersigned this version.`, code: 'already_signed'}, 409);
-      if (String(e).includes('closed this account')) return json({error: 'The creator closed their ScopeFlow account; this record is read-only.', code: 'account_closed'}, 409);
+      if (String(e).includes('closed this account')) return json({error: 'The creator closed their ContractLock account; this record is read-only.', code: 'account_closed'}, 409);
       throw e;
     }
     after(async () => timestampRecord(r.project_id, r.version, 'cosign:' + r.cosigner_id, await sha256(await cosignMessage(anchor, cosign))));

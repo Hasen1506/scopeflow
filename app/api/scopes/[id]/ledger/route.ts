@@ -67,7 +67,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const {kind, baseline_version, request_id} = input.data;
     const parsed = payloadSchemas[kind].safeParse(input.data.payload);
     if (!parsed.success) return json({error: parsed.error.issues.map(i => `${i.path.join('.') || kind}: ${i.message}`).join('; ')}, 400);
-    // Retainer overage and rate-card provenance are written by Scopeflow's own routes only.
+    // Retainer overage and rate-card provenance are written by ContractLock's own routes only.
     if (kind === 'change_order' && (parsed.data as ChangeOrder).overage) return json({error: 'Overage change orders are proposed by the retainer usage log.'}, 400);
 
     const ledger = await loadLedger(id);

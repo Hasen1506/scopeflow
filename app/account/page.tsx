@@ -18,7 +18,7 @@ import TimezoneSelect from '@/app/components/slots/timezone-select';
 import PaymentSettings from '@/app/components/slots/payment-settings';
 import AnalyticsToggle from './analytics-toggle';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
-import {forgetDrafts} from '@/lib/editor';
+import {clearOnlyInThisBrowser,forgetOnSignOut} from '@/lib/private-storage';
 import {ACCOUNT_AUTOSAVE_DEBOUNCE_MS, shouldScheduleAutoSave, type AutoSaveStatus} from '@/lib/account-autosave';
 import {useAuth} from '@/lib/auth/client';
 type Summary={projects:number;versions:number};
@@ -102,7 +102,7 @@ export default function Account(){
  async function removeData(){
   if(confirmation!=='DELETE'||busy)return;
   setBusy(true);setError('');
-  try{const r=await api('/api/account',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});forgetDrafts();setSummary({projects:0,versions:0});setConfirmation('');setConfirmOpen(false);setMessage('Your ContractLock data has been deleted. Unsent review links and API tokens no longer work. '+(r.message??''));}
+  try{const r=await api('/api/account',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});forgetOnSignOut(fbUid||null);await clearOnlyInThisBrowser(fbUid||null);setSummary({projects:0,versions:0});setConfirmation('');setConfirmOpen(false);setMessage('Your ContractLock data has been deleted. Unsent review links and API tokens no longer work. '+(r.message??''));}
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  async function saveSettings(isAuto=false){

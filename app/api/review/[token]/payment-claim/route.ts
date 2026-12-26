@@ -38,7 +38,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const inserted = await db().prepare('INSERT INTO scopeflow.payment_claims (id,project_id,version,purpose,invoice_seq,amount_minor,currency,method,utr,payer_name,note,status,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (project_id,utr) DO NOTHING RETURNING id')
       .bind(id, row.project_id, row.version, c.purpose, c.purpose === 'invoice' ? c.invoice_seq ?? null : null, c.amount_minor, content.currency, c.method, utr, c.payer_name, c.note, 'pending', new Date().toISOString()).first();
     if (!inserted) return json({error: 'A payment with this reference was already reported.', code: 'duplicate_claim'}, 409);
-    await notify('payment_claim', {project_id: row.project_id, owner: row.owner, data: {claim_id: id, purpose: c.purpose, invoice_seq: c.invoice_seq ?? null, amount_minor: c.amount_minor, currency: content.currency, method: c.method, utr: maskRef(utr)}});
+    await notify('payment_claim', {project_id: row.project_id, owner: row.owner, data: {claim_id: id, purpose: c.purpose, invoice_seq: c.invoice_seq ?? null, invoice_number: 'number' in target ? target.number : null, amount_minor: c.amount_minor, currency: content.currency, method: c.method, utr: maskRef(utr)}});
     return json({claim: {id, purpose: c.purpose, invoice_seq: c.invoice_seq ?? null, amount_minor: c.amount_minor, currency: content.currency, method: c.method, utr: maskRef(utr), status: 'pending'}}, 201);
   } catch (e) { return failure(e); }
 }

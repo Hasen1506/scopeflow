@@ -3,11 +3,13 @@ import {accountKey, allowWrite, body, failure, ipKey, json, safeOrigin} from '@/
 import {getUser} from '@/lib/auth/server';
 import {createSession, endAllSessions, endSession, sessionCookies, type Session} from '@/lib/auth/session';
 import {verifyIdToken} from '@/lib/auth/firebase-admin';
+import {advisorConfigured} from '@/lib/ai-gate';
 export const dynamic = 'force-dynamic';
 
 // GET: who this browser is signed in as. POST {idToken}: exchange a Firebase sign-in for the app's
 // own session cookie. DELETE: sign out (?everywhere=1 ends every session of the account).
-const view = async (s: Session) => ({account: await accountKey(s.userId), email: s.email, emailVerified: s.emailVerified, displayName: s.displayName});
+// `advisor`: whether this server has an AI provider for the AI Advisor, so the app never offers a button that can only fail.
+const view = async (s: Session) => ({account: await accountKey(s.userId), email: s.email, emailVerified: s.emailVerified, displayName: s.displayName, advisor: advisorConfigured()});
 function withCookies(response: Response, secret: string | null) {
   for (const c of sessionCookies(secret)) response.headers.append('Set-Cookie', c);
   return response;

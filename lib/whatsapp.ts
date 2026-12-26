@@ -1,9 +1,9 @@
 import {createHmac, timingSafeEqual} from 'node:crypto';
 
 // WhatsApp (WS-06): wa.me share links for the owner (LT-03, SF-01) and the Meta WhatsApp Cloud API
-// client for ScopeFlow's own number (OTP templates, SF-10; the forward-to-bot, SF-04).
+// client for ContractLock's own number (OTP templates, SF-10; the forward-to-bot, SF-04).
 //
-// Share links open the owner's own WhatsApp with a prefilled message; ScopeFlow sends nothing.
+// Share links open the owner's own WhatsApp with a prefilled message; ContractLock sends nothing.
 // The Cloud API is configured with WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN (the bot
 // also needs WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN; OTP needs WHATSAPP_OTP_TEMPLATE, an
 // approved "authentication" template with a copy-code button, and optionally WHATSAPP_OTP_LANG).

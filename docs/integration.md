@@ -58,8 +58,8 @@ CI on 92f093b failed 13 e2e tests. Every one passed on its own WS branch, so eac
   **Left over:** under `SCOPEFLOW_CO_PROOF=strict`, an un-ticked decline would get a 400. Before turning strict on, make the
   tick required for declines too, or merge CoCard's client mode into the page card. CoCard stays in use for the owner
   workspace (WS-09).
-- **One seal chip (WS-02 × WS-07).** WS-02's `EvidenceBlock` showed its server chip ("Verified · sealed by ScopeFlow").
-  The agreement view showed the chip it verifies in the browser ("Verified · sealed by Scopeflow"). That made two chips,
+- **One seal chip (WS-02 × WS-07).** WS-02's `EvidenceBlock` showed its server chip ("Verified · sealed by ContractLock").
+  The agreement view showed the chip it verifies in the browser ("Verified · sealed by ContractLock"). That made two chips,
   and the tests failed on a strict-mode error. The page keeps WS-02's `EvidenceBlock` as its one evidence block: seal line,
   the honest C5 line ("Approved by whoever held this link, code-verified to a masked address"), code-to, fingerprint and
   verify link. When the agreement view is on the page, `EvidenceBlock` leaves out its chip (`sealShown`).
@@ -69,7 +69,7 @@ CI on 92f093b failed 13 e2e tests. Every one passed on its own WS branch, so eac
   still shown. M32 now checks the honest "kept while the creator keeps this project" line with the notice endpoint
   returning 404. It then checks the real WS-08 wiring ("kept for N days, then removed", shown once).
 - **Tests.** `ws-03-invoicing` and `ws-all-live-scenarios` (businessProfile) now use the valid checksum GSTIN `33ABCDE1234F1Z7` (WS-08 LT-17). `…F1Z5` fails the check
-  character. `ws-05-ledger` now expects the WS-07 §6.1 chip wording "Verified · sealed by Scopeflow" (it was "Verified in your browser").
+  character. `ws-05-ledger` now expects the WS-07 §6.1 chip wording "Verified · sealed by ContractLock" (it was "Verified in your browser").
 - **LT-13 golden.** `tests/golden/ws-07-client-copy.golden.txt` was regenerated from CI output. The new copy is intended:
   the WS-08 retention period now appears in the notice, and the repeated server line is gone.
 - **Golden export (golden-flow).** The client's settle entry now carries the H17 proof (`acknowledged`, `co_sha256` and

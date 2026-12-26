@@ -110,7 +110,7 @@ async function finalize(p: PendingRefund, status: number) {
     // H6/H14: the provider refunded but the record could not take it (WS-05 MoneyEntryError, or any
     // other failure): alert the owner (payment_alerts + notify) and answer 500; reconcile finalises it.
     failed = true;
-    console.error('Scopeflow refund issued but not recorded', JSON.stringify({project: p.project_id, refund_id: p.provider_refund_id, error: String(e), code: isMoneyEntryError(e) ? e.code : null}));
+    console.error('ContractLock refund issued but not recorded', JSON.stringify({project: p.project_id, refund_id: p.provider_refund_id, error: String(e), code: isMoneyEntryError(e) ? e.code : null}));
   }
   await raiseAlert({project_id: p.project_id, kind: 'refund_unrecorded', dedupe: 'refund:' + p.id, detail: {request_id: p.request_id, refund_id: p.provider_refund_id, amount_minor: Number(p.amount_minor), currency: p.currency, payment_seq: p.payment_seq}});
   return json({error: 'The refund was issued. It will appear on the record shortly.', code: 'refund_pending_record', refund_id: p.provider_refund_id}, failed ? 500 : 503);

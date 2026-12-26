@@ -53,7 +53,7 @@ export default function OpenGraphImage() {
             Lock clear terms before you pay.
           </div>
           <div style={{ fontSize: "28px", lineHeight: 1.4, color: "#DDD4BF", fontFamily: "sans-serif" }}>
-            Check agreement traps, confirm vendor &amp; client scopes over WhatsApp, and keep tamper-proof receipts.
+            Send a private link, get it agreed without an account, and keep changes and payments on one signed record.
           </div>
         </div>
 
@@ -71,7 +71,7 @@ export default function OpenGraphImage() {
             textTransform: "uppercase",
           }}
         >
-          <span>Trap Check · Multi-Event Vendors · Tamper-Proof Proof</span>
+          <span>Scopes · Changes · Payments</span>
           <span>contractlock.app</span>
         </div>
       </div>

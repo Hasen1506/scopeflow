@@ -33,7 +33,7 @@ test('accounts: drafts stay with the account that typed them, across sign-out an
 
   // Signed out: the landing page with the feature list, no editor.
   await page.goto('/');
-  await expect(page.getByRole('heading', {level: 1, name: /Lock every deal/})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: /Agree it in writing/})).toBeVisible();
   await expect(page.getByLabel('Project name')).toHaveCount(0);
 
   // Account A types an unsaved draft: it is kept with the account, nothing in the browser.
@@ -50,7 +50,7 @@ test('accounts: drafts stay with the account that typed them, across sign-out an
   await signOut(page);
   expect(await storedDrafts(page)).toEqual([]);
   await page.goto('/');
-  await expect(page.getByRole('heading', {level: 1, name: /Lock every deal/})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: /Agree it in writing/})).toBeVisible();
   await expect(page.getByText(SECRET)).toHaveCount(0);
 
   // Account B on the same browser starts clean.
@@ -93,7 +93,7 @@ test('accounts: drafts stay with the account that typed them, across sign-out an
   // Trying the editor signed out keeps the draft in this tab only.
   await signOut(page);
   await page.goto('/');
-  await page.getByRole('button', {name: 'Draft an agreement', exact: true}).first().click();
+  await page.getByRole('button', {name: 'Write an agreement', exact: true}).first().click();
   await expect(page.locator('.try-banner')).toContainText('Trying ContractLock without an account');
   await page.getByLabel('Project name').fill('Visitor sketch');
   await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('scopeflow:draft')).length)).toBe(1);

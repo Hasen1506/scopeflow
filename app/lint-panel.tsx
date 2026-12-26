@@ -8,7 +8,7 @@ import {summarizeScopeForAdvisor} from '@/lib/advisor-patch';
 import type {Scope} from '@/lib/scope';
 import {clarityVerdict} from '@/lib/a11y';
 import {SettledStatus} from './a11y';
-import {openAdvisorDrawer} from './components/advisor-chat';
+import {openAdvisorDrawer, useAdvisorAvailable} from './components/advisor-chat';
 
 const icons = {error: OctagonAlert, warn: AlertTriangle, info: Info};
 
@@ -45,7 +45,7 @@ export function LintPanel({
   onApply?: (next: Scope, summary?: string) => void;
   onFocusField?: (field: string, itemId?: string, subfield?: 'title' | 'acceptance') => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), aiOn = useAdvisorAvailable();
   const deferredScope = useDeferredValue(scope);
   const result = useMemo(() => lintScope(deferredScope), [deferredScope]);
   const serious = result.issues.filter(i => i.severity !== 'info').length;
@@ -86,7 +86,7 @@ export function LintPanel({
           )}
         </strong>
         <div className="lint-head-actions">
-          {result.issues.length > 0 && (
+          {aiOn && result.issues.length > 0 && (
             <button type="button" className="link-button lint-ai-all" onClick={askAiForAll}>
               <Sparkles size={13} aria-hidden="true" /> Fix with AI Advisor
             </button>
@@ -133,14 +133,14 @@ export function LintPanel({
                       <span>Address: {smart.label}</span>
                     </button>
                   )}
-                  <button
+                  {aiOn && <button
                     type="button"
                     className="lint-act-btn"
                     onClick={() => askAiForIssue(issue)}
                   >
                     <Sparkles size={12} aria-hidden="true" />
                     <span>Draft with AI</span>
-                  </button>
+                  </button>}
                   {onFocusField && (
                     <button
                       type="button"

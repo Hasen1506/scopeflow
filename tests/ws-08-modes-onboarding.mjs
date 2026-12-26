@@ -1,5 +1,5 @@
 // WS-08 end to end against the local production build, the local auth fixture and the disposable
-// scopeflow_test database: workspace modes, onboarding defaults, per-account plans and ScopeFlow's
+// scopeflow_test database: workspace modes, onboarding defaults, per-account plans and ContractLock's
 // own billing (local Razorpay double), account deletion that keeps the client's record, the 180-day
 // retention default, GSTIN/UPI validation and the signed audit export. Fictional data only.
 import assert from 'node:assert/strict';
@@ -120,7 +120,7 @@ const job = () => { const r = spawnSync(process.execPath, ['scripts/redact-expir
   eq((await call('/api/settings', {cookie})).data.settings.context_retention_days, 365);
 }
 
-// ---- M13 / SF-12 / M12: per-account plans, ScopeFlow's own billing (Razorpay double) ---------------
+// ---- M13 / SF-12 / M12: per-account plans, ContractLock's own billing (Razorpay double) ---------------
 // @covers M13 SF-12 M12
 {
   const a = await fresh('plan-free'), b = await fresh('plan-pro');
@@ -156,7 +156,7 @@ const job = () => { const r = spawnSync(process.execPath, ['scripts/redact-expir
   eq((await hook('subscription.activated', {}, activatedId)).data.plan, 'pro');
   eq((await hook('subscription.activated', {}, activatedId)).data.reason, 'duplicate');
   const charged = await hook('subscription.charged', {payment: {entity: {id: 'pay_test_' + randomUUID().slice(0, 8), entity: 'payment', amount: 49900, currency: 'INR', status: 'captured'}}});
-  ok(/^SF-\d{4}-\d{5}$/.test(charged.data.invoice), 'ScopeFlow issues its own invoice for the payment');
+  ok(/^SF-\d{4}-\d{5}$/.test(charged.data.invoice), 'ContractLock issues its own invoice for the payment');
   // R: A on Free and B on Pro on the same server have different caps.
   const [la, lb] = [(await call('/api/billing', {cookie: a})).data.plan, (await call('/api/billing', {cookie: b})).data.plan];
   eq([la.id, la.limits.projects, lb.id, lb.limits.projects], ['free', CAP, 'pro', PLANS.pro.limits.projects]);
@@ -236,7 +236,7 @@ const job = () => { const r = spawnSync(process.execPath, ['scripts/redact-expir
   eq([pdf.status, pdf.headers.get('content-type')], [200, 'application/pdf']);
   eq((await fetch(`${base}/api/review/${token}/receipt`)).status, 200);
   const notice = await call('/api/account/notice/' + token);
-  ok(/^The creator closed their ScopeFlow account; this record is kept for you until /.test(notice.data.closed.message), notice.data.closed.message);
+  ok(/^The creator closed their ContractLock account; this record is kept for you until /.test(notice.data.closed.message), notice.data.closed.message);
   eq((await one('SELECT count(*)::int AS n FROM scopeflow.invoices WHERE project_id=$1', [project_id])).n, 1);
   eq((await one('SELECT count(*)::int AS n FROM scopeflow.business_profiles WHERE owner=$1', [owner])).n, 0);
   eq((await one('SELECT login_deleted FROM scopeflow.owner_tombstones WHERE owner=$1', [owner])).login_deleted, !!closed.data.login_deleted);

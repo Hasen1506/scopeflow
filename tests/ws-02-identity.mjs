@@ -354,7 +354,7 @@ freshLimits();
   const anchor = r.data.receipt.anchor;
   const short = await call(`/api/verify?p=${s.project_id}&v=1&a=${anchor.slice(0, 16)}`);
   eq([short.status, short.data.record, short.data.signature, short.data.anchor], [200, 'match', 'valid', anchor]);
-  eq(short.data.evidence.chip, 'Verified · sealed by ScopeFlow');
+  eq(short.data.evidence.chip, 'Verified · sealed by ContractLock');
   eq((await call(`/api/verify?p=${s.project_id}&v=1&a=${'0'.repeat(16)}`)).data.record, 'mismatch');
   eq((await call(`/api/verify?p=${s.project_id}&v=1&a=${anchor.slice(0, 15)}`)).status, 400);
   const view = (await call('/api/review/' + s.token)).data.evidence;

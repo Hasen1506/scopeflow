@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {ArrowRight, Building2, Check, FileCheck2, Home, Lock, ShieldCheck, UtensilsCrossed} from 'lucide-react';
 
@@ -29,63 +29,13 @@ interface ShowcaseScenario {
 
 const SCENARIOS: ShowcaseScenario[] = [
   {
-    id: 'rental',
-    tab: 'Apartment deposit',
-    icon: Home,
-    kicker: 'Deposit shield · Bengaluru',
-    badge: 'SHA-256 sealed',
-    title: 'Flat 402, Palm Grove',
-    subtitle: 'Move-in baseline · Tenant & Landlord',
-    items: [
-      {label: 'Security deposit via UPI UTR', value: '₹1,50,000'},
-      {label: 'Day-1 wall & meter photo baseline', value: 'Attached'},
-      {label: 'Return window after key handover', value: '15 days'},
-    ],
-    totalLabel: 'Protected deposit',
-    totalValue: '₹1,50,000',
-    sealTop: 'Sealed',
-    sealMid: 'WhatsApp',
-    sealMeta: 'BSA s.63',
-    slipTone: 'shield',
-    slipTitle: 'Trap flagged & removed',
-    slipStatus: 'Protected',
-    slipDetail: '“1-month mandatory painting” → actual itemized bills only',
-    ctaLabel: 'Scan a lease clause',
-    ctaHref: '/check',
-  },
-  {
-    id: 'catering',
-    tab: 'Marriage event',
-    icon: UtensilsCrossed,
-    kicker: 'Wedding hub · 6 sub-events',
-    badge: '4 vendors tracked',
-    title: 'Eashwaren–Apurva Wedding',
-    subtitle: 'Haldi · Sangeet · Ceremony · Reception',
-    items: [
-      {label: 'Reception catering · Vikram (+91 98801)', value: '₹3,40,000'},
-      {label: 'Mandap & Haldi decor · Priya (+91 98803)', value: '₹2,10,000'},
-      {label: '6-event photo & cinema · Ananya (+91 98804)', value: '₹1,85,000'},
-    ],
-    totalLabel: 'Locked wedding budget',
-    totalValue: '₹8,10,000',
-    sealTop: 'Approved',
-    sealMid: '6 events',
-    sealMeta: 'All contacts',
-    slipTone: 'change',
-    slipTitle: 'Sangeet +25 extra guests',
-    slipStatus: 'Confirmed',
-    slipDetail: '+₹21,250 locked on WhatsApp · ₹2.25L advance UTR saved',
-    ctaLabel: 'Open Marriage Event Hub',
-    ctaHref: '/events',
-  },
-  {
     id: 'scope',
     tab: 'Client scope',
     icon: Building2,
     kicker: 'Project scope · Fixed fee',
-    badge: 'Version 2 · locked',
+    badge: 'Version 2 · approved',
     title: 'Website Redesign & Build',
-    subtitle: 'Deliverables, 2 revisions & 50% deposit',
+    subtitle: '50% deposit, 2 rounds of changes',
     items: [
       {label: 'Design system & 6 responsive pages', value: '₹72,000'},
       {label: 'Next.js build, CMS & launch handover', value: '₹48,000'},
@@ -93,45 +43,80 @@ const SCENARIOS: ShowcaseScenario[] = [
     ],
     totalLabel: 'Project fee',
     totalValue: '₹1,20,000',
-    sealTop: 'Locked',
+    sealTop: 'Approved',
     sealMid: 'by client',
-    sealMeta: 'SHA-256',
+    sealMeta: 'signed',
     slipTone: 'change',
     slipTitle: 'Change order #1',
-    slipStatus: 'Pending',
+    slipStatus: 'Waiting for client',
     slipDetail: '+2 extra landing pages · +₹18,000',
-    ctaLabel: 'Open 30-sec packs',
+    ctaLabel: 'Start from a template',
     ctaHref: '/templates',
+  },
+  {
+    id: 'rental',
+    tab: 'Apartment deposit',
+    icon: Home,
+    kicker: 'Rent and deposit',
+    badge: 'Confirmed in writing',
+    title: 'Flat 402, Palm Grove',
+    subtitle: 'What the tenant and landlord agreed',
+    items: [
+      {label: 'Security deposit, paid by UPI', value: '₹1,50,000'},
+      {label: 'Photos of walls and meters on day one', value: 'Attached'},
+      {label: 'Return window after key handover', value: '15 days'},
+    ],
+    totalLabel: 'Deposit to come back',
+    totalValue: '₹1,50,000',
+    sealTop: 'Confirmed',
+    sealMid: 'by reply',
+    sealMeta: 'WhatsApp',
+    slipTone: 'shield',
+    slipTitle: 'Clause to question',
+    slipStatus: 'Changed',
+    slipDetail: '“One month’s rent for painting” → actual bills only',
+    ctaLabel: 'Check rental terms',
+    ctaHref: '/check',
+  },
+  {
+    id: 'catering',
+    tab: 'Wedding',
+    icon: UtensilsCrossed,
+    kicker: 'Wedding · 6 events',
+    badge: '3 vendors',
+    title: 'Our wedding',
+    subtitle: 'Haldi · Sangeet · Ceremony · Reception',
+    items: [
+      {label: 'Reception catering', value: '₹3,40,000'},
+      {label: 'Mandap and Haldi decor', value: '₹2,10,000'},
+      {label: 'Photo and film, 6 events', value: '₹1,85,000'},
+    ],
+    totalLabel: 'Agreed with vendors',
+    totalValue: '₹7,35,000',
+    sealTop: 'Confirmed',
+    sealMid: 'by all',
+    sealMeta: '3 vendors',
+    slipTone: 'change',
+    slipTitle: '25 more guests',
+    slipStatus: 'Confirmed',
+    slipDetail: '+₹21,250 at the same price per plate',
+    ctaLabel: 'Plan an event',
+    ctaHref: '/events',
   },
 ];
 
-const CYCLE_MS = 5600;
-
 export function HeroShowcase() {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const reduced = useReducedMotion();
   const active = SCENARIOS[index];
-
-  useEffect(() => {
-    if (paused || reduced) return;
-    const id = window.setInterval(() => {
-      setIndex(i => (i + 1) % SCENARIOS.length);
-    }, CYCLE_MS);
-    return () => window.clearInterval(id);
-  }, [paused, reduced]);
 
   const ease: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
   return (
     <div
       className="vignette-card hero-showcase"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
     >
-      <div className="hs-tabs" role="tablist" aria-label="Example agreements protected with ContractLock">
+      <div className="hs-tabs" role="tablist" aria-label="Example agreements">
         {SCENARIOS.map((s, i) => {
           const Icon = s.icon;
           const selected = i === index;
@@ -151,18 +136,7 @@ export function HeroShowcase() {
         })}
       </div>
 
-      <div className="vc-doc hs-doc" role="tabpanel" aria-live="polite">
-        {!reduced && !paused && (
-          <motion.span
-            key={`bar-${active.id}`}
-            className="hs-progress"
-            aria-hidden="true"
-            initial={{scaleX: 0}}
-            animate={{scaleX: 1}}
-            transition={{duration: CYCLE_MS / 1000, ease: 'linear'}}
-          />
-        )}
-
+      <div className="vc-doc hs-doc" role="tabpanel" aria-label={active.tab}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={active.id}
@@ -229,7 +203,7 @@ export function HeroShowcase() {
         <div className="hs-foot">
           <span className="hs-foot-note">
             <FileCheck2 size={13} aria-hidden="true" />
-            Illustrative record
+            Example
           </span>
           <Link className="hs-foot-link" href={active.ctaHref}>
             {active.ctaLabel}

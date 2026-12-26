@@ -1,5 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
+import {after} from 'next/server';
+import {notify} from '@/lib/notify';
 import {json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {checkEntry, deliveriesOf, payloadSchemas} from '@/lib/ledger';
 import {appendEntry, loadLedger, LedgerConflict} from '@/lib/ledger-server';
@@ -76,6 +78,7 @@ export async function POST(request: Request, ctx: Ctx) {
         answer === 'accepted' ? context.today : null, answer === 'objected' ? context.today : delivery.state === 'objected' ? delivery.on : null, answer === 'accepted' && delivery.state === 'objected' ? context.today : null,
         `Answered by ${signer} on the review link, entry ${entry.seq}`, new Date().toISOString()]))
       .catch(e => { console.error('delivery answer copy failed', JSON.stringify({project_id: row.project_id, seq: entry.seq, error: e instanceof Error ? e.message.slice(0, 200) : 'unknown'})); });
+    after(() => notify('client_answered', {project_id: row.project_id, owner: row.owner, data: {answer: kind, signer, comment, ref: `e${entry.seq}`}}));
     return json({answer, delivery_seq, receipt: receipt(entry)}, 201);
   } catch (e) { return failure(e); }
 }

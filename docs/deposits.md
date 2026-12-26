@@ -24,7 +24,7 @@
   last 30 days (at most once every six hours per order).
 - Refunds: `POST /api/scopes/<id>/refunds` refunds part or all of an online payment through its provider and
   appends a `refund` entry with the provider's refund id; at most what is still refundable on that payment, and
-  a retry with the same `request_id` never refunds twice. Refunds made outside Scopeflow are recorded as `refund`
+  a retry with the same `request_id` never refunds twice. Refunds made outside ContractLock are recorded as `refund`
   entries through the ledger API. Refunds lower the amount paid everywhere (balance, invoice status, statement,
   reminders).
 - Where the money goes: orders are created with the server's own keys, so payments settle to the merchant account

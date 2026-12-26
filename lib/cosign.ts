@@ -4,7 +4,7 @@ import {sha256} from './ledger';
 // Countersignatures (multi-party signing). After the client approves a version, the roles the
 // creator listed (for example "Finance approver") each add their own signature to the same
 // approved version. A countersignature never changes the approval or its anchor: it is a separate
-// record, signed by Scopeflow over "scopeflow-cosign-v1:<anchor>:<sha256 of the cosign details>".
+// record, signed by ContractLock over "scopeflow-cosign-v1:<anchor>:<sha256 of the cosign details>".
 
 export const MAX_COSIGNERS = 3;
 // H1: each role can carry its own signer identity (name and an email or phone). The role then gets

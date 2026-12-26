@@ -29,7 +29,7 @@ test('catalog key parity: en, hi and ta carry exactly the same keys and the same
 // @covers SF-09
 test('hi and ta are real translations in their own scripts (not English copies)', () => {
   const devanagari = /[\u0900-\u097F]/, tamil = /[\u0B80-\u0BFF]/;
-  const keys = Object.keys(catalogs.en).filter(k => /[A-Za-z]{4}/.test(catalogs.en[k].replace(/\{\w+\}|Scopeflow|PDF|CO-|IP|QR|UTR/g, '')));
+  const keys = Object.keys(catalogs.en).filter(k => /[A-Za-z]{4}/.test(catalogs.en[k].replace(/\{\w+\}|ContractLock|PDF|CO-|IP|QR|UTR/g, '')));
   for (const k of keys) {
     assert.match(catalogs.hi[k], devanagari, `hi.${k} is in Devanagari`);
     assert.match(catalogs.ta[k], tamil, `ta.${k} is in Tamil script`);

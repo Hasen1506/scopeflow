@@ -1,4 +1,4 @@
-// PAdES signatures on Scopeflow PDFs (lib/pades.ts): poppler's pdfsig and openssl cms both verify the
+// PAdES signatures on ContractLock PDFs (lib/pades.ts): poppler's pdfsig and openssl cms both verify the
 // signature over the exact byte ranges; any later change to the file breaks it; with a timestamp
 // authority the signature carries an RFC 3161 token (B-T).
 import {test} from 'node:test';
@@ -14,11 +14,11 @@ const pades = await import('../../lib/pades.ts');
 const {PdfDocument} = await import('../../lib/pdf.ts');
 const dir = mkdtempSync(join(tmpdir(), 'pades-'));
 const f = name => join(dir, name);
-execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', f('key.pem'), '-out', f('cert.pem'), '-days', '30', '-subj', '/CN=Scopeflow Test Signer/O=Scopeflow', '-addext', 'keyUsage=critical,digitalSignature,nonRepudiation'], {stdio: 'pipe'});
-execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', f('ec.key'), '-out', f('ec.pem'), '-days', '30', '-subj', '/CN=Scopeflow EC Signer'], {stdio: 'pipe'});
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', f('key.pem'), '-out', f('cert.pem'), '-days', '30', '-subj', '/CN=ContractLock Test Signer/O=ContractLock', '-addext', 'keyUsage=critical,digitalSignature,nonRepudiation'], {stdio: 'pipe'});
+execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', f('ec.key'), '-out', f('ec.pem'), '-days', '30', '-subj', '/CN=ContractLock EC Signer'], {stdio: 'pipe'});
 const tsa = makeTsa();
 
-const pdf = () => { const d = new PdfDocument({info: {Title: 'Signed test'}}); d.text(48, 780, 'Scopeflow signed PDF', {size: 14}); d.addPage(); d.text(48, 780, 'Page two'); return d.toBytes(); };
+const pdf = () => { const d = new PdfDocument({info: {Title: 'Signed test'}}); d.text(48, 780, 'ContractLock signed PDF', {size: 14}); d.addPage(); d.text(48, 780, 'Page two'); return d.toBytes(); };
 function byteRange(bytes) { return /\/ByteRange \[(\d+) (\d+) (\d+) (\d+)\]/.exec(Buffer.from(bytes).toString('latin1')).slice(1).map(Number); }
 // The CMS inside /Contents <...>, cut to its DER length. /Contents is zero-padded to the reserved
 // size, and the CMS itself can legitimately end in 0x00 bytes (its last element is a signature value
@@ -47,7 +47,7 @@ test('config: off without both variables; inline PEM or a file path', () => {
   assert.equal(pades.padesConfig({}), null);
   assert.equal(pades.padesConfig({SCOPEFLOW_PDF_SIGN_CERT: f('cert.pem')}), null);
   const c = pades.padesConfig({SCOPEFLOW_PDF_SIGN_CERT: f('cert.pem'), SCOPEFLOW_PDF_SIGN_KEY: readFileSync(f('key.pem'), 'utf8')});
-  assert.equal(c.name, 'Scopeflow Test Signer'); assert.equal(c.certs.length, 1);
+  assert.equal(c.name, 'ContractLock Test Signer'); assert.equal(c.certs.length, 1);
 });
 
 test('RSA signature verifies with pdfsig and openssl; the original bytes are kept; tampering is detected', async () => {
@@ -57,7 +57,7 @@ test('RSA signature verifies with pdfsig and openssl; the original bytes are kep
   assert.deepEqual(signed.subarray(0, original.length), original, 'incremental update keeps every original byte');
   const report = pdfsig(signed);
   assert.match(report, /Signature Validation: Signature is Valid/);
-  assert.match(report, /Signer Certificate Common Name: Scopeflow Test Signer/);
+  assert.match(report, /Signer Certificate Common Name: ContractLock Test Signer/);
   assert.match(report, /ETSI\.CAdES\.detached|PAdES/);
   assert.match(report, /Total document signed/);
   assert.ok(opensslVerify(signed, f('cert.pem')), 'openssl cms -verify');

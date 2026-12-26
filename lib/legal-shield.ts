@@ -12,7 +12,7 @@ export type ShieldCurrency = 'INR' | 'USD';
  *  2. Scans any pasted contract, WhatsApp quote, or draft for predatory or high-dispute traps.
  *  3. Generates a 3-Level Friction Ladder:
  *     - Level 1: Polite WhatsApp / SMS Soft Confirm (lowest friction; a simple "Yes/OK" reply
- *       creates an admissible written record under India BSA 2023 s.63 / US ESIGN).
+ *       creates an written record that may count as evidence under India BSA 2023 s.63 / US ESIGN).
  *     - Level 2: 1-Tap ContractLock Summary Link (structured approval without needing an account).
  *     - Level 3: Unilateral Timestamped Evidence & Move-In/Notice Record (when they refuse to reply).
  *
@@ -227,7 +227,7 @@ export const JURISDICTIONS: readonly JurisdictionRule[] = [
         citation: 'Indian Contract Act s.74 & TNRRRLT principles',
       },
       {
-        title: 'Electronic messages & bank UTRs form admissible proof',
+        title: 'Messages and bank references can be used as evidence',
         detail: 'Preserve WhatsApp replies, handover photos, and UPI/IMPS receipts together in one chronological pack.',
         citation: 'BSA 2023 s.63',
       },
@@ -278,7 +278,7 @@ export const JURISDICTIONS: readonly JurisdictionRule[] = [
         citation: 'Indian Contract Act, 1872 s.74',
       },
       {
-        title: 'Written WhatsApp / email confirmations are legally valid',
+        title: 'A WhatsApp or email confirmation can form a contract',
         detail: 'Under IT Act s.10A, an agreement is not invalid merely because it was formed through electronic messages.',
         citation: 'IT Act, 2000 s.10A & BSA 2023 s.63',
       },
@@ -665,9 +665,9 @@ export function buildEscalationLadder(input: EscalationInput): EscalationLadder 
       `Date: ${dateText} | Jurisdiction: ${j.label}`,
       `Property: ${subject}`,
       `Tenant: ${you} | Owner/Landlord: ${party}`,
-      `Security Deposit: ${amtText} (paid via traceable bank transfer / UTR)`,
+      `Security Deposit: ${amtText} [add how and when you paid, and the reference]`,
       ``,
-      `1. Condition baseline: Dated move-in photographs, fixture inventory, and utility meter readings were recorded and shared with ${party} on ${dateText}.`,
+      `1. Condition: [Say whether you took photos and meter readings, when, and whether you sent them to ${party}.]`,
       `2. Return terms: The security deposit is refundable upon key handover within ${j.returnWindowDays} calendar days (${j.returnWindowNote}).`,
       `3. Deductions: Normal wear and tear is excluded. Any deduction must be supported by actual itemized repair bills or unpaid utility statements.`,
       `4. Statutory note: ${j.keyRights[0]?.title} (${j.keyRights[0]?.citation}).`,
@@ -698,7 +698,7 @@ export function buildEscalationLadder(input: EscalationInput): EscalationLadder 
       `Host: ${you} | Caterer: ${party}`,
       `Agreed Value: ${amtText} | Jurisdiction: ${j.label}`,
       ``,
-      `1. Menu & quality: Confirmed itemized dish list and tasting standard attached.`,
+      `1. Menu: [attach the dish list you agreed]`,
       `2. Headcount & overage: Guaranteed count locked 72 hours prior; extra plates billed strictly at agreed per-plate rate.`,
       `3. Logistics: Uniformed service staff, crockery, and setup completed 60 minutes before start.`,
       `4. Payment & cancellation: Traceable bank/UPI payments with UTRs; cancellation refunds follow agreed notice tiers.`,
@@ -726,28 +726,28 @@ export function buildEscalationLadder(input: EscalationInput): EscalationLadder 
       ``,
       `1. Scope: Itemized deliverables and acceptance standards as recorded.`,
       `2. Variations: No extra cost is valid without prior written approval.`,
-      `3. Evidence: Electronic confirmations and payment UTRs preserved under ${j.electronicEvidenceLaw}`,
+      `3. Messages and payment references: [list what you have]`,
     ].join('\n');
   }
 
   return {
     level1WhatsApp: {
-      title: 'Level 1 · The 10-second WhatsApp soft confirm (best when they hate formal apps)',
+      title: 'WhatsApp message (when they won’t use a link)',
       whyItWorks:
-        'A landlord or caterer who refuses a 6-page PDF will almost always reply "Yes / Confirmed" to a polite 5-line WhatsApp recap — and that reply + your bank UTR is valid written proof.',
+        'A short message is easier to answer than a long document. A clear “Confirmed” with your payment reference is useful evidence of what you agreed.',
       message: waBody,
       waHref: 'https://wa.me/?text=' + encodeURIComponent(waBody),
     },
     level2Link: {
-      title: 'Level 2 · 1-Tap ContractLock review link (no account needed for them)',
+      title: 'Agreement link (strongest, no account needed for them)',
       whyItWorks:
-        'Turn this into a clean, version-locked ContractLock agreement. They read it on their phone in 20 seconds and tap Approve — sealed with a verifiable SHA-256 fingerprint.',
-      actionLabel: 'Open pre-filled in ContractLock editor',
+        'Turn this into an agreement they read on their phone and approve. What they approved is signed and timestamped, so either side can check it later.',
+      actionLabel: 'Open as an agreement',
     },
     level3Unilateral: {
-      title: 'Level 3 · Unilateral timestamped record (if they still refuse to sign or reply)',
+      title: 'Your own record (if they won’t confirm)',
       whyItWorks:
-        'Even if a landlord or vendor refuses to sign anything, a dated Day-1 photo inventory + bank UTR + timestamped notice shifts the burden of proof in Small Claims, Rent Court, or e-Daakhil.',
+        'Photos, payment references and messages sent at the time are worth keeping even when the other side won’t reply. They show your account of events, not that anyone agreed to it.',
       checklist,
       noticeTemplate: noticeBody,
     },

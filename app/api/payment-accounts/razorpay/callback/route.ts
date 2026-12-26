@@ -4,7 +4,7 @@ import {EncryptionUnavailable, partnerConfig} from '@/lib/payment-accounts';
 import {saveAccount} from '@/lib/payment-accounts-server';
 import {RazorpayError, exchangeCode} from '@/lib/razorpay';
 
-// Razorpay sends the owner back here after they approve ScopeFlow on their own account. The state
+// Razorpay sends the owner back here after they approve ContractLock on their own account. The state
 // must be one this owner started in the last ten minutes (single use); the code is exchanged for the
 // account's tokens, which are sealed at rest. The account is then active: orders and refunds use
 // its access token and money settles to the freelancer.

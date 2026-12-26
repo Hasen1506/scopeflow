@@ -2,7 +2,7 @@
 // constants spread through the routes. Pure and isomorphic.
 //
 // M13/SF-12 (WS-08): entitlements are per account. An account's plan comes from its
-// accounts_plans row (ScopeFlow's own subscription billing, lib/billing.ts) through
+// accounts_plans row (ContractLock's own subscription billing, lib/billing.ts) through
 // resolvePlan(); accounts without a row get the server default (SCOPEFLOW_PLAN, default "beta"),
 // whose limits can be overridden with SCOPEFLOW_LIMIT_<NAME>. limits() with no owner is that
 // server default, kept for callers that have no owner at hand (e.g. per-IP limits).
@@ -39,12 +39,12 @@ export type Plan = {
  */
 export const ALL_PLANS_INCLUDE: readonly string[] = [
   'Free client reviewing — no account needed for your client, landlord, or vendor',
-  'Rights & Deposit Trap Check + instant local Clarity Lint',
-  'Multi-Event & Wedding Collections Hub with vendor phone directory',
-  'WhatsApp Soft Confirm + offline SHA-256 tamper-proof evidence seals',
+  'Rental and quote checks, and a check of your scope for vague wording',
+  'Events and vendors in one list, with a phone directory',
+  'WhatsApp recaps and private notes kept in your browser',
   'Clear scope, revisions, change orders, rate card, and decision history',
   'Invoices, GST tax invoices, UPI QR, statements, and payment reminders',
-  'Print-ready client PDFs and Audit Trail exports (PDF / CSV / JSONL)',
+  'PDFs for your client, and exports of the full history (PDF, CSV, JSONL)',
   'API, OpenAPI 3.1, and MCP / AI assistant connector access',
 ];
 
@@ -148,7 +148,6 @@ export function planCards(currency: 'INR' | 'USD', money: (n: number) => string,
         projectCapLine(p.limits),
         `${p.limits.versions} versions per project`,
         `${p.limits.ledger_entries.toLocaleString('en-IN')} record entries per project`,
-        `Up to ${p.limits.ai_per_minute} AI Advisor requests / min`,
         ...p.features,
       ],
       soon: [...(p.soon ?? [])]};
@@ -164,6 +163,6 @@ export function defaultPlanNote(fallback: Plan, shown: readonly PlanId[] = ['fre
   if (shown.includes(fallback.id)) return null;
   const l = fallback.limits, caps = `${projectCapLine(l)}, ${l.versions} versions and ${l.ledger_entries} record entries per project`;
   if (fallback.id === 'beta') return {title: 'Free during early access',
-    body: `While ContractLock is in early access, every signed-in account gets ${caps}, free, with no credit card required. Once paid upgrades open, accounts without a subscription stay on the Free plan (5 active projects) — and we’ll always give clear notice first.`};
+    body: `While ContractLock is in early access, every signed-in account gets ${caps}, free, with no card needed. The Free plan below is what an account without a subscription gets once early access ends. We’ll email you before that.`};
   return {title: `Included without a subscription: ${fallback.name}`, body: `Every account without a paid plan gets ${caps}.`};
 }

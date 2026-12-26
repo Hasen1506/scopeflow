@@ -155,7 +155,7 @@ test('D4/D5/D9/D10: write scope on POSTs, no anonymous head previews, ledger fai
   assert.match(heads, /if \(!stored && !adminAuthorized\(request\)\) return json\([^\n]*404\)/);
   const acc = read('app/api/scopes/[id]/acceptance/route.ts');
   assert.doesNotMatch(acc, /\.catch\(\(\) => null\)/);
-  assert.match(acc, /console\.error\('Scopeflow delivery_accepted ledger write failed'/);
+  assert.match(acc, /console\.error\('ContractLock delivery_accepted ledger write failed'/);
   assert.match(acc, /timeZone: zoneOrUtc\(p\.row\.timezone\)/);
   assert.doesNotMatch(acc, /Date\.now\(\) \+ 86400_000/);
 });

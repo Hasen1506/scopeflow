@@ -8,7 +8,7 @@ freezeClock();
 const sms = await import('../../lib/sms.ts');
 
 const WA_ENV = {WHATSAPP_PHONE_NUMBER_ID: '1234567890', WHATSAPP_ACCESS_TOKEN: 'wa-token', WHATSAPP_OTP_TEMPLATE: 'scopeflow_code', WHATSAPP_API_URL: 'http://wa.double.test', APP_URL: 'https://scopeflow.example'};
-const mailConfigs = {postmark: {provider: 'postmark', apiKey: 'pm', from: 'Scopeflow <codes@scopeflow.example>', replyTo: null, apiUrl: 'http://pm.double.test', stream: 'outbound'}};
+const mailConfigs = {postmark: {provider: 'postmark', apiKey: 'pm', from: 'ContractLock <codes@scopeflow.example>', replyTo: null, apiUrl: 'http://pm.double.test', stream: 'outbound'}};
 function doubles({whatsapp = 200, postmark = 200} = {}) {
   const calls = [];
   const fetchImpl = async (url, init) => {
@@ -42,7 +42,7 @@ test('SF-10: a WhatsApp failure falls back to email (auth class, Postmark) at th
   assert.deepEqual(r.attempts.map(a => [a.channel, a.ok]), [['whatsapp', false], ['email', true]]);
   const mail = d.calls[1].body;
   assert.equal(mail.To, 'client@acme.example');
-  assert.match(mail.Subject, /^482913 is your Scopeflow code/);
+  assert.match(mail.Subject, /^482913 is your ContractLock code/);
   assert.ok(mail.TextBody.includes('482913'));
   // Every channel down: a typed error with each attempt, and never a different destination.
   const down = doubles({whatsapp: 500, postmark: 503});

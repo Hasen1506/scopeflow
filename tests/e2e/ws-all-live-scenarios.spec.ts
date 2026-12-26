@@ -237,7 +237,7 @@ test('7: revoke / delete keeps the client record: read-only 200, closed banner, 
   const del = await o.request.delete('/api/account', {headers: o.H, data: {confirmation: 'DELETE'}});
   expect(del.ok(), await del.text()).toBe(true);
   await page.goto('/review/' + v.token);
-  await expect(page.getByTestId('readonly-banner')).toContainText('The creator closed their Scopeflow account');
+  await expect(page.getByTestId('readonly-banner')).toContainText('The creator closed their ContractLock account');
   expect((await context.request.get(`/api/review/${v.token}/invoices/${seq}`)).status()).toBe(200);
   await context.close(); await o.context.close();
 });

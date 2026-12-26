@@ -2,7 +2,7 @@ import {EscrowError, type EscrowCreate, type EscrowEvidence, type EscrowProvider
 
 // Skeletons for regulated escrow partners. Castler (escrow banking with partner banks and
 // SEBI-registered trustees) and RazorpayX Escrow+ (Axis Trustee / Mitcon Credentia) onboard
-// businesses through KYB and a tri-party agreement, so ScopeFlow can only switch these on after
+// businesses through KYB and a tri-party agreement, so ContractLock can only switch these on after
 // the founder has a registered company and a signed provider agreement. Until then every method
 // refuses with `escrow_unavailable`; the API calls are filled in from the provider's integration
 // pack once the agreement gives access. No money path exists here before that.

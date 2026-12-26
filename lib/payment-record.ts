@@ -149,7 +149,7 @@ async function ensureExcessEntry(order: Pick<OrderRow, 'project_id' | 'outcome' 
     } catch (e) {
       // The excess is already on the payment row and in an alert; reconcile retries the flag.
       if (isRetryable(e) && attempt < 3) { await tick(25 * (attempt + 1)); continue; }
-      console.warn('Scopeflow excess_payment entry not recorded', JSON.stringify({project: order.project_id, order_id: event.order_id, error: String(e)}));
+      console.warn('ContractLock excess_payment entry not recorded', JSON.stringify({project: order.project_id, order_id: event.order_id, error: String(e)}));
       return;
     }
   }
@@ -175,7 +175,7 @@ export async function handleVerifiedEvent(e: InboxEvent, accept?: OrderFilter): 
       .bind(crypto.randomUUID(), e.provider, e.event_id, e.account_id, JSON.stringify({type: e.type, paid: e.paid}), new Date().toISOString()).first();
     stored ??= await database.prepare('SELECT id,processed_at FROM scopeflow.payment_events WHERE provider=? AND event_id=?').bind(e.provider, e.event_id).first();
   } catch (err) {
-    console.error('Scopeflow webhook event could not be stored', JSON.stringify({provider: e.provider, event_id: e.event_id, error: String(err)}));
+    console.error('ContractLock webhook event could not be stored', JSON.stringify({provider: e.provider, event_id: e.event_id, error: String(err)}));
     return json({error: 'The event could not be stored. Retry later.', code: 'inbox_unavailable'}, 500);
   }
   if (!stored) return json({error: 'The event could not be stored. Retry later.', code: 'inbox_unavailable'}, 500);

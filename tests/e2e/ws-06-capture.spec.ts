@@ -72,7 +72,7 @@ test('ws-06: after proposing a change order the project shows "Client emailed ·
 });
 
 // @covers SF-03
-test('ws-06: a message shared to Scopeflow -> project picker -> radar verdict -> change order prefilled with its price', async ({page, baseURL}) => {
+test('ws-06: a message shared to ContractLock -> project picker -> radar verdict -> change order prefilled with its price', async ({page, baseURL}) => {
   await signUp(page, baseURL!, 'share');
   const H = {Origin: baseURL!};
   // The price: the rate card (WS-05) when it exists, otherwise the owner's own price history.

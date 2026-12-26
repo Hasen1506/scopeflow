@@ -1,9 +1,10 @@
+import type {OwnerNews} from './owner-news';
 import {createHash, createHmac} from 'node:crypto';
 import {z} from 'zod';
 
 // Optional transactional email for "Send for signature", one-time codes and reminders.
 //
-// Set SCOPEFLOW_MAIL_FROM (a verified sender such as "Scopeflow <scopes@yourdomain.com>") and one
+// Set SCOPEFLOW_MAIL_FROM (a verified sender such as "ContractLock <scopes@yourdomain.com>") and one
 // provider's credentials:
 //   Resend    RESEND_API_KEY
 //   Postmark  POSTMARK_SERVER_TOKEN (optional POSTMARK_MESSAGE_STREAM, default "outbound")
@@ -51,9 +52,9 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({'&': '&am
 const oneLine = (value: string, max: number) => value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
 
 // M19 (WS-06): owner-written text (titles, client names, business names, custom wording) only ever
-// appears inside ScopeFlow's fixed templates, HTML-escaped and link-free. Links with a scheme or
+// appears inside ContractLock's fixed templates, HTML-escaped and link-free. Links with a scheme or
 // "www." are removed; bare domains and email addresses are defanged ("acme[.]com") so mail clients
-// cannot auto-link them. The only link in a client email is the review (or record) link ScopeFlow adds.
+// cannot auto-link them. The only link in a client email is the review (or record) link ContractLock adds.
 const URL_RE = /\b(?:[a-z][a-z0-9+.-]{1,15}:\/\/|www\.)[^\s<>"']*/gi;
 const SCHEME_RE = /\b(?:javascript|data|vbscript|mailto|tel|sms|file):/gi;
 const DOMAIN_RE = /([a-z0-9_%+-])\.(?=(?=[a-z0-9-]*[a-z])[a-z0-9-]{2,63}\b)/gi;
@@ -81,8 +82,8 @@ export function signatureEmail({title, client, version, reviewUrl, template}: {t
     // changed by WS-06 (M19): the owner's wording is made link-free before {link} is filled in.
     const body = template.body ? fillTemplate(linkFree(template.body.slice(0, 5000)), values) : null;
     if (body) {
-      const text = body + '\n\nSent with Scopeflow';
-      const html = body.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replaceAll(escapeHtml(reviewUrl), `<a href="${escapeHtml(reviewUrl)}">${escapeHtml(reviewUrl)}</a>`).replace(/\n/g, '<br>')}</p>`).join('') + '<p style="color:#666;font-size:13px">Sent with Scopeflow</p>';
+      const text = body + '\n\nSent with ContractLock';
+      const html = body.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replaceAll(escapeHtml(reviewUrl), `<a href="${escapeHtml(reviewUrl)}">${escapeHtml(reviewUrl)}</a>`).replace(/\n/g, '<br>')}</p>`).join('') + '<p style="color:#666;font-size:13px">Sent with ContractLock</p>';
       return {subject, text, html};
     }
     return {...signatureEmail({title, client, version, reviewUrl}), subject};
@@ -98,9 +99,9 @@ export function signatureEmail({title, client, version, reviewUrl, template}: {t
     '',
     'The link is private to you. Please do not forward it.',
     '',
-    'Sent with Scopeflow',
+    'Sent with ContractLock',
   ].join('\n');
-  const html = `<p>Hi ${escapeHtml(c)},</p><p>The scope of work <strong>${escapeHtml(t)}</strong> (version ${version}) is ready for your review. Open the link below to read it and approve it or request changes.</p><p><a href="${escapeHtml(reviewUrl)}">Review the scope</a></p><p style="color:#666;font-size:13px">This link is private to you. Please do not forward it.<br>Sent with Scopeflow</p>`;
+  const html = `<p>Hi ${escapeHtml(c)},</p><p>The scope of work <strong>${escapeHtml(t)}</strong> (version ${version}) is ready for your review. Open the link below to read it and approve it or request changes.</p><p><a href="${escapeHtml(reviewUrl)}">Review the scope</a></p><p style="color:#666;font-size:13px">This link is private to you. Please do not forward it.<br>Sent with ContractLock</p>`;
   return {subject, text, html};
 }
 
@@ -129,7 +130,7 @@ export function autoReminderDue(p: SendState & {version: number; created: string
   return Number.isFinite(since) && now - since >= p.auto_days * 86400_000;
 }
 
-/** A gentle reminder for a scope still waiting for a decision. Always Scopeflow's own wording. Pure. */
+/** A gentle reminder for a scope still waiting for a decision. Always ContractLock's own wording. Pure. */
 export function reminderEmail({title, client, version, reviewUrl, days}: {title: string; client: string; version: number; reviewUrl: string; days: number}): SignatureEmail {
   const t = ownerLine(title, 160), c = ownerLine(client, 120);
   const waiting = days >= 2 ? `has been waiting for your review for ${days} days` : 'is still waiting for your review';
@@ -144,9 +145,9 @@ export function reminderEmail({title, client, version, reviewUrl, days}: {title:
     '',
     'The link is private to you. Please do not forward it.',
     '',
-    'Sent with Scopeflow',
+    'Sent with ContractLock',
   ].join('\n');
-  const html = `<p>Hi ${escapeHtml(c)},</p><p>A quick reminder: the scope of work <strong>${escapeHtml(t)}</strong> (version ${version}) ${waiting}. Approve it, or use Request changes on the same page to say what should change.</p><p><a href="${escapeHtml(reviewUrl)}">Review the scope</a></p><p style="color:#666;font-size:13px">This link is private to you. Please do not forward it.<br>Sent with Scopeflow</p>`;
+  const html = `<p>Hi ${escapeHtml(c)},</p><p>A quick reminder: the scope of work <strong>${escapeHtml(t)}</strong> (version ${version}) ${waiting}. Approve it, or use Request changes on the same page to say what should change.</p><p><a href="${escapeHtml(reviewUrl)}">Review the scope</a></p><p style="color:#666;font-size:13px">This link is private to you. Please do not forward it.<br>Sent with ContractLock</p>`;
   return {subject, text, html};
 }
 
@@ -165,9 +166,9 @@ export function invoiceReminderEmail({title, client, number, amount, due, days, 
     '',
     'If you have already paid, thank you: please reply with the payment reference so it can be recorded.',
     '',
-    `${s ? s + ' · ' : ''}Sent with Scopeflow`,
+    `${s ? s + ' · ' : ''}Sent with ContractLock`,
   ].join('\n');
-  const html = `<p>Hi ${escapeHtml(c)},</p><p>Invoice <strong>${escapeHtml(n)}</strong> for <strong>${escapeHtml(t)}</strong> was due on ${escapeHtml(due)} and <strong>${escapeHtml(amount)}</strong> is still open (${late} overdue).</p><p><a href="${escapeHtml(reviewUrl)}">Open the invoice and statement</a></p><p>If you have already paid, thank you: please reply with the payment reference so it can be recorded.</p><p style="color:#666;font-size:13px">${s ? escapeHtml(s) + ' · ' : ''}Sent with Scopeflow</p>`;
+  const html = `<p>Hi ${escapeHtml(c)},</p><p>Invoice <strong>${escapeHtml(n)}</strong> for <strong>${escapeHtml(t)}</strong> was due on ${escapeHtml(due)} and <strong>${escapeHtml(amount)}</strong> is still open (${late} overdue).</p><p><a href="${escapeHtml(reviewUrl)}">Open the invoice and statement</a></p><p>If you have already paid, thank you: please reply with the payment reference so it can be recorded.</p><p style="color:#666;font-size:13px">${s ? escapeHtml(s) + ' · ' : ''}Sent with ContractLock</p>`;
   return {subject, text, html};
 }
 
@@ -195,12 +196,12 @@ export class MailError extends Error {
   constructor(message: string, {status = null, retryable = false}: {status?: number | null; retryable?: boolean} = {}) { super(message); this.status = status; this.retryable = retryable; }
 }
 
-/** "Name via Scopeflow <scopes@…>": the owner's business name as the display name, keeping the verified address. */
+/** "Name via ContractLock <scopes@…>": the owner's business name as the display name, keeping the verified address. */
 export function brandedFrom(from: string, name: string | null | undefined) {
   const display = (name ?? '').replace(/[\r\n\t"<>\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (!display) return from;
   const address = from.match(/<([^<>]+)>\s*$/)?.[1] ?? from;
-  const product = from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]?.trim() || 'Scopeflow';
+  const product = from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]?.trim() || 'ContractLock';
   return `"${display} via ${product}" <${address}>`;
 }
 
@@ -263,11 +264,11 @@ export async function sendMail(config: MailConfig, to: string, message: Signatur
 }
 
 // ---- WS-06: notification templates (H18, SF-13 and the notify() events) -----------------------
-// Fixed ScopeFlow wording. Owner text (title, client, business name, change-order title) is
-// escaped and link-free; the one link is the record link ScopeFlow passes in.
+// Fixed ContractLock wording. Owner text (title, client, business name, change-order title) is
+// escaped and link-free; the one link is the record link ContractLock passes in.
 
 const para = (html: string) => `<p>${html}</p>`;
-const footer = (seller: string) => `<p style="color:#666;font-size:13px">${seller ? escapeHtml(seller) + ' · ' : ''}Sent with Scopeflow</p>`;
+const footer = (seller: string) => `<p style="color:#666;font-size:13px">${seller ? escapeHtml(seller) + ' · ' : ''}Sent with ContractLock</p>`;
 function compose(subject: string, lines: string[], html: string): SignatureEmail { return {subject: oneLine(subject, 200), text: lines.join('\n'), html}; }
 
 /** "CO-2 proposed": the client is asked to review a change order. `amount` arrives formatted, tax included. */
@@ -275,7 +276,7 @@ export function changeOrderEmail({title, client, seller, seq, coTitle, amount, t
   const t = ownerLine(title, 160), c = ownerLine(client, 120), s = ownerLine(seller, 120), co = ownerLine(coTitle, 160), a = oneLine(amount, 60), n = oneLine(taxNote, 80);
   return compose(`Change order CO-${seq} for ${t}: ${a}`, [
     `Hi ${c},`, '', `${s || 'Your supplier'} has proposed change order CO-${seq} "${co}" for "${t}".`, `Amount: ${a}${n ? ` (${n})` : ''}.`, '',
-    'It applies only if you approve it. Review it and approve or decline on your page:', '', reviewUrl, '', 'The link is private to you. Please do not forward it.', '', `${s ? s + ' · ' : ''}Sent with Scopeflow`,
+    'It applies only if you approve it. Review it and approve or decline on your page:', '', reviewUrl, '', 'The link is private to you. Please do not forward it.', '', `${s ? s + ' · ' : ''}Sent with ContractLock`,
   ], para(`Hi ${escapeHtml(c)},`) + para(`${escapeHtml(s || 'Your supplier')} has proposed change order <strong>CO-${seq} “${escapeHtml(co)}”</strong> for <strong>${escapeHtml(t)}</strong>.`)
     + para(`Amount: <strong>${escapeHtml(a)}</strong>${n ? ` (${escapeHtml(n)})` : ''}. It applies only if you approve it.`) + para(`<a href="${escapeHtml(reviewUrl)}">Review the change order</a>`)
     + `<p style="color:#666;font-size:13px">This link is private to you. Please do not forward it.</p>` + footer(s));
@@ -285,7 +286,7 @@ export function changeOrderEmail({title, client, seller, seq, coTitle, amount, t
 export function invoiceIssuedEmail({title, client, seller, number, amount, due, reviewUrl}: {title: string; client: string; seller: string; number: string; amount: string; due: string; reviewUrl: string}): SignatureEmail {
   const t = ownerLine(title, 160), c = ownerLine(client, 120), s = ownerLine(seller, 120), n = ownerLine(number, 40), a = oneLine(amount, 60), d = oneLine(due, 40);
   return compose(`Invoice ${n} for ${t}`, [
-    `Hi ${c},`, '', `Invoice ${n} for "${t}" is ready: ${a}${d ? `, due ${d}` : ''}.`, 'The invoice PDF and the statement of payments are on your page:', '', reviewUrl, '', `${s ? s + ' · ' : ''}Sent with Scopeflow`,
+    `Hi ${c},`, '', `Invoice ${n} for "${t}" is ready: ${a}${d ? `, due ${d}` : ''}.`, 'The invoice PDF and the statement of payments are on your page:', '', reviewUrl, '', `${s ? s + ' · ' : ''}Sent with ContractLock`,
   ], para(`Hi ${escapeHtml(c)},`) + para(`Invoice <strong>${escapeHtml(n)}</strong> for <strong>${escapeHtml(t)}</strong> is ready: <strong>${escapeHtml(a)}</strong>${d ? `, due ${escapeHtml(d)}` : ''}.`) + para(`<a href="${escapeHtml(reviewUrl)}">Open the invoice and statement</a>`) + footer(s));
 }
 
@@ -293,7 +294,7 @@ export function invoiceIssuedEmail({title, client, seller, number, amount, due, 
 export function contactChangedEmail({title, client, seller, toMasked, date}: {title: string; client: string; seller: string; toMasked: string; date: string}): SignatureEmail {
   const t = ownerLine(title, 160), c = ownerLine(client, 120), s = ownerLine(seller, 120), m = linkFree(oneLine(toMasked, 80)), d = oneLine(date, 40);
   return compose(`The contact for ${t} was changed`, [
-    `Hi ${c},`, '', `The contact for "${t}" was changed from this address to ${m} on ${d}.`, 'If you did not expect this, reply to this email to reach the sender directly.', '', `${s ? s + ' · ' : ''}Sent with Scopeflow`,
+    `Hi ${c},`, '', `The contact for "${t}" was changed from this address to ${m} on ${d}.`, 'If you did not expect this, reply to this email to reach the sender directly.', '', `${s ? s + ' · ' : ''}Sent with ContractLock`,
   ], para(`Hi ${escapeHtml(c)},`) + para(`The contact for <strong>${escapeHtml(t)}</strong> was changed from this address to <strong>${escapeHtml(m)}</strong> on ${escapeHtml(d)}.`) + para('If you did not expect this, reply to this email to reach the sender directly.') + footer(s));
 }
 
@@ -301,24 +302,23 @@ export function contactChangedEmail({title, client, seller, toMasked, date}: {ti
 export function cosignInviteEmail({title, role, seller, reviewUrl}: {title: string; role: string; seller: string; reviewUrl: string}): SignatureEmail {
   const t = ownerLine(title, 160), r = ownerLine(role, 60), s = ownerLine(seller, 120);
   return compose(`Please countersign: ${t}`, [
-    'Hello,', '', `You are asked to countersign "${t}" as ${r}.`, 'Open your own link below to read the approved agreement and countersign it:', '', reviewUrl, '', 'The link is private to you. Please do not forward it.', '', `${s ? s + ' · ' : ''}Sent with Scopeflow`,
+    'Hello,', '', `You are asked to countersign "${t}" as ${r}.`, 'Open your own link below to read the approved agreement and countersign it:', '', reviewUrl, '', 'The link is private to you. Please do not forward it.', '', `${s ? s + ' · ' : ''}Sent with ContractLock`,
   ], para('Hello,') + para(`You are asked to countersign <strong>${escapeHtml(t)}</strong> as <strong>${escapeHtml(r)}</strong>.`) + para(`<a href="${escapeHtml(reviewUrl)}">Open the agreement</a>`) + `<p style="color:#666;font-size:13px">This link is private to you. Please do not forward it.</p>` + footer(s));
 }
 
-/** To the owner: the client says they paid (payment claim) or a payment could not be recorded (alert). */
-export function ownerAlertEmail({kind, title, detail, workspaceUrl}: {kind: 'payment_claim' | 'payment_alert'; title: string; detail: string; workspaceUrl: string}): SignatureEmail {
-  const t = ownerLine(title, 160), d = linkFree(oneLine(detail, 400));
-  const head = kind === 'payment_claim' ? `Your client says they paid for ${t}` : `A payment for ${t} needs your attention`;
-  return compose(head, [head + '.', '', d, '', 'Open the project to confirm or fix it:', '', workspaceUrl, '', 'Sent with Scopeflow'],
-    para(escapeHtml(head) + '.') + para(escapeHtml(d)) + para(`<a href="${escapeHtml(workspaceUrl)}">Open the project</a>`) + footer(''));
+/** To the owner: the client answered, says they paid, or a payment could not be recorded (lib/owner-news.ts has the words). */
+export function ownerAlertEmail({news, title, workspaceUrl}: {news: OwnerNews; title: string; workspaceUrl: string}): SignatureEmail {
+  const head = oneLine(news.head(ownerLine(title, 160)), 300), detail = news.detail.map(d => linkFree(oneLine(d, 700)));
+  return compose(head, [head + '.', '', ...detail.flatMap(d => [d, '']), news.action, '', workspaceUrl, '', 'Sent with ContractLock'],
+    para(escapeHtml(head) + '.') + detail.map(d => para(escapeHtml(d))).join('') + para(`<a href="${escapeHtml(workspaceUrl)}">Open the project</a>`) + footer(''));
 }
 
 /** To a client when the owner closed their account: the record stays readable at the same link. */
 export function accountClosedEmail({title, client, seller, reviewUrl}: {title: string; client: string; seller: string; reviewUrl: string}): SignatureEmail {
   const t = ownerLine(title, 160), c = ownerLine(client, 120), s = ownerLine(seller, 120);
-  return compose(`${s || 'Your supplier'} closed their Scopeflow account`, [
-    `Hi ${c},`, '', `${s || 'Your supplier'} closed their Scopeflow account. Your record of "${t}" stays available, read-only, at the same link:`, '', reviewUrl, '', 'Sent with Scopeflow',
-  ], para(`Hi ${escapeHtml(c)},`) + para(`${escapeHtml(s || 'Your supplier')} closed their Scopeflow account. Your record of <strong>${escapeHtml(t)}</strong> stays available, read-only.`) + para(`<a href="${escapeHtml(reviewUrl)}">Open your record</a>`) + footer(''));
+  return compose(`${s || 'Your supplier'} closed their ContractLock account`, [
+    `Hi ${c},`, '', `${s || 'Your supplier'} closed their ContractLock account. Your record of "${t}" stays available, read-only, at the same link:`, '', reviewUrl, '', 'Sent with ContractLock',
+  ], para(`Hi ${escapeHtml(c)},`) + para(`${escapeHtml(s || 'Your supplier')} closed their ContractLock account. Your record of <strong>${escapeHtml(t)}</strong> stays available, read-only.`) + para(`<a href="${escapeHtml(reviewUrl)}">Open your record</a>`) + footer(''));
 }
 
 /**
@@ -329,7 +329,7 @@ export function tdsCertificateEmail({title, client, seller, number, amount, quar
   const t = ownerLine(title, 160), c = ownerLine(client, 120), s = ownerLine(seller, 120), n = ownerLine(number, 40), a = oneLine(amount, 60), q = oneLine(quarter, 20);
   return compose(`TDS certificate for invoice ${n} (${q})`, [
     `Hi ${c},`, '', `Thank you for paying invoice ${n} for "${t}". The TDS you deducted (${a}, ${q}) has not been matched to a TDS certificate yet.`,
-    'When your Form 16A for that quarter is ready, please share it; nothing more is due on this invoice. Details:', '', reviewUrl, '', `${s ? s + ' · ' : ''}Sent with Scopeflow`,
+    'When your Form 16A for that quarter is ready, please share it; nothing more is due on this invoice. Details:', '', reviewUrl, '', `${s ? s + ' · ' : ''}Sent with ContractLock`,
   ], para(`Hi ${escapeHtml(c)},`) + para(`Thank you for paying invoice <strong>${escapeHtml(n)}</strong> for <strong>${escapeHtml(t)}</strong>. The TDS you deducted (<strong>${escapeHtml(a)}</strong>, ${escapeHtml(q)}) has not been matched to a TDS certificate yet.`) + para('When your Form 16A for that quarter is ready, please share it; nothing more is due on this invoice.') + para(`<a href="${escapeHtml(reviewUrl)}">Open the invoice and statement</a>`) + footer(s));
 }
 

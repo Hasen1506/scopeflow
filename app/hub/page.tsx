@@ -1,19 +1,22 @@
 import type {Metadata} from 'next';
 import {Header} from '@/app/ui';
+import {UNIVERSAL_VERTICALS} from '@/lib/universal-verticals';
 import HubClient from './hub-client';
 
 export const metadata: Metadata = {
-  title: 'All 14 Deal Verticals & Quote Scanner — ContractLock',
+  title: 'Check a quote before you pay — ContractLock',
   description:
-    'Scan messy WhatsApp quotes, paper estimates, or screenshots across 14 everyday verticals — renting, packers & movers, weddings, interiors, used vehicles, personal IOUs, healthcare, education, travel, B2B wholesale & more. Spot traps, quantify exposure, and seal SHA-256 proof in 30 seconds.',
+    'Paste a quote for rent, movers, a used car, a wedding vendor or client work. See what is missing or risky, and write down the terms you want before you pay.',
 };
 
-export default function HubPage() {
+export default async function HubPage({searchParams}: {searchParams: Promise<{deal?: string | string[]}>}) {
+  const {deal} = await searchParams;
+  const initialId = UNIVERSAL_VERTICALS.find((v) => v.id === deal)?.id;
   return (
     <>
       <Header />
       <main id="content" tabIndex={-1} className="shell">
-        <HubClient />
+        <HubClient key={initialId} initialId={initialId} />
       </main>
     </>
   );

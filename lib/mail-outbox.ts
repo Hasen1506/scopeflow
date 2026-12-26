@@ -3,7 +3,7 @@ import {activePlan} from './plans';
 import type {SignatureEmail} from './mail';
 import {parseRoutes, providerConfigs, retryDelayMs, routeMail, sharedBreaker, type MailClass} from './mail-router';
 
-// The mail outbox (SF-19, M19; WS-06). Every email ScopeFlow sends on an owner's behalf is one row
+// The mail outbox (SF-19, M19; WS-06). Every email ContractLock sends on an owner's behalf is one row
 // in scopeflow.mail_outbox: rendered once, checked against the suppression list and the anti-abuse
 // caps, sent through the mail router (failover between providers) and retried from the row.
 //
@@ -50,7 +50,7 @@ export async function checkCaps(owner: string, recipient: string, env: Env = pro
   if ((row?.to_recipient ?? 0) >= per) throw new MailCapError('recipient_cap', `This client has already had ${per} emails from you today. Share the link on WhatsApp or copy it instead.`, secondsToMidnight());
 }
 
-/** Has `owner` ever emailed an address at `domain` through ScopeFlow? (New-domain confirmation, M19.) */
+/** Has `owner` ever emailed an address at `domain` through ContractLock? (New-domain confirmation, M19.) */
 export async function knownDomain(owner: string, domain: string) {
   const row = await db().prepare(`SELECT 1 AS ok FROM scopeflow.mail_outbox WHERE owner=? AND recipient_domain=? AND status IN ('sent','dev_log') LIMIT 1`).bind(owner, domain.toLowerCase()).first<{ok: number}>();
   return !!row;

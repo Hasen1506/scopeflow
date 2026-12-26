@@ -22,8 +22,8 @@ const instrument = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", 
 // M11 (gap audit): a canonical base and a share card for WhatsApp/LinkedIn links. No client data:
 // review pages inherit only this generic card.
 const SITE_NAME = "ContractLock";
-const SITE_TITLE = "ContractLock – Lock Terms, Check Traps & WhatsApp Proof";
-const SITE_DESCRIPTION = "Check agreement traps, lock vendor & client terms via WhatsApp, manage multi-event deals, and keep tamper-proof records before you pay with ContractLock.";
+const SITE_TITLE = "ContractLock – agree the work and the price in writing";
+const SITE_DESCRIPTION = "Write a scope, send a private link, and your client agrees without an account. Changes, deliveries and payments stay on one signed record.";
 const SITE_ORIGIN = configuredOrigin() ?? SITE_ORIGIN_FALLBACK;
 
 const jsonLd = {
@@ -35,10 +35,10 @@ const jsonLd = {
   operatingSystem: "All",
   description: SITE_DESCRIPTION,
   featureList: [
-    "Agreement & deposit trap checker",
-    "WhatsApp one-tap term confirmation links",
-    "Multi-event wedding & renovation vendor chains",
-    "Tamper-proof SHA-256 & Ed25519 receipts",
+    "Scopes your client approves from a private link",
+    "Change orders, deliveries, invoices and payments on one signed record",
+    "Quote and rental agreement checks",
+    "Records anyone can verify outside the app",
     "MSME late-payment interest calculator",
   ],
   offers: {
@@ -55,13 +55,13 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   keywords: [
     "ContractLock",
-    "lock terms before you pay",
+    "client approval link",
     "WhatsApp agreement proof",
     "vendor contract app",
-    "agreement trap checker",
+    "change order approval",
     "wedding vendor terms",
     "scope of work confirmation",
-    "tamper-proof receipt",
+    "verify a signed agreement",
     "MSME late payment interest calculator",
   ],
   alternates: {

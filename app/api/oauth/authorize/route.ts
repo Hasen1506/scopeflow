@@ -2,11 +2,11 @@ import {getUser} from '@/lib/auth/server';
 import {safeOrigin, allowWrite, failure, readText, BODY_LIMITS} from '@/lib/server';
 import {validateAuthorize, issueCode, redirectWith} from '@/lib/oauth';
 export const dynamic = 'force-dynamic';
-const page = (message: string, status: number) => new Response(`<!doctype html><meta charset="utf-8"><title>Scopeflow</title><p>${message.replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`)}</p><p><a href="/">Back to Scopeflow</a></p>`, {status, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}});
+const page = (message: string, status: number) => new Response(`<!doctype html><meta charset="utf-8"><title>ContractLock</title><p>${message.replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`)}</p><p><a href="/">Back to ContractLock</a></p>`, {status, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}});
 // Consent decision from /oauth/authorize. Same-origin form POST with the user's session.
 export async function POST(request: Request) {
   try {
-    if (!safeOrigin(request) || !request.headers.get('origin')) return page('This approval must be submitted from the Scopeflow consent page.', 403);
+    if (!safeOrigin(request) || !request.headers.get('origin')) return page('This approval must be submitted from the ContractLock consent page.', 403);
     const user = await getUser();
     if (!user) return page('Your session ended. Start the connection again from your app.', 401);
     if (!await allowWrite('oauth-consent:' + user.userId, 20)) return page('Too many attempts. Try again in a minute.', 429);

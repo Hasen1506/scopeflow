@@ -3,7 +3,7 @@ import {lintScope} from './lint';
 import {currencies, scopeSchema, type Scope} from './scope';
 import {applyOwnerDefaults, type OwnerDefaults} from './profile';
 
-// PR D: AI drafting from a brief. The model fills Scopeflow's own scope schema; the result is
+// PR D: AI drafting from a brief. The model fills ContractLock's own scope schema; the result is
 // validated, linted and returned as an unsaved draft. Nothing is saved, shared or sent.
 
 export const BRIEF_MIN = 20, BRIEF_MAX = 4000;

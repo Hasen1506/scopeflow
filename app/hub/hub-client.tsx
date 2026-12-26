@@ -135,17 +135,17 @@ const CATEGORIES: Array<{id: 'ALL' | VerticalCategory; key: 'allCat' | 'catHome'
   {id: 'Events & Travel', key: 'catEvents'},
 ];
 
-const DEFAULT_HANDOVER_DATE = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
 
-export default function UniversalHubClient() {
+export default function UniversalHubClient({initialId = 'housing-rent'}: {initialId?: VerticalId}) {
   const router = useRouter();
   const {user} = useAuth();
+  const canUseAi = user?.advisor === true;
   const {lang, strings} = useAppLang();
   const H = strings.hub;
 
   const [category, setCategory] = useState<'ALL' | VerticalCategory>('ALL');
   const [search, setSearch] = useState('');
-  const [activeId, setActiveId] = useState<VerticalId>('housing-rent');
+  const [activeId, setActiveId] = useState<VerticalId>(initialId);
   const [currency, setCurrency] = useState<CurrencyCode>('INR');
 
   // Quote scanner collapsible on mobile so users don't scroll endlessly
@@ -160,18 +160,18 @@ export default function UniversalHubClient() {
   const activeVertical = useMemo(() => verticalById(activeId), [activeId]);
 
   // Quote & Photo Scanner state
-  const [rawQuote, setRawQuote] = useState<string>(activeVertical.defaultDeal.sampleMessyQuote);
+  const [rawQuote, setRawQuote] = useState('');
   const [uploadedPreview, setUploadedPreview] = useState<string | null>(null);
   const [aiScanning, setAiScanning] = useState(false);
   const [aiNotes, setAiNotes] = useState<string | null>(null);
 
   // Live Deal Particulars — auto-synced across Link, WhatsApp/SMS, and Private Vault
-  const [dealTitle, setDealTitle] = useState(activeVertical.defaultDeal.subject);
-  const [counterparty, setCounterparty] = useState(activeVertical.defaultDeal.partyName);
+  const [dealTitle, setDealTitle] = useState('');
+  const [counterparty, setCounterparty] = useState('');
   const [yourName, setYourName] = useState('');
-  const [totalAmount, setTotalAmount] = useState<number>(activeVertical.defaultDeal.amountINR);
-  const [advancePct, setAdvancePct] = useState<number>(activeVertical.defaultDeal.advancePct);
-  const [handoverDate, setHandoverDate] = useState<string>(DEFAULT_HANDOVER_DATE);
+  const [totalAmount, setTotalAmount] = useState(0);
+  const [advancePct, setAdvancePct] = useState(0);
+  const [handoverDate, setHandoverDate] = useState('');
   const [utrRef, setUtrRef] = useState('');
   const [activeSafeguards, setActiveSafeguards] = useState<Record<string, boolean>>({});
   const [pendingMedia, setPendingMedia] = useState<PendingMediaFile[]>([]);
@@ -215,7 +215,10 @@ export default function UniversalHubClient() {
     [activeId, rawQuote, currency, totalAmount, advancePct, counterparty, yourName, dealTitle, handoverDate, enabledSafeguardIds],
   );
 
-  const triggeredTrapIds = useMemo(() => new Set(evaluation.triggered.map((t) => t.trap.id)), [evaluation]);
+  // PRD-01: nothing is scored or "detected" until there is a quote to read and an amount to weigh.
+  const hasQuote = rawQuote.trim().length > 0;
+  const scored = hasQuote && totalAmount > 0;
+  const triggeredTrapIds = useMemo(() => new Set(hasQuote ? evaluation.triggered.map((t) => t.trap.id) : []), [evaluation, hasQuote]);
 
   const advanceAmount = evaluation.advanceAmount;
   const balanceAmount = evaluation.balanceAmount;
@@ -233,7 +236,7 @@ export default function UniversalHubClient() {
       buildLocalizedRecap({
         lang: effectiveRecapLang,
         counterparty: counterparty || activeVertical.counterpartyRole,
-        dealTitle: dealTitle || activeVertical.defaultDeal.subject,
+        dealTitle: dealTitle || activeVertical.shortName,
         totalFormatted: formatCurrencyAmount(totalAmount, currency),
         advanceFormatted: formatCurrencyAmount(advanceAmount, currency),
         advancePct,
@@ -247,7 +250,7 @@ export default function UniversalHubClient() {
       effectiveRecapLang,
       counterparty,
       activeVertical.counterpartyRole,
-      activeVertical.defaultDeal.subject,
+      activeVertical.shortName,
       dealTitle,
       totalAmount,
       currency,
@@ -260,34 +263,36 @@ export default function UniversalHubClient() {
     ],
   );
 
-  function selectVertical(nextId: VerticalId, customQuote?: string) {
-    const v = verticalById(nextId);
+  /** Another kind of deal keeps what was typed; only an example quote brings its own text and amount. */
+  function selectVertical(nextId: VerticalId, sampleQuote?: string) {
     setActiveId(nextId);
-    setRawQuote(customQuote ?? v.defaultDeal.sampleMessyQuote);
-    setDealTitle(v.defaultDeal.subject);
-    setCounterparty(v.defaultDeal.partyName);
-    setTotalAmount(currency === 'INR' ? v.defaultDeal.amountINR : v.defaultDeal.amountUSD);
-    setAdvancePct(v.defaultDeal.advancePct);
     setActiveSafeguards({});
     setAiNotes(null);
     setLastTrackedState(null);
+    if (sampleQuote) {
+      setRawQuote(sampleQuote);
+      const {currency: cur, amount} = extractQuoteMoney(sampleQuote, currency);
+      setCurrency(cur);
+      if (amount) setTotalAmount(amount);
+    } else if (QUICK_SAMPLE_QUOTES.some((q) => q.quote === rawQuote)) {
+      setRawQuote('');
+      setTotalAmount(0);
+    }
   }
 
   function handleCurrencySwitch(next: CurrencyCode) {
     setCurrency(next);
-    const v = verticalById(activeId);
-    setTotalAmount(next === 'INR' ? v.defaultDeal.amountINR : v.defaultDeal.amountUSD);
   }
 
   function runDeterministicScan() {
+    if (!rawQuote.trim()) {
+      toast.error('Paste the quote or message first.');
+      return;
+    }
     const detectedId = classifyVertical(rawQuote);
     const {currency: detectedCur, amount: detectedAmt} = extractQuoteMoney(rawQuote, currency);
     if (detectedId !== activeId) {
-      const detected = verticalById(detectedId);
       setActiveId(detectedId);
-      setDealTitle(detected.defaultDeal.subject);
-      setCounterparty(detected.defaultDeal.partyName);
-      setAdvancePct(detected.defaultDeal.advancePct);
     }
     if (detectedCur !== currency) setCurrency(detectedCur);
     if (detectedAmt && detectedAmt > 0) setTotalAmount(detectedAmt);
@@ -303,7 +308,7 @@ export default function UniversalHubClient() {
       date: handoverDate,
       enabledSafeguardIds: [],
     });
-    toast.success(`Scanned: ${previewEval.triggered.length} trap(s) flagged.`);
+    toast.success(previewEval.triggered.length === 1 ? '1 thing to check, below.' : `${previewEval.triggered.length} things to check, below.`);
   }
 
   async function handleQuotePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -415,11 +420,7 @@ export default function UniversalHubClient() {
 
       const kind = proofState === 'whatsapp_sent' ? 'whatsapp-confirm' : 'agreement-snapshot';
       const entryTitle =
-        proofState === 'link_sent'
-          ? `${activeVertical.shortName} — 1-Tap Link Created`
-          : proofState === 'whatsapp_sent'
-            ? `${activeVertical.shortName} — WhatsApp Recap Sent`
-            : `${activeVertical.shortName} — Private Backup Sealed`;
+        proofState === 'whatsapp_sent' ? `${activeVertical.shortName}: WhatsApp recap opened` : `${activeVertical.shortName}: terms saved`;
 
       const entry = await sealVaultEntry([], {
         kind,
@@ -434,13 +435,14 @@ export default function UniversalHubClient() {
 
       const newDeal: VaultDeal = {
         id: `vault-${Date.now()}`,
-        title: dealTitle || activeVertical.defaultDeal.subject,
+        title: dealTitle || activeVertical.shortName,
         verticalId: activeId,
-        counterparty: counterparty || activeVertical.defaultDeal.partyName,
+        counterparty: counterparty || activeVertical.counterpartyRole,
         yourName: yourName.trim() || 'You',
         currency,
         totalAmount,
-        paidAmount: advanceAmount,
+        // TRU-01: an advance counts as paid only when there is a payment reference for it.
+        paidAmount: utrRef.trim() ? advanceAmount : 0,
         status: 'active',
         proofState,
         createdAt: new Date().toISOString(),
@@ -462,17 +464,17 @@ export default function UniversalHubClient() {
   }
 
   async function handleBuildReviewLink() {
-    // Track in Private Vault automatically so even if the link goes unapproved, the user has full backup & fallback
-    await persistDealToVault('link_sent', false);
+    // TRU-01: this only starts a draft. No link exists yet and nothing has been sent, so the Vault says "saved".
+    const saved = await persistDealToVault('vault_only', false);
     const scope = buildUniversalScope({
       verticalId: activeId,
       rawText: rawQuote,
       currency,
       amount: totalAmount,
       advancePct,
-      partyName: counterparty || activeVertical.defaultDeal.partyName,
+      partyName: counterparty,
       yourName: yourName.trim() || activeVertical.userRole,
-      subject: dealTitle || activeVertical.defaultDeal.subject,
+      subject: dealTitle,
       date: handoverDate,
       enabledSafeguardIds,
     });
@@ -485,7 +487,7 @@ export default function UniversalHubClient() {
     } catch {
       /* ignore storage blocked */
     }
-    toast.success('1-tap review link draft ready & tracked in your Private Vault.');
+    toast.success(saved ? 'Your draft is ready, and a copy is in the Vault on this device. Check it, then save it to get the link to send.' : 'Your draft is ready. Check it, then save it to get the link to send.');
     router.push('/?guided=1');
   }
 
@@ -493,19 +495,15 @@ export default function UniversalHubClient() {
     await persistDealToVault('whatsapp_sent', false);
     const url = `https://wa.me/?text=${encodeURIComponent(localizedRecap)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
-    toast.success('WhatsApp opened & tracked as awaiting reply in your Private Vault.');
+    toast.success('WhatsApp is open with your message. Send it there; the Vault now waits for their reply.');
   }
 
   async function handleCopyRecap(key: 'wa' | 'sms') {
     try {
       await navigator.clipboard.writeText(localizedRecap);
       setCopiedKey(key);
-      if (key === 'wa') {
-        await persistDealToVault('whatsapp_sent', false);
-      } else {
-        await persistDealToVault('vault_only', false);
-      }
-      toast.success(key === 'wa' ? 'Message copied & tracked in Vault.' : 'Plain-text recap copied & backed up in Vault.');
+      const saved = await persistDealToVault('vault_only', false);
+      toast.success(saved ? 'Copied. A copy of these terms is in the Vault on this device.' : 'Copied.');
       setTimeout(() => setCopiedKey(null), 2000);
     } catch {
       toast.error('Copy failed — please copy manually.');
@@ -630,35 +628,37 @@ export default function UniversalHubClient() {
             <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.riskLevel}</div>
             <div
               className={`mt-1 text-[18px] font-semibold tabular-nums md:text-[21px] ${
-                evaluation.riskScore >= 65
+                !scored
+                  ? 'text-[var(--ink-3)]'
+                  : evaluation.riskScore >= 65
                   ? 'text-[var(--bad)]'
                   : evaluation.riskScore >= 30
                     ? 'text-[var(--warn)]'
                     : 'text-[var(--ok)]'
               }`}
             >
-              {evaluation.riskBand} · {evaluation.riskScore}/100
+              {scored ? `${evaluation.riskBand} · ${evaluation.riskScore}/100` : '–'}
             </div>
           </div>
 
           <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-3">
             <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.moneyExposed}</div>
             <div className="mt-1 text-[18px] font-semibold tabular-nums text-[var(--ink)] md:text-[21px]">
-              {formatCurrencyAmount(evaluation.moneyAtRisk, currency)}
+              {scored ? formatCurrencyAmount(evaluation.moneyAtRisk, currency) : '–'}
             </div>
           </div>
 
           <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-3">
             <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.moneyShielded}</div>
             <div className="mt-1 text-[18px] font-semibold tabular-nums text-[var(--ok)] md:text-[21px]">
-              {formatCurrencyAmount(evaluation.moneyProtected, currency)}
+              {scored ? formatCurrencyAmount(evaluation.moneyProtected, currency) : '–'}
             </div>
           </div>
 
           <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-3">
             <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.advanceBalance}</div>
             <div className="mt-1 text-[15px] font-semibold tabular-nums text-[var(--ink)] md:text-[18px]">
-              {formatCurrencyAmount(advanceAmount, currency)} / {formatCurrencyAmount(balanceAmount, currency)}
+              {totalAmount > 0 ? `${formatCurrencyAmount(advanceAmount, currency)} / ${formatCurrencyAmount(balanceAmount, currency)}` : '–'}
             </div>
           </div>
         </div>
@@ -685,12 +685,12 @@ export default function UniversalHubClient() {
           {scannerOpen && (
             <div className="border-t border-[var(--rule)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12px] text-[var(--ink-3)]">{H.scannerHint}</p>
-                <label className="secondary !m-0 !inline-flex !min-h-[34px] cursor-pointer items-center gap-1.5 !px-3 text-[12px]">
+                <p className="text-[12px] text-[var(--ink-3)]">{canUseAi ? H.scannerHint : H.scannerHintLocal}</p>
+                {canUseAi && <label className="secondary !m-0 !inline-flex !min-h-[34px] cursor-pointer items-center gap-1.5 !px-3 text-[12px]">
                   <Upload size={13} aria-hidden="true" />
                   <span>{H.uploadQuotePhoto}</span>
                   <input type="file" accept="image/*" onChange={handleQuotePhotoUpload} className="sr-only" />
-                </label>
+                </label>}
               </div>
               <textarea
                 rows={3}
@@ -704,7 +704,7 @@ export default function UniversalHubClient() {
                 <div className="flex items-center gap-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={uploadedPreview} alt="Uploaded quote" className="h-12 w-12 rounded object-cover" />
-                  <div className="flex-1 text-[12px] text-[var(--ink-2)]">Quote photo ready for deep scan.</div>
+                  <div className="flex-1 text-[12px] text-[var(--ink-2)]">Photo added. Tap “Read with AI” to read it.</div>
                   <button
                     type="button"
                     onClick={() => setUploadedPreview(null)}
@@ -721,7 +721,7 @@ export default function UniversalHubClient() {
                     type="button"
                     onClick={() => {
                       selectVertical(sample.vertical, sample.quote);
-                      toast.success(`Loaded "${sample.label}" sample.`);
+                      toast.success(`Example loaded: ${sample.label}. Replace it with your own quote.`);
                     }}
                     className="!min-h-[30px] shrink-0 whitespace-nowrap rounded-[4px] border border-[var(--rule)] bg-[var(--bg)] !px-2.5 !py-1 text-[12px] !text-[var(--ink-2)] hover:border-[var(--rule-strong)] hover:!text-[var(--ink)]"
                   >
@@ -734,15 +734,15 @@ export default function UniversalHubClient() {
                   <Sparkles size={14} aria-hidden="true" />
                   {H.scanQuoteNow}
                 </button>
-                <button
+                {canUseAi && <button
                   type="button"
                   onClick={runAiScan}
                   disabled={aiScanning}
                   className="secondary !min-h-[38px] !px-4 text-[13px]"
                 >
                   <FileCheck2 size={14} aria-hidden="true" />
-                  {aiScanning ? 'Scanning…' : H.deepScanBtn}
-                </button>
+                  {aiScanning ? 'Reading…' : H.deepScanBtn}
+                </button>}
               </div>
               {aiNotes && (
                 <p className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-[12px] text-[var(--ink-2)]">
@@ -768,6 +768,7 @@ export default function UniversalHubClient() {
                     type="text"
                     value={counterparty}
                     onChange={(e) => setCounterparty(e.target.value)}
+                    placeholder={`e.g. ${activeVertical.defaultDeal.partyName}`}
                     className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
                   />
                 </label>
@@ -789,6 +790,7 @@ export default function UniversalHubClient() {
                     type="text"
                     value={dealTitle}
                     onChange={(e) => setDealTitle(e.target.value)}
+                    placeholder={`e.g. ${activeVertical.defaultDeal.subject}`}
                     className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
                   />
                 </label>
@@ -803,7 +805,8 @@ export default function UniversalHubClient() {
                   <input
                     type="number"
                     min={0}
-                    value={totalAmount}
+                    value={totalAmount || ''}
+                    placeholder={String(currency === 'INR' ? activeVertical.defaultDeal.amountINR : activeVertical.defaultDeal.amountUSD)}
                     onChange={(e) => setTotalAmount(Math.max(0, Number(e.target.value) || 0))}
                     className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-[14px] tabular-nums text-[var(--ink)]"
                   />
@@ -814,7 +817,8 @@ export default function UniversalHubClient() {
                     type="number"
                     min={0}
                     max={100}
-                    value={advancePct}
+                    value={advancePct || ''}
+                    placeholder="0"
                     onChange={(e) => setAdvancePct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
                     className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-[14px] tabular-nums text-[var(--ink)]"
                   />
@@ -937,12 +941,12 @@ export default function UniversalHubClient() {
                             {shielded ? (
                               <span className="font-semibold text-[var(--ok)]">{H.safeguardOn}</span>
                             ) : triggered ? (
-                              <span className="font-semibold text-[var(--bad)]">Trap detected</span>
+                              <span className="font-semibold text-[var(--bad)]">Check this</span>
                             ) : (
                               <span className="text-[var(--ink-3)]">Recommended safeguard</span>
                             )}
                             <span className="text-[var(--ink-3)] tabular-nums">
-                              · {formatCurrencyAmount(exposure, currency)}
+                              {exposure > 0 && <>· up to {formatCurrencyAmount(exposure, currency)}</>}
                             </span>
                           </div>
                           <h4 className="mt-0.5 text-[15px] font-semibold text-[var(--ink)]">{trap.title}</h4>
@@ -980,23 +984,21 @@ export default function UniversalHubClient() {
                 <div className="rounded-[4px] bg-[var(--surface)] px-1.5 py-1.5">
                   <div className="font-semibold text-[var(--ink)]">1. {H.stepConfirm}</div>
                   <div className="mt-0.5 text-[var(--ink-3)]">
-                    {lastTrackedState === 'link_sent'
-                      ? 'Link sent'
-                      : lastTrackedState === 'whatsapp_sent'
-                        ? 'Waiting reply'
-                        : 'Ready'}
+                    {lastTrackedState === 'whatsapp_sent'
+                        ? 'Waiting for a reply'
+                        : 'Not sent yet'}
                   </div>
                 </div>
                 <div className="rounded-[4px] bg-[var(--surface)] px-1.5 py-1.5">
                   <div className="font-semibold text-[var(--ink)]">2. {H.stepVault}</div>
                   <div className={`mt-0.5 ${lastTrackedState ? 'text-[var(--ok)] font-medium' : 'text-[var(--ink-3)]'}`}>
-                    {lastTrackedState ? 'Saved privately' : 'Auto on save'}
+                    {lastTrackedState ? 'Saved on this device' : 'Not saved yet'}
                   </div>
                 </div>
                 <div className="rounded-[4px] bg-[var(--surface)] px-1.5 py-1.5">
                   <div className="font-semibold text-[var(--ink)]">3. {H.stepTrack}</div>
                   <div className="mt-0.5 text-[var(--ink-3)]">
-                    {pendingMedia.length > 0 ? `${pendingMedia.length} file(s)` : '5-stage ready'}
+                    {pendingMedia.length > 0 ? `${pendingMedia.length} ${pendingMedia.length === 1 ? 'file' : 'files'}` : 'No files yet'}
                   </div>
                 </div>
               </div>
@@ -1005,16 +1007,16 @@ export default function UniversalHubClient() {
               <dl className="mt-3 space-y-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-[13px]">
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--ink-3)]">Deal</dt>
-                  <dd className="truncate font-medium text-[var(--ink)]">{dealTitle}</dd>
+                  <dd className="truncate font-medium text-[var(--ink)]">{dealTitle || '–'}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--ink-3)]">Counterparty</dt>
-                  <dd className="truncate font-medium text-[var(--ink)]">{counterparty}</dd>
+                  <dd className="truncate font-medium text-[var(--ink)]">{counterparty || '–'}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--ink-3)]">{H.agreedTotalLabel}</dt>
                   <dd className="font-semibold tabular-nums text-[var(--ink)]">
-                    {formatCurrencyAmount(totalAmount, currency)}
+                    {totalAmount > 0 ? formatCurrencyAmount(totalAmount, currency) : '–'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">

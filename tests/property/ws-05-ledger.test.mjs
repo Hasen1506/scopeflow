@@ -167,12 +167,12 @@ test('every planned kind is enabled with a strict payload schema and actor rules
   const sup = {from: 1, to: 2, currency: 'INR', received_minor: 300000, refunded_minor: 0, paid_minor: 300000, tds_minor: 0, invoiced_minor: 0, entries_before: 3};
   assert.equal(L.payloadSchemas.baseline_superseded.safeParse(sup).success, true);
   assert.equal(L.payloadSchemas.baseline_superseded.safeParse({...sup, extra: 1}).success, false);
-  assert.match(L.checkEntry('baseline_superseded', sup, inr, a, 'owner'), /Only Scopeflow/);
+  assert.match(L.checkEntry('baseline_superseded', sup, inr, a, 'owner'), /Only ContractLock/);
   assert.equal(L.checkEntry('baseline_superseded', sup, inr, a, 'system'), null);
   const tds = L.payloadSchemas.tds_credit.parse({amount_minor: 250000, currency: 'INR', credited: '2026-10-05'});
   assert.equal(L.checkEntry('tds_credit', tds, inr, a, 'owner', {today: '2026-10-07'}), null);
   assert.match(L.checkEntry('tds_credit', {...tds, currency: 'USD'}, inr, a, 'owner'), /INR/);
-  assert.match(L.checkEntry('excess_payment', {amount_minor: 1, currency: 'INR', reason: 'overpaid', note: ''}, inr, a, 'owner'), /Only Scopeflow/);
+  assert.match(L.checkEntry('excess_payment', {amount_minor: 1, currency: 'INR', reason: 'overpaid', note: ''}, inr, a, 'owner'), /Only ContractLock/);
   assert.match(L.checkEntry('delivery_accepted', {accepted: '2026-10-05', deemed: true, item_ids: [], evidence: '', note: ''}, inr, a, 'owner'), /Deemed/);
   assert.match(L.checkEntry('delivery_accepted', {accepted: '2026-10-05', deemed: false, item_ids: [], evidence: '', note: ''}, inr, a, 'client'), /your name/); // AGR-08: an acceptance says whose it is
   assert.match(L.checkEntry('delivery_accepted', {accepted: '2026-10-05', deemed: false, item_ids: ['nope'], evidence: '', note: '', signer: 'Ada', delivery_seq: 1}, inr, a, 'client'), /Unknown deliverable/);

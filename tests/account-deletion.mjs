@@ -57,7 +57,7 @@ eq(sql(`SELECT (owner_deleted IS NOT NULL) AS closed, (retain_until IS NOT NULL)
 status(await call('/api/review/'+token,'GET',undefined,false),200);
 assert.throws(()=>sql(`INSERT INTO ledger_entries (id,project_id,seq,kind,baseline_version,actor,payload,ref,prev_hash,hash,created) VALUES (${quote(randomUUID())},${quote(project)},9,'goodwill',1,'owner','{}',NULL,'0','0','2026-10-01')`),/closed this account/);passed++;
 const notice=await call('/api/account/notice/'+token,'GET',undefined,false);status(notice,200);
-assert.match(notice.value.closed.message,/The creator closed their ScopeFlow account; this record is kept for you until/);passed++;
+assert.match(notice.value.closed.message,/The creator closed their ContractLock account; this record is kept for you until/);passed++;
 status(await call('/api/scopes','GET',undefined,false,ownBearer),401);
 eq(sql(`SELECT COUNT(*) AS n FROM rate_limits WHERE id IN (${quote('owner:'+ownOwner)},${quote('key:'+ownOwner)})`)[0].results[0].n,0);
 eq(sql(`SELECT COUNT(*) AS n FROM api_keys WHERE owner=${quote(ownOwner)}`)[0].results[0].n,0);

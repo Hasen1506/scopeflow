@@ -8,7 +8,7 @@ import {setPageAccount} from './page-account';
 // Firebase SDK is not here: only the sign-in page loads it (lib/auth/firebase-client.ts).
 
 /** `uid` is the opaque account key (never the user id); it scopes what is kept in this browser. */
-export type SessionUser = {uid: string; email: string; emailVerified: boolean; displayName: string};
+export type SessionUser = {uid: string; email: string; emailVerified: boolean; displayName: string; /** The AI Advisor can answer on this server. */ advisor: boolean};
 type Auth = {user: SessionUser | null; loading: boolean; refresh: () => Promise<SessionUser | null>; signOutUser: (everywhere?: boolean) => Promise<void>};
 
 const AuthContext = createContext<Auth>({user: null, loading: false, refresh: async () => null, signOutUser: async () => {}});
@@ -20,8 +20,8 @@ async function load(): Promise<SessionUser | null> {
   if (!signedInFlag()) return null;
   const r = await fetch('/api/auth/session', {cache: 'no-store'});
   if (!r.ok) throw new Error('Session check failed');
-  const {user} = await r.json() as {user: {account: string; email: string; emailVerified: boolean; displayName: string} | null};
-  return user && {uid: user.account, email: user.email, emailVerified: user.emailVerified, displayName: user.displayName};
+  const {user} = await r.json() as {user: {account: string; email: string; emailVerified: boolean; displayName: string; advisor?: boolean} | null};
+  return user && {uid: user.account, email: user.email, emailVerified: user.emailVerified, displayName: user.displayName, advisor: user.advisor === true};
 }
 
 export function AuthProvider({children}: {children: ReactNode}) {

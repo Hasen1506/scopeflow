@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {json, failure, readText} from '@/lib/server';
 import {applyPlanUpdate, razorpayEventToUpdate, razorpayWebhookSecret, verifyRazorpaySignature} from '@/lib/billing';
-// M13: Razorpay Subscriptions webhook for ScopeFlow's own billing (not client payments; those use
+// M13: Razorpay Subscriptions webhook for ContractLock's own billing (not client payments; those use
 // /api/payments/razorpay/webhook). Signature first, then each event is applied once.
 export async function POST(request: Request) {
   try {

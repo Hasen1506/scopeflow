@@ -60,12 +60,12 @@ const proofNote = (seal?: string) => (seal === undefined || seal === 'valid' ? '
 
 const MARGIN = 48;
 export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null): Uint8Array {
-  const doc = new PdfDocument({info: {Title: `Scopeflow decision receipt: ${m.content.title} v${m.version}`, Producer: 'Scopeflow', Subject: `anchor ${m.anchor}`}});
+  const doc = new PdfDocument({info: {Title: `ContractLock decision receipt: ${m.content.title} v${m.version}`, Producer: 'ContractLock', Subject: `anchor ${m.anchor}`}});
   const W = doc.width - MARGIN * 2;
   let y = 0;
   const page = () => { doc.addPage(); y = doc.height - MARGIN; footer(); };
   const footer = () => {
-    doc.text(MARGIN, 28, `Scopeflow decision receipt · ${m.content.title.slice(0, 60)} · version ${m.version} · fingerprint ${m.anchor.slice(0, 16)}`, {size: 7, gray: 0.45});
+    doc.text(MARGIN, 28, `ContractLock decision receipt · ${m.content.title.slice(0, 60)} · version ${m.version} · fingerprint ${m.anchor.slice(0, 16)}`, {size: 7, gray: 0.45});
   };
   const need = (h: number) => { if (y - h < 60) page(); };
   const para = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, indent = 0, gap = 3} = {}) => {
@@ -179,7 +179,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   heading('About this receipt');
   if (hasUnprintable(JSON.stringify([m.content, m.signer, m.comment, m.payments ?? []]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
   para(`Generated ${stamp(m.generated, m.time_zone)}. Project ${m.project_id}.`, {size: 8, gray: 0.35});
-  para(`This is a record of ${m.esign ? 'an Aadhaar eSign through ' + m.esign.provider : 'an electronic acceptance (typed name + click)'}, recorded and sealed by ScopeFlow. The signer’s name is self-reported unless an identity check is shown above, and a code shows only that the person approving could read messages sent to that address. Scan the QR code or open the verify link to check that this record still matches the stored, sealed original.`, {size: 8, gray: 0.35});
+  para(`This is a record of ${m.esign ? 'an Aadhaar eSign through ' + m.esign.provider : 'an electronic acceptance (typed name + click)'}, recorded and sealed by ContractLock. The signer’s name is self-reported unless an identity check is shown above, and a code shows only that the person approving could read messages sent to that address. Scan the QR code or open the verify link to check that this record still matches the stored, sealed original.`, {size: 8, gray: 0.35});
   return doc.toBytes();
 }
 const n2 = (v: number) => (Math.round(v * 100) / 100).toString();

@@ -2,93 +2,96 @@ import Link from 'next/link';
 import {Header} from '../ui';
 import {ContactLink} from '../contact';
 export const metadata = {
-  title: 'How it works & guide — ContractLock',
-  description: 'Step-by-step walkthrough of ContractLock’s 14 deal verticals, Private Vault, Event Hub, 1-tap review links, and MCP/API tools.',
+  title: 'How it works — ContractLock',
+  description: 'How to write an agreement, send it, get it agreed and paid, and what your client sees.',
 };
+// Everything here is something the app does today. Limits come first where a reader could assume more.
 export default function Guide() {
   return (
     <>
       <Header />
       <main id="content" tabIndex={-1} className="review-shell policy">
         <section className="editor">
-          <p className="eyebrow">PRODUCT, REVIEWER &amp; API GUIDE</p>
+          <p className="eyebrow">GUIDE</p>
           <h1>How ContractLock works</h1>
           <p>
-            ContractLock is operated by VijeyaHasen. Contact <ContactLink /> for product questions, connector review,
-            or security reports. Use fictional project and client data when testing.
+            You write down the work and the price, send a private link, and the other person agrees on that page without
+            an account. Later changes, deliveries and payments are added to the same record.
           </p>
 
-          <h2>Access &amp; guest mode</h2>
-          <p>
-            You can scan quotes across all 14 deal verticals, draft agreements, and save photos/videos locally in the
-            Private Vault with zero signup. Click{' '}
-            <Link className="help-link" href="/auth/sign-in">Continue with Google</Link> whenever you want cloud sync
-            across devices, live 1-tap review links, and saved workspaces — Google handles both new sign-ups and
-            returning sign-ins in one tap. Accounts are isolated by verified authentication identifier.
-          </p>
-
-          <h2>Core walkthrough</h2>
+          <h2>If you are the one doing the work</h2>
           <ol>
             <li>
-              <strong>Scan &amp; protect any deal (<Link className="help-link" href="/hub">All Deals</Link>):</strong>{' '}
-              Pick any of the 14 verticals (Rent &amp; Deposits, Packers &amp; Movers, Weddings, Home Renovation, Used
-              Cars, Personal IOUs, Freelance &amp; more), paste a quote or upload a quote photo to catch hidden traps,
-              and activate safeguards in 1 tap.
+              <strong>Write it.</strong> Start from a blank page or a <Link className="help-link" href="/templates">template</Link>.
+              Say what is included, what is not, the price, the deposit and the dates. A check points out wording that
+              two people could read differently.
             </li>
             <li>
-              <strong>Build &amp; refine an agreement (<Link className="help-link" href="/">Agreement Editor</Link>):</strong>{' '}
-              Start from a Quick-Fill pack or draft directly with the AI Advisor, pull repeat vendors from the Contacts
-              Directory, resolve Clarity &amp; Trap Check items in 1 click, and preview the exact client experience via{' '}
-              <em>Test review link</em>.
+              <strong>Send it.</strong> Email the link from ContractLock, or copy it into WhatsApp yourself. You can see
+              when it was first opened.
             </li>
             <li>
-              <strong>Send optimal proof with smart fallback:</strong> Share a 1-tap review link (strongest two-sided
-              proof, zero signup for the reviewer), or fall back in 1 tap to a polite WhatsApp / SMS recap in English,
-              Tamil, or Hindi if they won’t open a link.
+              <strong>Get an answer.</strong> Your client approves, or says what to change. We email you either way. If
+              you send a new version, they see what is different, and the old one stays on the record.
             </li>
             <li>
-              <strong>Manage multi-event vendor chains (<Link className="help-link" href="/events">Event Hub</Link>):</strong>{' '}
-              Track Engagement, Mehendi, Haldi, Sangeet, Ceremony &amp; Reception vendors, phone numbers, advances,
-              deadlines, and 1-tap approvals in one timeline.
+              <strong>Agree changes before doing them.</strong> Extra work goes out as a change order with its own
+              price. It counts only once your client approves it.
             </li>
             <li>
-              <strong>Keep private proof (<Link className="help-link" href="/vault">Private Evidence Vault</Link>):</strong>{' '}
-              Attach timestamped photos, videos, voice/call recordings, and UPI UTRs privately on your device, seal
-              them with SHA-256 fingerprints, and escalate calmly across 5 dispute stages if needed.
-            </li>
-            <li>
-              <strong>Review, change orders &amp; verification:</strong> Reviewers open the bearer link without an
-              account, approve or request changes (and switch UI chrome to English, Tamil, or Hindi via{' '}
-              <code>?lang=ta</code> or <code>?lang=hi</code>). Approved records show tamper-evident SHA-256 &amp;
-              Ed25519 seals verifiable anytime on <Link className="help-link" href="/verify">Verify a receipt</Link>.
+              <strong>Deliver and get paid.</strong> Record a delivery, and your client can accept it or say what is
+              wrong. Send invoices from the same project.
             </li>
           </ol>
 
-          <h2>Words on the client review page</h2>
+          <h2>If someone sent you a link</h2>
           <p>
-            The client page avoids legal jargon. A <strong>record check</strong> is a cryptographic fingerprint
-            (SHA-256) computed from the record — if even one digit changes, the fingerprint changes. A{' '}
-            <strong>seal</strong> is ContractLock’s electronic stamp (Ed25519 signature) confirming integrity; it is
-            not a verified government digital signature. A <strong>change order</strong> is a priced update to an
-            agreed scope that only applies once the other party approves it.
+            You don’t need an account. Read the page, type your name, and approve or ask for changes. Saving or approving a scope never charges anyone by itself. If there is a deposit or an invoice, you can pay it on the review link after approving, through Razorpay Checkout or Stripe Checkout, into the creator’s own account, by UPI, or by the bank details they gave you.
+            ContractLock never holds the money. You can download a PDF and a receipt for your own files, and read the
+            page in English, Tamil or Hindi (the agreement itself stays in the language it was written in).
           </p>
 
-          <h2>AI Agents, MCP &amp; API testing</h2>
+          <h2>What the record shows, and what it doesn’t</h2>
           <p>
-            Connect ChatGPT, Claude, Cursor, or Codex to <code>/mcp</code>: five deal-scanning and clarity tools work
-            instantly with zero auth, and account scope tools use OAuth 2.1 or a 30-day Bearer token from{' '}
-            <Link className="help-link" href="/connect">AI Agents &amp; MCP</Link>. Neither path ever returns client
-            review links so agents can never approve on anyone’s behalf. See the{' '}
-            <a className="help-link" href="/api/openapi">OpenAPI 3.1 spec</a> for full endpoint definitions.
+            Every answer is saved with a fingerprint of the exact text and ContractLock’s signature, and each entry
+            points to the one before it. If anything is changed later, the check on{' '}
+            <Link className="help-link" href="/verify">Verify a receipt</Link> fails, and you can run the same check
+            outside ContractLock from an exported copy. The record doesn’t prove who typed the name. You can ask for a
+            one-time code sent to your client’s email or phone, which ties the answer to that address. It is not a
+            government-verified digital signature, and ContractLock doesn’t give legal advice.
           </p>
 
-          <h2>Security checks &amp; known limits</h2>
+          <h2>Other tools</h2>
+          <ul className="bullets">
+            <li>
+              <strong><Link className="help-link" href="/hub">Check a quote</Link>:</strong> paste a quote you were
+              given and see what it leaves out, for 14 everyday kinds of deal such as rent, moving, renovation and
+              weddings. The rules look for common gaps; they can miss things.
+            </li>
+            <li>
+              <strong><Link className="help-link" href="/events">Events</Link>:</strong> one list of vendors, payments and dates
+              for a wedding or another event. It is saved to your account when you are signed in, otherwise only in this
+              browser.
+            </li>
+            <li>
+              <strong><Link className="help-link" href="/vault">Private records</Link>:</strong> your own notes, photos
+              and payment references. They stay in this browser only, so they are gone if you clear it or change device.
+              Export a copy of anything you need. They are your side of the story; the other person hasn’t agreed to them.
+            </li>
+          </ul>
+
+          <h2>Assistants and the API</h2>
           <p>
-            Accounts cannot list or modify each other’s records (missing or revoked credentials return 401; inaccessible
-            IDs return 404). Write operations allow up to 30 requests/minute per account and review decisions allow up
-            to 10 attempts/minute per valid link. Reviewer names are self-reported, and ContractLock never holds client
-            funds — optional online deposits or invoices pay directly into the creator’s own UPI, Razorpay, or Stripe
-            account.
+            Connect ChatGPT, Claude or another MCP client to <code>/mcp</code>. Five tools that check quotes and wording
+            work without signing in. Tools that read or create your projects use OAuth or a 30-day token from{' '}
+            <Link className="help-link" href="/connect">Connect</Link>. Neither ever returns a client’s review link, so an
+            assistant can’t approve on anyone’s behalf. See the{' '}
+            <a className="help-link" href="/api/openapi">OpenAPI description</a> for every endpoint.
+          </p>
+
+          <h2>Testing ContractLock</h2>
+          <p>
+            Please use made-up projects and people. Questions, connector reviews and security reports: <ContactLink />.
           </p>
         </section>
       </main>

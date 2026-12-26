@@ -57,13 +57,13 @@ export function receiptVoucherContent(input: {
 
 const MARGIN = 48;
 export function renderReceiptVoucherPdf(c: ReceiptVoucherContent): Uint8Array {
-  const doc = new PdfDocument({info: {Title: `${c.kind === 'receipt_voucher' ? 'Receipt voucher' : 'Payment receipt'} ${c.number}`, Producer: 'Scopeflow'}});
+  const doc = new PdfDocument({info: {Title: `${c.kind === 'receipt_voucher' ? 'Receipt voucher' : 'Payment receipt'} ${c.number}`, Producer: 'ContractLock'}});
   const W = doc.width - MARGIN * 2, mm = (v: number) => formatMoney(fromMinorOf(v, c.currency), c.currency);
   doc.addPage();
   let y = doc.height - MARGIN;
   const lines = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, x = MARGIN, width = W} = {}) => { for (const l of text ? wrap(text, width, size, font) : []) { doc.text(x, y - size, l, {size, font, gray}); y -= size + 3; } };
   const row = (k: string, v: string, font: Font = 'regular') => { doc.text(MARGIN + W - 260, y - 10, k, {size: 10, font, gray: font === 'bold' ? 0 : 0.3}); doc.text(MARGIN + W - textWidth(v, 10), y - 10, v, {size: 10, font}); y -= 15; };
-  doc.text(MARGIN, 28, `${c.number} · ${c.project.title.slice(0, 60)} · prepared with Scopeflow`, {size: 7, gray: 0.45});
+  doc.text(MARGIN, 28, `${c.number} · ${c.project.title.slice(0, 60)} · prepared with ContractLock`, {size: 7, gray: 0.45});
   const title = c.kind === 'receipt_voucher' ? 'RECEIPT VOUCHER' : 'PAYMENT RECEIPT';
   doc.text(MARGIN + W - textWidth(title, 18, 'bold'), y - 18, title, {size: 18, font: 'bold'});
   lines(c.seller.name || 'Seller name not set', {size: 14, font: 'bold', width: W / 2});

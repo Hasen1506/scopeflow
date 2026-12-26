@@ -10,7 +10,7 @@ import {botConfigured} from '@/lib/wa-outbox';
 // WhatsApp; POST {phone, code} links it; DELETE unlinks. One number per owner and one owner per
 // number. Codes are hashed, expire after 10 minutes, allow 5 attempts and 3 sends per hour.
 
-const CONSENT = 'I agree that Scopeflow reads the messages I forward to its WhatsApp number to check them against my agreements and replies to me only. Scopeflow never messages my clients.';
+const CONSENT = 'I agree that ContractLock reads the messages I forward to its WhatsApp number to check them against my agreements and replies to me only. ContractLock never messages my clients.';
 const start = z.object({phone: z.string().trim().regex(phoneSchemaPattern, 'Use the international format, e.g. +919876543210'), consent: z.literal(true)}).strict();
 const confirm = z.object({phone: z.string().trim().regex(phoneSchemaPattern), code: z.string().trim().regex(/^\d{6}$/)}).strict();
 const hash = (owner: string, phone: string, code: string) => createHash('sha256').update(`scopeflow-wa-link-v1|${owner}|${phone}|${code}`).digest('hex');
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       const a = Buffer.from(row.code_hash), b = Buffer.from(hash(user.userId, phone, code));
       if (a.length !== b.length || !timingSafeEqual(a, b)) return json({error: 'That code is not right.', code: 'code_invalid'}, 400);
       const taken = await db().prepare('SELECT owner FROM scopeflow.wa_links WHERE phone=?').bind(phone).first<{owner: string}>();
-      if (taken && taken.owner !== user.userId) return json({error: 'This number is linked to another Scopeflow account.', code: 'phone_taken'}, 409);
+      if (taken && taken.owner !== user.userId) return json({error: 'This number is linked to another ContractLock account.', code: 'phone_taken'}, 409);
       const now = new Date().toISOString();
       await db().prepare('INSERT INTO scopeflow.wa_links (owner,phone,verified,consent) VALUES (?,?,?,?) ON CONFLICT (owner) DO UPDATE SET phone=excluded.phone, verified=excluded.verified, consent=excluded.consent').bind(user.userId, phone, now, now).run();
       await db().prepare('DELETE FROM scopeflow.wa_link_codes WHERE owner=?').bind(user.userId).run();

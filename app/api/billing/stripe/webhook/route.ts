@@ -1,6 +1,6 @@
 import {json, failure, readText} from '@/lib/server';
 import {applyPlanUpdate, stripeBilling, stripeEventToUpdate, verifyStripeSignature} from '@/lib/billing';
-// M13: Stripe Billing webhook (non-INR subscriptions) for ScopeFlow's own billing.
+// M13: Stripe Billing webhook (non-INR subscriptions) for ContractLock's own billing.
 export async function POST(request: Request) {
   try {
     const secret = stripeBilling()?.webhookSecret ?? null;

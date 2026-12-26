@@ -58,7 +58,7 @@ test('LT-01: after CO-1 +₹7,500.50 approved and CO-2 +₹1,000 declined the cl
 
   const {context, page} = await clientPage(browser);
   await page.goto('/review/' + v.token);
-  await expect(page.getByText('Verified · sealed by Scopeflow')).toBeVisible();
+  await expect(page.getByText('Verified · sealed by ContractLock')).toBeVisible();
   // Before any change order is decided: the agreement is the approved ₹25,000 + 18%.
   await expect(now(page, 'total')).toHaveText('₹29,500.00');
   const co1 = page.locator('#co-1');
@@ -124,7 +124,7 @@ test('LT-10: an unknown link explains itself, offers "Ask the sender" and Home, 
     await expect(problem).toContainText('Ask the person who sent it for a new link.');
     const ask = problem.getByRole('link', {name: 'Ask the sender'});
     await expect(ask).toHaveAttribute('href', /^mailto:\?subject=New%20review%20link/);
-    await expect(problem.getByRole('link', {name: 'Go to the Scopeflow home page'})).toHaveAttribute('href', '/');
+    await expect(problem.getByRole('link', {name: 'Go to the ContractLock home page'})).toHaveAttribute('href', '/');
     await expect(page.getByRole('button', {name: /reload|try again/i})).toHaveCount(0);
     await expect(page.getByText(/Reload review/)).toHaveCount(0);
   }
@@ -132,7 +132,7 @@ test('LT-10: an unknown link explains itself, offers "Ask the sender" and Home, 
   await context.close();
 });
 async function problem404Home(page: Page) {
-  await page.getByTestId('link-problem').getByRole('link', {name: 'Go to the Scopeflow home page'}).click();
+  await page.getByTestId('link-problem').getByRole('link', {name: 'Go to the ContractLock home page'}).click();
   await expect(page).toHaveURL(/\/$/);
 }
 
@@ -249,7 +249,7 @@ test('H4/H10 UI: a read-only link (revoked after approval, or closed account) sh
     await page.goto('/review/' + v.token);
     const banner = page.getByTestId('readonly-banner');
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText(marker.readonly_reason === 'revoked' ? 'This link is closed for new changes' : 'The creator closed their Scopeflow account');
+    await expect(banner).toContainText(marker.readonly_reason === 'revoked' ? 'This link is closed for new changes' : 'The creator closed their ContractLock account');
     if (marker.readonly_reason === 'account_closed') await expect(banner).toContainText('kept for you until');
     // The record and the receipt stay; no action that would write anything.
     await expect(page.getByTestId('agreement-now')).toBeVisible();

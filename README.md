@@ -1,6 +1,6 @@
 # ContractLock
 
-Check agreement traps, organize multi-event wedding and renovation vendor chains, confirm terms over WhatsApp, and keep tamper-proof records — even when they won’t sign a formal contract.
+Write a scope, send a private link, and your client agrees without an account. Changes, deliveries, invoices and payments go on one signed, append-only record that anyone can verify outside the app. There are also checks for quotes and rental agreements, an event and vendor list, and private notes kept in the browser.
 
 ## Stack & Deployment
 
@@ -68,7 +68,7 @@ tracks change orders, revision rounds, late client inputs, and goodwill. The
 client review page verifies the chain. The scope checker uses a transparent
 keyword heuristic; it does not call an AI model or collect payment.
 
-The REST API and `/mcp` accept account-scoped Scopeflow API tokens. The website's
+The REST API and `/mcp` accept account-scoped ContractLock API tokens. The website's
 own session cookie authorizes browser requests. Do not use trusted-user request headers as login.
 
 `/mcp` is also an OAuth 2.1 protected resource for ChatGPT, Codex and other MCP

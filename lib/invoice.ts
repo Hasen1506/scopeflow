@@ -303,7 +303,7 @@ export function invoiceGross(c: InvoiceContent): {total: Minor; taxable: Minor} 
 
 const MARGIN = 48;
 export function renderInvoicePdf(c: InvoiceContent, brand: PdfBrand | null = null, extra: {cancelled_by?: string[]} = {}): Uint8Array {
-  const doc = new PdfDocument({info: {Title: `Invoice ${c.number}`, Producer: 'Scopeflow'}});
+  const doc = new PdfDocument({info: {Title: `Invoice ${c.number}`, Producer: 'ContractLock'}});
   const W = doc.width - MARGIN * 2, money = (v: number) => formatMoney(v, c.currency), mm = (v: number) => money(fromMinorOf(v, c.currency));
   doc.addPage();
   let y = doc.height - MARGIN;
@@ -311,7 +311,7 @@ export function renderInvoicePdf(c: InvoiceContent, brand: PdfBrand | null = nul
     for (const line of text ? wrap(text, width, size, font) : []) { doc.text(x, y - size, line, {size, font, gray}); y -= size + 3; }
   };
   const right = (v: string, yy: number, {size = 10, font = 'regular' as Font} = {}) => doc.text(MARGIN + W - textWidth(v, size), yy, v, {size, font});
-  doc.text(MARGIN, 28, `Invoice ${c.number} · ${c.project.title.slice(0, 60)} · prepared with Scopeflow`, {size: 7, gray: 0.45});
+  doc.text(MARGIN, 28, `Invoice ${c.number} · ${c.project.title.slice(0, 60)} · prepared with ContractLock`, {size: 7, gray: 0.45});
 
   y -= drawPdfBrand(doc, brand, {margin: MARGIN, top: y, align: 'left'});
   // Seller block (left) and invoice details (right).

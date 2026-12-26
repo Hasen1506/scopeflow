@@ -34,8 +34,6 @@ export type GuidedPack = {
   subjectLabel: string;
   subjectPlaceholder: string;
   amountLabel: string;
-  defaultAmountINR: number;
-  defaultAmountUSD: number;
   extraLabel: string;
   extraPlaceholder: string;
   defaultExtra: string;
@@ -64,12 +62,10 @@ export const GUIDED_PACKS: readonly GuidedPack[] = [
     subjectLabel: 'Apartment / Property address',
     subjectPlaceholder: 'e.g. Flat 402, Palm Grove, Indiranagar',
     amountLabel: 'Security deposit amount',
-    defaultAmountINR: 100000,
-    defaultAmountUSD: 2500,
     extraLabel: 'Monthly rent & notice period',
     extraPlaceholder: 'e.g. ₹25,000/month, 1-month notice',
-    defaultExtra: 'Monthly rent paid by 5th; 30 days written notice before vacating',
-    lowFrictionTip: 'Framed as a friendly Move-In Condition & Deposit Record so landlords actually confirm it.',
+    defaultExtra: 'Rent, due day and notice period as written in the rental agreement',
+    lowFrictionTip: 'Take the photos and meter readings on the day you move in, and send them the same day.',
   },
   {
     id: 'event-catering',
@@ -82,11 +78,9 @@ export const GUIDED_PACKS: readonly GuidedPack[] = [
     subjectLabel: 'Event name & venue',
     subjectPlaceholder: 'e.g. Reception Dinner — 200 Guests',
     amountLabel: 'Total catering fee',
-    defaultAmountINR: 180000,
-    defaultAmountUSD: 6000,
     extraLabel: 'Guaranteed plates & per-plate rate',
     extraPlaceholder: 'e.g. 200 plates at ₹900/plate',
-    defaultExtra: '200 guaranteed plates; up to 10% extra plates at the same per-plate rate',
+    defaultExtra: 'Guest count and per-plate rate as confirmed in writing before the event',
     lowFrictionTip: 'Stops surprise event-day "extra plate" markups and last-minute menu swaps.',
   },
   {
@@ -100,11 +94,9 @@ export const GUIDED_PACKS: readonly GuidedPack[] = [
     subjectLabel: 'Home renovation scope',
     subjectPlaceholder: 'e.g. 2BHK Modular Kitchen & Wardrobes',
     amountLabel: 'Total agreed budget',
-    defaultAmountINR: 450000,
-    defaultAmountUSD: 18000,
     extraLabel: 'Key material / brand lock',
     extraPlaceholder: 'e.g. Century BWP 710 plywood, Hettich hardware',
-    defaultExtra: 'BWP IS:710 plywood, branded soft-close hardware, Asian Paints Royale finish',
+    defaultExtra: 'materials and brands as listed in the written quotation',
     lowFrictionTip: 'Holds back 15% until final handover inspection so work actually gets finished.',
   },
   {
@@ -118,11 +110,9 @@ export const GUIDED_PACKS: readonly GuidedPack[] = [
     subjectLabel: 'Event & package name',
     subjectPlaceholder: 'e.g. Engagement & Sangeet Coverage',
     amountLabel: 'Package fee',
-    defaultAmountINR: 85000,
-    defaultAmountUSD: 3200,
     extraLabel: 'Overtime / add-on cap',
     extraPlaceholder: 'e.g. Extra hour capped at ₹4,000/hr',
-    defaultExtra: 'Coverage up to 8 hours; extra hour billed only if approved in writing',
+    defaultExtra: 'Coverage hours as confirmed in writing; extra hours billed only if approved in writing',
     lowFrictionTip: 'Prevents months-long photo delivery stalls and surprise overtime bills.',
   },
   {
@@ -136,11 +126,9 @@ export const GUIDED_PACKS: readonly GuidedPack[] = [
     subjectLabel: 'Project title',
     subjectPlaceholder: 'e.g. 5-Page Website Redesign & Booking Form',
     amountLabel: 'Project fee',
-    defaultAmountINR: 120000,
-    defaultAmountUSD: 4500,
     extraLabel: 'Pages / key scope note',
     extraPlaceholder: 'e.g. 5 responsive pages + contact form',
-    defaultExtra: '5 responsive pages, mobile-first, 2 consolidated revision rounds',
+    defaultExtra: 'Page list as confirmed in writing before the work starts',
     lowFrictionTip: 'Eliminates "can you also add SEO and a blog?" scope creep from Day 1.',
   },
   {
@@ -154,11 +142,9 @@ export const GUIDED_PACKS: readonly GuidedPack[] = [
     subjectLabel: 'Retainer title',
     subjectPlaceholder: 'e.g. Monthly Content & Performance Retainer',
     amountLabel: 'Monthly fee',
-    defaultAmountINR: 60000,
-    defaultAmountUSD: 2500,
     extraLabel: 'Notice period & billing day',
     extraPlaceholder: 'e.g. Billed 1st of month, 30 days notice',
-    defaultExtra: 'Billed on the 1st of each month; 30 days written notice to pause or cancel',
+    defaultExtra: 'Billing day and notice period as confirmed in writing',
     lowFrictionTip: 'Protects your calendar when clients send materials late and expect rush delivery.',
   },
 ];
@@ -224,8 +210,9 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
   const pack = guidedPackById(inputs.packId);
   const j = jurisdictionById(inputs.jurisdiction);
   const currency: ShieldCurrency = j.currency;
-  const amount = inputs.amount > 0 ? inputs.amount : currency === 'INR' ? pack.defaultAmountINR : pack.defaultAmountUSD;
-  const party = inputs.party.trim() || (pack.id === 'rental-deposit' ? 'Property Owner' : 'Counterparty');
+  // What nobody typed stays empty. An example name or price must never reach a real agreement (PRD-01).
+  const amount = inputs.amount > 0 ? inputs.amount : 0;
+  const party = inputs.party.trim();
   const subject = inputs.subject.trim() || pack.title;
   const extra = inputs.extra?.trim() || pack.defaultExtra;
   const due = /^\d{4}-\d{2}-\d{2}$/.test(inputs.date) ? inputs.date : '';
@@ -254,7 +241,7 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
         ],
         exclusions:
           'Normal wear and tear from ordinary residential living (minor paint scuffs, nail holes, routine ageing of fixtures), mandatory blanket painting deductions without actual documented damage, and pre-existing defects logged at move-in.',
-        payment_terms: `Full refundable deposit (${formatMoney(amount, currency)}) returned via bank transfer within ${j.returnWindowDays} calendar days of vacating and returning keys.`,
+        payment_terms: `Full refundable deposit${amount ? ` (${formatMoney(amount, currency)})` : ''} returned via bank transfer within ${j.returnWindowDays} calendar days of vacating and returning keys.`,
         notes: `${extra}. Jurisdiction reference (${j.label}): ${j.returnWindowNote} Any deduction beyond normal wear and tear requires itemized third-party bills. One revision round equals one consolidated list of corrections before confirmation.`,
       });
       break;
@@ -416,8 +403,8 @@ export function buildGuidedScope(inputs: GuidedInputs): {scope: Scope; whatsappR
   }
 
   const whatsappRecap = [
-    `Hi ${party}, sharing a quick summary of "${scope.title}" so we’re both on the same page:`,
-    `• Agreed amount: ${formatMoney(scope.fee, scope.currency)}${scope.tax_pct ? ` (+ ${scope.tax_pct}% ${scope.tax_label})` : ''}`,
+    `Hi${party ? ` ${party}` : ''}, sharing a quick summary of "${scope.title}" so we’re both on the same page:`,
+    `• Agreed amount: ${amount ? formatMoney(scope.fee, scope.currency) : '[amount]'}${scope.tax_pct ? ` (+ ${scope.tax_pct}% ${scope.tax_label})` : ''}`,
     ...scope.items!.slice(0, 3).map(i => `• ${i.title}${i.acceptance ? ` — ${i.acceptance}` : ''}`),
     `• Outside scope: ${scope.exclusions.slice(0, 140)}${scope.exclusions.length > 140 ? '…' : ''}`,
     `Please reply "Confirmed" if this matches what we agreed!`,

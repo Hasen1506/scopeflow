@@ -77,7 +77,7 @@ eq((await call(`/api/scopes/${project_id}/ledger`, {cookie})).data.entries.lengt
   eq((await call(`/api/review/${token}/deposit`, {method: 'POST', body: {}})).data.code, 'already_paid'); // paid: never asked again, keys or not
 }
 
-// Payments received outside Scopeflow: the owner records them (kind payment_received), they go on the
+// Payments received outside ContractLock: the owner records them (kind payment_received), they go on the
 // signed ledger next to the Razorpay deposit, and the overview reports what is paid and still due.
 {
   const entry = (payload, request_id) => call(`/api/scopes/${project_id}/ledger`, {method: 'POST', cookie, body: {kind: 'payment_received', baseline_version: 1, payload, ...(request_id ? {request_id} : {})}});
@@ -105,7 +105,7 @@ eq((await call(`/api/scopes/${project_id}/ledger`, {cookie})).data.entries.lengt
   for (const [path, opts] of [[`/api/scopes/${project_id}/statement`, {cookie}], [`/api/review/${token}/statement`, {}]]) {
     const r = await fetch(base + path, {headers: opts.cookie ? {Cookie: opts.cookie} : {}});
     eq(r.status, 200, path); eq(r.headers.get('content-type'), 'application/pdf');
-    ok(/attachment; filename="scopeflow-statement-/.test(r.headers.get('content-disposition')), 'statement is a download');
+    ok(/attachment; filename="contractlock-statement-/.test(r.headers.get('content-disposition')), 'statement is a download');
     const pdf = Buffer.from(await r.arrayBuffer()).toString('latin1');
     for (const s of ['STATEMENT OF ACCOUNT', 'Rs.1,00,000', 'Rs.30,000', 'Rs.40,000', 'ref. UTR123', 'Balance due']) ok(pdf.includes(s), `${path} states ${s}`);
   }
@@ -116,7 +116,7 @@ eq((await call(`/api/scopes/${project_id}/ledger`, {cookie})).data.entries.lengt
   eq((await call(`/api/scopes/${project_id}`, {method: 'PATCH', cookie, body: {archived: false}})).status, 200);
 }
 
-// A revoked review link never blocks recording a verified payment (Scopeflow appends it as the system actor).
+// A revoked review link never blocks recording a verified payment (ContractLock appends it as the system actor).
 {
   eq((await call(`/api/scopes/${project_id}/review-link`, {method: 'POST', cookie, body: {version: 1, action: 'revoke'}})).status, 200);
   const late = 'order_' + randomUUID().replaceAll('-', '').slice(0, 14);
@@ -136,21 +136,21 @@ eq(localSql(`SELECT (owner_deleted IS NOT NULL) AS closed FROM scopeflow.project
   const privacy = await (await fetch(base + '/privacy')).text();
   ok(/Razorpay Payments Private Limited/.test(privacy), 'privacy notice names Razorpay Payments Private Limited as processor');
   ok(privacy.includes('href="https://razorpay.com/privacy/"'), "privacy notice links Razorpay's privacy policy");
-  ok(/does not see or store card, UPI or bank details/.test(privacy), 'privacy notice says Scopeflow never sees payment instrument details');
-  ok(/Razorpay order ID/.test(privacy) && /payment ID/.test(privacy), 'privacy notice lists the payment identifiers Scopeflow stores');
+  ok(/does not see or store card, UPI or bank details/.test(privacy), 'privacy notice says ContractLock never sees payment instrument details');
+  ok(/Razorpay order ID/.test(privacy) && /payment ID/.test(privacy), 'privacy notice lists the payment identifiers ContractLock stores');
   ok(!/does not collect payments/.test(privacy), 'privacy notice no longer says payments are not collected');
 }
-// Deposits are live code, so no served page may still say Scopeflow takes no payments
+// Deposits are live code, so no served page may still say ContractLock takes no payments
 // (the static source scan is tests/property/payment-copy.test.mjs).
 {
   const forbidden = [/\b(?:does not|doesn['’]t|do not|never|no|not)\b[^.'"`<]{0,80}?\b(?:collects?|collecting|process(?:es)?|processing|takes?|accepts?)\s+payments?\b/i, /\bno\b[^.'"`<]{0,60}?\bpayment collection\b/i];
   for (const path of ['/', '/terms', '/privacy', '/reviewer-guide', '/plans', '/support', '/connect', '/verify', '/api/openapi']) {
     const r = await fetch(base + path); eq(r.status, 200, path);
     const text = await r.text();
-    for (const re of forbidden) eq(re.exec(text)?.[0] ?? null, null, `${path} says Scopeflow takes no payments`);
+    for (const re of forbidden) eq(re.exec(text)?.[0] ?? null, null, `${path} says ContractLock takes no payments`);
   }
   const terms = await (await fetch(base + '/terms')).text();
   // changed by the gap-audit fixes (H6): paid plans exist and client money goes to the creator's own account (C3).
-  ok(terms.includes('Every feature is free during the early beta') && terms.includes('Client payments') && terms.includes('the creator’s own Razorpay account') && terms.includes('never to Scopeflow'), 'terms describe client payments through Razorpay or Stripe');
+  ok(terms.includes('Every feature is free during early access') && terms.includes('Client payments') && terms.includes('the creator’s own Razorpay account') && terms.includes('never to ContractLock'), 'terms describe client payments through Razorpay or Stripe');
 }
 console.log(`payments: ${passed} checks passed`);

@@ -82,7 +82,7 @@ export async function publishDigest(date: string): Promise<HeadDigest> {
       await db().prepare('UPDATE scopeflow.head_digests SET tsa=?, tsa_token=?, tsa_gen_time=? WHERE date=? AND tsa_token IS NULL').bind(t.tsa ?? t.tsa_url, token, t.gen_time, date).run();
       row = (await storedDigest(date))!;
     } catch (e) {
-      console.warn('Scopeflow head digest timestamp failed', e instanceof TsaError ? e.message : String(e));
+      console.warn('ContractLock head digest timestamp failed', e instanceof TsaError ? e.message : String(e));
     }
   }
   return row;

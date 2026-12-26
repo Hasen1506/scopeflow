@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Markdown from 'react-markdown';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -89,6 +89,12 @@ const EDITOR_STARTERS = [
   'Draft a full rental deposit & Day-1 handover agreement with itemized-bill-only deductions.',
 ];
 
+/** Pages where someone reads, signs, pays, checks a record or signs in: nothing may sit between them and that. */
+const NO_ADVISOR = /^\/(review|cosign|pay|payment-return|auth|verify|oauth|onboarding|share)(\/|$)/;
+export const advisorAllowedOn = (path: string | null) => !NO_ADVISOR.test(path ?? '/');
+/** Whether to offer AI here: signed in, on a server that has an AI provider. */
+export const useAdvisorAvailable = () => useAuth().user?.advisor === true;
+
 export function openAdvisorDrawer(detail?: OpenAdvisorDetail) {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent<OpenAdvisorDetail>('termslock:open-advisor', { detail }));
@@ -97,6 +103,8 @@ export function openAdvisorDrawer(detail?: OpenAdvisorDetail) {
 export default function AdvisorChat() {
   const router = useRouter();
   const { user } = useAuth();
+  const path = usePathname();
+  const available = useAdvisorAvailable() && advisorAllowedOn(path);
   const reduced = useReducedMotion();
 
   const [open, setOpen] = useState(false);
@@ -260,6 +268,7 @@ export default function AdvisorChat() {
     }
   };
 
+  if (!available) return null;
   const starterList = mode === 'editor' ? EDITOR_STARTERS : activePersona.starters;
 
   return (
@@ -304,7 +313,7 @@ export default function AdvisorChat() {
                 <button
                   type="button"
                   className={`advisor-speed-btn${speed === 'fast' ? ' is-fast' : ''}`}
-                  title={speed === 'fast' ? 'Fast replies (Gemini Flash Lite)' : 'Balanced reasoning (Gemini 4 Hydrogen)'}
+                  title={speed === 'fast' ? 'Fast replies' : 'Balanced reasoning'}
                   onClick={() => setSpeed((s) => (s === 'fast' ? 'balanced' : 'fast'))}
                 >
                   <Zap size={13} aria-hidden="true" />

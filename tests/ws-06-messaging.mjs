@@ -60,7 +60,7 @@ const MAIL_HOOK = 'ws06-ci-mail-webhook-secret';
 const serverEnv = {
   ...process.env,
   NODE_ENV: 'production', PORT: String(PORT), APP_URL: base, SCOPEFLOW_TEST_URL: base,
-  SCOPEFLOW_MAIL_FROM: 'Scopeflow TEST <scopes@mail.scopeflow.test>',
+  SCOPEFLOW_MAIL_FROM: 'ContractLock TEST <scopes@mail.scopeflow.test>',
   RESEND_API_KEY: 're_ci_only', POSTMARK_SERVER_TOKEN: 'pm-ci-only',
   SCOPEFLOW_SES_ACCESS_KEY_ID: 'AKIACIONLY', SCOPEFLOW_SES_SECRET_ACCESS_KEY: 'ci-only-ses-secret', SCOPEFLOW_SES_REGION: 'eu-west-1',
   SCOPEFLOW_MAIL_API_URL_RESEND: D + '/resend', SCOPEFLOW_MAIL_API_URL_POSTMARK: D + '/postmark', SCOPEFLOW_MAIL_API_URL_SES: D + '/ses',
@@ -121,6 +121,26 @@ const tag = randomUUID().slice(0, 8);
 
 await startServer();
 const cookie = await login(`ws06-owner-${tag}@example.test`);
+
+// ---- The owner hears about each answer and each payment, with what it says ------------------------
+{
+  const owner = `owner-news-${tag}@example.test`;
+  const mine = await login(owner);
+  eq((await call('/api/payment-accounts', {method: 'POST', cookie: mine, body: {kind: 'upi', vpa: 'test.studio@okhdfcbank', payee_name: 'TEST Studio'}})).status, 201);
+  const p = await project(mine, {fee: 10000, deposit_pct: 50});
+  const until = async (n, why) => { for (let i = 0; i < 40 && mails(owner).length < n; i++) await sleep(250); eq(mails(owner).length, n, why + ': ' + JSON.stringify(mails(owner).map(m => m.subject))); return mails(owner).at(-1); };
+  const first = await until(1, 'one email for the approval');
+  ok(/ was approved$/.test(first.subject), first.subject);
+  ok(first.text.includes('TEST Client'), first.text);
+  const claim = (utr, amount_minor) => call(`/api/review/${p.token}/payment-claim`, {method: 'POST', body: {purpose: 'deposit', amount_minor, method: 'upi', utr}});
+  const c1 = await claim('412356789012', 200000); eq(c1.status, 201, JSON.stringify(c1.data));
+  const m1 = await until(2, 'an email for the first payment');
+  ok(m1.subject.startsWith('Your client says they paid for '), m1.subject);
+  ok(m1.text.includes('₹2,000.00') && m1.text.includes('UPI'), m1.text);
+  const c2 = await claim('412356789013', 300000); eq(c2.status, 201, JSON.stringify(c2.data));
+  const m2 = await until(3, 'the second payment in the same hour is not swallowed');
+  ok(m2.text.includes('₹3,000.00'), m2.text);
+}
 
 // ---- H18 / SF-13: client email when a change order is proposed ------------------------------------
 // @covers H18 SF-13

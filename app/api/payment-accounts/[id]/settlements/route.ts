@@ -5,7 +5,7 @@ import {StripeError, stripePayouts} from '@/lib/stripe';
 type Ctx = {params: Promise<{id: string}>};
 
 // Read-only settlement view (C3): what the provider paid out to the freelancer's own bank account
-// from their own Razorpay (settlements) or Stripe (payouts) account. ScopeFlow holds nothing.
+// from their own Razorpay (settlements) or Stripe (payouts) account. ContractLock holds nothing.
 export async function GET(request: Request, ctx: Ctx) {
   try {
     const auth = await ownerAuth(request);

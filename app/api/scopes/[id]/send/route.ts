@@ -15,7 +15,7 @@ const requestSchema = z.object({
   version: z.number().int().min(1),
   email: clientEmailSchema.optional(),
   reminder: z.boolean().optional(),
-  // M19: the owner confirms the first email to a recipient domain they never emailed through ScopeFlow.
+  // M19: the owner confirms the first email to a recipient domain they never emailed through ContractLock.
   confirm_new_domain: z.literal(true).optional(),
 }).strict();
 type ProjectRow = {latest: number; archived: string | null; client_email: string | null; last_sent: string | null; sent_version: number | null; reminders: number};
@@ -101,16 +101,16 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     const domain = email.split('@')[1] ?? '';
     if (!input.data.confirm_new_domain && !await knownDomain(user.userId, domain)) {
-      return json({error: `You have not emailed anyone at ${domain} through Scopeflow before. Check the address, then confirm to send.`, code: 'confirm_new_domain', domain, to: email}, 409);
+      return json({error: `You have not emailed anyone at ${domain} through ContractLock before. Check the address, then confirm to send.`, code: 'confirm_new_domain', domain, to: email}, 409);
     }
     try {
       const sent = await sendViaOutbox({owner: user.userId, project_id: id, event: reminder ? 'scope_reminder' : 'review_link', cls, to: email, message,
         headers: reminder ? unsubscribeHeaders(unsubscribeUrl(email, publicUrl(request, '/').replace(/\/$/, ''))) : null,
-        // M19: "<Business> via Scopeflow" only once the owner's own address is verified.
+        // M19: "<Business> via ContractLock" only once the owner's own address is verified.
         fromName: contact?.verified ? brand?.name : null, replyTo: brand?.replyTo || (contact?.verified ? contact.email : null),
         dedupeKey: `${reminder ? 'remind' : 'send'}:${id}:${row.version}:${email}:${Math.floor(Date.now() / 60000)}`});
       if (sent.status !== 'sent') {
-        const why = sent.status === 'suppressed' ? 'This address bounced or complained before, so Scopeflow will not email it.' : sent.last_error ?? 'The email providers did not accept the message.';
+        const why = sent.status === 'suppressed' ? 'This address bounced or complained before, so ContractLock will not email it.' : sent.last_error ?? 'The email providers did not accept the message.';
         return json({error: why + ' Copy the link or use your mail app instead.', code: sent.status === 'suppressed' ? 'suppressed' : 'mail_failed', sent: false, configured: true, queued: sent.status === 'queued', to: email, ...fallback}, 502);
       }
       await markFirstSent(id);

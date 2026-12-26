@@ -59,10 +59,10 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({'&': '&am
 export function otpEmail({code, title, version}: {code: string; title: string; version: number}): SignatureEmail & {sms: string} {
   const t = oneLine(title, 160);
   return {
-    subject: `${code} is your Scopeflow code for "${t}"`,
+    subject: `${code} is your ContractLock code for "${t}"`,
     sms: otpSms({code, title}),
-    text: [`Your code to confirm your decision on "${t}" (version ${version}) is:`, '', code, '', 'It expires in 10 minutes. If you did not ask for it, ignore this email.', '', 'Sent with Scopeflow'].join('\n'),
-    html: `<p>Your code to confirm your decision on <strong>${escapeHtml(t)}</strong> (version ${version}) is:</p><p style="font-size:24px;letter-spacing:4px"><strong>${code}</strong></p><p style="color:#666;font-size:13px">It expires in 10 minutes. If you did not ask for it, ignore this email.<br>Sent with Scopeflow</p>`,
+    text: [`Your code to confirm your decision on "${t}" (version ${version}) is:`, '', code, '', 'It expires in 10 minutes. If you did not ask for it, ignore this email.', '', 'Sent with ContractLock'].join('\n'),
+    html: `<p>Your code to confirm your decision on <strong>${escapeHtml(t)}</strong> (version ${version}) is:</p><p style="font-size:24px;letter-spacing:4px"><strong>${code}</strong></p><p style="color:#666;font-size:13px">It expires in 10 minutes. If you did not ask for it, ignore this email.<br>Sent with ContractLock</p>`,
   };
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "ContractLock",
   "short_name": "ContractLock",
-  "description": "Check agreement traps, lock vendor & client terms via WhatsApp, and keep tamper-proof records before you pay.",
+  "description": "Write a scope, send a private link, and keep changes and payments on one signed record.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

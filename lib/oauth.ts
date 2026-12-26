@@ -27,7 +27,7 @@ export function protectedResourceMetadata(request: Request) {
     authorization_servers: [issuer(request)],
     scopes_supported: [...OAUTH_SCOPES],
     bearer_methods_supported: ['header'],
-    resource_name: 'Scopeflow',
+    resource_name: 'ContractLock',
     resource_documentation: appOrigin(request) + '/connect',
   };
 }
@@ -93,7 +93,7 @@ export async function registerClient(input: unknown) {
   if (!Array.isArray(responses) || !responses.every(r => r === 'code')) return {error: 'invalid_client_metadata', description: 'Only the code response type is supported.'} as const;
   const name = typeof meta.client_name === 'string' && meta.client_name.trim() ? meta.client_name.trim().slice(0, 100) : 'MCP client';
   // M22: a dynamically registered client may not call itself ChatGPT, Claude, OpenAI, Anthropic or
-  // Scopeflow unless every redirect URI is on that brand's verified domain.
+  // ContractLock unless every redirect URI is on that brand's verified domain.
   const reserved = reservedNameViolation(name, uris as string[]);
   if (reserved) return {error: 'reserved_name', description: reserved} as const;
   const id = 'sfc_' + crypto.randomUUID().replaceAll('-', '');
@@ -111,7 +111,8 @@ const BRANDS: Record<string, string[]> = {
   openai: ['openai.com', 'chatgpt.com'],
   claude: ['claude.ai', 'claude.com', 'anthropic.com'],
   anthropic: ['anthropic.com', 'claude.ai', 'claude.com'],
-  scopeflow: [],
+  // This product, under its name and its two earlier ones (TRU-11).
+  contractlock: [], termslock: [], scopeflow: [],
 };
 /** Domains whose redirect URIs count as verified for a reserved name (the CIMD allowlist plus OAUTH_VERIFIED_DOMAINS). */
 export function verifiedDomains(env: Record<string, string | undefined> = process.env) {
@@ -122,12 +123,12 @@ const onDomain = (host: string, domain: string) => host === domain || host.endsW
 /** The reason a client name is refused, or null. Exported for tests. */
 export function reservedNameViolation(name: string, redirectUris: string[], env: Record<string, string | undefined> = process.env): string | null {
   const flat = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').replace(/0/g, 'o').replace(/1/g, 'l');
-  const canonical = configuredHost(env);
+  const canonical = configuredHost(env), ours = (brand: string) => ['contractlock', 'termslock', 'scopeflow'].includes(brand);
   for (const [brand, domains] of Object.entries(BRANDS)) {
     if (!flat.includes(brand)) continue;
-    const allowed = (brand === 'scopeflow' ? [canonical, 'scope-flow.tech'].filter((d): d is string => !!d) : domains).filter(d => brand === 'scopeflow' || verifiedDomains(env).some(v => onDomain(d, v) || onDomain(v, d)));
+    const allowed = (ours(brand) ? [canonical, 'scope-flow.tech'].filter((d): d is string => !!d) : domains).filter(d => ours(brand) || verifiedDomains(env).some(v => onDomain(d, v) || onDomain(v, d)));
     const hosts = redirectUris.map(u => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } });
-    if (!allowed.length || !hosts.every(h => allowed.some(d => onDomain(h, d)))) return `The name "${name}" is reserved. Register with your own app name; ${brand === 'scopeflow' ? 'Scopeflow' : brand[0].toUpperCase() + brand.slice(1)} clients connect from their own verified domain.`;
+    if (!allowed.length || !hosts.every(h => allowed.some(d => onDomain(h, d)))) return `The name "${name}" is reserved. Register with your own app name; ${ours(brand) ? 'ContractLock' : brand[0].toUpperCase() + brand.slice(1)} clients connect from their own verified domain.`;
   }
   return null;
 }
@@ -183,7 +184,7 @@ type Validation = {ok: true; params: AuthorizeParams} | {ok: false; redirect: fa
 
 export async function validateAuthorize(request: Request, query: Record<string, string | undefined>): Promise<Validation> {
   const client = await getClient(query.client_id);
-  if (!client) return {ok: false, redirect: false, message: 'This app is not registered with Scopeflow. Reconnect it from the app you came from.'};
+  if (!client) return {ok: false, redirect: false, message: 'This app is not registered with ContractLock. Reconnect it from the app you came from.'};
   const redirectUri = query.redirect_uri ?? (client.redirect_uris.length === 1 ? client.redirect_uris[0] : undefined);
   if (!redirectUri || !client.redirect_uris.includes(redirectUri)) return {ok: false, redirect: false, message: 'The return address for this app does not match its registration.'};
   const state = query.state ?? null;

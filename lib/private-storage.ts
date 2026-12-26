@@ -3,6 +3,8 @@ import {CONTACTS_DIRECTORY_KEY} from './contacts-directory';
 import {LOCAL_EVENTS_STORAGE_KEY} from './event-collections';
 import {VAULT_STORAGE_KEY} from './evidence-vault';
 import {GUIDED_STASH_KEY} from './protection-packs';
+import {removeMediaBlobs} from './media-store';
+import {parkedDraftsKey} from './parked-drafts';
 
 // Names, phone numbers and deals kept in this browser belong to one account (SEC): each key carries
 // the account, so signing in as someone else on the same device never shows the previous person's.
@@ -26,6 +28,29 @@ export function migrateSharedKeys(storage: Store) {
 /** Sign-out and account deletion: copies of what the account holds on the server, and unsaved drafts, leave this browser. */
 export function forgetAccountData(storage: Store, account: string | null) {
   if (account) for (const base of [LOCAL_EVENTS_STORAGE_KEY, CONTACTS_DIRECTORY_KEY]) storage.removeItem(privateKey(base, account));
+}
+/**
+ * What this account has only in this browser: drafts set aside on the Projects page, and private notes.
+ * Sign-out says so and lets the person choose, because clearing them silently would lose work and
+ * keeping them silently would leave client names and photos on a shared computer.
+ */
+export function onlyInThisBrowser(storage: Pick<Storage, 'getItem'>, account: string | null) {
+  const count = (key: string) => { try { const v = JSON.parse(storage.getItem(key) ?? '[]'); return Array.isArray(v) ? v.length : 0; } catch { return 0; } };
+  return account ? {drafts: count(parkedDraftsKey(account)), notes: count(privateKey(VAULT_STORAGE_KEY, account))} : {drafts: 0, notes: 0};
+}
+/** Removes both, and returns the files (by fingerprint) that no other account's notes in this browser still use. */
+export function removeOnlyInThisBrowser(storage: Pick<Storage, 'getItem' | 'removeItem' | 'key' | 'length'>, account: string | null): string[] {
+  if (!account) return [];
+  const files = (key: string) => { const found = (storage.getItem(key) ?? '').matchAll(/"sha256":"([0-9a-f]{64})"/g); return new Set(Array.from(found, m => m[1])); };
+  const mine = privateKey(VAULT_STORAGE_KEY, account), gone = files(mine);
+  for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k && k !== mine && k.startsWith(VAULT_STORAGE_KEY)) for (const f of files(k)) gone.delete(f); }
+  storage.removeItem(parkedDraftsKey(account));
+  storage.removeItem(mine);
+  return [...gone];
+}
+/** Browser only: the choice made in the sign-out dialog, and account deletion. */
+export async function clearOnlyInThisBrowser(account: string | null) {
+  try { await removeMediaBlobs(removeOnlyInThisBrowser(localStorage, account)); } catch { /* storage unavailable */ }
 }
 /** Browser only. */
 export function forgetOnSignOut(account: string | null) {

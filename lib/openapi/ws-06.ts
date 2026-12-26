@@ -22,7 +22,7 @@ export const fragment: OpenApiFragment = {
       patch: {operationId: 'assignShareCapture', summary: 'Check a capture against the project the owner picked (browser session only)', requestBody: {required: true, content: {'application/json': {schema: {type: 'object', required: ['capture_id', 'project_id'], additionalProperties: false, properties: {capture_id: {type: 'string', format: 'uuid'}, project_id: {type: 'string'}}}}}}, responses: {'200': {description: 'capture, review'}, ...errors}},
     },
     '/api/whatsapp/link': {
-      get: {operationId: 'getWhatsAppLink', summary: 'The owner\'s phone linked to the Scopeflow WhatsApp bot (masked), and the consent text (browser session only)', responses: {'200': {description: 'configured, linked, bot_number, consent'}, ...errors}},
+      get: {operationId: 'getWhatsAppLink', summary: 'The owner\'s phone linked to the ContractLock WhatsApp bot (masked), and the consent text (browser session only)', responses: {'200': {description: 'configured, linked, bot_number, consent'}, ...errors}},
       post: {operationId: 'linkWhatsApp', summary: 'Link a phone to the bot: {phone, consent: true} sends a one-time code on WhatsApp; {phone, code} confirms it (browser session only)', requestBody: {required: true, content: {'application/json': {schema: {type: 'object', required: ['phone'], properties: {phone: {type: 'string', pattern: '^\\+[1-9]\\d{7,14}$'}, consent: {const: true}, code: {type: 'string', pattern: '^\\d{6}$'}}}}}}, responses: {'200': {description: 'Code sent or phone linked'}, ...errors}},
       delete: {operationId: 'unlinkWhatsApp', summary: 'Unlink the phone (browser session only)', responses: {'200': {description: 'Unlinked'}, ...errors}},
     },

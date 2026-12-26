@@ -1,6 +1,6 @@
 // WhatsApp share links (LT-03, SF-01; WS-06). Isomorphic and pure: the WhatsAppShare component and
 // the server build the same wa.me link. https://wa.me/<E.164 digits>?text=<encoded>, or
-// https://wa.me/?text=… when there is no phone so the owner picks the chat. ScopeFlow sends nothing:
+// https://wa.me/?text=… when there is no phone so the owner picks the chat. ContractLock sends nothing:
 // the link opens the owner's own WhatsApp with a polite prefilled message (en, hi, ta).
 
 export type ShareLang = 'en' | 'hi' | 'ta';

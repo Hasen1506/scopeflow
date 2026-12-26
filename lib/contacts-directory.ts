@@ -143,7 +143,8 @@ export function harvestContactsFromCollections(
   let acc = [...existing];
   for (const col of collections) {
     for (const v of col.vendors) {
-      if (!v.vendorName.trim()) continue;
+      // A role still to book is not a contact yet.
+      if (!v.vendorName.trim() || !(v.contactPhone.trim() || v.contactEmail.trim() || v.contactPerson.trim())) continue;
       const already = acc.some(
         (c) =>
           norm(c.name) === norm(v.vendorName) &&

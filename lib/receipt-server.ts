@@ -89,7 +89,7 @@ export async function receiptResponse(request: Request, row: DecidedRow | null) 
   if (row.status === 'pending' || !row.decided) return json({error: 'This version has no client decision yet, so there is no receipt.', code: 'no_decision'}, 409);
   const model = await receiptModel(request, row);
   const brand = pdfBrand(await brandForProject(row.project_id));
-  const filename = `scopeflow-receipt-${row.project_id.slice(0, 12)}-v${row.version}.pdf`;
+  const filename = `contractlock-receipt-${row.project_id.slice(0, 12)}-v${row.version}.pdf`;
   // QA-01: a receipt is rendered (and PAdES-signed) once per record state, then served from the cache.
   const {generated: _generated, ...stable} = model;
   const key = await sha256(JSON.stringify({v: 2, stable, brand}));
@@ -116,7 +116,7 @@ export type Verification = {
 
 /**
  * Public check behind the receipt's QR code: does the stored record still hash to the printed
- * fingerprint, and does the stored Scopeflow signature over that fingerprint verify? Nothing is
+ * fingerprint, and does the stored ContractLock signature over that fingerprint verify? Nothing is
  * disclosed unless the caller already holds the fingerprint (the full 64 characters, or the 16 the
  * page prints next to the project id).
  */

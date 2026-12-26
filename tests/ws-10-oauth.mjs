@@ -21,7 +21,7 @@ const rpc = access => fetch(base + '/mcp', {method: 'POST', headers: {'Content-T
 // ---------------------------------------------------------------------------------------------
 // @covers M22 — DCR client_name "ChatGPT" with a redirect to evil.example -> 400 reserved_name.
 // ---------------------------------------------------------------------------------------------
-for (const name of ['ChatGPT', 'chat gpt connector', 'Claude', 'OpenAI Codex', 'Anthropic', 'Scopeflow official', 'ChatGPT (via evil)']) {
+for (const name of ['ChatGPT', 'chat gpt connector', 'Claude', 'OpenAI Codex', 'Anthropic', 'ContractLock official', 'ChatGPT (via evil)']) {
   const r = await register({client_name: name, redirect_uris: ['https://evil.example/callback'], token_endpoint_auth_method: 'none'});
   eq(r.status, 400, name);
   eq((await json(r)).error, 'reserved_name', name);

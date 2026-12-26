@@ -13,10 +13,10 @@ import {currencyList} from '@/lib/currency';
 import {AiQuality} from '../scope-check';
 import TdsField from '../components/slots/tds-field';
 import ContactDirectoryPicker from '../components/contact-directory-picker';
-import {openAdvisorDrawer} from '../components/advisor-chat';
+import {openAdvisorDrawer, useAdvisorAvailable} from '../components/advisor-chat';
 import {summarizeScopeForAdvisor} from '@/lib/advisor-patch';
 import {readContactsDirectory,upsertDirectoryContact,writeContactsDirectory} from '@/lib/contacts-directory';
-import {buildUniversalScope, verticalById, type VerticalId} from '@/lib/universal-verticals';
+import {buildUniversalScope, type VerticalId} from '@/lib/universal-verticals';
 import {EMAIL} from './state';
 import type {Ws} from './state';
 import {stepState} from './step-state';
@@ -69,7 +69,8 @@ function focusScopeField(field: string, itemId?: string, subfield?: 'title' | 'a
 }
 
 function EditorFieldsView({w}: {w: Ws}) {
-  const {emailTouched,setEmailTouched,fieldErrs,active,ai,aiQuality,applyTemplate,blockReason,brief,busy,clientEmail,deleteTemplate,draft,draftSync,draftWithAi,fees,field,fromTemplate,hasMoneyTerms,library,loading,moneySummary,optional,preview,problems,save,saveEmail,saveTemplate,savedEmail,setAiQuality,setBrief,setClientEmail,setDraft,setGuidedOpen,setImportError,setImportOpen,setIsSample,setItems,setNotice,setSendFallback,setSupersede,setTplName,setTplOpen,signedIn,startFromAgreement,supersede,tplName,tplOpen}=w;
+  const advisorOn = useAdvisorAvailable();
+  const {emailTouched,setEmailTouched,fieldErrs,active,ai,aiQuality,applyTemplate,blockReason,brief,busy,clientEmail,deleteTemplate,draft,draftSync,draftWithAi,fees,field,fromTemplate,hasMoneyTerms,isSample,library,loading,moneySummary,optional,preview,problems,save,saveEmail,saveTemplate,savedEmail,setAiQuality,setBrief,setClientEmail,setDraft,setGuidedOpen,setImportError,setImportOpen,setIsSample,setItems,setNotice,setSendFallback,setSupersede,setTplName,setTplOpen,signedIn,startFromAgreement,supersede,tplName,tplOpen}=w;
   const [dirOpen, setDirOpen] = useState(false);
   const [showMoreTemplates, setShowMoreTemplates] = useState(false);
   const copy=scopeFieldCopy(draft);
@@ -145,15 +146,15 @@ function EditorFieldsView({w}: {w: Ws}) {
      </div>
      {active&&clientEmail.trim().toLowerCase()!==savedEmail&&<p className="fine pull-up">Not saved yet. <button type="button" className="help-link" disabled={busy} onClick={saveEmail}>Save email</button> (no new version needed)</p>}
       {/* Compact Ways to start: 1-row quick actions + modern universal starters + expandable business templates */}
-     <details className="disclosure section-gap start-options" open={!startedEditing||undefined}><summary>Ways to start <span className="quiet">· AI Advisor, 30-sec Quick-Fill, everyday &amp; business templates</span></summary>
+     <details className="disclosure section-gap start-options" open={!startedEditing||undefined}><summary>Ways to start <span className="quiet">· {advisorOn||ai.enabled?'AI draft, ':''}quick fill, everyday &amp; business templates</span></summary>
       <div className="start-compact">
         <div className="start-quick-bar">
           {ai.enabled ? (
             <details className="ai-draft inline-ai-draft"><summary>Draft from a brief with AI</summary><p className="fine">Describe the project in a few sentences. {ai.provider==='openai'?'OpenAI':'Anthropic'} drafts a scope into the editor; nothing is saved or sent.</p><AiQuality ai={ai} value={aiQuality} onChange={setAiQuality}/><label>Project brief<textarea rows={3} maxLength={4000} placeholder="e.g. Five-page website for a dental clinic in Chennai, bilingual, with booking form, launch in six weeks, budget ₹1.5 lakh" value={brief} onChange={e=>setBrief(e.target.value)}/></label><button className="secondary" disabled={busy||brief.trim().length<20||!signedIn} onClick={draftWithAi}>{busy?'Drafting…':'Draft with AI'}</button></details>
-          ) : (
+          ) : advisorOn && (
             <button type="button" className="primary events-compact-btn" onClick={openAiDrafter}><Sparkles size={13} aria-hidden="true"/>Draft with AI Advisor</button>
           )}
-          <button type="button" className="secondary events-compact-btn" onClick={()=>setGuidedOpen(true)}><Zap size={13} aria-hidden="true"/>30-sec Quick-Fill</button>
+          <button type="button" className="secondary events-compact-btn" onClick={()=>setGuidedOpen(true)}><Zap size={13} aria-hidden="true"/>Quick start</button>
           <Link className="secondary events-compact-btn" href="/check"><ShieldCheck size={13} aria-hidden="true"/>Scan a quote</Link>
           <button type="button" className="link-button start-import-btn" onClick={()=>{setImportOpen(true);setImportError('');}}>Import JSON…</button>
         </div>
@@ -172,23 +173,23 @@ function EditorFieldsView({w}: {w: Ws}) {
                 className="secondary start-chip-btn"
                 disabled={busy}
                 onClick={() => {
-                  const v = verticalById(st.id);
                   const next = buildUniversalScope({
                     verticalId: st.id,
-                    rawText: v.defaultDeal.sampleMessyQuote,
+                    rawText: '',
                     currency: 'INR',
-                    amount: v.defaultDeal.amountINR,
-                    advancePct: v.defaultDeal.advancePct,
-                    partyName: v.defaultDeal.partyName,
-                    yourName: v.userRole,
-                    subject: v.defaultDeal.subject,
+                    amount: Number(draft.fee) || 0,
+                    advancePct: 0,
+                    partyName: isSample ? '' : draft.client,
+                    yourName: '',
+                    subject: isSample ? '' : draft.title,
                     date: new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10),
                     enabledSafeguardIds: [],
                   });
+                  const before = draft, wasSample = isSample;
                   setDraft(next);
                   setIsSample(false);
-                  setNotice(`Loaded ${st.label} starter. Review the Clarity & Trap Check below to add safeguards in 1 click.`);
-                  toast.success(`Loaded “${st.label}” starter.`);
+                  setNotice(`${st.label} starter added. Fill in the names and the amount; the check below suggests terms worth adding.`);
+                  toast.success(`${st.label} starter added.`, {action: {label: 'Undo', onClick: () => { setDraft(before); setIsSample(wasSample); setNotice(''); }}});
                 }}
               >
                 {st.label}

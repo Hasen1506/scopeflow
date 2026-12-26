@@ -6,9 +6,9 @@ import {chooseRoute, type PaymentRoute} from './payment-accounts';
 //  - connected through Razorpay's Technology Partner OAuth: orders, lookups and refunds use that
 //    account's access token (Bearer), Checkout uses its public token; or
 //  - interim: the freelancer's own API key pair (Basic), sealed at rest (lib/payment-accounts.ts);
-//  - Route (flag): ScopeFlow's own keys with a transfer to the freelancer's linked account.
+//  - Route (flag): ContractLock's own keys with a transfer to the freelancer's linked account.
 // The operator's RAZORPAY_KEY_ID/SECRET never take a client payment in production
-// (lib/payment-accounts.ts operatorCollectionAllowed); they remain for ScopeFlow's own billing and
+// (lib/payment-accounts.ts operatorCollectionAllowed); they remain for ContractLock's own billing and
 // for lookups/refunds of payments they took before this change.
 // Only a verified webhook, the Checkout handler signature (verify route) or the reconciliation job
 // marks a payment paid, and each payment is appended once to the hash-chained ledger.
@@ -20,7 +20,7 @@ export type RazorpayConfig = {keyId: string; keySecret: string};
 export type RazorpayOAuthConfig = {accessToken: string; keyId: string};
 export type RazorpayCredential = RazorpayConfig | RazorpayOAuthConfig;
 
-/** The operator's own key pair (ScopeFlow's merchant account), or null. */
+/** The operator's own key pair (ContractLock's merchant account), or null. */
 export function razorpayConfig(env: Env = process.env): RazorpayConfig | null {
   const keyId = env.RAZORPAY_KEY_ID?.trim(), keySecret = env.RAZORPAY_KEY_SECRET?.trim();
   return keyId && keySecret ? {keyId, keySecret} : null;
@@ -164,7 +164,7 @@ export async function checkRazorpayKeys(config: RazorpayConfig, fetchImpl: typeo
 // ---- Technology Partner OAuth (SF-20) --------------------------------------------------------------
 export type PartnerConfig = {clientId: string; clientSecret: string};
 export type OAuthTokens = {access_token: string; refresh_token: string | null; public_token: string; razorpay_account_id: string; expires_at: string; mode: 'test' | 'live'};
-/** Where the owner is sent to approve ScopeFlow on their own Razorpay account. */
+/** Where the owner is sent to approve ContractLock on their own Razorpay account. */
 export function authorizeUrl(p: PartnerConfig, redirectUri: string, state: string, env: Env = process.env) {
   const q = new URLSearchParams({response_type: 'code', client_id: p.clientId, redirect_uri: redirectUri, scope: 'read_write', state});
   return `${razorpayOAuthApi(env)}/authorize?${q}`;

@@ -10,6 +10,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {exampleVaultDeals} from '../support/example-vault';
 
 import {
   UNIVERSAL_VERTICALS,
@@ -23,7 +24,6 @@ import {classifyMediaKind, formatFileSize} from '../../lib/media-store';
 import {
   BREACH_OPTIONS,
   buildDisputeEscalationPack,
-  createSeedVaultDeals,
   sealVaultEntry,
   verifyVaultChain,
   type DisputeBreachType,
@@ -201,7 +201,7 @@ test('Scenarios 99–110: photo, video, call recording, voice note & document cl
 // 4. 10 Private Evidence Vault, Audio Proof, Tamper & 5-Stage Dispute Scenarios
 // ---------------------------------------------------------------------------
 test('Scenarios 111–120: Evidence Vault chain sealing with call recordings, tamper detection & 5-stage disputes (IN & US)', async () => {
-  const seeds = await createSeedVaultDeals();
+  const seeds = await exampleVaultDeals();
   assert.ok(seeds.length >= 2, 'Seed vault deals available');
 
   // Seal a fresh 3-entry chain including photo, video, and call recording audio

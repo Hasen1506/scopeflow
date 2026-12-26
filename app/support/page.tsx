@@ -2,8 +2,8 @@ import Link from 'next/link';
 import {Header} from '../ui';
 import {ContactLink, SUPPORT_EMAIL, SUPPORT_EMAIL_PENDING} from '../contact';
 export const metadata = {
-  title: 'Support & FAQ — ContractLock',
-  description: 'Answers about Google sign-in, Private Evidence Vault, WhatsApp recaps, AI Advisor, and security reports.',
+  title: 'Help — ContractLock',
+  description: 'Answers for people sending an agreement, people who received a link, and security reports.',
 };
 export default function Support() {
   return (
@@ -11,63 +11,86 @@ export default function Support() {
       <Header />
       <main id="content" tabIndex={-1} className="review-shell policy">
         <section className="editor">
-          <p className="eyebrow">SUPPORT &amp; FAQ</p>
-          <h1>Help, answers &amp; security.</h1>
+          <p className="eyebrow">HELP</p>
+          <h1>Help and answers</h1>
           <p>
-            ContractLock is operated by VijeyaHasen.{' '}
             {SUPPORT_EMAIL ? (
               <>
-                Email <ContactLink /> for product support, corrections, access assistance, or a security report.
+                Email <ContactLink /> for help, corrections, access to your data, or a security report.
               </>
             ) : (
               <>
-                Support email: {SUPPORT_EMAIL_PENDING}. Until then, signed-in users can export or delete their data
-                from <Link className="help-link" href="/account">Settings</Link>, and review-link holders should
-                contact the person who shared the link.
+                Support email: {SUPPORT_EMAIL_PENDING}. Until then you can export or delete your data in{' '}
+                <Link className="help-link" href="/account">Settings</Link>. If you received a link, ask the person who
+                sent it.
               </>
             )}
           </p>
 
-          <h2>Quick answers</h2>
+          <h2>You received a link</h2>
           <ul className="bullets">
             <li>
-              <strong>Sign-in &amp; accounts:</strong> Click{' '}
-              <Link className="help-link" href="/auth/sign-in">Continue with Google</Link> to sign in or create your
-              account in one tap — no separate signup form is needed. You can also scan quotes and save photos locally
-              without signing in.
+              <strong>Do I need an account?</strong> No. Read the page, type your name, and approve or ask for changes.
             </li>
             <li>
-              <strong>Private Evidence Vault:</strong> Photos, videos, voice/call recordings, and UTR receipts saved in
-              your <Link className="help-link" href="/vault">Private Vault</Link> stay visible only to you unless you
-              export a dispute pack. Every sealed record gets a SHA-256 fingerprint you can check anytime on{' '}
-              <Link className="help-link" href="/verify">Verify a receipt</Link>.
+              <strong>Does approving charge me?</strong> No. If there is a deposit, you choose when and how to pay it
+              afterwards.
             </li>
             <li>
-              <strong>1-Tap Link vs WhatsApp / SMS:</strong> A 1-tap review link is the strongest two-sided proof
-              (zero signup for the other party). If a vendor or landlord won’t open a link, switch in 1 tap to a polite
-              WhatsApp or SMS recap in English, Tamil, or Hindi.
+              <strong>The link says it expired or was replaced.</strong> Ask the person who sent it for a new one. What
+              you agreed before stays on the record.
             </li>
             <li>
-              <strong>AI Advisor &amp; Quote Trap Scanner:</strong> Paste any quote or ask the AI Advisor to draft
-              clauses or a full agreement across all 14 deal verticals. Always review every number, date, and safeguard
-              before sending.
+              <strong>I approved by mistake.</strong> An answer can’t be erased. Tell the person who sent it; they can
+              send a new version, which replaces it once you approve that one.
             </li>
           </ul>
 
-          <h2>Reporting an issue or security bug</h2>
+          <h2>You sent a link</h2>
+          <ul className="bullets">
+            <li>
+              <strong>My client didn’t get the email.</strong> Copy the link from the project and send it yourself. It is
+              the same page.
+            </li>
+            <li>
+              <strong>I need to change something after they approved.</strong> For extra work, send a change order. For
+              anything else, save a new version and send it. The approved one stays in force until they answer.
+            </li>
+            <li>
+              <strong>They won’t open a link.</strong> Copy a WhatsApp recap from the preview. Their reply is in your
+              chat, not in ContractLock, so keep it.
+            </li>
+            <li>
+              <strong>They say they paid.</strong> ContractLock can’t see your bank account. Check it, then confirm or
+              reject the payment on the project.
+            </li>
+          </ul>
+
+          <h2>Accounts and data</h2>
+          <ul className="bullets">
+            <li>
+              <strong>Signing in:</strong> use Google, or an email address and password. New here?{' '}
+              <Link className="help-link" href="/auth/sign-up">Create an account</Link>.
+            </li>
+            <li>
+              <strong>Private records disappeared:</strong> they are kept in one browser and are not backed up. We don’t
+              have a copy.
+            </li>
+          </ul>
+
+          <h2>Report a problem</h2>
           <p>
-            For an issue, include the action you attempted, the approximate time, and a screenshot with private details
-            removed. Never send API tokens, full review links, or personal client data unless specifically needed
-            through an agreed support channel.
+            Say what you tried, roughly when, and add a screenshot with private details covered. Never send a password,
+            an API token or a full review link.
           </p>
           <p>
-            For security reports, describe reproducible steps using accounts and fictional data you control. Avoid
-            disrupting the service or accessing other users’ information.
+            For a security report, list the steps using accounts and made-up data of your own. Please don’t disrupt the
+            service or open other people’s records.
           </p>
           <p>
-            <Link className="help-link" href="/reviewer-guide">How ContractLock works &amp; test guide</Link>
+            <Link className="help-link" href="/reviewer-guide">How ContractLock works</Link>
             {' · '}
-            <Link className="help-link" href="/verify">Verify a receipt or seal</Link>
+            <Link className="help-link" href="/verify">Verify a receipt</Link>
             {' · '}
             <Link className="help-link" href="/contact">Contact us</Link>
           </p>

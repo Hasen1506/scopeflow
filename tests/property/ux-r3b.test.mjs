@@ -38,7 +38,7 @@ test('R3-03: plan cards list only enforced limits; shared features are said once
 });
 
 test('R3-16: signed out during the beta, the Free card says the account starts on the beta', () => {
-  assert.match(read('app/plans/upgrade.tsx'), /betaName \? 'Start free \(beta\)' : 'Start free'/);
+  assert.match(read('app/plans/upgrade.tsx'), /betaName \? 'Start free \(early access\)' : 'Start free'/);
 });
 
 test('R3-04: a recorded deposit shows the day it arrived, not when it was written', () => {

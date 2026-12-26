@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 // whether that domain is verified, its scopes, when it was connected and last used. Browser session only.
 export async function GET(request: Request) {
   try {
-    if (request.headers.has('authorization')) return json({error: 'Sign in on the Scopeflow website.'}, 401);
+    if (request.headers.has('authorization')) return json({error: 'Sign in on the ContractLock website.'}, 401);
     const user = await getUser(); if (!user) return json({error: 'Sign in to manage connected apps.'}, 401);
     const grants = await listGrants(user.userId);
     // `apps` keeps the earlier shape (one name per entry) for older clients of this endpoint.
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 export async function DELETE(request: Request) {
   try {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
-    if (request.headers.has('authorization')) return json({error: 'Sign in on the Scopeflow website.'}, 401);
+    if (request.headers.has('authorization')) return json({error: 'Sign in on the ContractLock website.'}, 401);
     const user = await getUser(); if (!user) return json({error: 'Sign in to manage connected apps.'}, 401);
     const grant = new URL(request.url).searchParams.get('grant');
     if (grant !== null) {

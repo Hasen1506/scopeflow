@@ -46,7 +46,7 @@ export const dealMcpTools = [
         quote: {type: 'string', minLength: 4, maxLength: 6000, description: 'Raw WhatsApp message, quote, email, or verbal summary to check for traps.'},
         vertical_id: {type: 'string', enum: verticalIds, description: 'Optional vertical ID; auto-detected from quote if omitted.'},
         currency: {type: 'string', enum: ['INR', 'USD'], description: 'Currency for risk exposure and recap formatting (default INR).'},
-        amount: {type: 'number', minimum: 0, maximum: 10000000, description: 'Total deal amount (defaults to the vertical benchmark if omitted).'},
+        amount: {type: 'number', minimum: 0, maximum: 10000000, description: 'Total deal amount (leave out if the user did not give one; amounts at risk are then 0).'},
         advance_pct: {type: 'number', minimum: 0, maximum: 100, description: 'Advance percentage paid upfront (0-100).'},
         party_name: {type: 'string', maxLength: 120, description: 'Vendor, landlord, or counterparty name.'},
         your_name: {type: 'string', maxLength: 120, description: 'Your name for the confirmation sign-off.'},
@@ -162,11 +162,12 @@ export function runDealMcpTool(name: string, args: DealMcpArgs) {
     const verticalId = args.vertical_id ?? classifyVertical(rawText);
     const vertical = verticalById(verticalId);
     const currency = args.currency ?? 'INR';
-    const amount = args.amount ?? (currency === 'INR' ? vertical.defaultDeal.amountINR : vertical.defaultDeal.amountUSD);
-    const advancePct = args.advance_pct ?? vertical.defaultDeal.advancePct;
-    const partyName = args.party_name?.trim() || vertical.defaultDeal.partyName;
+    // Example figures and names are never returned as if the user gave them (PRD-01).
+    const amount = args.amount ?? 0;
+    const advancePct = args.advance_pct ?? 0;
+    const partyName = args.party_name?.trim() || vertical.counterpartyRole;
     const yourName = args.your_name?.trim() || vertical.userRole;
-    const subject = args.subject?.trim() || vertical.defaultDeal.subject;
+    const subject = args.subject?.trim() || vertical.shortName;
     const date = args.date || new Date().toISOString().slice(0, 10);
     const lang: Lang = args.lang ?? 'en';
     const enabledSafeguardIds = args.enabled_safeguard_ids ?? [];
@@ -229,7 +230,7 @@ export function runDealMcpTool(name: string, args: DealMcpArgs) {
 
   const vertical = verticalById(args.vertical_id!);
   const currency = args.currency ?? 'INR';
-  const advancePct = args.advance_pct ?? vertical.defaultDeal.advancePct;
+  const advancePct = args.advance_pct ?? 0;
   const enableAll = args.enable_all_safeguards !== false;
   const draft = buildUniversalScope({
     verticalId: vertical.id,

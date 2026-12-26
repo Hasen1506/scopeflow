@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {exampleVaultDeals} from '../tests/support/example-vault';
 import {
   GENESIS_HASH,
   buildDisputeEscalationPack,
-  createSeedVaultDeals,
   sealVaultEntry,
   verifyVaultChain,
   type EvidenceEntry,
@@ -49,7 +49,7 @@ test('hash-chained evidence vault seals links and detects any tampering', async 
 });
 
 test('seed vaults verify cleanly and produce 5-stage dispute escalation packs with real hashes', async () => {
-  const seeds = await createSeedVaultDeals();
+  const seeds = await exampleVaultDeals();
   assert.equal(seeds.length, 3);
   for (const deal of seeds) {
     const check = await verifyVaultChain(deal.entries);

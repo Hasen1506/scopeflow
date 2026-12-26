@@ -36,7 +36,7 @@ test('emails are masked before they reach the review page', () => {
 test('the code email is header-safe and escapes the scope title', () => {
   const m = otp.otpEmail({code: '042517', title: 'Logo <b>\r\nBcc: x@evil.example', version: 3});
   assert.ok(!/[\r\n]/.test(m.subject));
-  assert.match(m.subject, /^042517 is your Scopeflow code/);
+  assert.match(m.subject, /^042517 is your ContractLock code/);
   assert.ok(m.text.includes('042517') && m.html.includes('042517'));
   assert.ok(!m.html.includes('<b>') && m.html.includes('&lt;b&gt;'));
 });
@@ -81,7 +81,7 @@ test('SMS and WhatsApp: providers from env, masked numbers, request shapes, dev-
   assert.equal(form.get('To'), 'whatsapp:+919876543210'); assert.equal(form.get('From'), 'whatsapp:+15550002');
   assert.equal(form.get('ContentSid'), 'HX1'); assert.equal(form.get('ContentVariables'), '{"1":"654321"}'); assert.equal(form.get('Body'), null);
   assert.equal(new URLSearchParams(sms.smsRequest(twilio, 'sms', '+919876543210', 'hello 1', '1').init.body).get('Body'), 'hello 1');
-  assert.match(sms.otpSms({code: '123456', title: 'Logo\nSubject: x'}), /^123456 is your Scopeflow code .*"Logo Subject: x"/);
+  assert.match(sms.otpSms({code: '123456', title: 'Logo\nSubject: x'}), /^123456 is your ContractLock code .*"Logo Subject: x"/);
   assert.ok(otp.otpAvailable({TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tok', TWILIO_SMS_FROM: '+1'}, 'sms'));
   assert.ok(!otp.otpAvailable({TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tok', TWILIO_SMS_FROM: '+1'}, 'whatsapp'));
   assert.deepEqual(otp.otpChannels({SCOPEFLOW_OTP_DEV: '1', APP_URL: 'http://localhost:5173'}), ['email', 'sms', 'whatsapp']);

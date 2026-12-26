@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 // Only bulk mail (reminders) stops; review links, codes and change-order notices still arrive.
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]!);
 function page(title: string, body: string, status: number) {
-  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Scopeflow</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${title}</h1>${body}</body>`,
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>ContractLock</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${title}</h1>${body}</body>`,
     {status, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'}});
 }
 const token = (request: Request) => new URL(request.url).searchParams.get('t');
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     if (address) await suppress(address, 'unsubscribed', null);
     if (wantsHtml(request)) {
       return address
-        ? page('Unsubscribed', '<p>You will not get reminder emails from Scopeflow any more. Review links and messages you need to act on still arrive.</p>', 200)
+        ? page('Unsubscribed', '<p>You will not get reminder emails from ContractLock any more. Review links and messages you need to act on still arrive.</p>', 200)
         : page('Link not valid', '<p>This unsubscribe link is not valid.</p>', 400);
     }
     return address ? json({unsubscribed: true}) : json({error: 'This unsubscribe link is not valid.'}, 400);
@@ -32,6 +32,6 @@ export async function GET(request: Request) {
     const t = token(request);
     if (!verifyUnsubscribe(t)) return page('Link not valid', '<p>This unsubscribe link is not valid.</p>', 400);
     return page('Unsubscribe from reminders?',
-      `<p>Stop reminder emails from Scopeflow to this address. Review links and messages you need to act on still arrive.</p><form method="post" action="?t=${escape(encodeURIComponent(t!))}"><button type="submit" style="font:inherit;padding:.5rem 1rem">Unsubscribe</button></form>`, 200);
+      `<p>Stop reminder emails from ContractLock to this address. Review links and messages you need to act on still arrive.</p><form method="post" action="?t=${escape(encodeURIComponent(t!))}"><button type="submit" style="font:inherit;padding:.5rem 1rem">Unsubscribe</button></form>`, 200);
   } catch (e) { return failure(e); }
 }

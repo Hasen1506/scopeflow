@@ -2,7 +2,7 @@ import {json, failure, readText} from '@/lib/server';
 import {stripePaidEvent, stripeWebhookSecret, verifyStripeSignature} from '@/lib/stripe';
 import {eventIdOf, handleVerifiedEvent} from '@/lib/payment-record';
 
-// Stripe webhook of ScopeFlow's own Stripe account (STRIPE_WEBHOOK_SECRET): only sessions created
+// Stripe webhook of ContractLock's own Stripe account (STRIPE_WEBHOOK_SECRET): only sessions created
 // on the operator's key before payment accounts existed match here. Freelancers' own Stripe
 // accounts send to /api/payments/stripe/webhook/<account id>. The Stripe-Signature over the raw body
 // is verified first (five-minute tolerance); the verified event is stored before anything else

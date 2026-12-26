@@ -1,4 +1,4 @@
-# Scopeflow pricing and economics
+# ContractLock pricing and economics
 
 Prepared 1 October 2026. Recommended experiment: free first project, Solo $4/month or $36/year. These are proposed prices, not active subscriptions. No billing is implemented. Infrastructure, support, conversion and retention figures below are scenarios, not measured results.
 
@@ -27,7 +27,7 @@ An India-based merchant must use local rates. [Stripe India](https://stripe.com/
 
 ## Technical costs
 
-Scopeflow currently stores small structured text in D1 and serves web/API/MCP requests through Sites. It has no uploaded files, background model calls, outbound email service or enabled payment processor. ChatGPT/Muse prepares scopes using the user's agent; Scopeflow does not currently purchase an extra model call for each scope. Adding hosted AI, email, attachments or background jobs would change costs.
+ContractLock currently stores small structured text in D1 and serves web/API/MCP requests through Sites. It has no uploaded files, background model calls, outbound email service or enabled payment processor. ChatGPT/Muse prepares scopes using the user's agent; ContractLock does not currently purchase an extra model call for each scope. Adding hosted AI, email, attachments or background jobs would change costs.
 
 [Cloudflare Workers direct pricing](https://developers.cloudflare.com/workers/platform/pricing/) starts at $5/month on Paid, with 10 million requests and 30 million CPU milliseconds included. Above that, requests cost $0.30/million and CPU $0.02/million ms. These are underlying provider references, not confirmed charges or quotas for our managed Sites deployment.
 

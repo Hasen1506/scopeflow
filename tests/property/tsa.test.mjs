@@ -34,7 +34,7 @@ test('a token from an RFC 3161 authority covers the fingerprint, verifies here a
   const t = await tsa.requestTimestamp(digest, {url: 'https://tsa.test/', auth: null}, authority.fetchImpl);
   assert.equal(t.digest, digest);
   assert.equal(t.policy, '1.2.3.4.1');
-  assert.match(t.tsa, /Scopeflow Test TSA/);
+  assert.match(t.tsa, /ContractLock Test TSA/);
   assert.ok(Math.abs(Date.parse(t.gen_time) - Date.now()) < 120000, t.gen_time);
   assert.ok(tsa.verifyToken(t.token));
   assert.ok(authority.opensslVerify(t.token, digest), 'openssl ts -verify accepts the token');

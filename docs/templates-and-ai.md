@@ -7,7 +7,7 @@
   from (`PUT /api/templates/<id>`), delete (`DELETE`). Private to the owner, up to 50, deleted with the account.
   Built-ins are read-only (409 `builtin`): save an edited copy instead. `GET /api/templates` lists both.
 - **AI drafting** (`POST /api/draft {"brief": "...", "currency": "INR"}`): sends the brief to OpenAI or Anthropic
-  with Scopeflow's scope shape, coerces the reply into valid content (ids assigned by the server), runs the
+  with ContractLock's scope shape, coerces the reply into valid content (ids assigned by the server), runs the
   clarity linter and returns an **unsaved** draft. Off unless `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` is set
   (OpenAI wins when both; `SCOPEFLOW_LLM_PROVIDER` forces one; `SCOPEFLOW_OPENAI_MODEL` /
   `SCOPEFLOW_ANTHROPIC_MODEL` override the defaults `gpt-4o-mini` / `claude-haiku-4-5`). Without a key the

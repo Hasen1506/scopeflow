@@ -2,10 +2,10 @@ import {createHash, randomBytes, verify as verifySignature, X509Certificate} fro
 import {concat, content, find, fromHex, hex, int, nul, oid, oidString, parse, seq, bool, octets, type Node} from './der';
 
 // RFC 3161 trusted timestamps. With SCOPEFLOW_TSA_URL set (any RFC 3161 timestamp authority, e.g.
-// https://freetsa.org/tsr or a commercial TSA), Scopeflow asks the authority to timestamp a record
+// https://freetsa.org/tsr or a commercial TSA), ContractLock asks the authority to timestamp a record
 // fingerprint (SHA-256). The token is the authority's own signature over that fingerprint and a
 // time, so anyone can check with `openssl ts -verify` that the record existed then, without
-// trusting Scopeflow. SCOPEFLOW_TSA_AUTH (optional) is sent as the Authorization header.
+// trusting ContractLock. SCOPEFLOW_TSA_AUTH (optional) is sent as the Authorization header.
 
 const SHA256 = '2.16.840.1.101.3.4.2.1';
 const TST_INFO = '1.2.840.113549.1.9.16.1.4';

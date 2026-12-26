@@ -56,7 +56,7 @@ for (const [name, device] of Object.entries(PHONES)) {
       await page.goto('/review/' + owner.v.token);
       const card = page.locator('#co-1.change-order');
       await expect(card).toBeVisible();
-      await expect(page.getByText('Verified · sealed by Scopeflow')).toBeVisible();
+      await expect(page.getByText('Verified · sealed by ContractLock')).toBeVisible();
       await noHorizontalScroll(page);
       // CO card inputs and actions are inside the screen and work by touch.
       for (const field of [card.getByLabel('Your name'), card.getByLabel(/Comment/)]) {

@@ -24,7 +24,7 @@ const PROJECT_COLUMNS='archived,client_email,timezone,require_otp,link_expiry_da
 type ProjectRow={archived:string|null;client_email:string|null;timezone:string|null;require_otp:boolean;link_expiry_days:number|null;link_issued:string|null;client_phone:string|null;otp_channel:string|null;cosigners:string|null;client_gstin:string|null;client_state:string|null;client_address:string|null;retention_days:number|null;legal_hold:boolean;legal_hold_reason:string|null;legal_hold_set:string|null;inbound_token:string|null};
 /** Owner-facing project settings. */
 function projectSettings(p:ProjectRow){return {archived:p.archived??null,client_email:p.client_email??'',timezone:p.timezone??null,require_otp:!!p.require_otp,link_expiry_days:p.link_expiry_days??null,link_issued:p.link_issued??null,client_phone:p.client_phone??'',otp_channel:(p.otp_channel??'email') as OtpChannel,cosigners:parseCosigners(p.cosigners),client_gstin:p.client_gstin??'',client_state:p.client_state??'',client_address:p.client_address??'',retention_days:p.retention_days??null,legal_hold:!!p.legal_hold,legal_hold_reason:p.legal_hold_reason??'',legal_hold_set:p.legal_hold_set??null,inbound_address:inboundAddress(p.inbound_token)};}
-const LINK_HINT='Review links are shown only in the signed-in Scopeflow workspace, so an API token or connector can never act as the client.';
+const LINK_HINT='Review links are shown only in the signed-in ContractLock workspace, so an API token or connector can never act as the client.';
 export async function GET(request:Request,ctx:Ctx){try{const auth=await ownerAuth(request);if(!auth)return json({error:'Sign in required.'},401);if(!await allowRead('owner:'+auth.user))return json({error:'Too many requests. Try again in a minute.'},429);const {id}=await ctx.params;const p=await db().prepare(`SELECT latest,contact_since,${PROJECT_COLUMNS} FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL`).bind(id,auth.user).first<ProjectRow&{latest:number;contact_since:string|null}>();if(!p)return json({error:'Project not found.'},404);const r=await db().prepare('SELECT * FROM versions WHERE project_id=? ORDER BY version DESC').bind(id).all();const latest=r.results[0] as {status:string;created:string}|undefined;const cosigns=await db().prepare('SELECT cosigner_id,role,signer,signed,signature FROM version_cosigns WHERE project_id=? AND version=? ORDER BY signed').bind(id,p.latest).all();
  // H5: expiry is per version. C5/M17/H1: contact lock, frozen roles and each role's own link (browser sessions only, like review links).
  const link=await db().prepare('SELECT link_issued,first_sent,sent_via FROM scopeflow.version_links WHERE project_id=? AND version=?').bind(id,p.latest).first<{link_issued:string|null;first_sent:string|null;sent_via:string|null}>();
@@ -118,7 +118,7 @@ export async function PATCH(request:Request,ctx:Ctx){try{
 // is permanent and limited to the signed-in website owner, like account deletion.
 export async function DELETE(request:Request,ctx:Ctx){try{
  if(!safeOrigin(request)||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'Origin not allowed.'},403);
- if(request.headers.has('authorization'))return json({error:'Delete projects from the Scopeflow website.'},403);
+ if(request.headers.has('authorization'))return json({error:'Delete projects from the ContractLock website.'},403);
  const user=await getUser();if(!user)return json({error:'Sign in to delete a project.'},401);
  const {id}=await ctx.params;
  let raw;try{raw=await body(request);}catch{return json({error:'Confirm deletion with JSON.'},400);}
@@ -132,6 +132,6 @@ export async function DELETE(request:Request,ctx:Ctx){try{
  let deleted;
  try{deleted=await deleteDraft(id,user.userId);}catch(e){if(String(e).includes('immutable')||String(e).includes('append-only'))return signed();throw e;}
  if(!deleted)return signed();
- console.warn('Scopeflow draft project deleted by its owner',JSON.stringify({owner_hash:(await hash(user.userId)).slice(0,16),at:new Date().toISOString()}));
+ console.warn('ContractLock draft project deleted by its owner',JSON.stringify({owner_hash:(await hash(user.userId)).slice(0,16),at:new Date().toISOString()}));
  return json({deleted:true,project_id:id});
 }catch(e){return failure(e);}}

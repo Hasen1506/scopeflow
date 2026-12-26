@@ -1,7 +1,7 @@
 > **History.** This describes the October 2026 deployment on Render with Neon Auth. Sign-in has since moved
 > to Firebase Authentication; see [render-deployment.md](render-deployment.md) for the current set-up.
 
-# Scopeflow live configuration
+# ContractLock live configuration
 
 Configured 4 October 2026. Secrets are held only in Render Environment settings.
 

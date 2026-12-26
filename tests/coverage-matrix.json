@@ -754,7 +754,7 @@
   {
    "id": "SF-04",
    "severity": "Feature",
-   "item": "Forward-to-bot on ScopeFlow's WhatsApp number",
+   "item": "Forward-to-bot on ContractLock's WhatsApp number",
    "primary": "WS-06",
    "supporting": []
   },
@@ -796,7 +796,7 @@
   {
    "id": "SF-10",
    "severity": "Feature",
-   "item": "WhatsApp OTP via ScopeFlow WABA",
+   "item": "WhatsApp OTP via ContractLock WABA",
    "primary": "WS-06",
    "supporting": [
     "WS-02"

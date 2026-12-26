@@ -47,7 +47,7 @@ export function sealHistory(items: {at: string | null; check: SignatureCheck}[])
 }
 
 /** SQL: the version in force for project `p`: the newest one the client approved. A newer draft or a refused version changes nothing. */
-export const IN_FORCE = "(SELECT max(a.version) FROM scopeflow.versions a WHERE a.project_id=p.id AND a.status='approved')";
+export const IN_FORCE = "(SELECT max(a.version) FROM versions a WHERE a.project_id=p.id AND a.status='approved')";
 
 /**
  * Everything needed to show or extend a project's ledger. The baseline is the newest approved
