@@ -2,7 +2,7 @@
 import {Fragment, useState} from 'react';
 import {Plus, X} from 'lucide-react';
 import {currencyList} from '@/lib/currency';
-import {computable, fxLine, schedule, totals} from '@/lib/money';
+import {amountStep, computable, fxLine, schedule, totals} from '@/lib/money';
 import {formatMoney, newId, type Fx, type Milestone, type RevisionBank, type Scope} from '@/lib/scope';
 import {rowName} from '@/lib/a11y';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
@@ -366,7 +366,7 @@ export function RevisionBankEditor({scope, onChange}: {scope: Scope; onChange: (
                   aria-label={b.unit === 'hours' ? 'Hours included' : 'Budget included'}
                   type="number"
                   min={0}
-                  step={b.unit === 'hours' ? '0.25' : '0.01'}
+                  step={b.unit === 'hours' ? '0.25' : amountStep(scope.currency)}
                   value={Number.isFinite(b.amount) ? b.amount : ''}
                   onChange={e => set({amount: num(e.target.value)})}
                 />
@@ -379,7 +379,7 @@ export function RevisionBankEditor({scope, onChange}: {scope: Scope; onChange: (
                     placeholder="optional"
                     type="number"
                     min={0}
-                    step="0.01"
+                    step={amountStep(scope.currency)}
                     value={b.overage_rate ?? ''}
                     onChange={e => set({overage_rate: e.target.value === '' ? undefined : num(e.target.value)})}
                   />

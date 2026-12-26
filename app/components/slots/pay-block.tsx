@@ -14,7 +14,7 @@ import {sayError, translator, type Lang, type Translate} from '@/lib/i18n';
 import {payLinkFor, payLinks} from '@/lib/pay-links';
 import styles from './pay-block.module.css';
 
-export type PayBlockProps = {token: string; purpose?: 'deposit' | 'invoice' | 'balance'; seq?: number; onPaid?: () => void; /** The reader's language (client page); English when unset. */ lang?: Lang};
+export type PayBlockProps = {token: string; purpose?: 'deposit' | 'invoice' | 'balance'; seq?: number; onPaid?: () => void; /** The reader's language (client page); English when unset. */ lang?: Lang; /** The name the client agreed with, offered as the payer. */ signer?: string};
 type Target = {purpose: 'deposit' | 'invoice' | 'balance'; seq: number | null; label: string; due_minor: number; open_minor: number; upi_uri: string | null; ref: string};
 type Claim = {id: string; purpose: string; invoice_seq: number | null; amount_minor: number; currency: string; method: string; utr: string; status: string; created: string};
 type Options = {
@@ -45,12 +45,12 @@ function loadCheckout() {
   });
 }
 /** What a target is, in the reader's language (the API labels are English: they also go into the UPI note). */
-const nameOf = (x: Target, t: Translate) => x.purpose === 'deposit' ? t('deposit.title') : x.purpose === 'balance' ? t('pay.balance') : t('pay.invoice', {number: x.label.replace(/^Invoice /, '')});
+const nameOf = (x: Target, t: Translate, all = false) => x.purpose === 'deposit' ? t('deposit.title') : x.purpose === 'balance' ? t(all ? 'pay.all' : 'pay.balance') : t('pay.invoice', {number: x.label.replace(/^Invoice /, '')});
 /** What can be paid now. The balance is left out when one invoice already asks for all of it. */
 const payable = (all: Target[]) => { const open = all.filter(t => t.open_minor > 0); return open.filter(t => t.purpose !== 'balance' || !open.some(o => o.purpose === 'invoice' && o.open_minor === t.open_minor)); };
 const keyOf = (t: Target) => t.purpose + ':' + (t.seq ?? '');
 
-export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: PayBlockProps) {
+export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', signer = ''}: PayBlockProps) {
   const tr = translator(lang);
   const [options, setOptions] = useState<Options | null>(null);
   const [error, setError] = useState('');
@@ -58,7 +58,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
   const [qr, setQr] = useState<{uri: string; url: string} | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [utr, setUtr] = useState(''), [method, setMethod] = useState<'upi' | 'bank_transfer'>('upi'), [payer, setPayer] = useState('');
+  const [utr, setUtr] = useState(''), [method, setMethod] = useState<'upi' | 'bank_transfer'>('upi'), [payer, setPayer] = useState(signer);
   const load = useCallback(async () => {
     try { const o = await call(`/api/review/${token}/payments`) as Options; setOptions(o); setError(''); if (!o.upi) setMethod('bank_transfer'); }
     catch (e) { setError((e as Error).message); }
@@ -79,6 +79,8 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
   const c = options.currency, payee = options.payee || tr('pay.creator');
   const pending = options.claims.filter(x => x.status === 'pending');
   const links = payLinks(options.bank);
+  // Already reported and waiting: another reference for the same thing corrects it.
+  const waiting = target ? pending.find(p => p.purpose === target.purpose && (p.invoice_seq ?? null) === (target.seq ?? null)) : undefined;
   const qrUrl = qr && qr.uri === uri ? qr.url : '';
 
   async function payOnline(t: Target) {
@@ -100,10 +102,10 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
     } catch (e) { setNote(sayError(e, tr)); }
     finally { setBusy(false); }
   }
-  async function claim(t: Target) {
+  async function claim(t: Target, waiting?: Claim) {
     setBusy(true); setNote('');
     try {
-      await call(options!.paths.claim, postJson({purpose: t.purpose, ...(t.seq ? {invoice_seq: t.seq} : {}), amount_minor: t.open_minor, method, utr, payer_name: payer}));
+      await call(options!.paths.claim, postJson({purpose: t.purpose, ...(t.seq ? {invoice_seq: t.seq} : {}), amount_minor: t.open_minor, method, utr, payer_name: payer, ...(waiting ? {replaces: waiting.id} : {})}));
       setUtr(''); setNote(tr('pay.thanks', {payee}));
       await load();
     } catch (e) { setNote(sayError(e, tr)); }
@@ -117,13 +119,14 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
     </div>
     {options.money.deposit.due > 0 && <p className={options.money.deposit.covered ? styles.ok : styles.summary} data-testid="pay-deposit-state">{options.money.deposit.covered ? tr('pay.depositCovered', {amount: fmt(options.money.deposit.due, c)}) : tr('pay.depositDue', {amount: fmt(options.money.deposit.due - options.money.deposit.paid, c)})}</p>}
     {!targets.length || !target ? <p className={styles.ok} role="status">{tr('pay.nothing')}</p> : <>
-      {targets.length > 1 && <div className={styles.targets} role="group" aria-label={tr('pay.what')}>{targets.map(t => <button key={keyOf(t)} type="button" className={styles.target} aria-pressed={keyOf(t) === keyOf(target)} onClick={() => setPick(keyOf(t))}>{nameOf(t, tr)} · {fmt(t.open_minor, c)}</button>)}</div>}
-      {options.upi && uri ? <div className={styles.upi}>
+      {targets.length > 1 && <div className={styles.targets} role="group" aria-label={tr('pay.what')}>{targets.map(t => <button key={keyOf(t)} type="button" className={styles.target} aria-pressed={keyOf(t) === keyOf(target)} onClick={() => setPick(keyOf(t))}>{nameOf(t, tr, !options.money.net_minor)} · {fmt(t.open_minor, c)}</button>)}</div>}
+      {/* Reported and not yet confirmed: showing the ways to pay again would invite paying twice. */}
+      {!waiting && options.upi && uri ? <div className={styles.upi}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a generated data: URL QR code, nothing to optimise */}
         {qrUrl ? <img className={styles.qr} src={qrUrl} width={200} height={200} alt={tr('pay.qrAlt', {amount: fmt(target.open_minor, c), payee})} data-upi={uri} data-testid="upi-qr"/> : <span/>}
         <div>
           <p className={styles.payto} data-testid="pay-to">{tr('pay.to', {amount: fmt(target.open_minor, c), payee})}</p>
-          <p className={styles.vpa}>{tr('pay.upiId')}: <span data-testid="upi-vpa">{options.upi.vpa}</span> · {nameOf(target, tr)}</p>
+          <p className={styles.vpa}>{tr('pay.upiId')}: <span data-testid="upi-vpa">{options.upi.vpa}</span> · {nameOf(target, tr, !options.money.net_minor)}</p>
           <p className={styles.fine}>{tr('pay.upiHelp', {payee})}</p>
           <div className={styles.apps}>
             <a className="secondary" href={uri} data-testid="upi-intent">{tr('pay.openApp')}</a>
@@ -131,18 +134,19 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en'}: Pay
           </div>
         </div>
       </div> : null}
-      {options.bank && <div><p className={styles.fine}>{tr('pay.details', {payee})}</p><p className={styles.bank} data-testid="pay-bank">{options.bank}</p></div>}
-      {links.map((l, i) => <div key={l.url}>
+      {!waiting && options.bank && <div><p className={styles.fine}>{tr('pay.details', {payee})}</p><p className={styles.bank} data-testid="pay-bank">{options.bank}</p></div>}
+      {!waiting && links.map((l, i) => <div key={l.url}>
         <a className={i || options.online.enabled ? 'secondary' : 'primary'} href={payLinkFor(l, fromMinor(target.open_minor, c).toFixed(exponentOf(c)), c)} target="_blank" rel="noopener noreferrer nofollow" data-testid="pay-link">{tr('pay.link', {site: l.site})}</a>
         <p className={styles.fine}>{tr('pay.linkHelp', {site: l.site, payee, amount: fmt(target.open_minor, c)})}</p>
       </div>)}
-      {options.online.enabled && target.purpose !== 'balance' && <div>
+      {!waiting && options.online.enabled && target.purpose !== 'balance' && <div>
         <button type="button" className="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void payOnline(target)} data-testid="pay-online">{busy ? tr('deposit.opening') : tr(c === 'INR' ? 'pay.online' : 'pay.onlineCard', {amount: fmt(target.open_minor, c)})}</button>
         <p className={styles.fine}>{tr('pay.onlineVia', {payee, provider: options.online.provider === 'stripe' ? 'Stripe' : 'Razorpay'})}</p>
       </div>}
-      {!(options.upi && uri) && !options.bank && !options.online.enabled && <p data-testid="pay-details-later">{tr('pay.noDetails', {payee: payee.charAt(0).toUpperCase() + payee.slice(1)})}</p>}
-      <form className={styles.claim} onSubmit={e => { e.preventDefault(); void claim(target); }} aria-labelledby="claim-h">
-        <strong id="claim-h">{tr('pay.already', {amount: fmt(target.open_minor, c)})}</strong>
+      {!waiting && !(options.upi && uri) && !options.bank && !options.online.enabled && <p data-testid="pay-details-later">{tr('pay.noDetails', {payee: payee.charAt(0).toUpperCase() + payee.slice(1)})}</p>}
+      <form className={styles.claim} onSubmit={e => { e.preventDefault(); void claim(target, waiting); }} aria-labelledby="claim-h">
+        <strong id="claim-h">{waiting ? tr('pay.fixRef') : tr('pay.already', {amount: fmt(target.open_minor, c)})}</strong>
+        {waiting && <p className={styles.fine}>{tr('pay.fixRefHelp', {ref: waiting.utr})}</p>}
         <div className={styles.claimRow}>
           <label>{tr('pay.how')}<select value={method} onChange={e => setMethod(e.target.value as 'upi' | 'bank_transfer')}>{c === 'INR' && <option value="upi">UPI</option>}<option value="bank_transfer">{tr('pay.transfer')}</option></select></label>
           <label>{tr(c === 'INR' ? 'pay.ref' : 'pay.refAny')}<input name="utr" inputMode={method === 'upi' ? 'numeric' : 'text'} autoComplete="off" required maxLength={40} value={utr} onChange={e => setUtr(e.target.value)} placeholder={tr(method === 'upi' ? 'pay.refUpi' : 'pay.refBank')}/></label>

@@ -75,6 +75,11 @@ export function itemsTotal(items: Pick<Item, 'qty' | 'price' | 'unit_price'>[], 
   return {total: fromMinor(sumMinor(priced), currency), priced: priced.length, unpriced: items.length - priced.length};
 }
 
+/** The project fee after the items changed: it follows their sum for as long as the two were the same, and is left alone once the owner made it different. */
+export function feeAfterItems(fee: number, before: Pick<Item, 'qty' | 'price' | 'unit_price'>[], after: Pick<Item, 'qty' | 'price' | 'unit_price'>[], currency: string): number {
+  return Number.isFinite(fee) && Math.abs(itemsTotal(before, currency).total - fee) < 0.0005 ? itemsTotal(after, currency).total : fee;
+}
+
 /** R4-02: " · ₹30,000.00 (₹2,500.00 each)" or " · ₹10,000.00" for one item line (receipt, version diff); '' when unpriced. */
 export function itemPriceText(i: Pick<Item, 'qty' | 'price' | 'unit_price'>, currency: string): string {
   let v: ReturnType<typeof itemPriceView>;

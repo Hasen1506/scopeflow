@@ -1,4 +1,5 @@
 import {db} from './server';
+import {senderName} from './sender';
 import {routeStatus} from './razorpay';
 import {loadLedger} from './ledger-server';
 import {agreementTotals} from './agreement-totals';
@@ -62,8 +63,8 @@ export async function paymentOptions(projectId: string, version: number, content
   const owner = project?.owner ?? '';
   const {ledger, totals, state} = await money(projectId, version, content);
   const route = await routeForOwner(owner, content.currency), status = routeStatus(route);
-  const profile = await db().prepare('SELECT business_name,payment_details FROM business_profiles WHERE owner=?').bind(owner).first<{business_name: string | null; payment_details: string | null}>();
-  const payee = route.upi?.payee_name || profile?.business_name || '';
+  const profile = await db().prepare('SELECT payment_details FROM business_profiles WHERE owner=?').bind(owner).first<{payment_details: string | null}>();
+  const payee = route.upi?.payee_name || await senderName(owner) || '';
   const uri = (purpose: PayTarget['purpose'], seq: number | null, label: string, open: number) => route.upi
     ? upiUri({vpa: route.upi.vpa, payee, amount_minor: open, currency: content.currency, note: upiNote(content.title, label), ref: upiRef(projectId, purpose, seq)}) : null;
   const targets: PayTarget[] = [];

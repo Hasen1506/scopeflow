@@ -1,6 +1,7 @@
 import {db} from './server';
 import {notify} from './notify';
 import {chooseRoute, openSecret, partnerConfig, sealSecret, type AccountKind, type AccountPublic, type AccountSecret, type PaymentAccount, type PaymentRoute} from './payment-accounts';
+import {isValidVpa} from './upi';
 import {razorpayConfig, refreshAccessToken, type RazorpayCredential} from './razorpay';
 import {stripeConfig, type StripeConfig} from './stripe';
 
@@ -21,7 +22,26 @@ const secretsOf = (r: Pick<Row, 'secret_enc' | 'webhook_secret_box'>): AccountSe
 
 export async function ownerAccounts(owner: string, {all = false} = {}): Promise<PaymentAccount[]> {
   const rows = await db().prepare(`SELECT ${COLUMNS} FROM scopeflow.payment_accounts WHERE owner=?${all ? '' : " AND status='active'"} ORDER BY created`).bind(owner).all<Row>();
-  return rows.results.map(toAccount);
+  const accounts = rows.results.map(toAccount);
+  if (accounts.some(a => a.kind === 'upi' && a.status === 'active')) return accounts;
+  // The UPI ID typed in Settings (or at sign-up) counts too: clients see it like one saved under Payments.
+  const profile = await db().prepare('SELECT upi_vpa,updated FROM business_profiles WHERE owner=?').bind(owner).first<{upi_vpa: string | null; updated: string | null}>();
+  const vpa = profile?.upi_vpa?.trim();
+  if (vpa && isValidVpa(vpa)) accounts.push({id: PROFILE_UPI, owner, kind: 'upi', status: 'active', public: {vpa, payee_name: ''}, created: profile?.updated ?? '', updated: profile?.updated ?? ''});
+  return accounts;
+}
+/** The id shown for a UPI ID that lives only in the profile. */
+export const PROFILE_UPI = 'profile';
+/** One UPI ID per person, wherever it is typed: Settings follows Payments. */
+export async function setProfileUpi(owner: string, vpa: string | null) {
+  await db().prepare('INSERT INTO business_profiles (owner,upi_vpa,updated) VALUES (?,?,?) ON CONFLICT (owner) DO UPDATE SET upi_vpa=excluded.upi_vpa,updated=excluded.updated').bind(owner, vpa, new Date().toISOString()).run();
+}
+/** ... and Payments follows Settings, when the ID there was changed. */
+export async function followProfileUpi(owner: string, before: string, after: string) {
+  if (before === after) return;
+  const saved = (await ownerAccounts(owner)).find(a => a.kind === 'upi' && a.id !== PROFILE_UPI);
+  if (!saved || saved.public.vpa === after) return;
+  if (after) await saveAccount(owner, 'upi', {...saved.public, vpa: after}, null); else await disconnectAccount(owner, saved.id);
 }
 async function accountRow(id: string) {
   return db().prepare(`SELECT ${COLUMNS} FROM scopeflow.payment_accounts WHERE id=?`).bind(id).first<Row>();

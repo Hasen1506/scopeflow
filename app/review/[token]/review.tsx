@@ -9,6 +9,8 @@ import {api, post, Skeleton, type ApiError} from '@/app/ui-core';
 import {Checkbox} from '@/components/ui/checkbox';
 import {ScopeDiff} from '@/app/scope-diff';
 import {formatDay, formatInZone} from '@/lib/time';
+import {totals} from '@/lib/money';
+import type {FirstSheet} from '@/lib/first-sheet';
 import {afterConsent} from '@/lib/a11y';
 import {sayError} from '@/lib/i18n';
 import {useClientLang} from '@/app/use-client-lang';
@@ -22,7 +24,7 @@ import {Countersign, type CosignState} from './countersign';
 import {ClientHeader} from './client-header';
 import {ScopeDocument} from '@/app/scope-document';
 import {sheetNow} from '@/app/scope-sheet';
-import {ClosedBanner, NewerBanner, WaitingBanner, readonlyOf, type ReadonlyInfo} from './closed';
+import {ClosedBanner, NewerBanner, OwnBanner, WaitingBanner, readonlyOf, type ReadonlyInfo} from './closed';
 import {LinkProblem, problemOf, type LinkProblemState} from './link-problem';
 import {SlotOr} from './slot';
 import {DECISION_COOLDOWN_S, decisionUnavailable, tellSenderHref} from './states';
@@ -37,6 +39,8 @@ type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 
 type ReviewData = {
   scope: Version & {latest: number; in_force?: number | null}; previous: Scope | null; previous_version?: number | null; ledger?: ClientLedger | null; deposit?: Deposit | null; time_zone?: string;
   identity_check?: Identity | null; answer_check?: Identity | null; cosign?: CosignState | null; link_expires?: string | null; brand?: Brand | null;
+  /** Who sent it: their business name, or the name on their account. */
+  sender?: string | null;
   /** M32 (WS-08): days after which the reviewer's IP address and browser are redacted. */
   retention_days?: number | null;
   /** AGR-10: on a waiting version, the approved one it would replace and what is paid on it. */
@@ -44,6 +48,8 @@ type ReviewData = {
   /** L12 (WS-02): where the newer version can be opened, when the API shares it. */
   newer_url?: string | null;
   /** L12 (WS-02): the newer version's number, when the GET shares it. */
+  /** You are signed in as the person who sent this link. */
+  own?: boolean;
   newer_version?: number | null;
   /** WS-02: server-written expiry wording; preferred over formatting `link_expires` here. */
   link_expires_text?: string | null;
@@ -77,7 +83,7 @@ function loadCheckout() {
 }
 type RazorpayInstance = {open: () => void; on: (event: string, cb: (r: {error?: {description?: string}}) => void) => void};
 
-export default function Review({token, first}: {token: string; first: FirstLang}) {
+export default function Review({token, first, early = null}: {token: string; first: FirstLang; /** The sheet to read, sent with the page: shown until the full data arrives. */ early?: FirstSheet | null}) {
   const [data, setData] = useState<ReviewData | null>(null), [problem, setProblem] = useState<LinkProblemState | null>(null);
   const [busy, setBusy] = useState(false), [name, setName] = useState(''), [comment, setComment] = useState(''), [checked, setChecked] = useState(false);
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null), [asking, setAsking] = useState<string | null>(null);
@@ -147,14 +153,14 @@ export default function Review({token, first}: {token: string; first: FirstLang}
     setDecideError(''); setUnavailable(false);
     if (ro.readonly) { setDecideError(t('closed.noActions')); return; }
     if (name.trim().length < 2) { setDecideError(t('decide.errName')); document.getElementById('signer-name')?.focus(); return; }
-    if (!checked) { setDecideError(t('decide.errConsent')); document.getElementById('decide-consent')?.focus(); return; }
+    if (!checked && decision === 'approved') { setDecideError(t('decide.errConsent')); document.getElementById('decide-consent')?.focus(); return; }
     if (decision === 'changes_requested' && !comment.trim()) { setDecideError(t('decide.errComment')); document.getElementById('decision-comment')?.focus(); return; }
     if (identity && !otpSession) { setAsking(decision); return; }
     setAsking(null); setBusy(true); setDeciding(decision);
     try {
       // SF-15: the server checks the acknowledgement and that this is exactly the content shown.
       const content_sha256 = await sha256(JSON.stringify(scope!.content));
-      const r = await api('/api/review/' + token, post({decision, signer: name, comment, version: scope!.version, acknowledged: true, content_sha256, ...(otpSession ? {otp_session: otpSession} : {})}));
+      const r = await api('/api/review/' + token, post({decision, signer: name, comment, version: scope!.version, acknowledged: checked, content_sha256, ...(otpSession ? {otp_session: otpSession} : {})}));
       setReceipt(r.receipt ?? null); setJustApproved(decision === 'approved'); focusOutcome.current = true;
       try { localStorage.removeItem(draftKey(token)); } catch { /* storage blocked */ }
       await load();
@@ -163,7 +169,9 @@ export default function Review({token, first}: {token: string; first: FirstLang}
       // L12: a newer version replaced this one while the reader was deciding; keep what they typed.
       const v = Number(err.data?.newer_version);
       if (err.status === 409 && Number.isInteger(v) && v > 0) setNewer({version: v, url: typeof err.data?.newer_url === 'string' ? err.data.newer_url : null});
-      if (decisionUnavailable(err) && !(err.status === 409)) { setUnavailable(true); setCooldown(DECISION_COOLDOWN_S); setDecideError(t('decide.unavailable')); }
+      // No answer at all (a dropped connection): nobody's fault and no wait. It may even have arrived, so look once connected.
+      if (err.code === 'no_answer') { setDecideError(sayError(err, t)); addEventListener('online', () => { load().catch(() => { /* the button is still there */ }); }, {once: true}); }
+      else if (decisionUnavailable(err) && !(err.status === 409)) { setUnavailable(true); setCooldown(DECISION_COOLDOWN_S); setDecideError(t('decide.unavailable')); }
       else setDecideError(sayError(err, t));
       if (err.status === 409) load().catch(() => { /* the banner and the kept comment are enough */ });
     } finally { setBusy(false); }
@@ -214,6 +222,9 @@ export default function Review({token, first}: {token: string; first: FirstLang}
     ...(depositDue ? [{href: '#pay-deposit', label: t('success.payDeposit', {amount: formatMoney(deposit!.amount, deposit!.currency)})}]
       : openInvoice ? [{href: payFilled ? '#pay' : '#h-invoices', label: t('success.payInvoice', {number: openInvoice.number, amount: formatMoney(openInvoice.open, openInvoice.currency)})}] : []),
   ];
+  // The whole project accepted and nothing left to pay: the job is over, so nobody "will be in touch about the work".
+  const finished = !!agreementNowOf && deliveriesOf(ownEntries).findLast(d => !d.milestone_id)?.state === 'accepted' && !agreementNowOf.months && recordedPaid >= totals(scope!.content, agreementNowOf.fee).total && !openInvoice;
+  const toSign = cosign?.roles.filter(r => !r.cosign).map(r => r.role) ?? [];
   // What was decided and the one next step come first: a client who opens the link again is here for that,
   // not to scroll past a sheet they already approved.
   const outcomeCard = !scope || replaced || scope.status === 'pending' ? null : scope.status === 'approved' ? <div className={styles.success} data-testid="approval-success">
@@ -224,7 +235,7 @@ export default function Review({token, first}: {token: string; first: FirstLang}
                 <strong>{t('success.next')}</strong>
                 {steps.length > 0 ? <div className="actions">{steps.map((s, i) => <a key={s.href} className={i ? 'secondary' : 'primary'} href={s.href}>{s.label}</a>)}</div>
                   : waitingVersion !== null ? <p>{t('success.answerNew', {version: waitingVersion})}</p>
-                    : <p>{t(senderPays(scope.content) ? 'success.senderPays' : 'success.nothing')}</p>}
+                    : <p>{t(finished ? 'success.done' : toSign.length ? 'success.toSign' : senderPays(scope.content) ? 'success.senderPays' : 'success.nothing', {roles: toSign.join(', ')})}</p>}
               </div>}
             </div> : <>
               <h2 ref={outcome} tabIndex={-1}>{t('changes.title')}</h2>
@@ -242,7 +253,7 @@ export default function Review({token, first}: {token: string; first: FirstLang}
       </> : scope.status !== 'pending' ? <>
         {evidence && <EvidenceBlock evidence={evidence} t={t} decision={scope?.status} sealShown={!!ledger} />}
         {scope.comment && <p className="line-list section-gap" data-testid="decision-comment-shown">{scope.comment}</p>}
-        {receipt && <div className="muted-box"><strong>{t('receipt.title')}</strong><p className="fine">{t('receipt.body')}</p><p className="mono fine">{t('receipt.version', {version: String(receipt.version), date: `${formatInZone(String(receipt.decided), timeZone, t.lang)} (${String(receipt.decided)})`})}<br />{t('receipt.code', {code: String(receipt.anchor)})}<br />{t('receipt.seal', {seal: receipt.signature ? String(receipt.signature) : t('receipt.notSealed')})}</p></div>}
+        {receipt && <div className="muted-box"><strong>{t('receipt.title')}</strong><p className="fine">{t('receipt.body')}</p><p className="fine">{t('receipt.version', {version: String(receipt.version), date: formatInZone(String(receipt.decided), timeZone, t.lang)})}</p><details><summary>{t('evidence.technical')}</summary><p className="mono fine">{String(receipt.decided)}<br />{t('receipt.code', {code: String(receipt.anchor)})}<br />{t('receipt.seal', {seal: receipt.signature ? String(receipt.signature) : t('receipt.notSealed')})}</p></details></div>}
         <p className="fine">{t('decided.baselineNote', {version: scope.version})}</p>
       </> : ro.readonly ? <p className="fine" role="note">{t('closed.noActions')}</p> : <>
         <h2>{t('decide.heading')} <em>{t('decide.headingEm')}</em></h2>
@@ -260,7 +271,7 @@ export default function Review({token, first}: {token: string; first: FirstLang}
         </>}
       </>}
       {replaced && decideError && <p className="error" role="alert">{decideError}</p>}
-      {scope.status === 'pending' && !replaced && <p className="fine">{t(identity ? 'decide.fineCode' : 'decide.fineNoCode')} {t('decide.fineMoney')}</p>}
+      {scope.status === 'pending' && !replaced && <p className="fine">{t(identity ? 'decide.fineCode' : 'decide.fineNoCode')} {t(senderPays(scope.content) ? 'decide.fineToYou' : 'decide.fineMoney')}</p>}
       <DataNotice lang={lang} retentionDays={data?.retention_days ?? notice?.retention_days ?? null} dataNotice={data?.data_notice ?? null} />{/* integration: the notice endpoint's data_notice is WS-08's English summary of the retention DataNotice already states (translated) from retention_days; showing both repeated it */}
       {/* The identity fine print stays visible next to the money line above (LT-13 copy snapshot); the glossary stays folded. */}
       {!ledger && <details className={styles.glossary}><summary>{t('glossary.title')}</summary><ul><li>{t('glossary.recordCheck')}</li><li>{t('glossary.seal')}</li><li>{t('glossary.co')}</li></ul></details>}
@@ -271,17 +282,23 @@ export default function Review({token, first}: {token: string; first: FirstLang}
     <main id="content" tabIndex={-1} lang={lang} data-client-page="" className={'review-shell ' + styles.shell} aria-busy={!scope && !problem} style={brandInk.rule ? {['--brand-accent' as string]: brandInk.rule} : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the owner logo is small, fixed-height and content-addressed; next/image adds nothing */}
       {brand && (brand.logo_url || brand.name) && <div className={'client-brand no-print' + (brand.color ? ' has-accent' : '')}>{brand.logo_url ? <img src={brand.logo_url} alt={brand.name || 'Logo'} height={40} /> : <strong style={brandInk.text ? {color: brandInk.text} : undefined}>{brand.name}</strong>}{brand.logo_url && brand.name && <span className="quiet">{brand.name}</span>}</div>}
-      {!scope && !problem && <div className="paper"><Skeleton lines={7} label={t('page.loading')} /></div>}
+      {!scope && !problem && (early ? <>
+        <p className="eyebrow no-print">{t('page.eyebrow', {version: early.version})}</p>
+        <p className="quiet asked no-print">{early.sender ? t('page.askedBy', {name: early.sender}) : t('page.asked')}</p>
+        <ScopeDocument scope={early.content} version={early.version} t={t} />
+        <div className="editor no-print"><Skeleton lines={3} label={t('page.loading')} /></div>
+      </> : <div className="paper"><Skeleton lines={7} label={t('page.loading')} /></div>)}
       {problem && <LinkProblem problem={problem} t={t} timeZone={timeZone} onRetry={() => { setProblem(null); load().catch(e => setProblem(problemOf(e))); }} />}
       {scope && !problem && <>
         <ClosedBanner info={ro} t={t} timeZone={timeZone} />
-        {newerVersion && scope.status === 'pending' && <NewerBanner version={newerVersion} url={newer?.url ?? data?.newer_url ?? null} t={t} hasDraft={!!comment.trim()} />}
+        {data?.own && !ro.readonly && <OwnBanner t={t} />}
+        {newerVersion && !inForce && <NewerBanner version={newerVersion} url={newer?.url ?? data?.newer_url ?? null} t={t} hasDraft={!!comment.trim()} />}
         {waitingVersion !== null && !ro.readonly && <WaitingBanner version={waitingVersion} url={data?.newer_url ?? null} t={t} />}
         {outcomeCard && <div className={'no-print ' + styles.outcome}>{outcomeCard}</div>}
         {ledger && inForce && <ClientChanges token={token} scope={scope} ledger={ledger} check={check} onChanged={load} identity={identity} t={t} readonly={ro.readonly} />}
         {sentToMe && <PaymentsSent token={token} scope={scope.content} entries={sentToMe} identity={data?.answer_check ?? null} signer={scope.signer ?? ''} readonly={ro.readonly} t={t} onChanged={load} />}
         {scope.status === 'pending' && <><p className="eyebrow no-print">{t('page.eyebrow', {version: scope.version})}</p>
-        {!replaced && !ro.readonly && !data?.replaces && <p className="quiet asked no-print" data-testid="asked-to-agree">{t('page.asked')}</p>}</>}
+        {!replaced && !ro.readonly && !data?.replaces && <p className="quiet asked no-print" data-testid="asked-to-agree">{data?.sender ? t('page.askedBy', {name: data.sender}) : t('page.asked')}</p>}</>}
         <ScopeDocument scope={sheet?.scope ?? scope.content} now={sheet?.now} version={scope.version} status={scope.status} t={t} />
         {data?.previous && <ScopeDiff previous={data.previous} current={scope.content} title={t('page.changesFrom', {version: data.previous_version ?? scope.version - 1})} t={t} />}
         {(replaced || scope.status === 'pending') && decision}
@@ -300,7 +317,7 @@ export default function Review({token, first}: {token: string; first: FirstLang}
           <p className="fine" role="status" aria-live="polite">{invoiceNote}</p><p className="fine">{t('invoices.note')}</p></section>}
         </div>
         {/* WS-04 PayBlock: one mount; it lists every open target itself (deposit, invoices, balance) and preselects the most urgent. */}
-        {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} lang={lang} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
+        {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} lang={lang} signer={scope.signer ?? ''} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
         {!ro.readonly && cosign && inForce && <Countersign t={t} state={cosign} timeZone={timeZone} />}
         {ledger && <Deliveries token={token} scope={scope.content} entries={ledger.entries.filter(e => e.baseline_version === scope.version)} identity={data?.answer_check ?? null} signer={scope.signer ?? ''} readonly={ro.readonly} t={t} onChanged={load} />}
         {ledger && <AgreementView token={token} scope={scope} ledger={ledger} check={check} timeZone={timeZone} t={t} />}

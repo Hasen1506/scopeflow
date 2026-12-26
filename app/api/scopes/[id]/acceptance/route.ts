@@ -65,7 +65,11 @@ export async function POST(request: Request, ctx: Ctx) {
     // The signed ledger first: the delivery itself, then what the creator says about its acceptance (their
     // statement, labelled as such; the client answers on their own link, AGR-05). If this cannot be recorded
     // nothing is saved, so the invoicing copy below never says more than the record.
-    const mine = l.entries.filter(e => e.baseline_version === l.baseline!.version), known = deliveriesOf(mine).findLast(d => d.delivered === a.delivered_on && (d.milestone_id ?? null) === (a.milestone_id ?? null));
+    const mine = l.entries.filter(e => e.baseline_version === l.baseline!.version), same = deliveriesOf(mine).findLast(d => d.delivered === a.delivered_on && (d.milestone_id ?? null) === (a.milestone_id ?? null));
+    // Handing over again on the same day is a new delivery: after the client said something was missing, or with
+    // a different note. Only a repeated press, or a statement about an answer, belongs to the one already there.
+    const handover = !a.accepted_on && !a.objection_on && !a.objection_removed_on;
+    const known = same && handover && (same.state === 'objected' || (a.evidence && a.evidence.slice(0, 1000) !== (same.note ?? ''))) ? undefined : same;
     const seq = known?.seq ?? (l.entries.at(-1)?.seq ?? 0) + 1;
     const entries: Parameters<typeof appendEntries>[0]['entries'] = [];
     if (!known) entries.push({kind: 'delivery', actor: 'owner', payload: payloadSchemas.delivery.parse({delivered: a.delivered_on, ...(a.milestone_id ? {milestone_id: a.milestone_id} : {}), note: a.evidence.slice(0, 1000)})});

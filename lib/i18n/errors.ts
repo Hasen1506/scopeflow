@@ -31,6 +31,7 @@ export const errorKey = (message: string): string | null => RULES.find(([r]) => 
 /** The message to show for a failed request: the server's own words in English, else the reader's language. */
 export function sayError(e: unknown, t: Translate): string {
   const message = e instanceof Error ? e.message : String(e);
+  if ((e as {code?: string} | null)?.code === 'no_answer') return t('err.noAnswer');
   if (t('lang.name') === 'English') return message;
   const wrong = /^That code is not right\. (\d+)/.exec(message);
   if (wrong) return t('err.codeWrong', {count: wrong[1]});

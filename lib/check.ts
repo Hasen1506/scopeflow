@@ -53,6 +53,20 @@ function quantities(message: string) {
   for (const [w, n] of Object.entries(numberWords)) if (new RegExp(`\\b${w}\\b`, 'i').test(message)) found.push(n);
   return found;
 }
+// "make a visiting card with the logo": the thing asked for is the card; the logo is only mentioned. "The header" or
+// "my page" points at something that exists already, so only a new thing (a, an, some, two, or no article) counts.
+const asksFor = /\b(make|create|design|build|draw|write|shoot|record|develop|prepare|add|include|do|need|want|get|have|give|send)\s+(?:us\s+|me\s+)?(?!the\b|this\b|that\b|these\b|those\b|it\b|my\b|our\b|your\b|them\b|sure\b)((?:(?!\b(?:with|for|on|using|from|to|that|like|in|into|at|by|so|because|based)\b)[^.!?\n;,]){3,80})/gi;
+const loose = /^(need|want|get|have|give|send)$/i;
+/** The first new thing asked for that shares no word with what was agreed, or null. */
+function newThing(message: string, agreed: Set<string>): {text: string; sure: boolean} | null {
+  if (revision.test(message)) return null;
+  for (const m of message.matchAll(asksFor)) {
+    const text = m[2].replace(/^(?:also|just|please|an?|some|one|two|three|few|more)\s+/i, '').replace(/\s+(?:also|too|as well|please|now)$/i, '').trim(), words = tokens(text);
+    if (words.size && !overlap(words, agreed)) return {text: short(text), sure: !loose.test(m[1])};
+  }
+  return null;
+}
+const short = (t: string) => t.length > 60 ? t.slice(0, 57).trimEnd() + '…' : t;
 /** The sentence that carries the request (skipping greetings and pleasantries), as a short title. */
 export function shortTitle(message: string) {
   const sentences = message.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(x => x.replace(/[^a-z]/gi, '').length > 3);
@@ -77,6 +91,8 @@ export function checkRequest(message: string, scope: Scope, agreement: Pick<Agre
   const top = itemHits[0]?.i;
   const overQty = top && nums.some(n => n > top.qty) && top.qty > 1;
 
+  const fresh = top && !exclusionHits.length ? newThing(message, tokens(items.map(i => i.title + ' ' + i.unit).join(' '))) : null;
+
   const reasons: string[] = [];
   let verdict: Verdict;
   if (exclusionHits.length && (!itemHits.length || exclusionHits[0].n >= itemHits[0].n)) {
@@ -85,6 +101,9 @@ export function checkRequest(message: string, scope: Scope, agreement: Pick<Agre
   } else if (top && (overQty || (wantsMore && /\b(another|extra|additional|more)\b/i.test(message)))) {
     verdict = 'out_of_scope';
     reasons.push(overQty ? `Asks for more than the ${top.qty}${top.unit ? ' ' + top.unit : ''} agreed for “${top.title}”.` : `Asks for more of “${top.title}” than the agreed quantity.`);
+  } else if (top && fresh) {
+    verdict = fresh.sure || wantsMore ? 'out_of_scope' : 'ambiguous';
+    reasons.push(`Asks for “${fresh.text}”, which is not one of the agreed deliverables. It mentions “${top.title}”.`);
   } else if (wantsMore && !top) {
     verdict = 'out_of_scope';
     reasons.push('Asks for something that is not one of the agreed deliverables.');
@@ -104,7 +123,7 @@ export function checkRequest(message: string, scope: Scope, agreement: Pick<Agre
 
   const extraRound = verdict === 'revision' && !rounds_left;
   // More of an existing deliverable is drafted as the extra quantity; anything else as one new item.
-  const extra = top && verdict === 'out_of_scope' && !reasons[0].startsWith('Matches') ? Math.max(1, overQty ? Math.max(...nums) - top.qty : 1) : 0;
+  const extra = top && verdict === 'out_of_scope' && !fresh && !reasons[0].startsWith('Matches') ? Math.max(1, overQty ? Math.max(...nums) - top.qty : 1) : 0;
   const added: Item = extra && top
     ? {id: newId(), title: `Additional ${top.title.charAt(0).toLowerCase()}${top.title.slice(1)}`.slice(0, 200), qty: extra, unit: top.unit, price: null, acceptance: top.acceptance}
     : {id: newId(), title: shortTitle(message).replace(/…$/, '').slice(0, 200), qty: 1, unit: '', price: null, acceptance: ''};

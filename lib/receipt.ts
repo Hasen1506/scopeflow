@@ -1,7 +1,8 @@
 import QRCode from 'qrcode';
 import {PdfDocument, hasUnprintable, UNPRINTABLE_NOTE, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
-import {itemsOf, formatMoney, label, senderPays, type Scope} from './scope';
+import {isMonthly, itemsOf, formatMoney, label, senderPays, type Scope} from './scope';
+import {tidy} from './minor';
 import {fxLine, itemPriceText, schedule, totals} from './money';
 import {formatDay, stamp} from './time';
 import type {PaymentLine} from './ledger';
@@ -154,7 +155,8 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
     if (i.acceptance) para(`Done when: ${i.acceptance}`, {size: 8.5, gray: 0.35, indent: 10, gap: 0});
   }
   y -= 4;
-  row('Project fee', formatMoney(m.content.fee, m.content.currency));
+  row(isMonthly(m.content) ? 'Fee per month' : 'Project fee', formatMoney(m.content.fee, m.content.currency));
+  if (isMonthly(m.content)) row('Each month', m.content.retainer!.carry_over === 'cap' ? 'The fee and the quantities are for one month. Unused work moves to the next month, up to one month’s quantity' : 'The fee and the quantities are for one month. Unused work does not move to the next month');
   const t = totals(m.content);
   if (t.tax_pct > 0) { row(`${t.tax_label} (${t.tax_pct}%)`, formatMoney(t.tax, m.content.currency)); row(`Total with ${t.tax_label}`, formatMoney(t.total, m.content.currency)); }
   if (senderPays(m.content)) row('Who pays', `The person who sent this scope pays ${m.content.client}`);
@@ -169,7 +171,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   if (m.payments?.length) {
     heading('Payments on the record');
     for (const p of m.payments) row(formatDay(p.received), `${formatMoney(p.amount, m.content.currency)} · ${p.source === 'razorpay' || p.source === 'stripe' ? `${p.note} paid through ${p.method} (payment ${p.reference})` : p.source === 'refund' ? `${p.method}${p.reference ? ` · ref. ${p.reference}` : ''}` : `${p.method}${p.reference ? ` · ref. ${p.reference}` : ''} · recorded by the creator`} · entry ${p.seq}`);
-    const paid = Math.round(m.payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+    const paid = tidy(m.payments.reduce((s, p) => s + p.amount, 0));
     row('Received in total', formatMoney(paid, m.content.currency), 'bold');
   }
   if (m.content.exclusions) { heading('Outside this scope'); para(m.content.exclusions); }

@@ -8,12 +8,12 @@ import type {FirstLang} from '@/lib/i18n/server';
  * on the agreement > the browser's > English. A language that is not on the device yet is fetched, and the
  * page keeps the one it is showing until then.
  */
-export function useClientLang({queryLang, acceptLang, catalog}: FirstLang, agreed?: string) {
-  const first = queryLang ?? acceptLang ?? 'en';
+export function useClientLang({queryLang, acceptLang, agreed: early, catalog}: FirstLang, agreed?: string) {
+  const first = queryLang ?? early ?? acceptLang ?? 'en';
   addCatalog(first, catalog);
   const [chosen, setChosen] = useState<Lang | null>(queryLang), [shown, setShown] = useState<Lang>(hasCatalog(first) ? first : 'en');
   useEffect(() => { if (queryLang) return; try { const s = localStorage.getItem(LANG_STORAGE_KEY); if (isLang(s)) queueMicrotask(() => setChosen(s)); } catch { /* storage blocked */ } }, [queryLang]);
-  const wanted = pickLang({query: chosen, scope: agreed, accept: acceptLang ?? undefined});
+  const wanted = pickLang({query: chosen, scope: agreed ?? early ?? undefined, accept: acceptLang ?? undefined});
   useEffect(() => { let live = true; loadCatalog(wanted).then(() => { if (live) setShown(wanted); }, () => { /* offline: keep the language on screen */ }); return () => { live = false; }; }, [wanted]);
   const lang = hasCatalog(wanted) ? wanted : shown, t = useMemo(() => translator(lang), [lang]);
   const choose = (next: Lang) => {

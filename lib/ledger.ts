@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {dateString, itemSchema, itemsOf, itemLine, formatMoney, senderPays, type Item, type Scope} from './scope';
 import {formatDay} from './time';
-import {toMinor, fromMinor, exponentOf, roundMajor} from './minor';
+import {toMinor, fromMinor, exponentOf, roundMajor, tidy} from './minor';
 import {pctOfMinor} from './ledger-math';
 import {retainerState, type RetainerView} from './retainer';
 
@@ -354,6 +354,8 @@ export type CoStatus = 'proposed' | 'approved' | 'declined' | 'withdrawn';
 export type AgreementItem = Item & {source: 'baseline' | number};
 export type CoView = ChangeOrder & {seq: number; created: string; status: CoStatus; settled_by: string; settled_at: string | null; comment: string};
 export type Agreement = {
+  /** MON-18, retainers only: months started so far (the first counts from the approval) and what is agreed for them, before tax. */
+  months?: number; fee_to_date?: number;
   baseline_version: number; currency: string;
   items: AgreementItem[]; removed: AgreementItem[];
   fee_base: number; fee: number;
@@ -379,6 +381,12 @@ export function addDays(date: string, days: number) {
 function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
 }
+
+/**
+ * MON-18: what is agreed so far, before tax. For a project that is its fee. A retainer's fee is per month, so it
+ * is that fee for every month started; approved change orders are charged once, as on the monthly statement.
+ */
+export const feeToDate = (a: Pick<Agreement, 'fee' | 'fee_to_date'>) => a.fee_to_date ?? a.fee;
 
 /** Entries must be those of one baseline, in sequence order. */
 export function computeAgreement(baseline: Scope, baselineVersion: number, entries: LedgerEntry[]): Agreement {
@@ -423,15 +431,15 @@ export function computeAgreement(baseline: Scope, baselineVersion: number, entri
   // SF-12: with no baseline due date there is nothing to move; never report a shift.
   const days = baseline.due ? codays + shift : 0;
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const b = baseline.revision_bank;
-  const over = b ? r2(Math.max(0, bankUsed - Math.max(0, bankAllowed))) : 0;
+  const b = baseline.revision_bank, inBank = (n: number) => b?.unit === 'money' ? roundMajor(n, baseline.currency) : r2(n);
+  const over = b ? inBank(Math.max(0, bankUsed - Math.max(0, bankAllowed))) : 0;
   const bank = b ? {
-    unit: b.unit, allowed: r2(Math.max(0, bankAllowed)), used: r2(bankUsed), left: r2(Math.max(0, bankAllowed - bankUsed)), over,
-    overage_rate: b.overage_rate ?? null, overage_value: b.unit === 'money' ? over : r2(over * (b.overage_rate ?? 0)),
+    unit: b.unit, allowed: inBank(Math.max(0, bankAllowed)), used: inBank(bankUsed), left: inBank(Math.max(0, bankAllowed - bankUsed)), over,
+    overage_rate: b.overage_rate ?? null, overage_value: b.unit === 'money' ? over : roundMajor(over * (b.overage_rate ?? 0), baseline.currency),
   } : null;
   const agreement: Agreement = {
     baseline_version: baselineVersion, currency: baseline.currency,
-    items, removed, fee_base: baseline.fee, fee: Math.round(fee * 100) / 100,
+    items, removed, fee_base: baseline.fee, fee: roundMajor(fee, baseline.currency),
     due_base: baseline.due, due: addDays(baseline.due, days), days_shift: days,
     revisions_allowed: Math.max(0, revisions), revisions_used: used, rounds_over: Math.max(0, used - Math.max(0, revisions)),
     change_orders, pending: change_orders.filter(c => c.status === 'proposed').length,
@@ -441,7 +449,11 @@ export function computeAgreement(baseline: Scope, baselineVersion: number, entri
     deliverables: items.map(i => itemLine(i) + (i.source === 'baseline' ? '' : ` [CO-${i.source}]`)).join('\n'),
   };
   if (bank) agreement.bank = bank;
-  if (baseline.engagement === 'retainer' && baseline.retainer) agreement.retainer = retainerState(baseline, entries, change_orders);
+  if (baseline.engagement === 'retainer' && baseline.retainer) {
+    agreement.retainer = retainerState(baseline, entries, change_orders);
+    agreement.months = Math.max(1, agreement.retainer.periods.length);
+    agreement.fee_to_date = roundMajor(agreement.fee + baseline.fee * (agreement.months - 1), baseline.currency);
+  }
   return agreement;
 }
 
@@ -492,7 +504,7 @@ export function paymentsOf(entries: LedgerEntry[]): {lines: PaymentLine[]; paid:
     else if (e.kind === 'refund') { const r = e.payload as Refund; lines.push({seq: e.seq, created: e.created, source: 'refund', amount: -r.amount, method: `Refund · ${methodLabel(r.method)}`, received: r.refunded, reference: r.reference || (r.provider_refund_id ?? ''), note: r.note, ...(r.provider_refund_id ? {provider_refund_id: r.provider_refund_id} : {}), ...(r.refund_of ? {refund_of: r.refund_of} : {})}); }
     else if (e.kind === 'payment_received') { const p = e.payload as PaymentReceived; lines.push({seq: e.seq, created: e.created, source: 'owner', amount: p.amount, method: PAYMENT_METHOD_LABEL[p.method], received: p.received, reference: p.reference, note: p.note}); }
   }
-  return {lines, paid: Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100};
+  return {lines, paid: tidy(lines.reduce((s, l) => s + l.amount, 0))};
 }
 /** A bank reference with its spacing and punctuation removed, or '' when it is not one (a UTR, cheque or payment id has a digit and six characters). */
 const bankRef = (reference: string) => { const r = reference.replace(/[^a-z0-9]/gi, '').toUpperCase(); return r.length >= 6 && /\d/.test(r) ? r : ''; };
@@ -504,7 +516,7 @@ export function samePayment(entries: LedgerEntry[], reference: string): PaymentL
 /** How much of an online payment can still be refunded (its amount less refunds that name it). */
 export function refundableOf(line: PaymentLine, lines: PaymentLine[]) {
   if (line.source !== 'razorpay' && line.source !== 'stripe') return 0;
-  return Math.max(0, Math.round((line.amount + lines.filter(l => l.source === 'refund' && l.refund_of === line.seq).reduce((s, l) => s + l.amount, 0)) * 100) / 100);
+  return Math.max(0, tidy(line.amount + lines.filter(l => l.source === 'refund' && l.refund_of === line.seq).reduce((s, l) => s + l.amount, 0)));
 }
 
 /**
@@ -573,8 +585,10 @@ export function requestsOf(entries: readonly Pick<LedgerEntry, 'seq' | 'kind' | 
 export const openRequests = (entries: Parameters<typeof requestsOf>[0]) => requestsOf(entries).filter(q => q.state === 'open').length;
 
 /** A refused delivery the creator still has to put right: nothing for the same milestone (or for the whole project) was delivered after it. */
-export const refusedDelivery = (deliveries: readonly DeliveryView[]): boolean =>
-  deliveries.some(d => d.state === 'objected' && !deliveries.some(later => later.seq > d.seq && (!later.milestone_id || later.milestone_id === d.milestone_id)));
+export const refusedDelivery = (deliveries: readonly DeliveryView[]): boolean => deliveries.some(d => d.state === 'objected' && !deliveredAgain(d, deliveries));
+/** The same thing (or the whole project) was handed over again after this delivery: the newer one is what the client answers. */
+export const deliveredAgain = (d: DeliveryView, deliveries: readonly DeliveryView[]): boolean =>
+  deliveries.some(later => later.seq > d.seq && (!later.milestone_id || later.milestone_id === d.milestone_id));
 
 const nextMonth = (day: string) => { const [y, m] = day.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
 function dateBounds(date: string, ctx: EntryContext, what: string): string | null {
@@ -721,7 +735,7 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     const d = payload as Delivery;
     if (actor === 'client') return 'Only the creator records a delivery.';
     if (d.milestone_id && !baseline.milestones?.some(m => m.id === d.milestone_id)) return 'That milestone is not in the agreement.';
-    if (ctx.deliveries?.some(x => x.delivered === d.delivered && x.milestone_id === d.milestone_id && (x.state === 'open' || x.state === 'accepted'))) return 'This delivery is already on the record.';
+    if (ctx.deliveries?.some(x => x.delivered === d.delivered && x.milestone_id === d.milestone_id && (x.note ?? '') === (d.note ?? '') && (x.state === 'open' || x.state === 'accepted'))) return 'This delivery is already on the record. If you handed over something else on the same day, say what it was in the note.';
     return dateBounds(d.delivered, ctx, 'of delivery');
   }
   if (kind === 'delivery_objected') {

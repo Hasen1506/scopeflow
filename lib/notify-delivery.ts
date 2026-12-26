@@ -3,6 +3,7 @@ import {db} from './server';
 import {configuredOrigin} from './origin';
 import {IN_FORCE, loadLedger} from './ledger-server';
 import {loadBrand} from './brand-server';
+import {senderName} from './sender';
 import {totals} from './money';
 import {formatMoney, type Scope} from './scope';
 import {accountClosedEmail, brandEmail, changeOrderEmail, contactChangedEmail, cosignInviteEmail, invoiceIssuedEmail, invoiceReminderEmail, localMail, ownerAlertEmail, unsubscribeHeaders, type SignatureEmail} from './mail';
@@ -41,13 +42,14 @@ async function projectOf(id: string, event: NotifyEvent) {
   return db().prepare(`SELECT p.id,p.owner,p.latest,p.client_email,p.client_phone,p.notify_client,v.content,v.token,v.status FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=${ABOUT_AGREEMENT.includes(event) ? `COALESCE(${IN_FORCE},p.latest)` : 'p.latest'} WHERE p.id=?`).bind(id).first<ProjectRow>();
 }
 async function senderOf(owner: string) {
-  const [profile, contact, brand] = await Promise.all([
-    db().prepare('SELECT business_name,reply_to FROM business_profiles WHERE owner=?').bind(owner).first<{business_name: string | null; reply_to: string | null}>(),
+  const [profile, contact, brand, name] = await Promise.all([
+    db().prepare('SELECT reply_to FROM business_profiles WHERE owner=?').bind(owner).first<{reply_to: string | null}>(),
     db().prepare('SELECT email,email_verified FROM scopeflow.owner_contacts WHERE owner=?').bind(owner).first<{email: string; email_verified: boolean}>(),
     loadBrand(owner),
+    senderName(owner),
   ]);
   const verified = !!contact?.email_verified;
-  const seller = profile?.business_name?.trim() || '';
+  const seller = name ?? '';
   // M19: "<Business> via ContractLock" only once the owner's own address is verified.
   return {seller, fromName: verified && seller ? seller : null, replyTo: profile?.reply_to || (verified ? contact!.email : null), ownerEmail: contact?.email ?? null, brand};
 }

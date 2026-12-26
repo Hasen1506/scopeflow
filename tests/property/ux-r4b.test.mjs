@@ -153,11 +153,11 @@ test('R4-04: agreement money figures never break mid-number; a narrow card gives
   assert.match(css, /@media \(max-width:420px\)\{\.agreement-grid:not\(:has\(>div:nth-child\(3\):last-child\)\)>div:has\(>\.money-fig\)\{grid-column:1\/-1\}\}/);
   assert.match(mod, /\.now dd\{white-space:normal;overflow-wrap:normal\}/);
   const ag = read('app/review/[token]/agreement.tsx');
-  assert.match(ag, /<strong className="money-fig">\{formatMoney\(a\.fee, cur\)\}/);
+  assert.match(ag, /<strong className="money-fig">\{formatMoney\(a\.months \? a\.fee_base : a\.fee, cur\)\}/);
   assert.match(ag, /<strong className="money-fig">\{formatMoney\(a\.goodwill_value, cur\)\}/);
   assert.match(ag, /const sign = \(n: number\) => fig\(\(n < 0 \? '−' : '\+'\) \+ fmt\(/, 'sign and figure are one nowrap span');
   assert.match(ag, /<span key=\{i\} className="whitespace-nowrap">\{figs\[Number\(p\)\]\}<\/span>/);
-  assert.match(read('app/ledger-panel.tsx'), /<strong className="money-fig">\{formatMoney\(a\.fee, cur\)\}/);
+  assert.match(read('app/ledger-panel.tsx'), /<strong className="money-fig">\{formatMoney\(a\.months \? a\.fee_base : a\.fee, cur\)\}/);
   // Every money tile on the insights panel is marked (figures joined by " + " wrap between them only).
   const ins = read('app/insights-panel.tsx');
   assert.doesNotMatch(ins, /<strong>\{money\(/);
@@ -186,7 +186,7 @@ test('R4-02: item schema still takes either form (unchanged contract)', () => {
 });
 
 test('R4-09/R4-11: /share notify checkbox uses check-row; the template notice asks for the client only when none was kept', () => {
-  const share = read('app/share/share-client.tsx'), state = read('app/workspace/state.tsx');
+  const share = read('app/share/share-client.tsx'), notice = read('lib/template-notice.ts');
   assert.match(share, /<label className="check-row">[^]*?<input type="checkbox" checked=\{canEmail \? data\.notify_client : false\}[^]*?<span>Email the client when I propose a change order or issue an invoice<\/span><\/label>/);
-  assert.match(state, /Edit it freely; set \$\{names\.client\?'the':'the client,'\} price and exact quantities before saving\./);
+  assert.match(notice, /Edit it freely; set \$\{client \? 'the' : 'the client,'\} price and exact quantities before saving\./);
 });

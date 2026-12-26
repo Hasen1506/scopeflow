@@ -36,7 +36,7 @@ async function openProject(page: Page, title: string) {
   await page.goto('/');
   await page.locator('.project-rows').getByRole('button', {name: title}).click();
   const ledger = page.locator('section.ledger');
-  await expect(ledger.getByText('Current fee')).toBeVisible();
+  await expect(ledger.getByText(/^(Current|Monthly) fee$/)).toBeVisible();
   return ledger;
 }
 const inrScope = (title: string) => ({title, client: 'TEST Client', deliverables: '', items: [{id: 'logo', title: 'Logo suite', qty: 1, unit: '', price: 25000, acceptance: ''}], client_inputs: [], exclusions: '', fee: 25000, currency: 'INR', revisions: 2, due: plusDays(today(), 60), notes: '', tax_label: 'GST', tax_pct: 18});
@@ -117,7 +117,7 @@ test('ws-05: a retainer project shows 11/12 posts used to the owner; the client 
 
   const ledger = await openProject(page, title);
   const counter = ledger.locator('.retainer-counter');
-  await expect(counter).toContainText('11/12 posts used');
+  await expect(counter).toContainText('11 of 12 posts');
   const client = await (await page.request.get('/api/review/' + p.token)).json();
   const line = client.ledger.agreement.retainer.periods.at(-1).lines[0];
   expect([line.used, line.allowance]).toEqual([11, 12]);
@@ -127,7 +127,7 @@ test('ws-05: a retainer project shows 11/12 posts used to the owner; the client 
   await form.getByLabel('Quantity').fill('2');
   await form.getByRole('button', {name: 'Log usage'}).click();
   await expect(ledger.locator('.retainer-panel').getByRole('status')).toContainText(/1 over quota: CO-\d+ proposed/);
-  await expect(counter).toContainText('13/12 posts used');
+  await expect(counter).toContainText('13 of 12 posts');
   const view = await (await page.request.get(`/api/scopes/${p.project_id}/ledger`)).json();
   const overage = view.agreement.change_orders.filter((c: {overage?: unknown}) => c.overage);
   expect(overage).toHaveLength(1);

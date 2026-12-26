@@ -75,8 +75,15 @@ test('navigation: Projects home, one-tap next steps, the project page and the Ac
   await cards.filter({hasText: 'Pending website'}).getByRole('button', {name: 'Copy review link'}).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/review\/[0-9a-f]{64}$/);
 
+  // Agreed, but the client has no way to pay yet: that comes before anything else, and once is enough.
+  const packaging = cards.filter({hasText: 'Approved packaging'});
+  await expect(packaging.getByRole('link', {name: 'Add payment details'})).toHaveAttribute('href', '/payments');
+  const profile = (await (await page.request.get('/api/profile')).json()).profile;
+  expect((await page.request.put('/api/profile', {headers: {Origin: baseURL!}, data: {...profile, payment_details: 'Bank transfer (USD): Example Bank, account 000000000'}})).status()).toBe(200);
+  await page.reload();
+
   // One tap: record a change order from an approved project's card opens the project with the form ready.
-  await cards.filter({hasText: 'Approved packaging'}).getByRole('button', {name: 'Record change order'}).click();
+  await packaging.getByRole('button', {name: 'Record change order'}).click();
   await expect(page.getByRole('tab', {name: 'Approved packaging'})).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('form', {name: 'New change order'})).toBeVisible();
   const tracker = page.getByRole('list', {name: 'Project stages'});

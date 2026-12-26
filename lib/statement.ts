@@ -1,12 +1,12 @@
 import {PdfDocument, hasUnprintable, textWidth, UNPRINTABLE_NOTE, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
-import {paymentAnswers, paymentsOf, type Agreement, type LedgerEntry, type PaymentLine} from './ledger';
+import {paymentAnswers, paymentsOf, type Agreement, type LedgerEntry, type PaymentLine, feeToDate} from './ledger';
 import {fxLine, schedule, totals, type ScheduleLine} from './money';
 import {formatMoney, senderPays, type Scope} from './scope';
 import {formatDay, stamp} from './time';
 import {recordWarning} from './receipt';
 import {gstFromExclusive, type HeadKind} from './invoice-gst';
-import {exponentOf} from './minor';
+import {exponentOf, tidy} from './minor';
 
 // Statement of account for an approved project: what the agreement says is owed (the current
 // fee after approved change orders, plus tax), every payment on the signed record (Razorpay
@@ -16,7 +16,7 @@ import {exponentOf} from './minor';
 export type StatementModel = {
   project_id: string; version: number;
   title: string; client: string; currency: string;
-  fee_base: number; fee: number; tax_label: string; tax_pct: number; tax: number; total: number;
+  fee_base: number; fee: number; /** Retainers: months started so far. */ months?: number; tax_label: string; tax_pct: number; tax: number; total: number;
   deposit_pct: number; deposit: number;
   payment_terms: string | null; pending_change_orders: number;
   /** The person who sent the scope is the one paying (MON-14). */
@@ -45,19 +45,18 @@ export type StatementBilling = {
   tds_credited: number; unapplied: number;
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The statement for the approved baseline `content` (version `version`) and its ledger entries. Pure. */
 export function statementModel({project_id, version, content, agreement, entries, time_zone = 'UTC', generated, kind, billing, integrity}: {integrity?: {state: string; reason: string | null}; project_id: string; version: number; content: Scope; agreement: Agreement; entries: LedgerEntry[]; time_zone?: string; generated: string; kind?: HeadKind; billing?: StatementBilling}): StatementModel {
   const own = entries.filter(e => e.baseline_version === version);
-  const t = totals(content, agreement.fee), signed = totals(content);
+  const agreedFee = feeToDate(agreement), t = totals(content, agreedFee), signed = totals(content);
   let heads: StatementModel['heads'], round_off = 0;
   if (kind && t.tax_pct > 0) {
     // Per head, in minor units. The total stays the one the client signed (MON-06); heads that round
     // separately leave a round-off line, as on the last invoice.
-    const e = 10 ** exponentOf(agreement.currency), b = gstFromExclusive(Math.round(agreement.fee * e), t.tax_pct, kind);
+    const e = 10 ** exponentOf(agreement.currency), b = gstFromExclusive(Math.round(agreedFee * e), t.tax_pct, kind);
     heads = b.heads.map(h => ({name: h.name === 'GST' ? t.tax_label : h.name, rate: h.rate, amount: h.amount / e}));
-    round_off = round2(t.total - b.total / e);
+    round_off = tidy(t.total - b.total / e);
   }
   // C4: money belongs to the project, not to one baseline. Payments and refunds recorded against an
   // earlier (superseded) baseline still count toward the current agreement, as in lib/money-ledger.ts.
@@ -70,11 +69,11 @@ export function statementModel({project_id, version, content, agreement, entries
   if (integrity && integrity.state !== 'valid' && (entries.length || integrity.state !== 'unsigned')) extra.warning = recordWarning(integrity);
   return {...extra,
     project_id, version, title: content.title, client: content.client, currency: agreement.currency,
-    fee_base: agreement.fee_base, fee: agreement.fee, tax_label: t.tax_label, tax_pct: t.tax_pct, tax: t.tax, total: t.total,
+    fee_base: agreement.fee_base, fee: agreedFee, ...(agreement.months ? {months: agreement.months} : {}), tax_label: t.tax_label, tax_pct: t.tax_pct, tax: t.tax, total: t.total,
     deposit_pct: signed.deposit_pct, deposit: signed.deposit,
     payment_terms: content.payment_terms ?? null, pending_change_orders: agreement.pending,
     schedule: coverSchedule(schedule(content, t.total), paid), fx: fxLine(content, t.total), bank: agreement.bank,
-    lines, paid, balance: round2(Math.max(0, t.total - paid)), overpaid: round2(Math.max(0, paid - t.total)),
+    lines, paid, balance: tidy(Math.max(0, t.total - paid)), overpaid: tidy(Math.max(0, paid - t.total)),
     head: own.at(-1)?.hash ?? null, entries: own.length,
     time_zone, generated,
   };
@@ -82,11 +81,11 @@ export function statementModel({project_id, version, content, agreement, entries
 
 /** Applies the money received to the milestones in order: the earliest are covered first. Pure. */
 export function coverSchedule(lines: ScheduleLine[], paid: number): StatementModel['schedule'] {
-  let left = round2(paid);
+  let left = tidy(paid);
   return lines.map(l => {
-    const covered = round2(Math.min(l.amount, Math.max(0, left)));
-    left = round2(left - covered);
-    return {...l, covered, status: covered >= l.amount - 0.005 ? 'paid' : covered > 0 ? 'part' : 'open'};
+    const covered = tidy(Math.min(l.amount, Math.max(0, left)));
+    left = tidy(left - covered);
+    return {...l, covered, status: covered >= l.amount ? 'paid' : covered > 0 ? 'part' : 'open'};
   });
 }
 
@@ -123,7 +122,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   if (m.warning) para(m.warning, {size: 10.5, font: 'bold', gap: 8});
 
   heading('What is owed');
-  amount('Agreed fee', money(m.fee), {note: m.fee !== m.fee_base ? `Approved at ${money(m.fee_base)}; changed by approved change orders.` : ''});
+  amount(m.months ? 'Agreed fee so far' : 'Agreed fee', money(m.fee), {note: m.months ? `${m.months} month${m.months === 1 ? '' : 's'} at ${money(m.fee_base)}${tidy(m.fee - m.fee_base * m.months) ? ', and approved change orders' : ''}.` : m.fee !== m.fee_base ? `Approved at ${money(m.fee_base)}; changed by approved change orders.` : ''});
   if (m.heads) for (const h of m.heads) amount(`${h.name} (${Math.round(h.rate * 1000) / 1000}%)`, money(h.amount));
   else if (m.tax_pct > 0) amount(`${m.tax_label} (${m.tax_pct}%)`, money(m.tax));
   if (m.round_off) amount('Round-off', money(m.round_off));
@@ -145,9 +144,9 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
 
   if (m.billing && (m.billing.invoices.length || m.billing.vouchers.length)) {
     heading('Invoices and advances');
-    for (const v of m.billing.vouchers) amount(`${v.number} · advance received ${formatDay(v.received)}`, money(v.amount), {note: v.covered >= v.amount - 0.005 ? 'Received.' : `${money(v.covered)} of it on the record.`});
+    for (const v of m.billing.vouchers) amount(`${v.number} · advance received ${formatDay(v.received)}`, money(v.amount), {note: v.covered >= v.amount ? 'Received.' : `${money(v.covered)} of it on the record.`});
     for (const i of m.billing.invoices) {
-      const note = i.cancelled_by.length ? `Cancelled by ${i.cancelled_by.join(', ')}.` : i.status === 'paid' ? 'Paid.' : i.status === 'paid_net_of_tds' ? `Paid net of TDS; TDS of ${money(i.tds)} awaits its certificate.` : i.status === 'tds_credited' ? 'Paid; TDS certificate recorded.' : i.covered > 0 ? `${money(i.covered)} received, ${money(round2(i.total - i.covered - i.tds_credited))} open.` : 'Open.';
+      const note = i.cancelled_by.length ? `Cancelled by ${i.cancelled_by.join(', ')}.` : i.status === 'paid' ? 'Paid.' : i.status === 'paid_net_of_tds' ? `Paid net of TDS; TDS of ${money(i.tds)} awaits its certificate.` : i.status === 'tds_credited' ? 'Paid; TDS certificate recorded.' : i.covered > 0 ? `${money(i.covered)} received, ${money(tidy(i.total - i.covered - i.tds_credited))} open.` : 'Open.';
       amount(`${i.number} · issued ${formatDay(i.issued)}`, money(i.total), {note});
     }
     for (const c of m.billing.credits) amount(`${c.number} · credit note against ${c.invoice}`, '-' + money(c.amount));
@@ -156,7 +155,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   }
   if (m.schedule.length) {
     heading('Payment schedule');
-    for (const l of m.schedule) amount(`${l.title} (${l.pct}%)${l.due ? ` · due ${formatDay(l.due)}` : ''}`, money(l.amount), {note: l.status === 'paid' ? 'Paid.' : l.status === 'part' ? `${money(l.covered)} received, ${money(round2(l.amount - l.covered))} open.` : 'Open.'});
+    for (const l of m.schedule) amount(`${l.title} (${l.pct}%)${l.due ? ` · due ${formatDay(l.due)}` : ''}`, money(l.amount), {note: l.status === 'paid' ? 'Paid.' : l.status === 'part' ? `${money(l.covered)} received, ${money(tidy(l.amount - l.covered))} open.` : 'Open.'});
   }
   if (m.bank) {
     heading(m.bank.unit === 'hours' ? 'Revision hours' : 'Revision budget');

@@ -44,3 +44,11 @@ test('property: every stage has a label and a next step, and it never claims a l
     if (stage === 'changes_requested') assert.equal(next.kind, 'revise');
   }));
 });
+
+test('a scope that was sent back shows the owner what the client wrote', () => {
+  const step = nextStep({saved: true, status: 'changes_requested', client: 'Meena', said: ' Please write the 2 concepts in. '});
+  assert.equal(step.title, 'Meena asked for changes');
+  assert.match(step.detail, /^They wrote: “Please write the 2 concepts in\.” /);
+  assert.ok(nextStep({saved: true, status: 'changes_requested', said: 'x'.repeat(3000)}).detail.length < 420);
+  assert.doesNotMatch(nextStep({saved: true, status: 'changes_requested'}).detail, /wrote/);
+});

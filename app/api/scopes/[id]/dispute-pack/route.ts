@@ -21,6 +21,7 @@ import {zip, type ZipEntry} from '@/lib/zip';
 import {ensurePdfFonts} from '@/lib/pdf-fonts';
 import {currentMode} from '@/lib/mode';
 import {formatMoney} from '@/lib/currency';
+import {tidy} from '@/lib/minor';
 import {stateName} from '@/lib/gst';
 import {invoicingState, msmedSummary, type ProjectRow} from '@/lib/invoice-server';
 import {statementBilling} from '@/lib/invoice-api';
@@ -110,7 +111,7 @@ export async function GET(request: Request, ctx: Ctx) {
       const inspections = ledger.entries.filter(e => e.kind === 'client_input' || e.kind === 'revision_round').map(e => ({date: e.created.slice(0, 10), what: describeEntry(e, content.currency)}));
       files.push({name: 'inspections.csv', description: 'Inspection sign-offs and inputs recorded on the agreement', data: csv([['date', 'what'], ...inspections.map(i => [i.date, i.what])])});
       files.push({name: 'timeline.txt', description: 'Timeline of the record, oldest first', data: [...versions.map(v => `${(v.decided ?? v.created).slice(0, 16)}  Version ${v.version} ${v.status}${v.signer ? ` by ${v.signer}` : ''}`), ...ledger.entries.map(e => `${e.created.slice(0, 16)}  ${describeEntry(e, content.currency)}`)].sort().join('\n') + '\n'});
-      const total = s.cap ? fromMinorOf(s.cap.agreement_total, s.currency) : 0, paid = Math.round(lines.reduce((t, l) => t + l.amount, 0) * 100) / 100;
+      const total = s.cap ? fromMinorOf(s.cap.agreement_total, s.currency) : 0, paid = tidy(lines.reduce((t, l) => t + l.amount, 0));
       files.unshift({name: 'summary.txt', description: 'Plain-language summary of the dispute (what was agreed, paid and changed)', data: consumerSummary({
         title: content.title, vendor: s.profile.business_name || 'The vendor', homeowner: content.client, agreed_on: ledger.baseline?.decided ?? null, currency_total: money(total), paid: money(paid), balance: money(Math.max(0, total - paid)),
         change_orders: (a?.change_orders ?? []).map(c => ({title: c.title, status: c.status, amount: money(c.fee_delta)})),

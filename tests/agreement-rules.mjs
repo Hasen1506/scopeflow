@@ -130,6 +130,10 @@ test('AGR-05: the creator records a delivery; only the client can accept it or o
   const money = is(await call(`/api/scopes/${p.id}/acceptance`, {cookie: owner}), 200);
   assert.deepEqual([money.acceptance.day, money.acceptance.basis], [day(), 'objection_removed']);
   is(await call(`/api/scopes/${p.id}/acceptance`, {cookie: stranger}), 404);
+
+  // Two things handed over on one day are two deliveries; pressing the button twice is not.
+  is(await entry(p.id, 1, 'delivery', {delivered: day(), note: 'Banner files'}), 201);
+  assert.match(is(await entry(p.id, 1, 'delivery', {delivered: day(), note: 'Banner files'}), 400).error, /already on the record/);
 });
 
 test('AGR-05: what the creator says about an acceptance is labelled as their statement, and a required code covers the answer', async () => {

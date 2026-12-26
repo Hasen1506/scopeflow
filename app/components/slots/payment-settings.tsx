@@ -6,6 +6,7 @@
 // enables Route; plus the inbox of clients' "I've paid" claims to confirm, and payment alerts.
 // ContractLock never holds client money: every rail here pays the freelancer directly.
 import {usePlace} from '@/app/use-place';
+import {payPlaceholder} from '@/lib/places';
 import {leaveTo} from '@/lib/navigate';
 import {useCallback, useEffect, useState} from 'react';
 import {api} from '@/app/ui';
@@ -30,7 +31,7 @@ async function call(path: string, init?: RequestInit) {
 const send = (method: string, data?: unknown): RequestInit => ({method, headers: {'Content-Type': 'application/json'}, ...(data === undefined ? {} : {body: JSON.stringify(data)})});
 const describe = (a: Account) => {
   const p = a.public;
-  if (a.kind === 'upi') return `${String(p.vpa)} · ${String(p.payee_name ?? '')}`;
+  if (a.kind === 'upi') return [p.vpa, p.payee_name].filter(Boolean).join(' · ');
   if (a.kind === 'razorpay_keys') return `${String(p.key_id)} (${String(p.mode)})${p.has_webhook_secret ? '' : ' · webhook secret missing'}`;
   if (a.kind === 'razorpay_oauth') return `${String(p.razorpay_account_id)} (${String(p.mode)})`;
   if (a.kind === 'razorpay_route') return String(p.linked_account_id);
@@ -45,17 +46,19 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
   const [sameAs, setSameAs] = useState<Record<string, {seq: number; text: string}>>({});
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [note, setNote] = useState(''), [error, setError] = useState('');
-  const [vpa, setVpa] = useState(''), [payee, setPayee] = useState('');
+  const [vpa, setVpa] = useState(''), [payee, setPayee] = useState(''), [bank, setBank] = useState<string | null>(null);
   const [rz, setRz] = useState({key_id: '', key_secret: '', webhook_secret: ''});
   const [st, setSt] = useState({secret_key: '', webhook_secret: '', include_inr: false});
   const [route, setRoute] = useState('');
   const load = useCallback(async () => {
     try {
       setData(await call('/api/payment-accounts'));
+      const {profile} = await call('/api/profile');
+      setBank(profile.payment_details ?? ''); setPayee(p => p || (profile.business_name || (fbUser?.displayName.includes('@') ? '' : fbUser?.displayName) || '').slice(0, 50));
       if (showInbox) { setClaims((await call('/api/payments/claims')).claims); setAlerts((await call('/api/payments/alerts')).alerts); }
       setError('');
     } catch (e) { setError((e as Error & {status?: number}).status === 401 ? 'Sign in to manage payments.' : (e as Error).message); }
-  }, [showInbox]);
+  }, [showInbox, fbUser?.displayName]);
   useEffect(() => {
     if (authLoading) return;
     const t = setTimeout(() => { void load(); }, 0);
@@ -69,7 +72,7 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
     catch (e) { const x = e as Error & {code?: string; data?: {seq?: number}}; if (x.code !== 'duplicate_reference' || !x.data?.seq) throw e; setSameAs(s => ({...s, [id]: {seq: x.data!.seq!, text: x.message}})); throw new Error('Not recorded yet: this reference is already on the record.'); }
   }, 'same_as' in extra ? 'Matched to the payment already on the record.' : 'Payment confirmed and recorded.');
 
-  const {india} = usePlace();
+  const place = usePlace(), {india} = place;
   if (authLoading) return <p role="status">Loading payment settings…</p>;
   if (error) return <p role="alert">{error}</p>;
   if (!data) return <p role="status">Loading payment settings…</p>;
@@ -77,16 +80,33 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
   // UPI and Razorpay only take Indian accounts: offered in India, and to anyone who already connected one.
   const showIndia = india || active.some(a => a.kind !== 'stripe_keys');
   return <div className={styles.wrap} data-testid="payment-settings">
+    {/* What a client is waiting on comes before anything to set up. */}
+    {showInbox && claims.length > 0 && <section className={styles.card} aria-labelledby="claims-h">
+      <h3 id="claims-h">Payments clients reported</h3>
+      <ul className={styles.list}>{claims.map(c => <li key={c.id} className={styles.item} data-testid="claim">
+        <span><strong>{fmt(c.amount_minor, c.currency)}</strong> · {c.title} ({c.client}) · {c.purpose === 'invoice' ? `invoice #${c.invoice_seq}` : c.purpose} · {c.method === 'upi' ? 'UPI' : 'bank transfer'} ref <span className={styles.mono}>{c.utr}</span>{c.payer_name ? ` · from ${c.payer_name}` : ''}</span>
+        {sameAs[c.id] ? <span role="group" aria-label="Already on the record" data-testid="claim-duplicate"><span className={styles.warn}>{sameAs[c.id].text}</span> <button type="button" className="primary" onClick={() => void confirmClaim(c.id, {same_as: sameAs[c.id].seq})}>Same payment</button> <button type="button" className="secondary" onClick={() => void confirmClaim(c.id, {confirm_duplicate: true})}>Another payment: record it</button></span>
+        : <span><button type="button" className="primary" onClick={() => void confirmClaim(c.id)} data-testid="claim-confirm">Confirm received</button> <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/claims/' + c.id, send('POST', {action: 'reject'})), 'Claim rejected.')}>Not received</button></span>}
+      </li>)}</ul>
+    </section>}
+    {showInbox && alerts.length > 0 && <section className={styles.card} aria-labelledby="alerts-h">
+      <h3 id="alerts-h">Needs your attention</h3>
+      <ul className={styles.list}>{alerts.map(a => <li key={a.id} className={styles.item} data-testid="payment-alert">
+        <span><strong>{ALERT[a.kind] ?? a.kind}</strong>{typeof a.detail.excess_minor === 'number' && typeof a.detail.currency === 'string' ? ` · ${fmt(a.detail.excess_minor, a.detail.currency)} extra` : ''}{typeof a.detail.short_minor === 'number' && typeof a.detail.currency === 'string' ? ` · ${fmt(a.detail.short_minor, a.detail.currency)} short` : ''}</span>
+        <span>{a.detail.refund && <button type="button" className="secondary" onClick={() => void act(() => call(a.detail.refund!.path, send('POST', a.detail.refund!.body)), 'Refund issued.')}>Refund the extra</button>} <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/alerts/' + a.id, send('POST', {})), 'Marked as dealt with.')}>Dismiss</button></span>
+      </li>)}</ul>
+    </section>}
+    {note && <p role="status" className={styles.fine}>{note}</p>}
     <p className={styles.fine}>{showIndia ? 'Clients pay you directly: to your UPI ID or bank, or through your own Razorpay or Stripe account.' : 'Clients pay you directly: with the bank details or payment link in your business details, or by card through your own Stripe account.'} ContractLock never holds the money.</p>
-    {data.readiness.warnings.map(w => <p key={w} className={styles.warn} role="note">{w}</p>)}
+    {data.readiness.payments === 'misconfigured' && data.readiness.warnings.map(w => <p key={w} className={styles.warn} role="note">{w}</p>)}
     {!data.readiness.encryption && <p className={styles.warn} role="note">This server cannot store payment keys yet (encryption key missing). {showIndia ? 'A UPI ID' : 'Your bank details and payment link'} still work{showIndia ? 's' : ''}.</p>}
-    <section className={styles.card} aria-labelledby="pa-h">
+    {active.length > 0 && <section className={styles.card} aria-labelledby="pa-h">
       <h3 id="pa-h">Connected</h3>
-      {active.length ? <ul className={styles.list}>{active.map(a => <li key={a.id} className={styles.item} data-testid={'account-' + a.kind}>
+      <ul className={styles.list}>{active.map(a => <li key={a.id} className={styles.item} data-testid={'account-' + a.kind}>
         <span><strong>{LABEL[a.kind] ?? a.kind}</strong> · {describe(a)}{a.webhook_url && <><br/><span className={styles.fine}>Webhook URL: <span className={styles.mono}>{a.webhook_url}</span></span></>}</span>
         <button type="button" className="secondary" onClick={() => void act(() => call('/api/payment-accounts/' + a.id, send('DELETE')), 'Disconnected.')}>Disconnect</button>
-      </li>)}</ul> : <p className={styles.fine}>{showIndia ? 'Nothing connected yet. Add your UPI ID so clients can pay you from the review page.' : 'No card payments yet. Connect Stripe below if you want them.'}</p>}
-    </section>
+      </li>)}</ul>
+    </section>}
     {showIndia && <><section className={styles.card} aria-labelledby="upi-h">
       <h3 id="upi-h">UPI ID</h3>
       <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'upi', vpa, payee_name: payee})), 'UPI ID saved.'); }}>
@@ -96,6 +116,17 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
       </form>
       <p className={styles.fine}>A business (merchant) UPI ID is better for regular client payments. INR only.</p>
     </section>
+    </>}
+    {bank !== null && <section className={styles.card} aria-labelledby="bank-h">
+      <h3 id="bank-h">Bank details or a payment link</h3>
+      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(async () => { const {profile} = await call('/api/profile'); await call('/api/profile', send('PUT', {...profile, payment_details: bank.trim()})); }, 'Bank details saved. Clients who owe you see them on their link.'); }}>
+        <label className={styles.wide}>What your clients see<textarea name="payment_details" rows={3} maxLength={500} value={bank} onChange={e => setBank(e.target.value)} placeholder={payPlaceholder(place.code)}/></label>
+        <button type="submit" className="primary">Save details</button>
+      </form>
+      <p className={styles.fine}>Shown to clients who owe you, and printed on invoices. A PayPal, Wise, Revolut or Stripe link becomes a pay button.</p>
+    </section>}
+    <details className="disclosure" open={active.some(a => a.kind !== 'upi') || undefined}><summary>Card payments <span className="quiet">· optional, through your own {showIndia ? 'Razorpay or Stripe' : 'Stripe'} account</span></summary><div className={styles.wrap}>
+    {showIndia && <>
     <section className={styles.card} aria-labelledby="rz-h">
       <h3 id="rz-h">Your Razorpay account</h3>
       {data.razorpay_oauth && <p><button type="button" className="primary" onClick={() => leaveTo('/api/payment-accounts/razorpay/connect')}>Connect with Razorpay</button></p>}
@@ -125,21 +156,6 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
         <button type="submit" className="secondary">Save</button>
       </form>
     </section>}
-    {showInbox && <section className={styles.card} aria-labelledby="claims-h">
-      <h3 id="claims-h">Payments clients reported</h3>
-      {claims.length ? <ul className={styles.list}>{claims.map(c => <li key={c.id} className={styles.item} data-testid="claim">
-        <span><strong>{fmt(c.amount_minor, c.currency)}</strong> · {c.title} ({c.client}) · {c.purpose === 'invoice' ? `invoice #${c.invoice_seq}` : c.purpose} · {c.method === 'upi' ? 'UPI' : 'bank transfer'} ref <span className={styles.mono}>{c.utr}</span>{c.payer_name ? ` · from ${c.payer_name}` : ''}</span>
-        {sameAs[c.id] ? <span role="group" aria-label="Already on the record" data-testid="claim-duplicate"><span className={styles.warn}>{sameAs[c.id].text}</span> <button type="button" className="primary" onClick={() => void confirmClaim(c.id, {same_as: sameAs[c.id].seq})}>Same payment</button> <button type="button" className="secondary" onClick={() => void confirmClaim(c.id, {confirm_duplicate: true})}>Another payment: record it</button></span>
-        : <span><button type="button" className="primary" onClick={() => void confirmClaim(c.id)} data-testid="claim-confirm">Confirm received</button> <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/claims/' + c.id, send('POST', {action: 'reject'})), 'Claim rejected.')}>Not received</button></span>}
-      </li>)}</ul> : <p className={styles.fine}>No payments waiting for your confirmation.</p>}
-    </section>}
-    {showInbox && alerts.length > 0 && <section className={styles.card} aria-labelledby="alerts-h">
-      <h3 id="alerts-h">Needs your attention</h3>
-      <ul className={styles.list}>{alerts.map(a => <li key={a.id} className={styles.item} data-testid="payment-alert">
-        <span><strong>{ALERT[a.kind] ?? a.kind}</strong>{typeof a.detail.excess_minor === 'number' && typeof a.detail.currency === 'string' ? ` · ${fmt(a.detail.excess_minor, a.detail.currency)} extra` : ''}{typeof a.detail.short_minor === 'number' && typeof a.detail.currency === 'string' ? ` · ${fmt(a.detail.short_minor, a.detail.currency)} short` : ''}</span>
-        <span>{a.detail.refund && <button type="button" className="secondary" onClick={() => void act(() => call(a.detail.refund!.path, send('POST', a.detail.refund!.body)), 'Refund issued.')}>Refund the extra</button>} <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/alerts/' + a.id, send('POST', {})), 'Marked as dealt with.')}>Dismiss</button></span>
-      </li>)}</ul>
-    </section>}
-    <p role="status" aria-live="polite" className={styles.fine}>{note}</p>
+    </div></details>
   </div>;
 }

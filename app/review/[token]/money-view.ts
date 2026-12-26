@@ -19,13 +19,16 @@ export type AgreementNow = {
   balance: Minor;
   /** How many change orders the client approved (labels the fee row). */
   approved_cos: number;
+  /** Retainers: months started so far and the fee of one. */
+  months?: number; month_fee?: Minor;
 };
 
 /** The "Agreement now" card from already computed totals (tested with any head split, e.g. CGST + SGST). */
-export function nowFromTotals(totals: Pick<AgreementTotals, 'currency' | 'fee' | 'heads' | 'tax' | 'total'>, paid: Minor, approvedCos = 0): AgreementNow {
+export function nowFromTotals(totals: Pick<AgreementTotals, 'currency' | 'fee' | 'heads' | 'tax' | 'total'> & Partial<Pick<AgreementTotals, 'months' | 'baseline'>>, paid: Minor, approvedCos = 0): AgreementNow {
   return {
     currency: totals.currency, fee: totals.fee, heads: totals.heads, tax: totals.tax, total: totals.total,
     paid, balance: Math.max(0, totals.total - paid), approved_cos: approvedCos,
+    ...(totals.months && totals.baseline ? {months: totals.months, month_fee: totals.baseline.fee} : {}),
   };
 }
 

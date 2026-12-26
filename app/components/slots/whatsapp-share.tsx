@@ -19,16 +19,18 @@ export type WhatsAppShareProps = {
   editable?: boolean;
   /** For the project: records the share (counts as sending the link, WS-02 contact lock). */
   projectId?: string;
+  onShare?: () => void;
   className?: string;
 };
 
-export default function WhatsAppShare({kind, values, phone, lang, label = 'Share on WhatsApp', editable = true, projectId, className}: WhatsAppShareProps) {
+export default function WhatsAppShare({kind, values, phone, lang, label = 'Share on WhatsApp', editable = true, projectId, onShare, className}: WhatsAppShareProps) {
   const initial = useMemo(() => shareMessage(kind, values, lang), [kind, values, lang]);
   const [text, setText] = useState<string | null>(null), [editing, setEditing] = useState(false);
   const id = useId();
   const message = text ?? initial;
   const href = waLink(phone, message);
   const shared = () => {
+    onShare?.();
     if (!projectId) return;
     void fetch(`/api/scopes/${encodeURIComponent(projectId)}/notifications`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({shared: 'whatsapp'})}).catch(() => undefined);
   };

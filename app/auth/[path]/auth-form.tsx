@@ -81,7 +81,7 @@ export default function AuthForm({mode, returnTo, confirmed}: {mode: Mode; retur
     <form onSubmit={submit} className="auth-email-form" noValidate data-attempted={attempted ? '' : undefined} aria-busy={busy === 'email'}>
       {mode === 'sign-up' && <>
         <label>Your name<input name="name" autoComplete="name" required minLength={2} maxLength={120} aria-describedby="name-hint"/></label>
-        <span id="name-hint" className="field-hint">Enter at least 2 characters.</span>
+        <span id="name-hint" className="field-hint">At least 2 characters. Your clients see this name.</span>
       </>}
       <label>Email<input key={confirming ? user?.email : ''} defaultValue={confirming ? user?.email : undefined} name="email" type="email" autoComplete="email" inputMode="email" required maxLength={254} aria-describedby="email-hint"/></label>
       <span id="email-hint" className="field-hint">Enter a full email address, like name@example.com.</span>

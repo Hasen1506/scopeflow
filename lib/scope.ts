@@ -155,6 +155,8 @@ export const scopeSchema = z.object({
 export type Scope = z.infer<typeof scopeSchema>;
 export type Version = {id: string; project_id: string; version: number; token: string; revoked?: number; content: Scope; status: string; signer: string | null; comment: string | null; created: string; decided: string | null; archived?: string | null; client_email?: string | null};
 
+/** A retainer: the fee and the quantities are for one month (MON-18). */
+export const isMonthly = (s: Pick<Scope, 'engagement' | 'retainer'>) => s.engagement === 'retainer' && !!s.retainer;
 /** True when the person who sent the scope is the one paying (MON-14). */
 export const senderPays = (s: {payer?: string | null} | null | undefined) => s?.payer === 'sender';
 

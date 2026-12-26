@@ -65,6 +65,8 @@ export default function Workspace(){
    <div className="ws-bar"><TabsList variant="line" aria-label="Workspace"><TabsTrigger value="home">{strings.nav.projects} ({cards.filter(c=>c.stage!=='archived').length}){totalDraftCount>0?` · ${totalDraftCount} ${totalDraftCount===1?'draft':'drafts'}`:''}</TabsTrigger>{(tab==='project'||active||!isSample||cards.length===0)&&<TabsTrigger value="project" className="tab-project"><span className="tab-ellipsis">{active?active.content.title:isSample?'Example scope':draft.title.trim()||E.newScopeBtn}</span></TabsTrigger>}</TabsList><div className="actions no-print"><button className="secondary quick-start" onClick={()=>setGuidedOpen('chat')}><MessageSquareText size={15}/><span className="ws-new">{C.button}</span></button><button className="secondary kbd-hint" onClick={()=>setKeysOpen(true)} aria-label="Keyboard shortcuts" title={shortcutsOn?'Keyboard shortcuts (?)':'Keyboard shortcuts'} aria-keyshortcuts={shortcutsOn?'?':undefined}><Keyboard size={16}/></button><button className="primary" onClick={()=>void parkAndNewScope()} aria-keyshortcuts={shortcutsOn?'N':undefined}><Plus size={16}/><span className="ws-new">{E.newScopeBtn}</span></button></div></div>
    <TabsContent value="home" className="home">
     <h1 className="sr-only">{strings.nav.projects}</h1>
+    {/* What went wrong is said where the reader is; the project's own messages sit beside its form. */}
+    {(shownError||w.linkProblem)&&<p className="error" role="alert">{shownError||w.linkProblem}</p>}
     {projectList(w)}
    </TabsContent>
    <TabsContent value="project" className="project-view">

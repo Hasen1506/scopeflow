@@ -4,7 +4,7 @@ import {toast} from 'sonner';
 import {ArrowDown, ArrowUp, Plus, X} from 'lucide-react';
 import {formatMoney, newId, type ClientInput, type Item} from '@/lib/scope';
 import {amountProblem, parseQty, QTY_MAX, toLineTotal, toPerUnit, withLinePrice, withUnitPrice, type ScopeFieldCopy} from '@/lib/editor';
-import {itemsTotal, lineTotal} from '@/lib/money';
+import {amountStep, itemsTotal, lineTotal} from '@/lib/money';
 import {describedBy, errorId, moveFocusTarget, rowName} from '@/lib/a11y';
 
 /** R6: the browser reports an overflowing number ("1e400") as bad input with an empty value; treat it as
@@ -106,7 +106,7 @@ function PriceField({item, name, currency, perUnit, onLine, onUnit, onMode}: {it
   return (
     <div className="price-cell">
       <label className="item-meta-field"><span className="item-meta-label">{perUnit ? `Price each (${currency})` : `Price (${currency})`}</span>
-        <input type="number" min={0} step="0.01" placeholder="optional" value={raw} aria-invalid={!!problem} aria-describedby={describedBy(!!problem && id, !!note && hint)}
+        <input type="number" min={0} step={amountStep(currency)} placeholder="optional" value={raw} aria-invalid={!!problem} aria-describedby={describedBy(!!problem && id, !!note && hint)}
           onChange={e => { setRaw(e.target.value); const v = badNumber(e.target) ? Infinity : parse(e.target.value); setSeen(v); if (perUnit) onUnit(v); else onLine(v); }} />
       </label>
       {problem && <span id={id} className="error-text">{problem}</span>}

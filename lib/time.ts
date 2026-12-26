@@ -33,6 +33,10 @@ export function formatDay(day: string | null | undefined, lang?: string) {
   const d = new Date(day + 'T00:00:00Z');
   return Number.isNaN(d.getTime()) ? day : new Intl.DateTimeFormat(localeOf(lang), {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'}).format(d);
 }
+/** A month ("2026-12") as "December 2026". */
+export function monthName(month: string, lang?: string) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? new Intl.DateTimeFormat(localeOf(lang), {timeZone: 'UTC', month: 'long', year: 'numeric'}).format(new Date(month + '-01T00:00:00Z')) : month;
+}
 /** Whole days since an ISO timestamp, as plain words: "today", "yesterday", "6 days ago". */
 export function daysAgo(iso: string | null | undefined, now = Date.now()) {
   const t = iso ? Date.parse(iso) : NaN;
