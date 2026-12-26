@@ -1,8 +1,8 @@
-import {test, expect, type Page} from '@playwright/test';
+import {test, expect, type Locator, type Page} from '@playwright/test';
 
-// WS-09 L9 / LT-18 / SF-21 in a real browser: pick any of the four colour squares (theme A/B, light/dark) in the header; the
+// WS-09 L9 / LT-18 / SF-21 in a real browser: pick any of the four looks, light or dark, in the header's Look menu; the
 // choice survives a reload and follows the account to a browser with nothing stored; the client page
-// follows the visitor's prefers-color-scheme whatever this browser stored. Own fictional owner; localhost only.
+// keeps the default look whatever this browser stored. Own fictional owner; localhost only.
 // @covers L9 LT-18 SF-21
 
 const OWNER = {name: 'WS09 Theme', email: `ws09-theme-${Date.now()}@example.test`, password: 'Fictional-password-123'};
@@ -19,58 +19,60 @@ async function signUp(page: Page) {
 const html = (page: Page) => page.locator('html');
 const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-test('ws-09: theme A/B and dark mode switch, persist per account; client page follows the system', async ({page, browser, baseURL}) => {
+test('ws-09: four looks in light and dark, kept with the account; the client page always keeps the default', async ({page, browser, baseURL}) => {
   await signUp(page);
   // Default: Etched, dark.
   await expect(html(page)).toHaveAttribute('data-theme', 'a');
   await expect(html(page)).toHaveAttribute('data-scheme', 'dark');
   expect(await bodyBg(page)).toBe('rgb(15, 29, 85)');
 
-  const switcher = page.getByRole('group', {name: 'Colours'});
-  await expect(switcher.getByRole('button')).toHaveCount(4);
-  // Before any choice the default's square is marked.
-  await expect(switcher.getByRole('button', {name: 'Etched, dark'})).toHaveAttribute('aria-pressed', 'true');
-  await switcher.getByRole('button', {name: 'Original, light'}).click();
-  expect(await bodyBg(page)).toBe('rgb(244, 238, 225)');
-  await expect(switcher.getByRole('button', {name: 'Original, light'})).toHaveAttribute('aria-pressed', 'true');
-  await switcher.getByRole('button', {name: 'Etched, light'}).click();
-  await expect(html(page)).toHaveAttribute('data-theme', 'a');
-  await expect(switcher.getByRole('button', {name: 'Etched, light'})).toHaveAttribute('aria-pressed', 'true');
-  await expect(switcher.getByRole('button', {name: 'Original, light'})).toHaveAttribute('aria-pressed', 'false');
+  // The menu stays open, so looks can be compared; the current look and mode are marked.
+  const open = async () => { await page.getByRole('button', {name: 'Look'}).click(); return page.getByRole('menu'); };
+  const look = (menu: Locator, name: string) => menu.getByRole('menuitemradio', {name: new RegExp('^' + name)});
+  const headingFont = () => page.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily);
+  let menu = await open();
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(7);
+  await expect(look(menu, 'Etched')).toHaveAttribute('aria-checked', 'true');
+  await expect(look(menu, 'Dark')).toHaveAttribute('aria-checked', 'true');
+  await look(menu, 'Light').click();
   expect(await bodyBg(page)).toBe('rgb(31, 63, 168)');
-  await switcher.getByRole('button', {name: 'Etched, dark'}).click();
-  await expect(html(page)).toHaveAttribute('data-scheme', 'dark');
-  expect(await bodyBg(page)).toBe('rgb(15, 29, 85)');
-  await expect.poll(async () => (await (await page.request.get('/api/theme')).json())).toMatchObject({signedIn: true, theme: 'a', mode: 'dark'});
+  const serif = await headingFont();
+  for (const [name, id, light, dark] of [['Original', 'b', 'rgb(244, 238, 225)', 'rgb(17, 21, 42)'], ['Plain', 'c', 'rgb(240, 240, 238)', 'rgb(16, 17, 20)'], ['Ledger', 'd', 'rgb(230, 238, 224)', 'rgb(11, 21, 16)']]) {
+    await look(menu, name).click();
+    await expect(html(page)).toHaveAttribute('data-theme', id);
+    await expect(look(menu, name)).toHaveAttribute('aria-checked', 'true');
+    expect(await bodyBg(page)).toBe(light);
+    if (id === 'c') expect(await headingFont()).not.toBe(serif);
+    await look(menu, 'Dark').click();
+    expect(await bodyBg(page)).toBe(dark);
+    await look(menu, 'Light').click();
+  }
+  await expect.poll(async () => (await (await page.request.get('/api/theme')).json())).toMatchObject({signedIn: true, theme: 'd', mode: 'light'});
+  await page.keyboard.press('Escape');
 
   // Reload keeps it (no flash: the attributes are set before first paint).
   await page.reload();
-  await expect(html(page)).toHaveAttribute('data-theme', 'a');
-  await expect(html(page)).toHaveAttribute('data-scheme', 'dark');
+  await expect(html(page)).toHaveAttribute('data-theme', 'd');
+  await expect(html(page)).toHaveAttribute('data-scheme', 'light');
 
   // A browser with nothing stored gets the account's choice once signed in.
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(html(page)).toHaveAttribute('data-theme', 'a', {timeout: 10_000});
-  await expect(html(page)).toHaveAttribute('data-mode', 'dark');
+  await expect(html(page)).toHaveAttribute('data-theme', 'd', {timeout: 10_000});
+  await expect(html(page)).toHaveAttribute('data-mode', 'light');
 
-  // Back to B, dark: B's own dark palette.
-  await switcher.getByRole('button', {name: 'Original, dark'}).click();
-  await expect(html(page)).toHaveAttribute('data-theme', 'b');
-  await expect(html(page)).toHaveAttribute('data-mode', 'dark');
-  expect(await bodyBg(page)).toBe('rgb(17, 21, 42)');
-  // With no explicit choice (system mode) the page follows the emulated scheme.
-  await page.request.put('/api/theme', {headers: {Origin: baseURL!}, data: {theme: 'b', mode: 'system'}});
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await expect(html(page)).toHaveAttribute('data-mode', 'system', {timeout: 10_000});
+  // "Device" follows the emulated scheme.
+  menu = await open();
+  await look(menu, 'Device').click();
+  await expect(html(page)).toHaveAttribute('data-mode', 'system');
   await page.emulateMedia({colorScheme: 'light'});
   await expect(html(page)).toHaveAttribute('data-scheme', 'light');
   await page.emulateMedia({colorScheme: 'dark'});
   await expect(html(page)).toHaveAttribute('data-scheme', 'dark');
+  await page.keyboard.press('Escape');
 
   // Invalid preferences are refused with field messages.
-  const refused = await page.request.put('/api/theme', {headers: {Origin: baseURL!}, data: {theme: 'c', mode: 'dim'}});
+  const refused = await page.request.put('/api/theme', {headers: {Origin: baseURL!}, data: {theme: 'z', mode: 'dim'}});
   expect(refused.status()).toBe(400);
 
   // Client page: always the default look, whatever this browser stored or the device prefers.

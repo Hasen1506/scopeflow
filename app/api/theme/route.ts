@@ -1,8 +1,8 @@
 import {db, json, ownerAuth, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {validChoice} from '@/lib/theme';
 
-// The owner's theme (L9 / SF-21): theme 'a' | 'b' and mode 'light' | 'dark' | 'system', stored in
-// account_settings.theme_style / theme_mode (migration 0024). Browser sessions only. GET answers 200 with
+// The owner's theme (L9 / SF-21): theme 'a' to 'd' and mode 'light' | 'dark' | 'system', stored in
+// account_settings.theme_style / theme_mode (migrations 0024 and 0031). Browser sessions only. GET answers 200 with
 // {signedIn:false} when signed out, so the ThemeProvider never logs an error on public pages.
 type Row = {theme_style: string | null; theme_mode: string | null};
 async function sessionOwner(request: Request) {
@@ -29,7 +29,7 @@ export async function PUT(request: Request) {
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     const choice = validChoice(raw);
-    if (!choice) return json({error: 'Choose theme "a" or "b" and mode "light", "dark" or "system".', fields: {theme: 'Choose A or B', mode: 'Choose light, dark or system'}}, 400);
+    if (!choice) return json({error: 'Choose theme "a", "b", "c" or "d" and mode "light", "dark" or "system".', fields: {theme: 'Choose A, B, C or D', mode: 'Choose light, dark or system'}}, 400);
     await db().prepare('INSERT INTO account_settings (owner,theme_style,theme_mode,updated) VALUES (?,?,?,?) ON CONFLICT (owner) DO UPDATE SET theme_style=excluded.theme_style,theme_mode=excluded.theme_mode,updated=excluded.updated')
       .bind(owner, choice.theme, choice.mode, new Date().toISOString()).run();
     return json({theme: choice.theme, mode: choice.mode});

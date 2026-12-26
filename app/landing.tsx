@@ -1,186 +1,100 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Building2,
-  Calculator,
-  FileCheck2,
-  Fingerprint,
-  Home,
-  Lock,
-  Scale,
-  Send,
-  ShieldCheck,
-  UtensilsCrossed,
-} from 'lucide-react';
-import {UNIVERSAL_VERTICALS} from '@/lib/universal-verticals';
-import {HeroShowcase} from './hero-showcase';
+import {useEffect, useMemo, useState, type FormEvent} from 'react';
+import {ArrowRight} from 'lucide-react';
+import {blank, formatMoney, type Scope} from '@/lib/scope';
+import {localCurrency} from '@/lib/profile';
+import {Paper} from './ui';
 import {useAppLang} from './components/app-lang-provider';
 
-const SCENARIO_META = [
-  {icon: Building2, href: '/templates'},
-  {icon: Home, href: '/check'},
-  {icon: UtensilsCrossed, href: '/events'},
-  {icon: Scale, href: '/hub'},
-];
+const LINKS = ['/hub', '/check', '/events', '/templates', '/msme-interest', '/verify'];
 
-const LADDER_ICONS = [FileCheck2, Send, Fingerprint];
-
-export default function Landing({
-  onTry,
-  signedIn = false,
-  onOpenWorkspace,
-}: {
+/** The first screen is the product: three fields fill the sheet beside them, and that sheet is the draft you go on with. */
+export default function Landing({onTry, onStart, signedIn = false, onOpenWorkspace}: {
   onTry: () => void;
+  /** Opens the editor with what was typed here. */
+  onStart: (scope: Scope) => void;
   signedIn?: boolean;
   onOpenWorkspace?: () => void;
 }) {
   const {strings} = useAppLang();
   const L = strings.landing;
-  const openPrimaryWorkspace = onOpenWorkspace ?? onTry;
+  const [client, setClient] = useState(''), [work, setWork] = useState(''), [fee, setFee] = useState(0), [currency, setCurrency] = useState<'INR' | 'USD'>('INR');
+  useEffect(() => {
+    const here = localCurrency(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (here !== 'INR') queueMicrotask(() => setCurrency('USD'));
+  }, []);
+  const typed = !!(client.trim() || work.trim() || fee);
+  const sampleFee = currency === 'INR' ? 120000 : 2400;
+  // Until something is typed the sheet is a worked example; then only what was typed is shown as theirs.
+  const shown = useMemo<Scope>(() => {
+    const total = fee || (typed ? 0 : sampleFee), title = work.trim() || (typed ? '' : L.exampleWork);
+    return {...blank, currency, client: client.trim() || (typed ? '' : L.exampleClient), title, fee: total, deposit_pct: 50, items: title ? [{id: 'i_first', title: typed ? title : L.exampleItem, qty: 1, unit: '', price: total || null, acceptance: typed ? '' : L.exampleDone}] : []};
+  }, [L, client, currency, fee, sampleFee, typed, work]);
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    if (!typed) { onTry(); return; }
+    onStart({...shown, deliverables: shown.items?.[0]?.title ?? ''});
+  };
+
+  // One agreement from the link to the last payment, in the amounts of the sheet above.
+  const base = fee || sampleFee, unit = base >= 1000 ? 100 : 1, extra = Math.max(unit, Math.round(base * 0.15 / unit) * unit), half = Math.round(base * 50) / 100;
+  const cash = (n: number) => formatMoney(n, currency), who = client.trim() || L.exampleClient;
+  const figures = [cash(base), cash(base), cash(half), '+' + cash(extra), '', cash(base + extra - half)];
 
   return (
     <div className="landing">
-      <section className="hero hero-split" aria-labelledby="hero-title">
+      <section className="lp-hero" aria-labelledby="hero-title">
         <div>
-          <p className="eyebrow ruled">{L.eyebrow}</p>
-          <h1 id="hero-title">
-            {L.heroPre} <em>{L.heroEm}</em>
-          </h1>
-          <p className="tagline">{L.tagline}</p>
-          <div className="actions">
-            <button type="button" className="primary" onClick={openPrimaryWorkspace}>
-              {signedIn ? L.ctaPrimarySignedIn : L.ctaPrimarySignedOut}
-              <ArrowRight size={17} aria-hidden="true" />
-            </button>
-            <Link className="secondary" href="/hub">
-              {L.ctaCheckQuote}
-            </Link>
-          </div>
-          {!signedIn && (
-            <p className="fine">
-              {L.fineNoAccount}{' '}
-              <Link className="help-link" href="/auth/sign-up?return_to=%2F">
-                {L.fineCreateAccount}
-              </Link>
-              .
-            </p>
-          )}
+          <h1 id="hero-title">{L.heroPre} <em>{L.heroEm}</em></h1>
+          <p className="lead">{L.tagline}</p>
+          <form className="lp-form" onSubmit={start}>
+            <label className="wide">{L.clientLabel}<input value={client} maxLength={120} autoComplete="off" placeholder={L.exampleClient} onChange={e => setClient(e.target.value)} /></label>
+            <label className="wide">{L.workLabel}<input value={work} maxLength={160} autoComplete="off" placeholder={L.exampleWork} onChange={e => setWork(e.target.value)} /></label>
+            <label>{L.priceLabel}<span className="money-field"><select aria-label={L.currencyLabel} value={currency} onChange={e => setCurrency(e.target.value === 'USD' ? 'USD' : 'INR')}><option value="INR">₹</option><option value="USD">$</option></select><input type="number" inputMode="decimal" min={0} max={1000000000} step="any" value={fee || ''} placeholder={String(sampleFee)} onChange={e => setFee(Math.max(0, Number(e.target.value) || 0))} /></span></label>
+            <button type="submit" className="primary">{L.ctaPrimarySignedOut}<ArrowRight size={17} aria-hidden="true" /></button>
+          </form>
+          <p className="lp-under">{signedIn ? <button type="button" className="help-link" onClick={onOpenWorkspace ?? onTry}>{L.ctaPrimarySignedIn}</button> : <span>{L.fineNoAccount}</span>}<Link className="help-link" href="/hub">{L.ctaCheckQuote}</Link></p>
         </div>
-        <HeroShowcase />
+        <div className="lp-sheet" aria-label={L.sheetLabel} role="group"><Paper scope={shown} /></div>
       </section>
 
-      <section className="lp-section" aria-labelledby="lp-ladder">
-        <p className="eyebrow ruled">{L.ladderEyebrow}</p>
-        <h2 id="lp-ladder">
-          {L.ladderPre} <em>{L.ladderEm}</em>
-        </h2>
-        <ol className="lp-ladder" aria-labelledby="lp-ladder">
-          {L.ladder.map((step, idx) => {
-            const Icon = LADDER_ICONS[idx] ?? FileCheck2;
-            return (
-              <li key={step.rank} className="lp-ladder-item">
-                <div className="lp-ladder-head">
-                  <span className="eyebrow flush">{step.rank}</span>
-                  <Icon size={18} aria-hidden="true" />
-                </div>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-              </li>
-            );
-          })}
+      <section className="lp-part" aria-labelledby="lp-how">
+        <div>
+          <h2 id="lp-how">{L.howTitle}</h2>
+          <p>{L.howLead}</p>
+          <p>{L.recordNote} <Link className="help-link" href="/verify">{L.recordCheck}</Link></p>
+        </div>
+        <ol className="lp-record">
+          {L.record.map((r, i) => (
+            <li key={r.title}>
+              <span className="lp-n" aria-hidden="true">{i + 1}</span>
+              <div><h3>{r.title.replace('{client}', who)}</h3><p>{r.body}</p></div>
+              <span className="lp-fig">{figures[i]}</span>
+            </li>
+          ))}
+          <li className="lp-total"><span /><div><h3>{L.recordTotal}</h3></div><span className="lp-fig">{cash(base + extra)}</span></li>
         </ol>
-        <p className="fine section-gap">
-          {L.fallbackNote}{' '}
-          <Link className="help-link" href="/hub">
-            {L.fallbackLink}
-          </Link>
-        </p>
-        <div className="actions section-gap">
-          <Link className="secondary" href="/vault">
-            <Lock size={15} aria-hidden="true" />
-            {L.utilVault}
-          </Link>
-          <Link className="secondary" href="/msme-interest">
-            <Calculator size={15} aria-hidden="true" />
-            {L.utilMsme}
-          </Link>
-          <Link className="secondary" href="/verify">
-            <ShieldCheck size={15} aria-hidden="true" />
-            {L.utilVerify}
-          </Link>
-        </div>
       </section>
 
-      <section className="lp-section" aria-labelledby="lp-scenarios">
-        <p className="eyebrow ruled">{L.scenariosEyebrow}</p>
-        <h2 id="lp-scenarios">
-          {L.scenariosPre} <em>{L.scenariosEm}</em>
-        </h2>
-        <ul className="lp-scenarios">
-          {L.scenarios.map((item, idx) => {
-            const meta = SCENARIO_META[idx] ?? SCENARIO_META[0];
-            const Icon = meta.icon;
-            return (
-              <li key={item.title} className="lp-card">
-                <div className="lp-card-top">
-                  <Icon size={20} aria-hidden="true" />
-                  <span className="eyebrow flush">{item.eyebrow}</span>
-                </div>
-                <h3>{item.title}</h3>
-                <p>{item.body}</p>
-                <div className="lp-card-link">
-                  <Link className="help-link" href={meta.href}>
-                    {item.cta} <ArrowRight size={14} aria-hidden="true" />
-                  </Link>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+      <section className="lp-part" aria-labelledby="lp-ask">
+        <h2 id="lp-ask">{L.askTitle}</h2>
+        <dl className="lp-ask">
+          {L.ask.map(q => <div key={q.q}><dt>{q.q}</dt><dd>{q.a}</dd></div>)}
+        </dl>
+      </section>
 
-        {/* 14-Vertical Strip: horizontal swipeable chips on mobile, clean 4-col grid on desktop */}
-        <div className="mt-5 rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:mt-7 md:p-6">
-          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="eyebrow flush">{L.verticalsEyebrow}</p>
-              <h3 className="mt-1 text-base md:text-lg">{L.verticalsHeading}</h3>
-            </div>
-            <Link className="help-link whitespace-nowrap text-sm" href="/hub">
-              {L.openAllDeals} <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="mt-3 flex gap-2 overflow-x-auto border-t border-[var(--rule)] pt-3 pb-1 md:mt-4 md:grid md:grid-cols-4 md:gap-x-6 md:gap-y-2 md:overflow-visible md:pt-4">
-            {UNIVERSAL_VERTICALS.map((v) => (
-              <Link
-                key={v.id}
-                href={`/hub?deal=${v.id}`}
-                className="group flex shrink-0 flex-col rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-left no-underline transition hover:border-[var(--rule-strong)] md:border-0 md:bg-transparent md:px-0 md:py-1"
-              >
-                <span className="whitespace-nowrap text-sm font-medium text-[var(--ink)] group-hover:underline md:text-sm">
-                  {v.shortName}
-                </span>
-                <span className="whitespace-nowrap text-xs text-[var(--ink-3)] md:text-xs">{v.category}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
+      <section className="lp-part" aria-labelledby="lp-more">
+        <h2 id="lp-more">{L.moreTitle}</h2>
+        <ul className="lp-more">
+          {L.more.map((m, i) => <li key={m.title}><Link href={LINKS[i]}><strong>{m.title}</strong><span>{m.body}</span><ArrowRight size={16} aria-hidden="true" /></Link></li>)}
+        </ul>
       </section>
 
       <section className="lp-cta" aria-labelledby="lp-start">
-        <div>
-          <h2 id="lp-start">
-            {L.ctaEndPre} <em>{L.ctaEndEm}</em>
-          </h2>
-          <p>{L.ctaEndSub}</p>
-        </div>
-        <div className="actions">
-          <button type="button" className="primary" onClick={openPrimaryWorkspace}>
-            {signedIn ? L.ctaPrimarySignedIn : L.ctaEndBtn}
-            <ArrowRight size={17} aria-hidden="true" />
-          </button>
-        </div>
+        <h2 id="lp-start">{L.ctaEndPre} <em>{L.ctaEndEm}</em></h2>
+        <button type="button" className="primary" onClick={onTry}>{L.ctaPrimarySignedOut}<ArrowRight size={17} aria-hidden="true" /></button>
       </section>
     </div>
   );
