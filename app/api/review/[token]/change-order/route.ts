@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {after} from 'next/server';
 import {notify} from '@/lib/notify';
-import {db, json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
+import {db, json, body, safeOrigin, allowWrite, CLIENT_WRITES, failure} from '@/lib/server';
 import {settleSchema, checkEntry, coSha256, coTotals} from '@/lib/ledger';
 import {changeBlocked, loadLedger, appendEntry, LedgerConflict} from '@/lib/ledger-server';
 import {decisionContext} from '@/lib/decision';
@@ -41,7 +41,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (link?.readonly) return json({error: 'The creator closed this link for new changes. Your record stays available here.', code: 'link_readonly', readonly_reason: link.readonly_reason}, 403);
     const row = await db().prepare('SELECT v.id,v.project_id,p.owner,p.require_otp FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.token=? AND v.revoked=0').bind(token).first<{id: string; project_id: string; owner: string; require_otp: boolean}>();
     if (!row) return json({error: 'This review link was not found.'}, 404);
-    if (!await allowWrite('review:' + row.id, 10)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
+    if (!await allowWrite('review:' + row.id, CLIENT_WRITES)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     const input = decisionSchema.safeParse(raw);

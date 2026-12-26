@@ -153,4 +153,10 @@ if (existsSync(process.env.SCOPEFLOW_OTP_DEV_LOG ?? '')) {
   // A code for this photo is not a code for the agreement.
   ok(await call(o.link, 'POST', {...await ack(base, o.token, {decision: 'approved', signer: 'Asha Rao', comment: '', version: 1}), otp_session: session}, client), 401);
 }
+// ---- Going through a dozen photos one by one, as a tenant does on the first day, is not "too many attempts" ------
+{
+  const d = await project();
+  for (let i = 1; i <= 12; i++) { const bytes = jpeg(60 + i), up = ok(await upload(d, bytes, `room-${i}.jpg`), 201).file; ok(await call(d.side, 'POST', {kind: 'kept', payload: {title: `Room ${i}`, what: 'photo', note: '', happened: '2026-12-01', files: [file(up, bytes)]}}), 201); }
+  for (let i = 1; i <= 12; i++) ok(await call(d.link + '/side', 'POST', {kind: 'kept_answer', payload: {ref_seq: i, answer: 'right', signer: 'Asha Rao'}}, client), 201);
+}
 console.log(`side-record: ${passed} checks passed`);

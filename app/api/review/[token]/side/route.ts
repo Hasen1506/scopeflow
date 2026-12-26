@@ -1,7 +1,7 @@
 import {after} from 'next/server';
 import {z} from 'zod';
 import {notify} from '@/lib/notify';
-import {json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
+import {json, body, safeOrigin, allowWrite, CLIENT_WRITES, failure} from '@/lib/server';
 import {LedgerConflict} from '@/lib/ledger-server';
 import {decisionContext, isOwnerSession} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
@@ -35,7 +35,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (linkExpired(linkStateOf(row))) return json({error: 'This review link has expired. Ask the creator for a new link.', code: 'link_expired'}, 410);
     if (signingBlocked()) return signingUnavailable();
     if (await isOwnerSession(request, row.owner)) return json({error: 'This is your own link. The other side answers here; you answer in your workspace.', code: 'own_link'}, 403);
-    if (!await allowWrite('review:' + row.id, 10)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
+    if (!await allowWrite('review:' + row.id, CLIENT_WRITES)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     const parsed = input.safeParse(raw);

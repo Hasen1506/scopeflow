@@ -6,7 +6,7 @@ import {senderName} from '@/lib/sender';
 import {textSafe} from '@/lib/brand';
 import {notify} from '@/lib/notify';
 import {timestampRecord} from '@/lib/timestamps';
-import {db, json, body, safeOrigin, allowWrite, allowRead, failure, ipKey} from '@/lib/server';
+import {db, json, body, safeOrigin, allowWrite, CLIENT_WRITES, allowRead, failure, ipKey} from '@/lib/server';
 import {loadLedger, anchorOf} from '@/lib/ledger-server';
 import {sha256, paymentsOf} from '@/lib/ledger';
 import {publicSigningKey} from '@/lib/signing';
@@ -142,7 +142,7 @@ export async function POST(request: Request, ctx: Ctx) {
     // C1: in production a record that cannot be sealed with the dedicated key is never created.
     if (signingBlocked()) return signingUnavailable();
     if (linkExpired(linkStateOf(row))) return expiredReply(row);
-    if (!await allowWrite('review:' + row.id, 10)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
+    if (!await allowWrite('review:' + row.id, CLIENT_WRITES)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     // M28 (WS-10): a retried decision with the same Idempotency-Key gets the original answer.
