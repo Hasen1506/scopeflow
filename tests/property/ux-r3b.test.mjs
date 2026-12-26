@@ -71,7 +71,7 @@ test('R3-05/R3-09: new milestones get a title, short titles are flagged on their
   assert.match(t, /'On delivery'/); assert.match(t, /`Milestone \$\{n\}`/);
   assert.ok(!/title: '', pct/.test(t), 'no untitled new rows');
   assert.match(t, /aria-invalid=\{short \|\| undefined\}/);
-  assert.match(t, /rowName\(titles, i, 'untitled milestone'\)/);
+  assert.match(t, /rowName\(titles, i, w\('untitled milestone'\)\)/);
   assert.ok(!/Remove \$\{m\.title \|\| 'milestone'\}/.test(t));
 });
 

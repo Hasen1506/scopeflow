@@ -150,19 +150,20 @@ function QtyInput({value, onChange}: {value: number; onChange: (qty: number) => 
 
 export function ClientInputsEditor({inputs, onChange, copy}: {inputs: ClientInput[]; onChange: (inputs: ClientInput[]) => void; copy?: ScopeFieldCopy}) {
   const update = (index: number, patch: Partial<ClientInput>) => onChange(inputs.map((x, i) => (i === index ? {...x, ...patch} : x)));
-  const inputPh = copy?.clientInputPlaceholder ?? 'e.g. Final copy for every page';
-  const sideLabel = copy?.kind === 'rental' ? 'Landlord / Tenant provides' : copy?.kind === 'event' ? 'Host / Vendor provides' : copy?.kind === 'renovation' ? 'Owner provides' : 'Client provides';
+  const {w, say} = useWork(), inputPh = say(copy?.clientInputPlaceholder ?? 'e.g. Final copy for every page');
+  const nameOf = (i: number) => rowName(inputs.map(x => x.title), i, w('untitled client input'));
+  const sideLabel = copy?.kind === 'rental' ? w('Landlord / Tenant provides') : copy?.kind === 'event' ? w('Host / Vendor provides') : copy?.kind === 'renovation' ? w('Owner provides') : w('Client provides');
   return (
     <fieldset className="items" data-scope-field="client_inputs">
-      <legend>{sideLabel} <span className="quiet">· late inputs move the delivery date on the record</span></legend>
+      <legend>{sideLabel} <span className="quiet">· {w('late inputs move the delivery date on the record')}</span></legend>
       {inputs.map((input, index) => (
         <div className="input-row" key={input.id}>
-          <input aria-label={`Client input ${index + 1}`} placeholder={inputPh} maxLength={200} value={input.title} onChange={e => update(index, {title: e.target.value})} />
-          <input aria-label={`Due date for ${rowName(inputs.map(x => x.title), index, 'untitled client input')}`} type="date" value={input.due} onChange={e => update(index, {due: e.target.value})} />
-          <button type="button" className="icon" aria-label={`Remove ${rowName(inputs.map(x => x.title), index, 'untitled client input')}`} onClick={() => onChange(inputs.filter((_, i) => i !== index))}><X size={15} /></button>
+          <input aria-label={w('Client input {n}', {n: index + 1})} placeholder={inputPh} maxLength={200} value={input.title} onChange={e => update(index, {title: e.target.value})} />
+          <input aria-label={w('Due date for {item}', {item: nameOf(index)})} type="date" value={input.due} onChange={e => update(index, {due: e.target.value})} />
+          <button type="button" className="icon" aria-label={w('Remove {item}', {item: nameOf(index)})} onClick={() => onChange(inputs.filter((_, i) => i !== index))}><X size={15} /></button>
         </div>
       ))}
-      <button type="button" className="secondary" data-add-client-input="" onClick={() => onChange([...inputs, {id: newId('c'), title: '', due: ''}])}><Plus size={16} />Add item needed</button>
+      <button type="button" className="secondary" data-add-client-input="" onClick={() => onChange([...inputs, {id: newId('c'), title: '', due: ''}])}><Plus size={16} />{w('Add item needed')}</button>
     </fieldset>
   );
 }

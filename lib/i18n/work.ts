@@ -30,16 +30,26 @@ function patternsOf(book: Book) {
   }
   return list;
 }
-/** A finished English sentence from the shared rules (a reason, a status, a warning). One it does not know stays as it is. */
+/**
+ * A finished English sentence from the shared rules (a reason, a status, a warning). One it does not know stays as it is.
+ * A blank named how or what holds words of ours too, and one named list several of them. Sentences in a row are said
+ * one by one when all of them are known.
+ */
 export function sayText(book: Book | null, lang: AppLang, text: string): string {
   if (lang === 'en' || !book || !text) return text;
   const whole = pick(book.SAID[text], lang);
   if (whole) return whole;
+  const parts = text.split(/(?<=[.!?]) (?=\p{Lu})/u).map(x => known(book, lang, x));
+  return parts.length > 1 && parts.every(x => x != null) ? parts.join(' ') : known(book, lang, text) ?? text;
+}
+function known(book: Book, lang: AppLang, text: string): string | null {
+  const whole = pick(book.SAID[text], lang);
+  if (whole) return whole;
   for (const p of patternsOf(book)) {
     const m = p.test.exec(text);
-    if (m) return put(pick(book.SAID[p.key], lang)!, Object.fromEntries(p.names.map((n, i) => [n, n === 'how' || n === 'what' ? sayText(book, lang, m[i + 1]) : m[i + 1]])));
+    if (m) return put(pick(book.SAID[p.key], lang)!, Object.fromEntries(p.names.map((n, i) => [n, /^(how|what)/.test(n) ? sayText(book, lang, m[i + 1]) : n === 'list' ? m[i + 1].split(', ').map(x => sayText(book, lang, x)).join(', ') : m[i + 1]])));
   }
-  return text;
+  return null;
 }
 /** The language a message is written in, as far as its letters tell: an answer to it is written in the same one. */
 export function scriptOf(text: string): AppLang {

@@ -8,6 +8,7 @@ import {summarizeScopeForAdvisor} from '@/lib/advisor-patch';
 import type {Scope} from '@/lib/scope';
 import {clarityVerdict} from '@/lib/a11y';
 import {SettledStatus} from './a11y';
+import {useWork} from './use-work';
 import {openAdvisorDrawer, useAdvisorAvailable} from './components/advisor';
 
 const icons = {error: OctagonAlert, warn: AlertTriangle, info: Info};
@@ -45,7 +46,7 @@ export function LintPanel({
   onApply?: (next: Scope, summary?: string) => void;
   onFocusField?: (field: string, itemId?: string, subfield?: 'title' | 'acceptance') => void;
 }) {
-  const [open, setOpen] = useState(false), aiOn = useAdvisorAvailable();
+  const [open, setOpen] = useState(false), aiOn = useAdvisorAvailable(), {w, say} = useWork();
   const deferredScope = useDeferredValue(scope);
   const result = useMemo(() => lintScope(deferredScope), [deferredScope]);
   const serious = result.issues.filter(i => i.severity !== 'info').length;
@@ -74,35 +75,35 @@ export function LintPanel({
   return (
     // UX-C42: no live region on the panel (it re-scores on every keystroke). Only a change of verdict is spoken,
     // once it has held for a second, through a visually hidden status line.
-    <section className={'lint grade-' + result.grade.replace(' ', '-')} aria-label="Clarity and trap check">
-      <SettledStatus message={clarityVerdict(result.grade)} />
+    <section className={'lint grade-' + result.grade.replace(' ', '-')} aria-label={w('Clarity and trap check')}>
+      <SettledStatus message={say(clarityVerdict(result.grade))} />
       <div className="small-title">
         <strong>
-          <ShieldCheck size={16} /> Clarity {result.score}/100 · {result.grade}
+          <ShieldCheck size={16} /> {w('Clarity {n}/100', {n: result.score})} · {say(result.grade)}
           {trapCount > 0 && (
             <span className="lint-trap-pill">
-              {trapCount} {trapCount === 1 ? 'trap / safeguard' : 'traps & safeguards'} to address
+              {trapCount === 1 ? w('1 usual trap to close') : w('{n} usual traps to close', {n: trapCount})}
             </span>
           )}
         </strong>
         <div className="lint-head-actions">
           {aiOn && result.issues.length > 0 && (
             <button type="button" className="link-button lint-ai-all" onClick={askAiForAll}>
-              <Sparkles size={13} aria-hidden="true" /> Fix with AI Advisor
+              <Sparkles size={13} aria-hidden="true" /> {w('Fix with AI Advisor')}
             </button>
           )}
           {result.issues.length > 0 && (
             <button type="button" className="link-button" onClick={() => setOpen(x => !x)}>
-              {open ? 'Show fewer' : `Show all ${result.issues.length}`}
+              {open ? w('Show fewer') : w('Show all {n}', {n: result.issues.length})}
             </button>
           )}
         </div>
       </div>
-      {result.issues.length === 0 && <p className="fine">No ambiguity or missing safeguards found. Both sides should read this the same way.</p>}
+      {result.issues.length === 0 && <p className="fine">{w('Nothing unclear or missing found. Both sides should read this the same way.')}</p>}
       {result.issues.length > 0 && !open && serious === 0 && (
         <p className="fine">
-          {result.issues.length} optional clarity {result.issues.length === 1 ? 'suggestion' : 'suggestions'} available.{' '}
-          <button type="button" className="link-button" onClick={() => setOpen(true)}>Review &amp; address</button>
+          {result.issues.length === 1 ? w('1 small suggestion.') : w('{n} small suggestions.', {n: result.issues.length})}{' '}
+          <button type="button" className="link-button" onClick={() => setOpen(true)}>{w('Look at them')}</button>
         </p>
       )}
       <ul>
@@ -116,21 +117,21 @@ export function LintPanel({
               <Icon size={15} />
               <div className="lint-item-body">
                 <span>
-                  {issue.message}
-                  {issue.fix && <span className="quiet"> {issue.fix}</span>}
+                  {say(issue.message)}
+                  {issue.fix && <span className="quiet"> {say(issue.fix)}</span>}
                 </span>
-                <div className="lint-actions" role="group" aria-label="Address suggestion">
+                <div className="lint-actions" role="group" aria-label={w('Address suggestion')}>
                   {smart && onApply && (
                     <button
                       type="button"
                       className="lint-act-btn is-primary"
                       onClick={() => {
                         onApply(smart.next, smart.summary);
-                        toast.success(smart.summary);
+                        toast.success(say(smart.summary));
                       }}
                     >
                       <Wand2 size={12} aria-hidden="true" />
-                      <span>Address: {smart.label}</span>
+                      <span>{w('Address: {how}', {how: say(smart.label)})}</span>
                     </button>
                   )}
                   {aiOn && <button
@@ -139,7 +140,7 @@ export function LintPanel({
                     onClick={() => askAiForIssue(issue)}
                   >
                     <Sparkles size={12} aria-hidden="true" />
-                    <span>Draft with AI</span>
+                    <span>{w('Draft with AI')}</span>
                   </button>}
                   {onFocusField && (
                     <button
@@ -148,7 +149,7 @@ export function LintPanel({
                       onClick={() => onFocusField(target, issue.item_id, issue.subfield)}
                     >
                       <ArrowUpRight size={12} aria-hidden="true" />
-                      <span>Edit {targetLabel}</span>
+                      <span>{w('Edit {field}', {field: say(targetLabel)})}</span>
                     </button>
                   )}
                 </div>

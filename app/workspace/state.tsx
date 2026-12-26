@@ -2,7 +2,7 @@
 import {rememberPlace} from '@/app/use-place';
 import {linkDialogCopy,decidedStatus,reviewMailto} from '@/lib/review-link-copy';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {sameContent} from '@/lib/same-content';
 import {handedOut} from './handed-out';
 import {isNewer,catchUp} from './newer-version';import {linkedProject} from './linked-project';

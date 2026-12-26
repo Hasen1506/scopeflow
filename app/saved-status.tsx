@@ -1,6 +1,7 @@
 'use client';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Check} from 'lucide-react';
+import {useWork} from './use-work';
 
 /** UX-C27: a short "Saved" confirmation for controls that save as soon as they change. */
 export function useSavedFlash(ms = 2000) {
@@ -17,7 +18,8 @@ export function useSavedFlash(ms = 2000) {
 }
 
 /** The live region stays mounted (empty when idle) so screen readers announce "Saved" politely when it appears. */
-export function SavedNote({saved, label = 'Saved'}: {saved: boolean; label?: string}) {
+export function SavedNote({saved, label}: {saved: boolean; label?: string}) {
+  const {w} = useWork();
   // R3-08: while empty it takes no space (globals.css reserves a line for .saved-note), so idle notes leave no gaps.
-  return <p className="saved-note" role="status" aria-live="polite" style={saved ? undefined : {minHeight: 0, margin: 0}}>{saved ? <><Check size={14} aria-hidden="true" />{label}</> : null}</p>;
+  return <p className="saved-note" role="status" aria-live="polite" style={saved ? undefined : {minHeight: 0, margin: 0}}>{saved ? <><Check size={14} aria-hidden="true" />{label ?? w('Saved')}</> : null}</p>;
 }

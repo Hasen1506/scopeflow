@@ -29,7 +29,7 @@ export function TrustSettings({projectId, settings, channels, pending, expires, 
   projectId: string; settings: ProjectSettings; channels: OtpChannel[]; pending: boolean; expires: string | null;
   cosigns: CosignView[]; approved: boolean; timeZone: string | null; onChange: (s: ProjectSettings) => void;
 }) {
-  const place = usePlace(), {w, at} = useWork();
+  const place = usePlace(), {w, say, at} = useWork();
   const [now] = useState(() => Date.now()), [busy, setBusy] = useState(false), [error, setError] = useState(''), [phone, setPhone] = useState(settings.client_phone), [role, setRole] = useState('');
   const {saved, flash, clear} = useSavedFlash();
   async function patch(change: Partial<ProjectSettings>) {
@@ -47,14 +47,14 @@ export function TrustSettings({projectId, settings, channels, pending, expires, 
       <label className="check-row">
         <input type="checkbox" checked={settings.require_otp} disabled={busy || (!settings.require_otp && (destinationMissing || !canDeliver))} onChange={e => patch({require_otp: e.target.checked})} />
         <span>{w('Confirm it’s your client with a one-time code')}
-          <span className="fine block">{!canDeliver ? w('Unavailable: {how} delivery is not configured on this server.', {how: CHANNEL_LABEL[channel]}) : destinationMissing ? (needsPhone ? w('Save the client’s phone number and this turns on by itself: the code goes there.') : w('Save the client’s email and this turns on by itself: the code goes there.')) : w('They press Approve, type the 6 digits we send them, and it is done. The address the code went to is part of the signed record.')}</span>
+          <span className="fine block">{!canDeliver ? w('Unavailable: {how} delivery is not configured on this server.', {how: say(CHANNEL_LABEL[channel])}) : destinationMissing ? (needsPhone ? w('Save the client’s phone number and this turns on by itself: the code goes there.') : w('Save the client’s email and this turns on by itself: the code goes there.')) : w('They press Approve, type the 6 digits we send them, and it is done. The address the code went to is part of the signed record.')}</span>
         </span>
       </label>
       {channels.length > 1 || channel !== 'email' ? (
         <div className="two-col">
           <label>{w('Send the code by')}
             <select value={channel} disabled={busy} onChange={e => patch({otp_channel: e.target.value as OtpChannel})}>
-              {(['email', 'sms', 'whatsapp'] as const).filter(c => channels.includes(c) || c === channel).map(c => <option key={c} value={c}>{CHANNEL_LABEL[c]}{channels.includes(c) ? '' : ` (${w('not configured')})`}</option>)}
+              {(['email', 'sms', 'whatsapp'] as const).filter(c => channels.includes(c) || c === channel).map(c => <option key={c} value={c}>{say(CHANNEL_LABEL[c])}{channels.includes(c) ? '' : ` (${w('not configured')})`}</option>)}
             </select>
           </label>
           {needsPhone && <label>{w('Client phone')} <span className="quiet">· {w('international form')}</span>

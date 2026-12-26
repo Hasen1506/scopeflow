@@ -123,10 +123,10 @@ test('ws-05: a retainer project shows 11/12 posts used to the owner; the client 
   expect([line.used, line.allowance]).toEqual([11, 12]);
 
   // Two more posts through the workspace form: one fits the quota, one is an overage CO at the rate-card price.
-  const form = ledger.getByRole('form', {name: 'Log retainer usage'});
+  const form = ledger.getByRole('form', {name: 'Log what was used'});
   await form.getByLabel('Quantity').fill('2');
   await form.getByRole('button', {name: 'Log usage'}).click();
-  await expect(ledger.locator('.retainer-panel').getByRole('status')).toContainText(/1 over quota: CO-\d+ proposed/);
+  await expect(ledger.locator('.retainer-panel').getByRole('status')).toContainText(/1 over the month’s limit, so change order CO-\d+ was sent to the client/);
   await expect(counter).toContainText('13 of 12 posts');
   const view = await (await page.request.get(`/api/scopes/${p.project_id}/ledger`)).json();
   const overage = view.agreement.change_orders.filter((c: {overage?: unknown}) => c.overage);

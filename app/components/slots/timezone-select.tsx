@@ -5,6 +5,7 @@
 // filters by any part of the name ("Kolk" → Asia/Kolkata, "india" → Asia/Kolkata).
 import {useId, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {canonicalZone, timeZones} from '@/lib/time';
+import {useWork} from '@/app/use-work';
 import styles from '../timezone-select.module.css';
 
 export const COMMON_ZONES = ['Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Australia/Sydney', 'Asia/Colombo', 'Asia/Dhaka', 'Asia/Kathmandu'] as const;
@@ -20,7 +21,7 @@ export function filterZones(all: readonly string[], query: string, limit = 60) {
   return ordered.filter(hit).slice(0, limit);
 }
 /** #34: shown under its canonical name (a stored "Asia/Calcutta" reads as Asia/Kolkata). */
-const label = (z: string) => canonicalZone(z).replace(/_/g, ' ');
+const zoneName = (z: string) => canonicalZone(z).replace(/_/g, ' ');
 
 export type TimezoneSelectProps = {
   value: string; onChange: (zone: string) => void;
@@ -29,8 +30,8 @@ export type TimezoneSelectProps = {
   id?: string; disabled?: boolean;
 };
 
-export default function TimezoneSelect({value, onChange, label: text = 'Time zone', accountZone, id, disabled}: TimezoneSelectProps) {
-  const auto = useId(), inputId = id ?? 'tz-' + auto, listId = inputId + '-list', hintId = inputId + '-hint';
+export default function TimezoneSelect({value, onChange, label, accountZone, id, disabled}: TimezoneSelectProps) {
+  const {w} = useWork(), text = label ?? w('Time zone'), auto = useId(), inputId = id ?? 'tz-' + auto, listId = inputId + '-list', hintId = inputId + '-hint';
   const all = useMemo(() => timeZones(), []);
   const [query, setQuery] = useState<string | null>(null), [open, setOpen] = useState(false), [active, setActive] = useState(0);
   const options = useMemo(() => filterZones(all, query ?? ''), [all, query]);
@@ -46,13 +47,13 @@ export default function TimezoneSelect({value, onChange, label: text = 'Time zon
     <label htmlFor={inputId}>{text}</label>
     <input id={inputId} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-describedby={hintId} autoComplete="off" spellCheck={false} disabled={disabled}
       aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
-      value={query ?? label(value)} placeholder="Search, e.g. Kolkata"
+      value={query ?? zoneName(value)} placeholder={w('Search, e.g. {x}', {x: 'Kolkata'})}
       onFocus={() => { setOpen(true); setActive(0); }} onChange={e => { setQuery(e.target.value); setOpen(true); setActive(0); }} onKeyDown={key}
       onBlur={() => { blurTimer.current = setTimeout(() => { setOpen(false); setQuery(null); }, 120); }}/>
-    <span id={hintId} className={styles.hint}>{accountZone && canonicalZone(accountZone) !== canonicalZone(value) ? `Your account’s zone is ${label(accountZone)}.` : 'Type to search; common zones are listed first.'}</span>
+    <span id={hintId} className={styles.hint}>{accountZone && canonicalZone(accountZone) !== canonicalZone(value) ? w('Your account’s zone is {zone}.', {zone: zoneName(accountZone)}) : w('Type to search; common zones are listed first.')}</span>
     {open && <ul id={listId} role="listbox" aria-label={text} className={styles.list}>
       {options.length ? options.map((z, i) => <li key={z} id={`${listId}-${i}`} role="option" aria-selected={i === active} className={styles.option}
-        onMouseDown={e => { e.preventDefault(); if (blurTimer.current) clearTimeout(blurTimer.current); choose(z); }}>{label(z)}</li>) : <li className={styles.group} role="option" aria-selected={false} aria-disabled="true">No matching time zone</li>}
+        onMouseDown={e => { e.preventDefault(); if (blurTimer.current) clearTimeout(blurTimer.current); choose(z); }}>{zoneName(z)}</li>) : <li className={styles.group} role="option" aria-selected={false} aria-disabled="true">{w('No matching time zone')}</li>}
     </ul>}
   </div>;
 }

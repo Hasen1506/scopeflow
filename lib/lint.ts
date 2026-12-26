@@ -80,7 +80,7 @@ const categories: {name: string; detect: RegExp; expect: {term: RegExp; label: s
   {name: 'event & wedding catering', detect: /\b(catering|per[\s-]?plate|buffet|banquet|wedding.*food|reception dinner)\b/i, expect: [
     {term: /buffer|extra plate|overage|additional plate/i, label: 'an extra-plate overage rate cap', clause: 'Extra plates beyond the confirmed count (up to +10% buffer) are billed strictly at the agreed per-plate rate.', target: 'notes'},
     {term: /cancel|reschedul|postpone/i, label: 'tiered cancellation or reschedule terms', clause: 'Cancellation 15+ days ahead receives a full refund or free reschedule; within 15 days, only documented actual costs apply.', target: 'notes'},
-    {term: /staff|crockery|clean/i, label: 'service staff, crockery & cleanup responsibility', clause: 'Uniformed service staff, chafing dishes, crockery, and post-event kitchen cleanup are included in the agreed fee.', target: 'notes'}]},
+    {term: /staff|crockery|clean/i, label: 'who provides the staff and crockery and cleans up', clause: 'Uniformed service staff, chafing dishes, crockery, and post-event kitchen cleanup are included in the agreed fee.', target: 'notes'}]},
   {name: 'home renovation & interiors', detect: /\b(renovation|interiors?|modular kitchen|wardrobes?|contractor|boq\b)\b/i, expect: [
     {term: /brand|plywood|bwp|hettich|asian paints|finolex|grade|material/i, label: 'exact material brands & grades', clause: 'Exact material brands and grades (e.g. BWP plywood, hardware, paint) are locked and cannot be substituted without written approval.', target: 'notes'},
     {term: /variation|written|change order/i, label: 'written-only variation approval before extra billing', clause: 'No variation or extra work will be billed unless approved in writing with cost before execution.', target: 'notes'},
@@ -333,8 +333,9 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
         ...s,
         notes: appendLine(s.notes, line),
       },
-      label: `Add ${label}`,
-      summary: `Added safeguard “${label}” to “${copy.notes}”.`,
+      // The names of the safeguards already say what to do (“Lock …”, “Add …”).
+      label,
+      summary: `Added the safeguard to “${copy.notes}”.`,
     };
   }
 
@@ -358,7 +359,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
     return {
       next: {...s, exclusions: nextExclusions, notes: nextNotes},
       label: 'Add protections',
-      summary: `Added ${missing.length} ${cat.name} protection clause${missing.length === 1 ? '' : 's'} to ${targetName}.`,
+      summary: `Added ${missing.length} protection clause${missing.length === 1 ? '' : 's'} to ${targetName}.`,
     };
   }
 
@@ -366,7 +367,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
     return {
       next: {...s, exclusions: copy.defaultExclusions},
       label: 'Add starter exclusions',
-      summary: `Added ${copy.verticalLabel.toLowerCase()} exclusions to “${copy.exclusions}”.`,
+      summary: `Added starter exclusions to “${copy.exclusions}”.`,
     };
   }
 
@@ -377,7 +378,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
     return {
       next: {...s, items, deliverables: items.map(itemLine).join('\n')},
       label: 'Fill “Done when”',
-      summary: `Added ${copy.verticalLabel.toLowerCase()} completion criteria to missing deliverables.`,
+      summary: 'Added “Done when” to the deliverables without it.',
     };
   }
 
@@ -408,7 +409,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
         ),
       },
       label: 'Define 1 round',
-      summary: `Added revision-round definition to “${copy.notes}”.`,
+      summary: `Added what one round is to “${copy.notes}”.`,
     };
   }
 
@@ -417,7 +418,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
     return {
       next: {...s, tax_label: label},
       label: `Set to ${label}`,
-      summary: `Named tax as ${label}.`,
+      summary: `The tax is now called ${label}.`,
     };
   }
 
@@ -427,7 +428,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
     return {
       next: {...s, fee: total},
       label: `Match fee (${formatMoney(total, s.currency)})`,
-      summary: `Synced total fee to itemised sum (${formatMoney(total, s.currency)}).`,
+      summary: `The fee now matches the items (${formatMoney(total, s.currency)}).`,
     };
   }
 
@@ -440,7 +441,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
         client_inputs: [...existing, {id: newId('c'), title: copy.defaultClientInput, due}],
       },
       label: 'Add starter input',
-      summary: `Added a ${copy.verticalLabel.toLowerCase()} input item.`,
+      summary: 'Added an item the other side gives you.',
     };
   }
 
@@ -454,7 +455,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
         ),
       },
       label: 'Add e-stamp note',
-      summary: `Added e-stamp reminder to “${copy.notes}”.`,
+      summary: `Added a stamp-duty note to “${copy.notes}”.`,
     };
   }
 

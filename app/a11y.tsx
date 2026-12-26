@@ -1,6 +1,7 @@
 'use client';
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
+import {useWork} from './use-work';
 import {FIRST_FIELD_SELECTOR, shouldAnnounce} from '@/lib/a11y';
 
 export type ConfirmOptions = {
@@ -27,16 +28,16 @@ export function useConfirm(): [(opts: ConfirmOptions) => Promise<boolean>, React
   }), []);
   const settle = (ok: boolean) => { resolver.current?.(ok); resolver.current = null; setState(s => s && {...s, open: false}); };
   useEffect(() => () => { resolver.current?.(false); }, []);
-  const o = state?.opts;
+  const o = state?.opts, {w, say} = useWork(), put = (x: ReactNode) => typeof x === 'string' ? say(x) : x;
   const node = <Dialog open={!!state?.open} onOpenChange={open => { if (!open) settle(false); }}>
     <DialogContent>
       {o && <>
-        <DialogTitle>{o.title}</DialogTitle>
-        {o.body ? <DialogDescription>{o.body}</DialogDescription> : <DialogDescription className="sr-only">{o.title}</DialogDescription>}
-        {o.consequence && <p className="consequence">{o.consequence}</p>}
+        <DialogTitle>{say(o.title)}</DialogTitle>
+        {o.body ? <DialogDescription>{put(o.body)}</DialogDescription> : <DialogDescription className="sr-only">{say(o.title)}</DialogDescription>}
+        {o.consequence && <p className="consequence">{put(o.consequence)}</p>}
         <div className="actions">
-          <button type="button" className="secondary" onClick={() => settle(false)}>{o.cancelLabel ?? 'Cancel'}</button>
-          <button type="button" className={o.danger ? 'primary danger' : 'primary'} onClick={() => settle(true)}>{o.confirmLabel}</button>
+          <button type="button" className="secondary" onClick={() => settle(false)}>{o.cancelLabel ? say(o.cancelLabel) : w('Cancel')}</button>
+          <button type="button" className={o.danger ? 'primary danger' : 'primary'} onClick={() => settle(true)}>{say(o.confirmLabel)}</button>
         </div>
       </>}
     </DialogContent>

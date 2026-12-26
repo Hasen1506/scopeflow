@@ -119,7 +119,7 @@ test('R4-10: a short milestone title is flagged after the field is left, not whi
 
 test('R4-12: the payment terms placeholder fits a 390px field', () => {
   const src = read('app/workspace/editor.tsx');
-  assert.match(src, /placeholder="e\.g\. Balance in 15 days"/);
+  assert.match(src, /placeholder=\{L\('e\.g\. Balance in 15 days'\)\}/);
   assert.doesNotMatch(src, /Balance due within 15 days of delivery/);
 });
 
