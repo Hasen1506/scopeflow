@@ -120,7 +120,7 @@ test('#34: legacy aliases show and save under their canonical names', () => {
   assert.equal(canonicalZone('Etc/UTC'), 'UTC');
   assert.equal(canonicalZone(null), null);
   fc.assert(fc.property(fc.constantFrom(...Intl.supportedValuesOf('timeZone')), z => validTimeZone(canonicalZone(z)) && canonicalZone(canonicalZone(z)) === canonicalZone(z)));
-  assert.match(read('app/components/slots/timezone-select.tsx'), /const label = \(z: string\) => canonicalZone\(z\)/);
+  assert.match(read('app/components/slots/timezone-select.tsx'), /const zoneName = \(z: string\) => canonicalZone\(z\)/);
 });
 
 test('#10: the payments warning speaks to the freelancer, not the operator', async () => {

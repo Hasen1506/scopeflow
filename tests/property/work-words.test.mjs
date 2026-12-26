@@ -1,4 +1,4 @@
-// The working panels (changes, money, invoices, approval) in Hindi and Tamil: every sentence is there with the same
+// The workspace (editor, clarity check, changes, money, approval, settings) in Hindi and Tamil: every sentence is there with the same
 // blanks, and what the shared rules answer in English is said again in the reader's language.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,18 +15,28 @@ const {msmedWarnings, MSMED_DISCLAIMER} = await import('../../lib/msmed.ts');
 const {TDS_BANNER} = await import('../../lib/tds.ts');
 const {checkGstin} = await import('../../lib/gstin.ts');
 const {sayOwnerError} = await import('../../lib/i18n/owner-errors.ts');
-const {amountProblem} = await import('../../lib/editor.ts');
+const {amountProblem, scopeFieldCopy, humanIssue, FIELD_LABELS, validationBanner, saveBlockReason, numberProblems} = await import('../../lib/editor.ts');
+const {lintScope, applySmartFix} = await import('../../lib/lint.ts');
+const {UNIVERSAL_VERTICALS, buildUniversalScope} = await import('../../lib/universal-verticals.ts');
+const {templates} = await import('../../lib/templates.ts');
+const {templateNotice} = await import('../../lib/template-notice.ts');
+const {linkDialogCopy} = await import('../../lib/review-link-copy.ts');
+const {DEPOSIT_SCHEDULE_CONFLICT} = await import('../../lib/scope.ts');
+const {feeCheck} = await import('../../lib/money.ts');
+const {STAGE_LABEL, trackerSteps} = await import('../../lib/stage.ts');
+const {daysAgo} = await import('../../lib/time.ts');
 
 const book = {WORK, SAID}, holes = s => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]))].sort();
-const FILES = ['change-desk', 'ledger-panel', 'workspace/money', 'workspace/changes', 'workspace/approval', 'workspace/client-notices', 'invoice-panel', 'items-editor', 'scope-check', 'trust-settings', 'components/slots/rate-card-picker', 'components/slots/whatsapp-share', 'components/slots/tds-field', 'components/slots/msmed-terms'];
+const FILES = ['change-desk', 'ledger-panel', 'workspace/money', 'workspace/changes', 'workspace/approval', 'workspace/client-notices', 'invoice-panel', 'items-editor', 'scope-check', 'trust-settings', 'components/slots/rate-card-picker', 'components/slots/whatsapp-share', 'components/slots/tds-field', 'components/slots/msmed-terms',
+  'workspace/editor', 'workspace/settings', 'workspace/dialogs', 'workspace/shell', 'workspace/project-list', 'workspace/home-cards', 'insights-panel', 'terms-editor', 'lint-panel', 'a11y', 'saved-status', 'retention-settings', 'inbound-panel', 'retainer-panel', 'look/project', 'components/contact-directory-picker', 'components/slots/timezone-select', 'components/slots/contact-change', 'components/slots/cosigner-editor'];
 /** A sentence that still has English in it, once the names, numbers and terms people use as they are have been taken out. */
-const english = (text, own = []) => own.reduce((t, x) => t.split(x).join(''), text).match(/\b(?!AI|PDF|JSON|ZIP|GSTIN|GST|PAN|TDS|MSMED|MSME|RBI|CA|QR|UPI|UTR|CO|CN|BSA|JPY|INR|Figma|Instagram|WhatsApp|ContractLock|Udyam|Silpi|Mahakali|NBCC|reference|pending|Income|tax|Act|receipt|voucher|AAPFU|ZV|FU|Z\b)[A-Za-z]{2,}\b/g) ?? [];
+const english = (text, own = []) => [...own, 'name@example.com', 'UPI ID',  'shcilestamp.com', '“etc.”', '“minor”'].reduce((t, x) => t.split(x).join(''), text).match(/\b(?!AI|PDF|JSON|CSV|SMS|ZIP|GSTIN|GST|PAN|TDS|MSMED|MSME|RBI|CA|QR|UPI|UTR|CO|CN|BSA|JPY|INR|Figma|Instagram|WhatsApp|ContractLock|Udyam|Silpi|Mahakali|NBCC|reference|pending|Income|tax|Act|receipt|voucher|AAPFU|ZV|FU|SHCIL|SEO|VAT|DJ|OTP|EMI|RTO|RC|NEFT|BHK|Form|ECB|USD|API|DELETE|Ctrl|Esc|Wi|Fi|Z\b)[A-Za-z]{2,}\b/g) ?? [];
 
 test('every sentence is there in Hindi and Tamil, with the same blanks and no English left in it', () => {
   for (const [key, pair] of [...Object.entries(WORK), ...Object.entries(SAID)]) pair.forEach((line, i) => {
     assert.ok(line.trim(), key); assert.deepEqual(holes(line), holes(key), `${['hi', 'ta'][i]}: ${key}`);
     assert.deepEqual(english(line.replace(/\{\w+\}/g, '')), [], `${['hi', 'ta'][i]}: ${key}`);
-    if (/\p{L}{3}/u.test(key.replace(/\{\w+\}/g, '')) && !/^(UPI|ZIP)$/.test(key)) assert.match(line, i ? /\p{Script=Tamil}/u : /\p{Script=Devanagari}/u, key);
+    if (/\p{L}{3}/u.test(key.replace(/\{\w+\}/g, '')) && !/^(UPI|ZIP|SEO)$/.test(key)) assert.match(line, i ? /\p{Script=Tamil}/u : /\p{Script=Devanagari}/u, key);
   });
 });
 
@@ -68,6 +78,67 @@ test('statuses, ways to pay and the warnings of the forms have them too', () => 
   for (const line of lines) for (const lang of ['hi', 'ta']) { const out = sayText(book, lang, line); assert.notEqual(out, line, `${lang} does not know: ${line}`); assert.deepEqual(english(out), [], out); }
 });
 
+/** What is missing in either language, all of it at once. What a person wrote, a clause that goes into the agreement and a sum are left out of it. */
+const missing = (lines, own = []) => [...new Set(lines)].flatMap(line => ['hi', 'ta'].flatMap(lang => { const out = sayText(book, lang, line), left = english(out.replace(/“[^”]*”/g, ''), own); return out === line ? [`${lang} does not know: ${line}`] : left.length ? [`${lang} still says ${left.join(' ')}: ${out}`] : []; }));
+
+test('the editor names every field and gives every example in the reader’s language', () => {
+  const titles = [...UNIVERSAL_VERTICALS.flatMap(v => [v.title, v.shortName, ...(v.keywords ?? [])]), ...templates.map(t => t.name), 'Flat rent deposit', 'Wedding decor', 'Wedding catering', 'Wedding photography', 'Kitchen renovation', 'Dental treatment', 'Coaching course', 'Dog boarding', 'Bulk supply order', 'Home nurse', 'Villa stay', 'Loan to a friend', 'Used car sale', 'Packers and movers', ''];
+  const seen = new Set();
+  for (const title of titles) for (const payer of ['client', 'sender']) for (const [k, v] of Object.entries(scopeFieldCopy({...scope, title, payer, items: [], deliverables: '', notes: '', exclusions: ''}))) if (!/^(kind|verticalLabel|emailPlaceholder|default)/.test(k)) seen.add(v);
+  assert.ok(seen.size > 100, String(seen.size));
+  assert.deepEqual(missing(seen), []);
+});
+
+test('the clarity check says what it found, how to fix it and what it did', () => {
+  const vague = ['Logo etc.', 'Posts and more', 'Posts as needed', 'Minor changes', 'Unlimited revisions', 'Unlimited support', 'Ongoing maintenance', 'Standard features', 'TBD', 'About 5 pages', 'As discussed', 'High quality video', 'Including but not limited to banners', 'Any support required', 'At owner discretion', 'Extra charges as actuals', 'Rate will be decided later', 'As soon as possible', 'Mandatory painting charges'];
+  const scopes = [
+    ...templates.map(t => ({...scope, items: undefined, ...t.content})), ...UNIVERSAL_VERTICALS.map(v => ({...scope, title: v.title, notes: '', exclusions: '', items: undefined, deliverables: v.title || 'Work'})),
+    ...vague.map(v => ({...scope, notes: v, exclusions: v})), ...vague.map((v, i) => ({...scope, title: ['Website', 'Mobile app', 'Brand identity', 'Social media content', 'Flat rent', 'Wedding catering', 'Kitchen renovation', 'Wedding photography'][i % 8], items: [{id: 'a1b2c3d4', title: v, qty: 1, unit: '', acceptance: v}], exclusions: ''})),
+    {...scope, tax_pct: 18}, {...scope, fee: 0}, {...scope, fee: 20000}, {...scope, fee: 90000}, {...scope, deposit_pct: 30}, {...scope, revisions: 0}, {...scope, revisions: 9}, {...scope, due: '2020-01-01'}, {...scope, fee: 900000, client_inputs: [{id: 'c1b2c3d4', title: 'Photos', due: '2028-01-01'}, {id: 'c2b2c3d4', title: 'Copy', due: ''}]},
+    {...scope, items: [scope.items[0], {...scope.items[0], id: 'zzb2c3d4'}, {id: 'yyb2c3d4', title: 'Banners', qty: 1, unit: '', acceptance: ''}]},
+  ];
+  scopes.push(...scopes.map(s => ({...s, payer: 'sender'})));
+  const rules = new Set(), lines = new Set(), known = x => lines.add(x);
+  for (const s of scopes) {
+    const r = lintScope(s, '2026-12-01');
+    known(r.grade);
+    for (const issue of r.issues) {
+      rules.add(issue.rule); known(issue.message); if (issue.fix) known(issue.fix);
+      const fix = applySmartFix(s, issue);
+      if (fix) { known(fix.label); known(fix.summary); assert.doesNotMatch(fix.label, /^Add (Add|Lock|Require|Exclude)/); }
+    }
+  }
+  assert.deepEqual(missing(lines), []);
+  assert.ok(rules.size >= 18, [...rules].join(' '));
+});
+
+test('a trap is explained in the reader’s language, and the clause it suggests is shown as it will be written', () => {
+  const lines = UNIVERSAL_VERTICALS.flatMap(v => [v.shortName, ...v.traps.flatMap(t => [t.title, t.whyItHurts, t.safeguardLabel])]);
+  assert.deepEqual(missing(lines, ['MSMED Act s.16']), []);
+  for (const line of lines) assert.doesNotMatch(line, /#1 |\d+–\d+% (?:to|onto)|scam/i, 'no figure we cannot back up');
+  const clause = UNIVERSAL_VERTICALS[0].traps[0].safeguardClause;
+  for (const lang of ['hi', 'ta']) { const out = sayText(book, lang, `Recommended clause: “${clause}”`); assert.notEqual(out, `Recommended clause: “${clause}”`); assert.ok(out.includes(clause)); }
+});
+
+test('every notice, problem and question of the workspace has the reader’s words', () => {
+  const code = readFileSync(new URL('../../app/workspace/state.tsx', import.meta.url), 'utf8');
+  const lines = [...code.matchAll(/(?:setNotice|setError|setImportError|title:|body:|consequence:|confirmLabel:|cancelLabel:)\(?(?:[^;'{}]{0,60}\?)?'([^']{3,})'(?::'([^']{3,})')?/g)].flatMap(m => [m[1], m[2]]).filter(Boolean);
+  assert.ok(lines.length > 20, String(lines.length));
+  const problems = [{code: 'too_small', type: 'string', minimum: 3}, {code: 'too_small', type: 'string', minimum: 1}, {code: 'too_big', type: 'string', maximum: 160}, {code: 'too_small', type: 'number', minimum: 0}, {code: 'too_big', type: 'number', maximum: 100}, {code: 'too_small', type: 'array', minimum: 1}, {code: 'too_big', type: 'array', maximum: 50}, {code: 'invalid_type', message: 'expected number'}, {code: 'invalid_type', message: 'x'}];
+  lines.push(
+    ...problems.flatMap(p => [humanIssue({message: '', path: ['title'], ...p}), ...['title', 'qty', 'unit_price', 'unit', undefined].map(k => humanIssue({message: '', path: ['items', 1, ...(k ? [k] : [])], ...p}))]),
+    ...Object.values(FIELD_LABELS), validationBanner({client: 'x', milestones: 'x'}, DEPOSIT_SCHEDULE_CONFLICT), validationBanner({title: 'x'}), DEPOSIT_SCHEDULE_CONFLICT,
+    saveBlockReason({busy: false, signedIn: false}), saveBlockReason({busy: false, signedIn: false, loading: true}), saveBlockReason({busy: false, signedIn: true, editingSaved: true, changed: false}),
+    ...Object.values(numberProblems({fee: -1, revisions: 1.5})), ...Object.values(numberProblems({fee: 1e12, revisions: -1})),
+    ...templates.flatMap(t => [t.name, t.check, ...[true, false].flatMap(client => [true, false].map(defaults => templateNotice(t, {client, defaults})))]).filter(Boolean),
+    ...['replace', 'revoke'].flatMap(a => [true, false].flatMap(d => Object.values(linkDialogCopy(a, d)))),
+    ...[20000, 60000, 90000].flatMap(fee => [feeCheck({...scope, fee}).message, feeCheck({...scope, fee, items: [scope.items[0], {...scope.items[1], price: undefined}]}).message]).filter(Boolean),
+    ...[0, 1, 5].map(d => daysAgo(new Date(Date.now() - d * 864e5 - 1000).toISOString()).text),
+    'Version 3 saved. Its contents are now fixed.', 'Review link copied to clipboard.', 'Checked just now: the client’s decision is in (approved).', 'you pay', '30% deposit', '1 milestone', '3 milestones', 'in USD too',
+  );
+  assert.deepEqual(missing(lines), []);
+});
+
 test('a refusal while invoicing, recording or refunding says what to do, with its own figures', () => {
   const at = lang => m => sayOwnerError(m, lang);
   for (const lang of ['hi', 'ta']) {
@@ -91,4 +162,24 @@ test('an unknown sentence stays as it is, English readers see the key, and names
 
 test('an answer to a message is in the language the message is written in', () => {
   for (const [text, lang] of [['Can you also…', 'en'], ['', 'en'], ['12345 !!', 'en'], ['क्या आप logo भी बना देंगे?', 'hi'], ['லோகோ நிறத்தை மாற்ற முடியுமா?', 'ta'], ['Please add a क', 'en']]) assert.equal(scriptOf(text), lang, text);
+});
+
+test('the stages of a project and what the insights notice have them too', () => {
+  const lines = [...Object.values(STAGE_LABEL), 'Project stages', 'Next step', 'Workspace', 'not started', 'needs attention', 'current', 'done'], base = {saved: true, status: 'pending', revoked: false, archived: null, pendingChanges: 0, inForce: null};
+  for (const over of [{saved: false}, {}, {revoked: true}, {status: 'changes_requested'}, {status: 'changes_requested', inForce: 1}, {status: 'approved'}, {status: 'approved', paidInFull: true}, {status: 'approved', noPayDetails: true}, {status: 'approved', pendingChanges: 2}, {status: 'approved', openRequests: 1}, {status: 'approved', openRequests: 3}])
+    for (const s of trackerSteps({...base, ...over})) lines.push(s.label, s.note);
+  const src = readFileSync(new URL('../../lib/insights.ts', import.meta.url), 'utf8');
+  const notices = ['Clients use 3 revision rounds on average but you include 2. Consider pricing in another round.', '2 of 5 projects went over their revision allowance.', 'Scope creep caught: ₹8,000.00 of extra work was put to clients as change orders; ₹5,000.00 was approved and billed.', 'Scope creep caught: ₹8,000.00 of extra work was put to clients as change orders; ₹5,000.00 was approved and billed, ₹3,000.00 declined (so not done for free).', 'You absorbed ₹900.00 of goodwill work.', 'You absorbed ₹900.00 of goodwill work (4.5h).', 'Late client inputs moved delivery dates by 6 days in total.', 'Kaveri Foods has needed change orders or extra rounds on most of their projects. Scope their next project more tightly.', 'Recovered from change orders in the last 12 months: ₹5,000.00.', 'Recovered from change orders in the last 12 months: ₹5,000.00, ₹2,000.00 of it this month.'];
+  // The wording above is lib/insights.ts's own: every fixed part of each notice is still there.
+  for (const n of notices) assert.ok(n.replace('Kaveri Foods', '').split(/[₹\d.,]+/).map(x => x.trim()).filter(x => x.length > 12).every(x => src.includes(x.replace(/^[;:] ?/, '')) || x.split(/[;:(]/).every(y => src.includes(y.trim()))), n);
+  assert.equal((src.match(/(?:\bo|out\.observations)\.push\(/g) ?? []).length, 7, 'a new notice needs its words here');
+  assert.deepEqual(missing([...lines.filter(Boolean), ...notices], ['Kaveri Foods']), []);
+});
+
+test('the built-in starts don’t set off the clarity check’s own “more than one” warning', () => {
+  for (const v of UNIVERSAL_VERTICALS) {
+    const s = buildUniversalScope({verticalId: v.id, subject: '', partyName: '', yourName: '', amount: 1000, advancePct: 0, currency: 'INR', enabledSafeguardIds: []});
+    assert.ok(!/&/.test(s.items[0].title), v.workName);
+    assert.ok(!lintScope(s).issues.some(f => f.rule === 'missing-quantity'), v.workName);
+  }
 });

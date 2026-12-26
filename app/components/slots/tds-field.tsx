@@ -85,8 +85,9 @@ export default function TdsField({value, onChange, disabled, label}: TdsFieldPro
               <tr>
                 <th>{w('Section')}</th>
                 <th>{w('Old')}</th>
-                <th>{w('For')}</th>
+                {/* The rate comes before the long description, so it is on the screen of a phone. */}
                 <th>{w('Rate')}</th>
+                <th>{w('For')}</th>
               </tr>
             </thead>
             <tbody>
@@ -94,8 +95,8 @@ export default function TdsField({value, onChange, disabled, label}: TdsFieldPro
                 <tr key={t.section}>
                   <td>{t.section}</td>
                   <td>{t.legacy}</td>
-                  <td>{t.title} ({t.example})</td>
                   <td>{t.statutory_rate}%</td>
+                  <td>{t.title} ({t.example})</td>
                 </tr>
               ))}
             </tbody>

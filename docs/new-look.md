@@ -57,9 +57,15 @@ the rest of the money before the work is done.
 | NL-45 | Asha | "When is the label design ready?" was called new work, asking for "ready", with a price to fill in | Read as a question about the agreed work |
 | NL-46 | Asha | A payment recorded on the page did not move "still to invoice" until the next visit | It moves at once |
 | NL-47 | Asha, in Hindi or Tamil | A refused invoice, payment or refund said why in English | Said in Hindi and Tamil, with its own figures |
+| NL-48 | Asha, in Hindi or Tamil | The form where an agreement is written, its clarity check, the project settings, the retainer, pop-ups and refusals were still English | All of it in Hindi and Tamil, in both looks. Clauses the check suggests are shown as they will be written into the agreement, and stay in English |
+| NL-49 | Asha, in the older look | The Projects list, its stages and "All insights" were English whatever the language | In Hindi and Tamil too |
+| NL-50 | Asha | A one-click fix read "Add Add a clause…", and some warnings gave figures nobody could show a source for ("#1 scam", "25–40%") | The label is the clause's own name; the warnings say what can go wrong, without a figure |
+| NL-51 | Asha | Starting from "Rent & Deposits" set off the app's own warning that the line "sounds plural" | Each start names one piece of work, such as "Flat or room rent" |
+| NL-52 | Asha, on a phone | Starter buttons were squeezed into tall columns, the rate in the tax table was off the screen, and "Quick splits" touched the button beside it | One line each, the rate beside its section, and a gap |
 
 NL-16 to NL-30 were found by using the built version in a browser, not on the canvas; NL-31 to NL-43 by the journeys
-below; NL-44 to NL-47 by going through the open agreement in Hindi and Tamil. All 47 are built.
+below; NL-44 to NL-52 by going through the open agreement, the form and the list in Hindi and Tamil. All 52
+are built.
 
 ![Money in Hindi and Changes in Tamil](audit-2026-12/img/panels-language.jpg)
 

@@ -19,6 +19,7 @@ import {
   writeContactsDirectory,
   type SavedContact,
 } from '@/lib/contacts-directory';
+import { useWork } from '@/app/use-work';
 import { useAuth } from '@/lib/auth/client';
 import { privateStore } from '@/lib/private-storage';
 import { VENDOR_CATEGORY_META, type VendorCategory } from '@/lib/event-collections';
@@ -54,12 +55,12 @@ export default function ContactDirectoryPicker({
   open,
   onOpenChange,
   onSelect,
-  title = 'Saved Contacts & Vendors',
-  description = 'Pick a saved vendor, client, landlord, or contractor to reuse their details across events and agreements.',
+  title,
+  description,
   initialContacts,
   onDirectoryChange,
 }: Props) {
-  const place = usePlace();
+  const place = usePlace(), { w, say } = useWork();
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -92,7 +93,7 @@ export default function ContactDirectoryPicker({
 
   const handleSaveNew = () => {
     if (name.trim().length < 2) {
-      toast.error('Enter a vendor or contact name first.');
+      toast.error(w('Type a name first.'));
       return;
     }
     const next = upsertDirectoryContact(contacts, {
@@ -113,13 +114,13 @@ export default function ContactDirectoryPicker({
     setCity('');
     setDefaultTerms('');
     setShowAdd(false);
-    toast.success(`Saved “${created.name}” to your directory.`);
+    toast.success(w('Saved “{name}” to your contacts.', { name: created.name }));
   };
 
   const handleRemove = (id: string, label: string) => {
     const next = removeDirectoryContact(contacts, id);
     persist(next);
-    toast(`Removed “${label}” from saved directory.`);
+    toast(w('Removed “{name}” from your contacts.', { name: label }));
   };
 
   const handlePick = (c: SavedContact) => {
@@ -142,9 +143,9 @@ export default function ContactDirectoryPicker({
       <DialogContent className="directory-dialog">
         <DialogTitle className="preview-modal-title">
           <BookUser size={18} aria-hidden="true" />
-          {title}
+          {title ?? w('Saved people and vendors')}
         </DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
+        <DialogDescription>{description ?? w('Pick someone you saved to use their details again in this agreement.')}</DialogDescription>
 
         <div className="directory-toolbar">
           <label className="directory-search">
@@ -153,8 +154,8 @@ export default function ContactDirectoryPicker({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by vendor, person, phone, email or city…"
-              aria-label="Search saved contacts"
+              placeholder={w('Search by name, phone, email or city…')}
+              aria-label={w('Search saved contacts')}
             />
           </label>
           <button
@@ -163,7 +164,7 @@ export default function ContactDirectoryPicker({
             onClick={() => setShowAdd((v) => !v)}
           >
             <Plus size={14} aria-hidden="true" />
-            <span>{showAdd ? 'Hide form' : 'Save new contact'}</span>
+            <span>{showAdd ? w('Hide form') : w('Save new contact')}</span>
           </button>
         </div>
 
@@ -171,22 +172,22 @@ export default function ContactDirectoryPicker({
           <div className="events-inline-form">
             <div className="two-col">
               <label>
-                Company / Full name *
+                {w('Company or full name')} *
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Saffron Kitchen Catering"
+                  placeholder={w('e.g. {x}', { x: 'Saffron Kitchen' })}
                 />
               </label>
               <label>
-                Role / Category
+                {w('What they do')}
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as SavedContact['category'])}
                 >
                   {EXTRA_CATEGORIES.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {say(opt.label)}
                     </option>
                   ))}
                 </select>
@@ -194,15 +195,15 @@ export default function ContactDirectoryPicker({
             </div>
             <div className="two-col">
               <label>
-                Contact person
+                {w('Contact person')}
                 <input
                   value={contactPerson}
                   onChange={(e) => setContactPerson(e.target.value)}
-                  placeholder="e.g. Rajesh Nair"
+                  placeholder={w('e.g. {x}', { x: 'Rajesh Nair' })}
                 />
               </label>
               <label>
-                Phone / WhatsApp
+                {w('Phone or WhatsApp')}
                 <input
                   type="tel"
                   value={phone}
@@ -213,7 +214,7 @@ export default function ContactDirectoryPicker({
             </div>
             <div className="two-col">
               <label>
-                Email
+                {w('Email')}
                 <input
                   type="email"
                   value={email}
@@ -222,26 +223,26 @@ export default function ContactDirectoryPicker({
                 />
               </label>
               <label>
-                City
+                {w('City')}
                 <input
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="e.g. Chennai"
+                  placeholder={w('e.g. {x}', { x: 'Chennai' })}
                 />
               </label>
             </div>
             <label>
-              Default terms / notes (optional)
+              {w('Usual terms or notes (optional)')}
               <input
                 value={defaultTerms}
                 onChange={(e) => setDefaultTerms(e.target.value)}
-                placeholder="e.g. +10% extra plate buffer at same rate; setup 45 mins prior"
+                placeholder={w('e.g. Up to 10% extra plates at the same rate')}
               />
             </label>
             <div className="actions">
               <button type="button" className="primary events-compact-btn" onClick={handleSaveNew}>
                 <Check size={14} aria-hidden="true" />
-                <span>Save to directory</span>
+                <span>{w('Save contact')}</span>
               </button>
             </div>
           </div>
@@ -251,8 +252,8 @@ export default function ContactDirectoryPicker({
           <div className="events-empty-box">
             <p className="fine flush">
               {contacts.length === 0
-                ? 'No saved contacts yet. Vendors you add in Events Hub or save here will appear for 1-click reuse across future events and agreements.'
-                : 'No contacts match your search.'}
+                ? w('No saved contacts yet. People you add to an event or save here appear in this list.')
+                : w('No contacts match your search.')}
             </p>
           </div>
         ) : (
@@ -262,11 +263,11 @@ export default function ContactDirectoryPicker({
                 <div className="directory-item-main">
                   <div className="directory-item-head">
                     <strong>{c.name}</strong>
-                    <span className="tag">{categoryLabel(c.category)}</span>
+                    <span className="tag">{say(categoryLabel(c.category))}</span>
                     {c.city && <span className="fine flush">{c.city}</span>}
                   </div>
                   <p className="fine flush">
-                    {[c.contactPerson, c.phone, c.email].filter(Boolean).join(' · ') || 'No phone or email saved yet'}
+                    {[c.contactPerson, c.phone, c.email].filter(Boolean).join(' · ') || w('No phone or email saved yet')}
                   </p>
                   {c.defaultTerms && <p className="fine flush quiet">{c.defaultTerms}</p>}
                 </div>
@@ -276,12 +277,12 @@ export default function ContactDirectoryPicker({
                     className="primary events-compact-btn"
                     onClick={() => handlePick(c)}
                   >
-                    Use contact
+                    {w('Use contact')}
                   </button>
                   <button
                     type="button"
                     className="icon"
-                    aria-label={`Remove ${c.name} from directory`}
+                    aria-label={w('Remove {item}', { item: c.name })}
                     onClick={() => handleRemove(c.id, c.name)}
                   >
                     <Trash2 size={14} aria-hidden="true" />

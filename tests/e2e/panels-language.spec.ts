@@ -2,13 +2,14 @@ import {test, expect, type Page} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {signInApi} from './session';
 import {WORK, SAID} from '../../lib/i18n/work-strings';
+import {LOOK_STRINGS} from '../../lib/i18n/look-strings';
 import {sayText, sayWork, type WorkKey} from '../../lib/i18n/work';
 // @ts-expect-error -- plain JavaScript helper shared with the node suites
 import {ack} from '../support/local.mjs';
 
 // The changes, money and invoice panels for an owner who reads Hindi or Tamil. Fictional data only.
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-const MINE = ['एक video', 'ஒரு video', 'TEST Packaging', 'Kaveri Foods', 'Label design', 'Two more labels', 'Asked on a call', 'Kavya N', 'Asha Studio', 'When is the label design ready?', 'Matt paper'];
+const MINE = ['एक video', 'ஒரு video', 'TEST Packaging', 'Kaveri Foods', 'Label design', 'Two more labels', 'Asked on a call', 'Kavya N', 'Asha Studio', 'On signature', 'On completion', 'When is the label design ready?', 'Matt paper'];
 
 /** English words a reader would meet: not what people wrote, nor the terms everybody uses as they are, nor the tax table, which keeps the Act's own words. */
 async function englishLeft(page: Page) {
@@ -18,7 +19,7 @@ async function englishLeft(page: Page) {
     for (const e of main.querySelectorAll('[aria-label],[placeholder],[title]')) if (e.getClientRects().length) for (const a of ['aria-label', 'placeholder', 'title']) out.push(e.getAttribute(a) ?? '');
     return out;
   });
-  return lines.map(l => MINE.reduce((t, x) => t.split(x).join(''), l)).filter(l => (l.match(/[A-Za-z]{2,}/g) ?? []).some(w => !/^(ContractLock|WhatsApp|PDF|JSON|ZIP|GST|GSTIN|TDS|UPI|UTR|MSMED|MSME|UDYAM|TN|PR|INV|CO|CN|UTC|QR|AI|BSA|Act|INR|RBI|CA|IN|Udyam|Income|tax)$/.test(w)));
+  return lines.map(l => MINE.reduce((t, x) => t.split(x).join(''), l)).filter(l => (l.match(/[A-Za-z]{2,}/g) ?? []).some(w => !/^(ContractLock|WhatsApp|PDF|JSON|ZIP|GST|GSTIN|TDS|UPI|UTR|MSMED|MSME|UDYAM|TN|PR|INV|CO|CN|UTC|QR|AI|BSA|Act|INR|USD|EUR|RBI|CA|IN|Udyam|Income|tax)$/.test(w)));
 }
 
 for (const lang of ['hi', 'ta'] as const) test(`${lang}: a request is answered, a payment recorded and an invoice issued without meeting English`, async ({page, baseURL}) => {
@@ -80,4 +81,45 @@ for (const lang of ['hi', 'ta'] as const) test(`${lang}: a request is answered, 
   await expect(page.locator('main').getByText(/INV-/).first()).toBeVisible();
   expect(await englishLeft(page)).toEqual([]);
   expect(sayText({WORK, SAID}, lang, 'Bank transfer')).not.toBe('Bank transfer');
+});
+
+for (const lang of ['hi', 'ta'] as const) test(`${lang}: an agreement is written, refused, corrected and saved, and shows on the list, without meeting English`, async ({page, baseURL}) => {
+  test.setTimeout(90_000);
+  const w = (k: WorkKey, vars?: Record<string, string | number>) => sayWork({WORK, SAID}, lang, k, vars), H = {Origin: baseURL!}, look = (theme: string) => page.request.put('/api/theme', {headers: H, data: {theme, mode: 'light'}});
+  await signInApi(page.request, baseURL!, {name: 'Asha', email: `write-${randomUUID()}@example.test`});
+  await look('e');
+  await page.addInitScript(l => localStorage.setItem('scopeflow:client-lang', l), lang);
+  await page.goto('/?new=1');
+  await page.getByRole('button', {name: LOOK_STRINGS[lang].write, exact: true}).click();
+  const field = (n: string) => page.locator(`[data-scope-field=${n}]`), save = page.getByRole('button', {name: w('Save & create review link')});
+  await expect(field('title')).toBeVisible();
+  // Every folded part of the form is opened, and an empty form is refused in the same language, at the fields.
+  await page.locator('main details').evaluateAll(all => all.forEach(d => { (d as HTMLDetailsElement).open = true; }));
+  await save.click();
+  await expect(page.locator('.error-text').first()).toBeVisible();
+  // The box for an email address and the name of a tax show the form of the answer, which is not a word to read.
+  const left = async () => (await englishLeft(page)).filter(l => !/client@example\.com|Sales tax|^Ctrl/.test(l));
+  expect(await left()).toEqual([]);
+
+  await field('title').fill('TEST Packaging');
+  await field('client').fill('Kaveri Foods');
+  await page.locator('[data-scope-field=items] input').first().fill('Label design');
+  await field('fee').fill('40000');
+  await page.getByRole('button', {name: '50% / 50%'}).click();
+  // What the quick split writes goes into the agreement, so it is the owner's own text from here on.
+  await expect(page.locator('main').getByText(/⚠|NaN|undefined/)).toHaveCount(0);
+  await save.click();
+  await expect(page).toHaveURL(/project=/);
+  const id = new URL(page.url()).searchParams.get('project')!;
+  await page.goto(`/?project=${id}`);
+  await expect(page.getByRole('heading', {name: 'TEST Packaging'}).first()).toBeVisible();
+  expect(await left()).toEqual([]);
+
+  // The other look has its own list of projects, its stages and its figures.
+  await look('b');
+  await page.goto('/');
+  await expect(page.getByRole('heading', {name: w('Waiting for the client')})).toBeVisible();
+  expect(await left()).toEqual([]);
+  await page.getByRole('button', {name: 'TEST Packaging'}).click();
+  await expect(page.locator('.tracker')).toContainText(sayText({WORK, SAID}, lang, 'After approval'));
 });

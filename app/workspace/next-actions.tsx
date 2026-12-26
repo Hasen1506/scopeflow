@@ -13,7 +13,7 @@ import type {CosignLink,OvProject} from './types';
 export function toTop(id:string|null){/* The new look keeps each section behind a tab, and opens the right one first (app/look/project.tsx). */window.dispatchEvent(new CustomEvent('scopeflow:step',{detail:id}));const el=document.getElementById(id??'project-top');el?.scrollIntoView?.({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
 
 /** A button's words in the owner's language. */
-function Say({en,role}:{en:string;role?:string}){const {lang}=useAppLang();return <>{sayButton(en,lang,role?{role}:{})}</>;}
+export function Say({en,role}:{en:string;role?:string}){const {lang}=useAppLang();return <>{sayButton(en,lang,role?{role}:{})}</>;}
 /** The step's title in the owner's language. */
 export function StepTitle({next}:{next:ReturnType<typeof nextStep>}){return <>{sayNext(next,useAppLang().lang).title}</>;}
 

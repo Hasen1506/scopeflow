@@ -502,7 +502,7 @@ const TRAP_RULES: TrapRule[] = [
     severity: 'high',
     pattern: /extra\s*(?:guests?|plates?|hours?)[^.\n]{0,45}(?:as\s*applicable|actuals?|decided|extra\s*cost)|(?:approximate|around|roughly)\s*\d+\s*(?:guests?|plates?)/i,
     title: 'Uncapped extra-plate or overtime pricing ("as applicable")',
-    whyItHurts: 'The #1 wedding and event billing shock: caterers or venues charge 1.5×–2× on the day for every extra guest or hour when no rate cap is written.',
+    whyItHurts: 'When no rate is written, every extra guest or hour costs what they ask on the day.',
     legalNote: () =>
       'Lock a guaranteed minimum count, a complimentary buffer (e.g., 5–10%), and an exact fixed per-plate or per-hour overage rate signed before the event.',
     safeClause: () =>

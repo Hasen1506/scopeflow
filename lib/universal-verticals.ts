@@ -40,6 +40,8 @@ export type UniversalVertical = {
   id: VerticalId;
   name: string;
   shortName: string;
+  /** What the work is called on the agreement until the person names it. */
+  workName: string;
   category: VerticalCategory;
   tagline: string;
   powerAsymmetry: string;
@@ -71,6 +73,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'housing-rent',
     name: 'Renting, PG & Security Deposits',
     shortName: 'Rent & Deposits',
+    workName: 'Flat or room rent',
     category: 'Home & Life',
     tagline: 'Stop arbitrary painting deductions, lock-in forfeitures & deposit ghosting.',
     powerAsymmetry: 'Landlords and brokers hold 2–10 months of cash deposit and rarely amend standard broker leases.',
@@ -122,7 +125,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         whyItHurts: 'Without timestamped move-in proof, pre-existing scuffs, broken latches, or seepage get blamed on you at exit.',
         lawOrNorm: 'Dated photos can be used as evidence, in India with a BSA s.63 certificate.',
         safeguardId: 'sg-rent-baseline',
-        safeguardLabel: 'Attach SHA-256 sealed Day-1 photo & meter baseline',
+        safeguardLabel: 'Keep dated Day-1 photos & meter readings',
         safeguardClause: 'Both parties acknowledge the timestamped Day-1 move-in photo & utility meter record as the sole condition baseline for move-out inspection.',
       },
     ],
@@ -131,8 +134,9 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'packers-movers',
     name: 'Packers, Movers & Relocation',
     shortName: 'Packers & Movers',
+    workName: 'House move',
     category: 'Home & Life',
-    tagline: 'Prevent the classic "double the price after loading the truck" ransom trap.',
+    tagline: 'Prevent the classic "double the price after loading the truck" trap.',
     powerAsymmetry: 'Once your household goods are locked inside their truck, shady movers demand 2–3× extra for "volume/GST/unloading".',
     userRole: 'Customer',
     userPays: true,
@@ -154,7 +158,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         severity: 'high',
         exposurePct: 0.5,
         patterns: [/after\s*load|actual\s*(volume|weight)|approx|subject\s*to\s*change|as\s*actuals/i],
-        whyItHurts: 'This is the #1 relocation ransom scam: holding your furniture hostage until you pay double.',
+        whyItHurts: 'With everything you own on their truck, you cannot refuse a higher price.',
         lawOrNorm: 'Consumer Protection Act (unfair trade practice) & US FMCSA binding-estimate standards.',
         safeguardId: 'sg-movers-fixed-cap',
         safeguardLabel: 'Lock all-inclusive ceiling price before truck loads',
@@ -166,7 +170,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         severity: 'high',
         exposurePct: 0.3,
         patterns: [/no\s*liability|not\s*responsible|owner.?s\s*risk|no\s*claim/i],
-        whyItHurts: 'Leaves you absorbing ₹50k+ in broken TVs, appliances, or 2-week late delivery with zero recourse.',
+        whyItHurts: 'If something breaks or arrives weeks late, the loss is yours.',
         lawOrNorm: 'Carriage by Road Act / Consumer Forums invalidate blanket negligence disclaimers.',
         safeguardId: 'sg-movers-transit-cover',
         safeguardLabel: 'Bind delivery window & pre-pack photo inventory',
@@ -191,6 +195,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'weddings-events',
     name: 'Weddings & Multi-Vendor Events',
     shortName: 'Weddings & Events',
+    workName: 'Event booking',
     category: 'Events & Travel',
     tagline: 'Lock extra-plate caps, venue corkage, overtime & 100% advance traps across sub-events.',
     powerAsymmetry: 'A wedding date cannot be moved, so caterers, venues, and decor teams inflate last-minute extras.',
@@ -214,7 +219,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         severity: 'high',
         exposurePct: 0.3,
         patterns: [/1\.5x|spot\s*rate|extra\s*as\s*decided|corkage|generator.*extra|overtime\s*extra/i],
-        whyItHurts: 'Surprise plate counts and midnight generator/corkage bills routinely add 25–40% to wedding totals.',
+        whyItHurts: 'On the night nobody counts plates or hours, and you see the extra bill the next day.',
         lawOrNorm: 'Joint plate counter sign-off + pre-agreed per-unit rate card prevents post-event billing disputes.',
         safeguardId: 'sg-wed-plate-cap',
         safeguardLabel: 'Lock extra-plate rate & joint headcount sign-off',
@@ -251,6 +256,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'interiors-trades',
     name: 'Home Interiors, Renovation & Trades',
     shortName: 'Interiors & Trades',
+    workName: 'Interior work',
     category: 'Home & Life',
     tagline: 'Lock plywood/hardware brands, BOQ quantities & a 15% snag-list holdback.',
     powerAsymmetry: 'Contractors swap BWP plywood or branded hinges mid-work and inflate "billed as actuals" civil extras.',
@@ -286,7 +292,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         severity: 'high',
         exposurePct: 0.25,
         patterns: [/as\s*actuals|extra\s*work.*charged|variations\s*billed/i],
-        whyItHurts: 'Verbal site changes turn into surprise ₹1–2L invoices right before handover.',
+        whyItHurts: 'Changes agreed by word of mouth turn into a large bill just before handover.',
         lawOrNorm: 'Written priced change orders before execution prevent unauthorized cost overruns.',
         safeguardId: 'sg-int-change-order',
         safeguardLabel: 'Require written priced approval before any extra work',
@@ -311,6 +317,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'used-vehicles-resale',
     name: 'Used Vehicles & High-Value Resale',
     shortName: 'Used Cars & Resale',
+    workName: 'Used vehicle sale',
     category: 'Money & Assets',
     tagline: 'Lock odometer truth, pending challan clearance, RC transfer & escrow handover.',
     powerAsymmetry: 'Private car/bike/camera/watch deals happen over cash/UPI with verbal "no accident, zero challan" promises.',
@@ -334,7 +341,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         severity: 'high',
         exposurePct: 0.4,
         patterns: [/as[- ]?is|not\s*responsible.*(challan|loan|issue)|no\s*guarantee/i],
-        whyItHurts: 'Buyers routinely inherit ₹25k+ in unpaid traffic challans, active hypothecation, or rolled-back odometers.',
+        whyItHurts: 'Unpaid fines, a running loan or a changed odometer become the buyer’s problem.',
         lawOrNorm: 'Sale of Goods Act implied title warranty: seller must deliver clean, unencumbered title free of prior liabilities.',
         safeguardId: 'sg-veh-clean-title',
         safeguardLabel: 'Warrant clean title, zero prior challans & genuine odometer',
@@ -359,6 +366,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'personal-loans-iou',
     name: 'Personal Loans, Friend IOUs & Split Costs',
     shortName: 'Personal IOUs',
+    workName: 'Personal loan',
     category: 'Money & Assets',
     tagline: 'Lend to friends, family, or roommates politely — with clear repayment dates & UTR proof.',
     powerAsymmetry: 'Informal loans fail because nobody wants to look awkward asking for a legal contract, so dates stay vague forever.',
@@ -408,6 +416,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'freelance-creators',
     name: 'Freelancers, Agencies & Creator Collabs',
     shortName: 'Freelance & Creators',
+    workName: 'Freelance project',
     category: 'Work & Business',
     tagline: 'End unlimited revisions, perpetual brand ad-usage grabs & 90-day unpaid invoices.',
     powerAsymmetry: 'Clients and brands slip "unlimited revisions", "perpetual worldwide ad rights", and "Net-90" into casual briefs.',
@@ -466,6 +475,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'domestic-care',
     name: 'Domestic Staff, Caregivers & Home Tutors',
     shortName: 'Caregivers & Tutors',
+    workName: 'Home care or tuition',
     category: 'Home & Life',
     tagline: 'Clear salary, paid leave, notice period & salary-advance records — fair for both sides.',
     powerAsymmetry: 'Verbal promises around advances, festival bonuses, working hours, and sudden exits create stressful disputes for families and workers alike.',
@@ -490,7 +500,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         exposurePct: 0.45,
         patterns: [/salary\s*advance|upfront\s*advance|loan\s*from\s*salary/i],
         missingUnless: [/deduct.*per\s*month|installment|adjustment/i],
-        whyItHurts: 'Disagreements over how much advance remains unpaid are the #1 flashpoint when employment ends.',
+        whyItHurts: 'When the job ends, nobody agrees on how much of the advance is still owed.',
         lawOrNorm: 'Signed/WhatsApp monthly advance ledger protects both household and worker from memory disputes.',
         safeguardId: 'sg-dom-advance',
         safeguardLabel: 'Log advance UTR & fixed monthly adjustment cap',
@@ -514,6 +524,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'healthcare-wellness',
     name: 'Clinics, Dental, Cosmetic & Gym Packages',
     shortName: 'Health & Wellness',
+    workName: 'Treatment plan',
     category: 'Home & Life',
     tagline: 'Lock itemized medical/dental/fitness package inclusions & pro-rata refund rights.',
     powerAsymmetry: 'Clinics and fitness studios collect ₹50k–₹3L upfront in "all-inclusive packages" then bill consumables, crowns, or freeze fees separately.',
@@ -537,7 +548,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
         severity: 'high',
         exposurePct: 0.35,
         patterns: [/consumables.*extra|scans.*extra|follow[- ]?up.*extra|billed\s*extra\s*as\s*required/i],
-        whyItHurts: 'Adds 25–45% onto an "all-inclusive" clinical or wellness package after treatment has already begun.',
+        whyItHurts: 'An "all-inclusive" price grows after treatment has begun, when you cannot walk away.',
         lawOrNorm: 'Patients’ Rights Charter & Consumer Protection Act require transparent itemized estimates before consent.',
         safeguardId: 'sg-med-itemized',
         safeguardLabel: 'Require itemized inclusion list & prior consent for extras',
@@ -561,6 +572,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'education-coaching',
     name: 'Coaching, Bootcamps & Study-Abroad Consultants',
     shortName: 'Coaching & EdTech',
+    workName: 'Coaching course',
     category: 'Home & Life',
     tagline: 'Defeat "strictly no refund after Day 1" & fake job/visa guarantee traps.',
     powerAsymmetry: 'EdTech, test-prep, and study-abroad agencies pressure families into instant EMI loans with verbal "100% placement/visa" promises.',
@@ -608,6 +620,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'travel-villas',
     name: 'Group Trips, Tour Operators & Villa Stays',
     shortName: 'Travel & Villas',
+    workName: 'Holiday stay',
     category: 'Events & Travel',
     tagline: 'Lock itinerary hotels, villa deposit returns & weather/flight cancellation rules.',
     powerAsymmetry: 'Local tour agents and villa hosts swap promised hotels for cheaper ones and withhold cash security deposits after checkout.',
@@ -655,6 +668,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'b2b-wholesale',
     name: 'Small Business Supply, Wholesale & B2B',
     shortName: 'B2B & Wholesale',
+    workName: 'Bulk supply order',
     category: 'Work & Business',
     tagline: 'Lock MOQ quality tolerances, dispatch timelines & 45-day MSME statutory payment rights.',
     powerAsymmetry: 'Small manufacturers and wholesalers ship custom goods on WhatsApp POs and then face 120-day payment stalls or arbitrary rejections.',
@@ -673,7 +687,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     traps: [
       {
         id: 'b2b-pay-when-sold',
-        title: '90-day / "pay after stock sells" illegal MSME credit drag',
+        title: '90 days, or "pay after stock sells"',
         severity: 'high',
         exposurePct: 0.5,
         patterns: [/90\s*days|120\s*days|after\s*buyer\s*sells|when\s*sold|open\s*credit/i],
@@ -701,6 +715,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'cofounders-collabs',
     name: 'Co-Founders, Side-Projects & Revenue Splits',
     shortName: 'Co-Founders & Splits',
+    workName: 'Shared project',
     category: 'Work & Business',
     tagline: 'Lock equity vesting, IP ownership & exit splits before writing line 1 of code or content.',
     powerAsymmetry: 'Friends launch apps, YouTube channels, or agencies on a handshake—then one quits after 2 months and still claims 50% forever.',
@@ -749,6 +764,7 @@ export const UNIVERSAL_VERTICALS: UniversalVertical[] = [
     id: 'pets-boarding',
     name: 'Pet Boarding, Training & Breeder Care',
     shortName: 'Pets & Boarding',
+    workName: 'Pet boarding',
     category: 'Home & Life',
     tagline: 'Lock emergency vet limits, daily updates, diet rules & kennel accountability.',
     powerAsymmetry: 'Pet parents travel away from home while boarders or trainers hold their pet with casual WhatsApp agreements.',
@@ -908,7 +924,7 @@ export function evaluateDeal(input: DealEvaluationInput): DealEvaluationResult {
 
   const party = input.partyName.trim() || vertical.counterpartyRole;
   const you = input.yourName.trim() || vertical.userRole;
-  const subj = input.subject.trim() || vertical.shortName;
+  const subj = input.subject.trim() || vertical.workName;
   const totalFormatted = formatCurrencyAmount(amount, input.currency);
   const advFormatted = formatCurrencyAmount(advanceAmount, input.currency);
   const balFormatted = formatCurrencyAmount(balanceAmount, input.currency);
@@ -970,7 +986,7 @@ export function buildUniversalScope(input: DealEvaluationInput): Scope {
   const items: Item[] = [
     {
       id: 'u_main',
-      title: input.subject.trim() || vertical.shortName,
+      title: input.subject.trim() || vertical.workName,
       qty: 1,
       unit: '',
       price: amount || null,

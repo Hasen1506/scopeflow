@@ -45,13 +45,13 @@ export function Project(p: Props) {
 
 /** What just happened, or went wrong, beside the forms. The same messages as in the first look. */
 function Dock({w, error}: {w: Ws; error: string}) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), {w: L, say} = useWork();
   useEffect(() => { if (error) box.current?.scrollIntoView({block: 'nearest'}); }, [error]);
   return (
     <div className={s.dock} ref={box}>
-      {error && <p className="error" role="alert">{error}</p>}
-      {w.notice && <p className="muted-box" role="status"><span>{w.notice}</span><button type="button" className="dismiss" aria-label="Dismiss message" onClick={() => w.setNotice('')}><X size={14} /></button></p>}
-      {w.undo && <p className="muted-box" role="status"><span>Your previous draft was replaced. <button className="help-link" onClick={w.undoReplace}>Undo</button> <button className="help-link" onClick={() => w.setUndo(null)}>Dismiss</button></span></p>}
+      {error && <p className="error" role="alert">{say(error)}</p>}
+      {w.notice && <p className="muted-box" role="status"><span>{say(w.notice)}</span><button type="button" className="dismiss" aria-label={L('Dismiss message')} onClick={() => w.setNotice('')}><X size={14} /></button></p>}
+      {w.undo && <p className="muted-box" role="status"><span>{L('Your previous draft was replaced.')} <button className="help-link" onClick={w.undoReplace}>{L('Undo')}</button> <button className="help-link" onClick={() => w.setUndo(null)}>{L('Dismiss')}</button></span></p>}
     </div>
   );
 }

@@ -131,6 +131,6 @@ test('small UX items: source guards (C25, C29, C32, C33, C47, C63, C65)', () => 
   assert.ok(!editor.includes('Import Muse draft'), 'C32 no Muse jargon in the save bar');
   // changed by R6: the unsaved draft is named beside the count ("Projects (1) · 1 draft").
   assert.ok(shell.includes("{strings.nav.projects} ({cards.filter(c=>c.stage!=='archived').length}){totalDraftCount>0?"), 'C33 non-archived count');
-  assert.ok(/<button className="secondary" disabled=\{busy\} onClick=\{\(\)=>\{setProjectAction\(null\);setDeleteText\(''\);\}\}>Cancel<\/button><button className=\{shownAction==='delete'/.test(shell), 'C63 cancel first');
+  assert.ok(/<button className="secondary" disabled=\{busy\} onClick=\{\(\)=>\{setProjectAction\(null\);setDeleteText\(''\);\}\}>\{L\('Cancel'\)\}<\/button><button className=\{shownAction==='delete'/.test(shell), 'C63 cancel first');
   assert.ok(src('app/workspace/approval.tsx').includes('refreshDecision()'), 'C65 light refresh');
 });
