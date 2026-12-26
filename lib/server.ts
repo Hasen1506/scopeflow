@@ -67,6 +67,11 @@ export async function allowWrite(subject:string,limit=limits().writes_per_minute
  if(Math.random()<0.01)void db().prepare('DELETE FROM rate_limits WHERE window_id < ?').bind(windowId-2).run().catch(()=>{});
  return (r?.hits??limit+1)<=limit;
 }
+/**
+ * What one client link may write in a minute, all its answers together. The link itself cannot be guessed (256 bits),
+ * so this only stops flooding: it has to leave room for someone going through a dozen photos one by one.
+ */
+export const CLIENT_WRITES=30;
 /** At most `limit` a UTC day; the row expires with the same clean-up as the minute windows. */
 export async function allowDaily(subject:string,limit:number){
  const day=Math.floor(Date.now()/86400_000);

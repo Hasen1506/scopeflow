@@ -1,7 +1,7 @@
 import {after} from 'next/server';
 import {z} from 'zod';
 import {notify} from '@/lib/notify';
-import {json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
+import {json, body, safeOrigin, allowWrite, CLIENT_WRITES, failure} from '@/lib/server';
 import {checkEntry, paymentAnswers, payloadSchemas} from '@/lib/ledger';
 import {appendEntry, loadLedger, LedgerConflict} from '@/lib/ledger-server';
 import {entryContext} from '@/lib/ledger-math';
@@ -35,7 +35,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (!row) return json({error: 'This review link was not found.'}, 404);
     if (row.readonly) return json({error: 'The creator closed this link for new changes. Your record stays available here.', code: 'link_readonly', readonly_reason: row.readonly_reason}, 403);
     if (linkExpired(linkStateOf(row))) return json({error: 'This review link has expired. Ask the creator for a new link.', code: 'link_expired'}, 410);
-    if (!await allowWrite('review:' + row.id, 10)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
+    if (!await allowWrite('review:' + row.id, CLIENT_WRITES)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     const input = answerSchema.safeParse(raw);

@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {db, json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
+import {db, json, body, safeOrigin, allowWrite, CLIENT_WRITES, failure} from '@/lib/server';
 import {IN_FORCE} from '@/lib/ledger-server';
 import {notify} from '@/lib/notify';
 import {paymentOptions} from '@/lib/deposit-server';
@@ -21,7 +21,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const row = await db().prepare(`SELECT v.id,v.project_id,v.version,v.status,v.content,${IN_FORCE} AS in_force,p.owner FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.token=? AND v.revoked=0`).bind(token).first<{id: string; project_id: string; version: number; status: string; content: string; in_force: number | null; owner: string}>();
     if (!row) return json({error: 'This review link was not found.'}, 404);
     if (row.status !== 'approved' || row.version !== row.in_force) return json({error: 'Payments open once this version is approved.', code: 'not_approved'}, 409);
-    if (!await allowWrite('claim:' + row.id, 5)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
+    if (!await allowWrite('claim:' + row.id, CLIENT_WRITES)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     const parsed = input.safeParse(raw);
