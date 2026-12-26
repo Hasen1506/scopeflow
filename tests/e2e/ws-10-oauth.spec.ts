@@ -1,4 +1,5 @@
 import {test, expect, type APIRequestContext} from '@playwright/test';
+import {signInApi} from './session';
 import {createHash, randomBytes} from 'node:crypto';
 
 // M22: the consent page names the host the code goes to and marks dynamically registered apps as
@@ -8,10 +9,7 @@ const challenge = createHash('sha256').update(verifier).digest('base64url');
 const redirect = 'https://agent.example/callback';
 
 async function signUp(request: APIRequestContext, baseURL: string, email: string) {
-  const headers = {'Content-Type': 'application/json', Origin: baseURL};
-  await request.post('/api/auth/sign-up/email', {headers, data: {name: 'Fictional QA', email, password: 'Fictional-password-123'}});
-  const r = await request.post('/api/auth/sign-in/email', {headers, data: {email, password: 'Fictional-password-123'}});
-  expect(r.status()).toBe(200);
+  await signInApi(request, baseURL, {email});
 }
 async function registerClient(request: APIRequestContext, name: string) {
   const r = await request.post('/oauth/register', {data: {client_name: name, redirect_uris: [redirect], token_endpoint_auth_method: 'none'}});
@@ -25,7 +23,7 @@ test('consent page: headline names the return host, DCR clients carry an "unveri
   await signUp(page.request, baseURL!, `ws10-consent-${Date.now()}@example.test`);
   const clientId = await registerClient(page.request, 'Totally Legit Helper');
   await page.goto('/oauth/authorize?' + authorizeQuery(clientId, baseURL!));
-  await expect(page.getByRole('heading', {level: 1})).toHaveText('Allow agent.example to use your Scopeflow account?');
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('Allow agent.example to use your ContractLock account?');
   await expect(page.getByTestId('client-unverified')).toHaveText(/Unverified · from agent\.example/);
   await expect(page.getByTestId('consent-client')).toContainText('Totally Legit Helper');
   await expect(page.getByTestId('client-verified')).toHaveCount(0);

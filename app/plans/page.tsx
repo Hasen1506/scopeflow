@@ -25,7 +25,7 @@ async function operatorView() {
  if (process.env.SCOPEFLOW_DEV_OPERATOR === '1') return true;
  const admins = (process.env.SCOPEFLOW_ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
  if (!admins.length) return false;
- try { const user = await getUser({fresh: false}); return !!user?.email && admins.includes(user.email.toLowerCase()); } catch { return false; }
+ try { const user = await getUser(); return !!user?.emailVerified && admins.includes(user.email.toLowerCase()); } catch { return false; }
 }
 
 export default async function Plans({searchParams}: Props){

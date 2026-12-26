@@ -258,7 +258,7 @@ function raw(port, path, host) {
   const port = Number(new URL(base).port || 5173) + 37;
   const env = {...process.env};
   delete env.SCOPEFLOW_SIGNING_SECRET;
-  const s = await server(port, {SCOPEFLOW_SIGNING_SECRET: '', SCOPEFLOW_ALLOW_COOKIE_SIGNING: '', APP_URL: 'https://scope-flow.tech'});
+  const s = await server(port, {FIREBASE_AUTH_EMULATOR_HOST: '', SCOPEFLOW_SIGNING_SECRET: '', SCOPEFLOW_ALLOW_COOKIE_SIGNING: '', APP_URL: 'https://scope-flow.tech'});
   try {
     const health = await fetch(`http://127.0.0.1:${port}/api/health`);
     const body = await health.json();

@@ -17,6 +17,8 @@ import {
   writeContactsDirectory,
   type SavedContact,
 } from '@/lib/contacts-directory';
+import { useAuth } from '@/lib/auth/client';
+import { privateStore } from '@/lib/private-storage';
 import { VENDOR_CATEGORY_META, type VendorCategory } from '@/lib/event-collections';
 
 const EXTRA_CATEGORIES: { value: SavedContact['category']; label: string }[] = [
@@ -67,17 +69,20 @@ export default function ContactDirectoryPicker({
   const [city, setCity] = useState('');
   const [defaultTerms, setDefaultTerms] = useState('');
 
+  const { user } = useAuth();
+  const account = user?.uid ?? null;
+  const store = useMemo(() => privateStore(account), [account]);
   const contacts = useMemo(() => {
     void revision;
     if (!open) return initialContacts ?? [];
-    const loaded = readContactsDirectory(typeof window !== 'undefined' ? window.localStorage : null);
+    const loaded = readContactsDirectory(store);
     return loaded.length > 0 ? loaded : (initialContacts ?? []);
-  }, [open, initialContacts, revision]);
+  }, [open, initialContacts, revision, store]);
 
   const filtered = useMemo(() => searchDirectoryContacts(contacts, query), [contacts, query]);
 
   const persist = (next: SavedContact[]) => {
-    writeContactsDirectory(typeof window !== 'undefined' ? window.localStorage : null, next);
+    writeContactsDirectory(store, next);
     setRevision((r) => r + 1);
     onDirectoryChange?.(next);
   };

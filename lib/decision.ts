@@ -1,4 +1,5 @@
 import {getUser} from '@/lib/auth/server';
+import {SESSION_COOKIE} from '@/lib/auth/session';
 import {clientIp} from '@/lib/server';
 
 /**
@@ -9,7 +10,7 @@ import {clientIp} from '@/lib/server';
  */
 /** True when the request comes from a browser signed in to `projectOwner`'s account. */
 export async function isOwnerSession(request: Request, projectOwner: string) {
-  if (!/neon-auth/.test(request.headers.get('cookie') || '')) return false;
+  if (!(request.headers.get('cookie') || '').includes(SESSION_COOKIE)) return false;
   try { return (await getUser())?.userId === projectOwner; } catch { return false; }
 }
 

@@ -279,10 +279,10 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   // --- Delete the account's data ---------------------------------------------------------
   await page.goto('/account');
   await expect(page.getByText('1 project · 1 saved version')).toBeVisible();
-  await page.getByRole('button', {name: 'Delete all Scopeflow data'}).click();
+  await page.getByRole('button', {name: 'Delete all ContractLock data'}).click();
   await page.getByRole('dialog').getByLabel('Type DELETE to confirm').fill('DELETE');
   await page.getByRole('dialog').getByRole('button', {name: 'Permanently delete my data'}).click();
-  await expect(page.getByText('Your Scopeflow data has been deleted.')).toBeVisible();
+  await expect(page.getByText('Your ContractLock data has been deleted.')).toBeVisible();
   // changed by WS-08 (H10): the client's decided record outlives the creator's account, read-only.
   expect((await cpage.request.get('/api' + reviewPath)).status()).toBe(200);
   const closed = await (await cpage.request.get('/api/account/notice/' + reviewPath.split('/').pop())).json();

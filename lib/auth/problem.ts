@@ -1,9 +1,8 @@
 // Auth-form errors in the app's own words. Pure, so it is unit tested (tests/property/ux-r2c.test.mjs).
 //
-// The Neon Auth client reaches us in two ways on a failed sign-in: it can *return* `{error}` (Better
-// Auth's `{status, code: 'INVALID_EMAIL_OR_PASSWORD'}`), or its fetch wrapper can *throw* a normalized
-// AuthApiError (`status: 401, code: 'invalid_credentials', message: 'Invalid email or password'`).
-// Both must land on the same copy, and both must clear the password on a credentials problem.
+// A failed sign-in reaches the form in two shapes: a Firebase error (`code: 'auth/invalid-credential'`)
+// or the refusal of our own session exchange (`{status, code, message}`). Both land on the same copy,
+// and a credentials problem clears the password.
 
 export type AuthErrorLike = { message?: unknown; status?: unknown; code?: unknown } | null | undefined;
 
@@ -19,6 +18,11 @@ export const AUTH_COPY = {
   tooMany: 'Too many attempts. Wait a minute, then try again.',
   ourSide: 'Sign-in is having trouble on our side, so nothing was wrong with your details. Please try again in a moment.',
   offline: 'We couldn’t reach ContractLock. Check your connection and try again.',
+  weak: 'Choose a longer password, at least 8 characters, that isn’t easy to guess.',
+  popupBlocked: 'Your browser blocked the Google window. Allow pop-ups for this site, or use your email below.',
+  popupClosed: 'The Google window was closed before you finished. Try again, or use your email below.',
+  methodOff: 'That way of signing in isn’t available right now. Please use the other one.',
+  disabled: 'This account has been turned off. Contact support if that’s a surprise.',
   exists: 'An account with this email already exists. Sign in instead, or reset your password.',
 } as const;
 
@@ -26,6 +30,12 @@ const CREDENTIAL_CODES = /^(INVALID_EMAIL_OR_PASSWORD|INVALID_PASSWORD|INVALID_E
 const UNVERIFIED_CODES = /^(EMAIL_NOT_VERIFIED|EMAIL_NOT_CONFIRMED)$/;
 const RATE_CODES = /^(TOO_MANY_REQUESTS|OVER_REQUEST_RATE_LIMIT|RATE_LIMITED)$/;
 const EXISTS_CODES = /^(USER_ALREADY_EXISTS|USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL|EMAIL_EXISTS)$/;
+
+const FIREBASE: Record<string, readonly [keyof typeof AUTH_COPY, boolean]> = {
+  'invalid-credential': ['wrongDetails', true], 'wrong-password': ['wrongDetails', true], 'user-not-found': ['wrongDetails', true], 'invalid-email': ['wrongDetails', true],
+  'email-already-in-use': ['exists', false], 'weak-password': ['weak', false], 'password-does-not-meet-requirements': ['weak', false], 'too-many-requests': ['tooMany', false], 'network-request-failed': ['offline', false],
+  'popup-blocked': ['popupBlocked', false], 'popup-closed-by-user': ['popupClosed', false], 'cancelled-popup-request': ['popupClosed', false], 'operation-not-allowed': ['methodOff', false], 'user-disabled': ['disabled', false],
+};
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d{3}$/.test(v) ? Number(v) : 0);
 /** Codes come upper snake (Better Auth) or lower snake (normalized); compare one way. */
@@ -37,6 +47,10 @@ export function authProblem(error: AuthErrorLike | unknown, mode: string): AuthP
   // fetch() failing outright (offline, DNS, CORS) is a TypeError with no status.
   if (error instanceof TypeError && !num((error as AuthErrorLike)?.status)) return new AuthProblem(AUTH_COPY.offline, false);
   const e = (error && typeof error === 'object' ? error : {}) as { message?: unknown; status?: unknown; code?: unknown };
+  if (typeof e.code === 'string' && e.code.startsWith('auth/')) {
+    const known = FIREBASE[e.code.slice(5)];
+    return known ? new AuthProblem(AUTH_COPY[known[0]], known[1]) : new AuthProblem(AUTH_COPY.ourSide, false);
+  }
   const status = num(e.status), code = norm(e.code);
   const message = typeof e.message === 'string' ? e.message : '';
   if (status === 429 || RATE_CODES.test(code)) return new AuthProblem(AUTH_COPY.tooMany, false);

@@ -109,5 +109,6 @@ eq(dry(), []);
 // tombstoned project; opens of a project without client evidence and the business profile go.
 eq((await call('/api/account', {method: 'DELETE', cookie, body: {confirmation: 'DELETE'}})).status, 200);
 eq(localSql(`SELECT (SELECT COUNT(*)::int FROM scopeflow.invoices WHERE project_id=${q(project_id)}) AS kept, (SELECT COUNT(*)::int FROM scopeflow.review_views WHERE project_id=${q(P.project_id)}) AS opens`)[0].results[0], {kept: 2, opens: 0});
-eq((await call('/api/profile', {cookie})).data.profile.business_name, '');
+// The deleted account's session ends with it.
+eq((await call('/api/profile', {cookie})).status, 401);
 console.log(`billing: ${passed} checks passed`);

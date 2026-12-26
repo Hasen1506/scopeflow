@@ -1,5 +1,5 @@
 // WS-10 pure suites (no server): client IP resolution behind proxies, the canonical-host rule, the
-// in-memory read limiter, the per-request session memo, the error taxonomy, envelope encryption and
+// in-memory read limiter, the error taxonomy, envelope encryption and
 // the analytics privacy filter. Seeded (FC_SEED), no network.
 import '../support/fc-setup.mjs';
 import {test} from 'node:test';
@@ -8,7 +8,6 @@ import {fc} from '../support/property.mjs';
 
 const origin = await import('../../lib/origin.ts');
 const {memoryLimiter} = await import('../../lib/rate-memory.ts');
-const {requestMemo} = await import('../../lib/auth/memo.ts');
 const errors = await import('../../lib/errors.ts');
 const box = await import('../../lib/crypto-box.ts');
 const analytics = await import('../../lib/analytics.ts');
@@ -108,31 +107,6 @@ test('in-memory read limiter: exact sliding window, independent keys, bounded me
     // Never more than `limit` accepted hits in any 60-second window.
     for (let i = 0; i < accepted.length; i++) assert.ok(accepted.filter(t => t > accepted[i] - 60_000 && t <= accepted[i]).length <= limit);
   }));
-});
-
-// @covers M27
-test('getUser is looked up once per request (spy), fresh answers cached, cached never answers fresh', async () => {
-  const memo = requestMemo();
-  const calls = [];
-  const lookup = async mode => { calls.push(mode); return {userId: 'u1'}; };
-  const requestA = {}, requestB = {};
-  // One request (the review GET): the owner check and the read path both ask.
-  await Promise.all([memo(requestA, 'fresh', lookup), memo(requestA, 'fresh', lookup), memo(requestA, 'cached', lookup)]);
-  assert.deepEqual(calls, ['fresh']);
-  await memo(requestB, 'cached', lookup);
-  await memo(requestB, 'cached', lookup);
-  assert.deepEqual(calls, ['fresh', 'cached']);
-  await memo(requestB, 'fresh', lookup);
-  assert.deepEqual(calls, ['fresh', 'cached', 'fresh'], 'a cached read never stands in for a fresh check');
-  // Outside a request there is nothing to key on: every call looks up.
-  await memo(null, 'fresh', lookup); await memo(null, 'fresh', lookup);
-  assert.equal(calls.length, 5);
-  // A failed lookup is retried on the next call in the same request.
-  const failing = requestMemo(); let n = 0;
-  const key = {};
-  await assert.rejects(failing(key, 'fresh', async () => { n++; throw new Error('neon down'); }));
-  await failing(key, 'fresh', async () => { n++; return null; });
-  assert.equal(n, 2);
 });
 
 // @covers M28

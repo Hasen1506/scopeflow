@@ -1,18 +1,17 @@
 import {db} from './server';
-import {getAuth} from './auth/server';
+import {getUser} from './auth/server';
 
 // The owner's own sign-in address and whether the auth provider verified it (WS-06). Read from the
 // owner's browser session on the routes that send mail, and kept in scopeflow.owner_contacts for
-// the inbound allow-list (L7) and the "<Business> via ScopeFlow" display name (M19).
+// the inbound allow-list (L7) and the "<Business> via ContractLock" display name (M19).
 
 export type OwnerContact = {email: string; verified: boolean};
 /** Refreshes the stored contact from the current browser session. Never throws. */
 export async function recordOwnerContact(owner: string, fallbackEmail?: string | null): Promise<OwnerContact | null> {
   let email = fallbackEmail ?? null, verified = false;
   try {
-    const {data} = await getAuth().getSession({query: {disableCookieCache: 'true'}});
-    const user = data?.user as {id?: string; email?: string; emailVerified?: boolean} | undefined;
-    if (user?.id === owner && user.email) { email = user.email; verified = user.emailVerified === true; }
+    const user = await getUser();
+    if (user?.userId === owner && user.email) { email = user.email; verified = user.emailVerified; }
   } catch { /* keep the fallback */ }
   if (!email) return null;
   try {

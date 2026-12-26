@@ -22,7 +22,7 @@ Local doubles, all on `127.0.0.1`, started from `tests/support/`:
 
 | Double | Port | Stands in for |
 | --- | --- | --- |
-| `auth-service.mjs` | 55433 | Neon Auth (Better Auth protocol) |
+| `firebase-auth.mjs` | 55433 | Firebase Authentication (sign-up, sign-in, tokens, confirmation emails) |
 | `tsa-service.mjs` `/` | 55434 | RFC 3161 TSA (`SCOPEFLOW_TSA_URL`) |
 | `tsa-service.mjs` `/fx` | 55434 | Frankfurter v1 rates (`SCOPEFLOW_FX_URL`) |
 | `tsa-service.mjs` `/fbil` | 55434 | FBIL reference rates, Frankfurter v2 shape (`SCOPEFLOW_FBIL_URL`, WS-01) |

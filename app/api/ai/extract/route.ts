@@ -1,15 +1,19 @@
 import {GoogleGenAI, Type} from '@google/genai';
-import {NextRequest, NextResponse} from 'next/server';
 import {z} from 'zod';
+import {aiFailure, aiGate, aiOff} from '@/lib/ai-gate';
+import {failure, json, readText} from '@/lib/server';
 import {UNIVERSAL_VERTICALS, type VerticalId} from '@/lib/universal-verticals';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+// proxy.ts buffers at most 1 MB of a body, so a photo is scaled down in the browser before upload.
+const MAX_BYTES = 1024 * 1024;
 
 const VALID_VERTICAL_IDS = UNIVERSAL_VERTICALS.map((v) => v.id) as [VerticalId, ...VerticalId[]];
 
 const extractSchema = z.object({
   text: z.string().max(12000).optional().default(''),
-  imageBase64: z.string().max(7_000_000).optional(),
+  imageBase64: z.string().max(1_000_000).optional(),
   imageMimeType: z
     .enum(['image/jpeg', 'image/png', 'image/webp'])
     .optional()
@@ -21,49 +25,26 @@ function createGeminiClient() {
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
+    httpOptions: {timeout: 45_000},
   });
 }
 
-export async function POST(req: NextRequest) {
-  const ai = createGeminiClient();
-  if (!ai) {
-    return NextResponse.json(
-      {
-        error:
-          'Live AI photo/multimodal extraction needs GEMINI_API_KEY in Settings → Secrets. You can still use the instant local scanner for pasted text.',
-        code: 'gemini_not_configured',
-      },
-      {status: 503},
-    );
-  }
-
+export async function POST(request: Request) {
   let raw: unknown;
   try {
-    raw = await req.json();
-  } catch {
-    return NextResponse.json({error: 'Invalid JSON request body.'}, {status: 400});
-  }
+    const gate = await aiGate(request);
+    if (typeof gate !== 'string') return gate;
+    const body = await readText(request, MAX_BYTES);
+    try { raw = JSON.parse(body); } catch { return json({error: 'Send the text or photo as JSON.'}, 400); }
+  } catch (e) { return failure(e); }
+  const ai = createGeminiClient();
+  if (!ai) return aiOff();
 
   const parsed = extractSchema.safeParse(raw);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {error: parsed.error.issues[0]?.message || 'Invalid extraction request.'},
-      {status: 400},
-    );
-  }
+  if (!parsed.success) return json({error: parsed.error.issues[0]?.message || 'Check what you pasted.'}, 400);
 
   const {text, imageBase64, imageMimeType} = parsed.data;
-  if (!text.trim() && !imageBase64) {
-    return NextResponse.json(
-      {error: 'Paste a quote/chat message or upload a screenshot/photo to extract.'},
-      {status: 400},
-    );
-  }
+  if (!text.trim() && !imageBase64) return json({error: 'Paste a message or add a photo first.'}, 400);
 
   const verticalCatalog = UNIVERSAL_VERTICALS.map((v) => `${v.id}: ${v.name}`).join('\n');
 
@@ -175,7 +156,7 @@ ${text.trim() || '(No typed text — inspect the attached image carefully and tr
       ? (rawVertical as VerticalId)
       : 'housing-rent';
 
-    return NextResponse.json(
+    return json(
       {
         extracted: {
           verticalId,
@@ -202,26 +183,6 @@ ${text.trim() || '(No typed text — inspect the attached image carefully and tr
           source: 'gemini-multimodal',
         },
       },
-      {headers: {'Cache-Control': 'no-store'}},
     );
-  } catch (error) {
-    console.error('POST /api/ai/extract Gemini error:', error);
-    const msg = error instanceof Error ? error.message : 'Unexpected extraction error.';
-    const status = /429|RESOURCE_EXHAUSTED/i.test(msg)
-      ? 429
-      : /403|PERMISSION_DENIED|API_KEY_INVALID/i.test(msg)
-        ? 403
-        : 502;
-    return NextResponse.json(
-      {
-        error:
-          status === 429
-            ? 'Gemini rate limit reached. Wait a moment and try again.'
-            : status === 403
-              ? 'Gemini API key permission issue. Check your key in Settings → Secrets.'
-              : 'Could not extract that document with Gemini right now. Try the local text scanner or retry.',
-      },
-      {status},
-    );
-  }
+  } catch (e) { return aiFailure(e, 'extract'); }
 }

@@ -30,15 +30,18 @@ export function mailDevMode(env: Env = process.env) {
 }
 
 export class MailCapError extends Error {
-  code: 'daily_cap' | 'recipient_cap'; retryAfter: number;
-  constructor(code: 'daily_cap' | 'recipient_cap', message: string, retryAfter: number) { super(message); this.code = code; this.retryAfter = retryAfter; }
+  code: 'daily_cap' | 'recipient_cap' | 'email_unverified'; retryAfter: number;
+  constructor(code: MailCapError['code'], message: string, retryAfter: number) { super(message); this.code = code; this.retryAfter = retryAfter; }
 }
 const dayStart = (now = Date.now()) => new Date(Math.floor(now / 86400_000) * 86400_000).toISOString();
 const secondsToMidnight = (now = Date.now()) => Math.max(60, Math.ceil(((Math.floor(now / 86400_000) + 1) * 86400_000 - now) / 1000));
 const COUNTED = "status IN ('queued','sent','dev_log','failed')";
 
-/** Throws MailCapError when `owner` may not send another email today (to `recipient`). */
+/** Throws MailCapError when `owner` may not send another email today (to `recipient`), or has not
+ *  confirmed their own address yet: otherwise anyone could mail strangers under a made-up identity. */
 export async function checkCaps(owner: string, recipient: string, env: Env = process.env) {
+  const contact = await db().prepare('SELECT email_verified FROM scopeflow.owner_contacts WHERE owner=?').bind(owner).first<{email_verified: boolean}>();
+  if (contact && !contact.email_verified) throw new MailCapError('email_unverified', 'Confirm your own email address before ContractLock emails anyone for you: open the link we sent when you signed up, then sign in once more. Until then, copy the review link and send it yourself.', 60);
   const since = dayStart();
   const row = await db().prepare(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE recipient=?)::int AS to_recipient FROM scopeflow.mail_outbox WHERE owner=? AND class<>'auth' AND created>=? AND ${COUNTED}`)
     .bind(recipient.toLowerCase(), owner, since).first<{total: number; to_recipient: number}>();

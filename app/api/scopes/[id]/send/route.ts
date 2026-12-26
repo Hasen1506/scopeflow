@@ -81,10 +81,6 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     const email = onFile || input.data.email || '';
     if (!email) return json({error: 'Add the client’s email address first.', code: 'email_required'}, 400);
-    try { await checkCaps(user.userId, email); } catch (e) {
-      if (e instanceof MailCapError) return json({error: e.message, code: e.code}, 429, {'Retry-After': String(e.retryAfter)});
-      throw e;
-    }
     const content = JSON.parse(row.content) as Scope;
     const reviewUrl = publicUrl(request, '/review/' + row.token);
     const wording = await db().prepare('SELECT email_subject,email_body FROM account_settings WHERE owner=?').bind(user.userId).first<{email_subject: string | null; email_body: string | null}>();
@@ -94,6 +90,10 @@ export async function POST(request: Request, ctx: Ctx) {
       : signatureEmail({title: content.title, client: content.client, version: row.version, reviewUrl, template: {subject: wording?.email_subject ?? undefined, body: wording?.email_body ?? undefined}}),
       brand && {name: brand.name, color: brand.color, logoUrl: brand.logoHash ? publicUrl(request, '/api/brand/' + brand.logoHash) : null});
     const fallback = {review_url: reviewUrl, mailto: mailtoLink(email, message)};
+    try { await checkCaps(user.userId, email); } catch (e) {
+      if (e instanceof MailCapError) return json({error: e.message, code: e.code, to: email, ...fallback}, e.code === 'email_unverified' ? 403 : 429, {'Retry-After': String(e.retryAfter)});
+      throw e;
+    }
     const cls = reminder ? 'bulk' as const : 'transactional' as const;
     if (!routeFor(cls).length) {
       await markFirstSent(id);

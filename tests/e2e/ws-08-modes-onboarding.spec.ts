@@ -110,8 +110,8 @@ test('ws-08: upgrade from /plans through checkout; the plan badge turns Pro', as
   await signUp(page, who('upgrade'));
   await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
   await page.goto('/plans');
-  await expect(page.getByTestId('plan-badge')).toHaveText('Early beta');
-  await expect(page.locator('[data-plan="pro"]')).toContainText('₹499');
+  await expect(page.getByTestId('plan-badge')).toHaveText('Early access');
+  await expect(page.locator('[data-plan="pro"]')).toContainText('₹299');
   await page.getByRole('button', {name: 'Upgrade to Pro'}).click();
   await expect(page).toHaveURL(/\/plans\/checkout\?subscription=sub_local_/);
   await page.getByRole('button', {name: 'Pay (test)'}).click();
@@ -135,10 +135,10 @@ test('ws-08: deleting the account in Data controls keeps the client’s record r
   // The owner deletes everything from Data controls.
   await page.goto('/account');
   await expect(page.getByText('Your clients keep their records.')).toBeVisible();
-  await page.getByRole('button', {name: 'Delete all Scopeflow data'}).click();
+  await page.getByRole('button', {name: 'Delete all ContractLock data'}).click();
   await page.getByRole('dialog').getByLabel('Type DELETE to confirm').fill('DELETE');
   await page.getByRole('dialog').getByRole('button', {name: 'Permanently delete my data'}).click();
-  await expect(page.getByText('Your Scopeflow data has been deleted.')).toBeVisible();
+  await expect(page.getByText('Your ContractLock data has been deleted.')).toBeVisible();
   await expect(page.getByText(/kept read-only for your clients until/)).toBeVisible();
   await expect(page.getByText(/Your login (stays active|was deleted too)/)).toBeVisible();
   // The client's saved link still opens, with the closed-account notice, and the receipt downloads.

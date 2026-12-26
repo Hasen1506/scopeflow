@@ -5,12 +5,13 @@ import { safeReturnPath } from '@/lib/origin';
 import AuthForm from './auth-form';
 
 export const dynamic = 'force-dynamic';
-const paths = ['sign-in', 'sign-up', 'forgot-password', 'reset-password'];
+const paths = ['sign-in', 'sign-up', 'forgot-password', 'confirm-email'] as const;
+type Path = (typeof paths)[number];
 const titles: Record<string, string> = {
   'sign-in': 'Sign in',
   'sign-up': 'Create an account',
   'forgot-password': 'Reset your password',
-  'reset-password': 'Choose a new password',
+  'confirm-email': 'Confirm your email',
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ path: string }> }): Promise<Metadata> {
@@ -23,10 +24,10 @@ export default async function AuthPage({
   searchParams,
 }: {
   params: Promise<{ path: string }>;
-  searchParams: Promise<{ return_to?: string; token?: string; error?: string }>;
+  searchParams: Promise<{ return_to?: string; confirmed?: string }>;
 }) {
   const { path } = await params;
-  if (!paths.includes(path)) notFound();
+  if (!paths.includes(path as Path)) notFound();
   const query = await searchParams;
   return (
     <>
@@ -34,11 +35,10 @@ export default async function AuthPage({
       <main id="content" tabIndex={-1} className="auth-layout">
         <section className="editor">
           <AuthForm
-            mode={path}
-            returnTo={safeReturnPath(query.return_to)}
-            token={typeof query.token === 'string' ? query.token : undefined}
-            configured={true}
-            explicitReturn={typeof query.return_to === 'string' && query.return_to !== ''}
+            key={path}
+            mode={path as Path}
+            returnTo={typeof query.return_to === 'string' && query.return_to ? safeReturnPath(query.return_to) : null}
+            confirmed={query.confirmed === '1'}
           />
         </section>
         <aside className="auth-aside" aria-hidden="true">

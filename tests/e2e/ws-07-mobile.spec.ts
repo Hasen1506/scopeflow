@@ -1,4 +1,5 @@
 import {test, expect, devices, type Browser, type Page} from '@playwright/test';
+import {signInApi} from './session';
 import {createHash} from 'node:crypto';
 
 // LT-19: the client page (and a workspace smoke) on phones. Pixel 7 and iPhone 13 emulation inside
@@ -24,8 +25,7 @@ const scope = {
 async function seed(browser: Browser, baseURL: string) {
   const context = await browser.newContext();
   const H = {Origin: baseURL};
-  const up = await context.request.post('/api/auth/sign-up/email', {headers: H, data: {name: 'TEST Mobile Owner', email: `ws07-mobile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`, password: 'Fictional-password-123'}});
-  expect(up.ok()).toBe(true);
+  await signInApi(context.request, baseURL, {name: 'TEST Mobile Owner', email: `ws07-mobile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`});
   const v = (await (await context.request.post('/api/scopes', {headers: H, data: scope})).json()).scope;
   const {scope: shown} = await (await context.request.get('/api/review/' + v.token)).json();
   expect((await context.request.post('/api/review/' + v.token, {headers: H, data: {decision: 'approved', signer: 'TEST Client', comment: '', version: 1, acknowledged: true, content_sha256: sha(JSON.stringify(shown.content))}})).ok()).toBe(true);

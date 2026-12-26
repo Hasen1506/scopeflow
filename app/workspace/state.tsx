@@ -27,7 +27,7 @@ import {navGuard} from '@/lib/nav-guard';
 import {GUIDED_STASH_KEY} from '@/lib/protection-packs';
 import {readParkedDrafts,removeParkedDraft,upsertParkedDraft,writeParkedDrafts,type ParkedDraft} from '@/lib/parked-drafts';
 import {mergeDraftPatch,type EditorDraftPatch} from '@/lib/advisor-patch';
-import {useAuth} from '@/src/lib/auth-context';
+import {useAuth} from '@/lib/auth/client';
 export {STALE_DAYS,EMAIL,moneyMap,type OvProject,type Overview,type Tpl,type CosignLink} from './types';
 
 

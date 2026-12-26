@@ -2,7 +2,7 @@ import {type IdentityEvidence, type OtpChannel} from './otp';
 import {consumeOtpSession, type OtpBinding} from './otp-server';
 import {signingBlocked as blocked, signingStatus as status} from './signing';
 import {maskAddress as mask} from './evidence';
-import {getAuth} from './auth/server';
+import {getUser} from './auth/server';
 import {json, type Auth} from './server';
 
 // Client identity and signing status (owner: WS-02). Server-side; the pure, client-safe wording
@@ -74,12 +74,11 @@ export function isLinkReadonly(v: LinkVersion): boolean {
 /** M16: reply for identity-field changes from anything but a freshly authenticated browser session. */
 export const REAUTH_WINDOW_MS = 10 * 60_000;
 export async function requireFreshSession(auth: Auth): Promise<Response | null> {
-  if (auth.via !== 'session') return json({error: 'Change the client contact, identity checks and countersigners from the signed-in ScopeFlow website. API tokens and connectors cannot change them.', code: 'session_required'}, 403);
+  if (auth.via !== 'session') return json({error: 'Change the client contact, identity checks and countersigners from the signed-in ContractLock website. API tokens and connectors cannot change them.', code: 'session_required'}, 403);
   let created: number = NaN;
   try {
-    const {data} = await getAuth().getSession({query: {disableCookieCache: 'true'}});
-    const raw = (data as {session?: {createdAt?: unknown}} | null)?.session?.createdAt;
-    created = raw instanceof Date ? raw.getTime() : Date.parse(String(raw));
+    const session = await getUser();
+    if (session?.userId === auth.user) created = Date.parse(session.created);
   } catch { created = NaN; }
   if (!Number.isFinite(created) || Date.now() - created > REAUTH_WINDOW_MS) return json({error: 'For your security, sign in again (within the last 10 minutes) before changing who confirms decisions.', code: 'reauth_required'}, 403);
   return null;

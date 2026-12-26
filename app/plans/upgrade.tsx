@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {useEffect, useState} from 'react';
 import {api} from '../ui';
-import {useAuth} from '@/src/lib/auth-context';
+import {useAuth} from '@/lib/auth/client';
 import {PLANS, type PlanCard, type PlanId} from '@/lib/plans';
 type Billing = {plan: {id: string; name: string; status: string | null; until: string | null; cap: string; source: string}; checkout_pending: boolean; invoices: {id: string; number: string; amount_minor: number; currency: string; issued: string}[]};
 const RECOMMENDED: PlanId = 'pro';

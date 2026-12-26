@@ -1,4 +1,5 @@
 import {test, expect, type Page} from '@playwright/test';
+import {signInApi} from './session';
 import {createHash, randomUUID} from 'node:crypto';
 import {coSha256} from '../../lib/ledger';
 
@@ -13,12 +14,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const plusDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
 async function signUp(page: Page, baseURL: string, label: string) {
-  const H = {Origin: baseURL};
   const user = {name: 'WS-05 ' + label, email: `ws05-${label}-${randomUUID()}@example.test`, password: 'Fictional-password-123'};
-  const up = await page.request.post('/api/auth/sign-up/email', {headers: H, data: user});
-  expect([200, 400, 422]).toContain(up.status());
-  const inn = await page.request.post('/api/auth/sign-in/email', {headers: H, data: {email: user.email, password: user.password}});
-  expect(inn.status()).toBe(200);
+  await signInApi(page.request, baseURL, user);
 }
 async function approvedProject(page: Page, baseURL: string, scope: Record<string, unknown>) {
   const H = {Origin: baseURL};

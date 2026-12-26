@@ -1,7 +1,6 @@
 # Deploying Scopeflow: what each feature needs
 
-The base Render and Neon setup is in [render-deployment.md](render-deployment.md) and
-[neon-live-configuration.md](neon-live-configuration.md); this page adds what the features need. Every variable
+The base set-up (Render, PostgreSQL, Firebase sign-in) is in [render-deployment.md](render-deployment.md); this page adds what the features need. Every variable
 below is also listed, with comments, in [`.env.example`](../.env.example), and `render.yaml` declares them.
 
 Put the variables on the Render web service (Environment). None of them may be committed. Everything except

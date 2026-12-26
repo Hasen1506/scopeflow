@@ -7,7 +7,7 @@ import {Header, api, post} from '../ui';
 import {formatMoney} from '@/lib/scope';
 import {builtinTemplates, filterTemplates, revisionDiff, type RevisionView, type TemplateView} from '@/lib/template-store';
 import {MODES, type Mode} from '@/lib/mode-core'; // integration: client page uses WS-08's pure module (lib/mode.ts reads the database)
-import {useAuth} from '@/src/lib/auth-context';
+import {useAuth} from '@/lib/auth/client';
 import GuidedBuilder from '../components/guided-builder';
 
 const MODE_LABEL: Record<Mode, string> = {freelancer: 'Freelancer', agency: 'Agency', consumer: 'Home & events', enterprise: 'Enterprise'};

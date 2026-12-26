@@ -1,9 +1,9 @@
 // Themes (L9 / LT-18 / SF-21). Two visual themes share every component and differ only in tokens
-// (app/globals.css): "a" = Etched (cream on grained cobalt), "b" = ContractLock original (default, cobalt ink
+// (app/globals.css): "a" = Etched (default, dark: cream on grained cobalt), "b" = ContractLock original (cobalt ink
 // on cream). Each has a light and a dark scheme. The owner picks the theme and a mode (light / dark /
 // follow the system); the choice lives on <html data-theme data-mode data-scheme>, is kept in this browser
 // and, when signed in, with the account (GET/PUT /api/theme, account_settings.theme_style/theme_mode).
-// Client pages (/review/...) always follow the visitor's system scheme, whatever is stored in this browser.
+// Client pages (/review/...) always use the default look, whatever is stored in this browser.
 // Pure module (no React import), so the root layout (a server component) can import the constants.
 export const THEME_KEY = 'termslock:theme';
 export const MODE_KEY = 'termslock:mode';

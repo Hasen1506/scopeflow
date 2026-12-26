@@ -3,7 +3,7 @@
   "version": 1,
   "signer": "Ada Client",
   "decided": "<timestamp>",
-  "content_sha256": "c698fe9bb92dabad7163423afb762585d0f622a09b954d91a20828ac9522acf3",
+  "content_sha256": "26b3e197810e7306b594d187a407e3859d59a051f173b5850bb043b752b74041",
   "anchor": "<chain-hash>",
   "signature": "<ed25519-signature>",
   "key": {

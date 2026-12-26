@@ -33,9 +33,7 @@ test('accounts: drafts stay with the account that typed them, across sign-out an
 
   // Signed out: the landing page with the feature list, no editor.
   await page.goto('/');
-  await expect(page.getByRole('heading', {name: /clear agreement/})).toBeVisible();
-  await expect(page.getByRole('heading', {name: /Everything a scope needs/})).toBeVisible();
-  await expect(page.getByRole('heading', {name: 'Scope-creep radar'})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: /Lock every deal/})).toBeVisible();
   await expect(page.getByLabel('Project name')).toHaveCount(0);
 
   // Account A types an unsaved draft: it is kept with the account, nothing in the browser.
@@ -52,7 +50,7 @@ test('accounts: drafts stay with the account that typed them, across sign-out an
   await signOut(page);
   expect(await storedDrafts(page)).toEqual([]);
   await page.goto('/');
-  await expect(page.getByRole('heading', {name: /Everything a scope needs/})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: /Lock every deal/})).toBeVisible();
   await expect(page.getByText(SECRET)).toHaveCount(0);
 
   // Account B on the same browser starts clean.
@@ -95,8 +93,8 @@ test('accounts: drafts stay with the account that typed them, across sign-out an
   // Trying the editor signed out keeps the draft in this tab only.
   await signOut(page);
   await page.goto('/');
-  await page.getByRole('button', {name: 'Try the editor', exact: true}).click();
-  await expect(page.locator('.try-banner')).toContainText('Trying Scopeflow without an account');
+  await page.getByRole('button', {name: 'Draft an agreement', exact: true}).first().click();
+  await expect(page.locator('.try-banner')).toContainText('Trying ContractLock without an account');
   await page.getByLabel('Project name').fill('Visitor sketch');
   await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('scopeflow:draft')).length)).toBe(1);
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('scopeflow:draft')))).toEqual([]);
@@ -124,5 +122,30 @@ test('accounts: wrong password is explained and cleared; the account keeps the b
   await expect(page.locator('.error[role=alert]')).toHaveText('That email and password don’t match. Check them and try again.');
   await expect(page.getByLabel('Password', {exact: true})).toHaveValue('');
   await expect(page.getByLabel('Email')).toHaveValue(C.email);
+  await context.close();
+});
+
+// An account whose address is not confirmed can ask for the link again, and the note goes once it is.
+test('accounts: an unconfirmed email is explained, the link can be sent again, and confirming clears the note', async ({browser, baseURL}) => {
+  const context = await browser.newContext({baseURL});
+  const page = await context.newPage();
+  const D = {name: 'Account Delta', email: `delta-${stamp}@example.test`, password: 'Fictional-password-123'};
+  await signUp(page, D);
+  await page.goto('/');
+  const note = page.getByRole('note').filter({hasText: 'Confirm your email.'});
+  await expect(note).toBeVisible();
+  await note.getByRole('link', {name: 'Send the link again'}).click();
+  await expect(page.getByLabel('Email')).toHaveValue(D.email);
+  await page.getByLabel('Password', {exact: true}).fill(D.password);
+  await page.getByRole('button', {name: 'Send the link again'}).click();
+  await expect(page.getByRole('status').filter({hasText: 'Open the link in that email'})).toBeVisible();
+  await page.request.post('http://127.0.0.1:55433/__test/verify', {data: {email: D.email}});
+  await page.goto('/auth/sign-in?confirmed=1');
+  await expect(page.getByText('Your email is confirmed. Sign in once more to finish.')).toBeVisible();
+  await page.getByLabel('Email').fill(D.email);
+  await page.getByLabel('Password', {exact: true}).fill(D.password);
+  await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+  await expect(page.getByRole('heading', {name: /Scopes/})).toBeVisible();
+  await expect(note).toHaveCount(0);
   await context.close();
 });
