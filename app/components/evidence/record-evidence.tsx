@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import {sealHolds, type SealStatus} from '@/lib/evidence';
 import styles from './record-evidence.module.css';
 
 // WS-02: what a decided record proves, for the client page (WS-07 mounts it), the countersigner's
@@ -10,7 +11,7 @@ import styles from './record-evidence.module.css';
 
 export type Evidence = {
   statement: string; owner_session: boolean; code_to: string | null; on_file_since: string | null; on_file_since_text?: string | null;
-  acceptance: string; seal: {status: 'dedicated' | 'legacy_key' | 'unsigned' | 'invalid'; kid: string | null; chip: string; line: string};
+  acceptance: string; seal: {status: SealStatus; kid: string | null; chip: string; line: string};
   fingerprint: string; content_sha256: string; verify_url: string;
 };
 export type ContactChange = {field: string; from_masked: string | null; to_masked: string | null; reason: string; at: string};
@@ -25,7 +26,7 @@ export function RecordEvidence({evidence, contactHistory = [], formatTime = (iso
   async function copy() {
     try { await navigator.clipboard.writeText(evidence.fingerprint); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
   }
-  const good = evidence.seal.status === 'dedicated' || evidence.seal.status === 'legacy_key';
+  const good = sealHolds(evidence.seal.status);
   return (
     <section className={styles.box} aria-labelledby="h-evidence" data-testid="record-evidence">
       <h3 id="h-evidence">What this record shows</h3>

@@ -12,7 +12,8 @@ import {zoneOrUtc} from '@/lib/time';
 import {canonical, evidenceStatement, maskAddress} from '@/lib/evidence';
 import {checkDecisionProof, signingBlocked, signingUnavailable} from '@/lib/identity';
 import {resolveCosignToken, roleDestination} from '@/lib/cosign-server';
-import {recordEvidence, parseContext} from '@/lib/record-evidence';
+import {recordEvidence} from '@/lib/record-evidence';
+import {checkedCosigns} from '@/lib/record-proofs';
 type Ctx = {params: Promise<{token: string}>};
 
 const notFound = () => json({error: 'This countersigning link was not found.', code: 'not_found'}, 404);
@@ -31,13 +32,14 @@ export async function GET(request: Request, ctx: Ctx) {
     const {token} = await ctx.params;
     const r = await resolveCosignToken(token);
     if (!r) return notFound();
-    const signed = await db().prepare('SELECT signer,signed,signature,context FROM version_cosigns WHERE project_id=? AND version=? AND cosigner_id=?').bind(r.project_id, r.version, r.cosigner_id).first<{signer: string; signed: string; signature: string | null; context: string | null}>();
+    const stored = r.decided ? (await checkedCosigns(r.project_id, r.version, await anchorOf(r))).find(c => c.cosigner_id === r.cosigner_id) ?? null : null;
+    const signed = stored && (stored.seal === 'valid' || stored.seal === 'unsigned') ? stored : null;
     const dest = roleDestination(r);
     return json({
       role: {id: r.cosigner_id, role: r.role, name: r.name},
       scope: {project_id: r.project_id, version: r.version, latest: r.latest, content: JSON.parse(r.content), status: r.status, signer: r.signer, decided: r.decided},
-      cosign: signed ? {signer: signed.signer, signed: signed.signed, signature: signed.signature, verified_to: (parseContext(signed.context).verified_to as string | undefined) ?? null} : null,
-      identity_check: !signed && !r.readonly && dest ? {method: dest.channel + '_otp', channel: dest.channel, to: maskAddress(dest.channel, dest.to), action: 'cosign'} : null,
+      cosign: signed ? {signer: signed.signer, signed: signed.signed, signature: signed.signature, seal: signed.seal, verified_to: signed.verified_to} : null, unverified: !!stored && !signed,
+      identity_check: !stored && !r.readonly && dest ? {method: dest.channel + '_otp', channel: dest.channel, to: maskAddress(dest.channel, dest.to), action: 'cosign'} : null,
       readonly: r.readonly, readonly_reason: r.readonly_reason,
       evidence: r.status !== 'pending' && r.decided ? await recordEvidence(r) : null,
       time_zone: zoneOrUtc(r.timezone), signing_key: publicSigningKey(),

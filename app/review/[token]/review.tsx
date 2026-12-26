@@ -274,10 +274,12 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         {ledger && <AgreementView token={token} scope={scope} ledger={ledger} timeZone={timeZone} onChanged={load} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} t={t} lang={lang} readonly={ro.readonly} />}
         <div className="actions section-gap no-print">
           {scope.status !== 'pending' && scope.decided && <a className="primary" href={`/api/review/${token}/receipt?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.receipt')}</a>}
+          {scope.status !== 'pending' && scope.decided && <a className="secondary" href={`/api/review/${token}/record`} download aria-describedby="record-file-help">{t('actions.record')}</a>}
           {ledger && scope.status === 'approved' && scope.version === scope.latest && <a className="secondary" href={`/api/review/${token}/statement?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.statement')}</a>}
           <button className="secondary" onClick={() => window.print()}>{t('actions.print')}</button>
           <Link className="help-link" href="/">{t('actions.create')}</Link>
         </div>
+        {scope.status !== 'pending' && scope.decided && <p className="fine no-print" id="record-file-help">{t('actions.recordHelp')}</p>}
       </>}
     </main>
   </>;

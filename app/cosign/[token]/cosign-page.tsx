@@ -10,6 +10,7 @@ type Data = {
   role: {id: string; role: string; name: string | null};
   scope: {project_id: string; version: number; latest: number; content: Scope; status: string; signer: string | null; decided: string | null};
   cosign: null | {signer: string; signed: string; signature: string | null; verified_to: string | null};
+  unverified?: boolean;
   identity_check: null | {method: string; channel: 'email' | 'sms' | 'whatsapp'; to: string};
   readonly: boolean; evidence: Evidence | null; time_zone: string;
 };
@@ -28,7 +29,9 @@ export function CosignPage({token}: {token: string}) {
       {data.evidence && <RecordEvidence evidence={data.evidence} formatTime={iso => formatInZone(iso, tz)} />}
       {data.cosign
         ? <section className="editor" aria-live="polite"><h2>Countersigned</h2><p className="chain ok" role="status" data-testid="cosign-done">{data.role.role}: countersigned by {data.cosign.signer}{data.cosign.verified_to ? ` (code verified to ${data.cosign.verified_to})` : ''} · {formatInZone(data.cosign.signed, tz)}</p></section>
-        : data.readonly || data.scope.status !== 'approved' || data.scope.version !== data.scope.latest
+        : data.unverified
+          ? <section className="editor"><h2>Countersignature not verified</h2><p className="error" role="alert">A countersignature is stored for this role, but its seal does not hold. Do not rely on it, and tell the person who sent you this link.</p></section>
+          : data.readonly || data.scope.status !== 'approved' || data.scope.version !== data.scope.latest
           ? <section className="editor"><p className="quiet">This version can no longer be countersigned.</p></section>
           : <CosignForm token={token} content={data.scope.content} version={data.scope.version} role={data.role} timeZone={tz} identity={data.identity_check} onSigned={() => { void load(); }} />}
     </>}

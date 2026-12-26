@@ -99,16 +99,16 @@ test('C5 receipt wording (snapshot): what the record proves, never more', () => 
 test('QA-03 chip wording by status (§6.1)', () => {
   assert.equal(E.chipWording('dedicated'), 'Verified · sealed by ScopeFlow');
   assert.equal(E.chipWording('legacy_key'), 'Verified · older seal');
-  assert.equal(E.chipWording('unsigned'), 'Record unchanged · saved before sealing was on');
+  assert.equal(E.chipWording('unsigned'), 'Not sealed · changes to this record could not be detected');
   assert.match(E.chipWording('invalid'), /^Not verified/);
   assert.equal(E.chipWording('dedicated', {esign: {provider: 'leegality'}}), 'Verified · sealed by ScopeFlow · Aadhaar eSign');
   assert.equal(E.chipWording('dedicated', {pades: true}), 'Verified · sealed by ScopeFlow · Digitally signed PDF');
   assert.equal(E.sealStatus('valid'), 'dedicated'); assert.equal(E.sealStatus('legacy_key'), 'legacy_key'); assert.equal(E.sealStatus('unsigned'), 'unsigned');
-  assert.equal(E.sealStatus('unknown_key'), 'invalid'); assert.equal(E.sealStatus(null), 'unsigned');
+  assert.equal(E.sealStatus('unknown_key'), 'unknown_key'); assert.equal(E.sealStatus(null), 'unsigned');
   // C1: the receipt line for each state.
   assert.equal(E.evidenceWording('dedicated', {kid: 'abc', at: 'T', verifyUrl: 'U'}), 'Sealed by ScopeFlow (Ed25519, key abc) at T; check at U.');
   assert.equal(E.evidenceWording('legacy_key', {kid: 'old'}), 'Sealed with an earlier ScopeFlow key (old).');
-  assert.equal(E.evidenceWording('unsigned'), 'Recorded by ScopeFlow; not sealed (sealing was not configured when this was saved).');
+  assert.equal(E.evidenceWording('unsigned'), 'Recorded by ScopeFlow without a seal, so we cannot prove that it was never changed.');
 });
 
 // @covers L1

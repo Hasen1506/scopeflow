@@ -61,7 +61,18 @@
         "acknowledged": true,
         "content_sha256": "26b3e197810e7306b594d187a407e3859d59a051f173b5850bb043b752b74041"
       },
-      "token": "<review-token>"
+      "token": "<review-token>",
+      "anchor": "<chain-hash>",
+      "signature": "<ed25519-signature>",
+      "decision_facts": {
+        "status": "approved",
+        "comment": "",
+        "acknowledged": true,
+        "owner_session": false,
+        "via_api": false,
+        "contact_since": null,
+        "identity": null
+      }
     }
   ],
   "ledger_entries": [

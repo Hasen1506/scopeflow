@@ -1,11 +1,12 @@
 import {db} from './server';
 import type {Scope} from './scope';
 import {anchorHash, computeAgreement, countsTowardCap, entryHash, sha256, GENESIS, type Actor, type EntryKind, type LedgerEntry} from './ledger';
-import {anchorMessage, entryMessage, signRecord, verifyRecord, publicSigningKey, type SignatureState} from './signing';
+import {entryMessage, signRecord, verifyRecordDetailed, publicSigningKey, type SignatureCheck} from './signing';
+import {checkDecision, unsealedIsForged} from './decision-seal';
 
 import {ledgerCapError, limits} from './plans';
 import {limitsFor} from './billing';
-type VersionRow = {id: string; project_id: string; version: number; token: string; revoked: number; content: string; status: string; signer: string | null; decided: string | null; signature?: string | null};
+type VersionRow = {id: string; project_id: string; version: number; token: string; revoked: number; content: string; status: string; signer: string | null; comment?: string | null; decision_context?: string | null; decided: string | null; signature?: string | null};
 type EntryRow = {seq: number; kind: EntryKind; baseline_version: number; actor: Actor; payload: string; prev_hash: string; hash: string; created: string; signature?: string | null};
 export type SignedEntry = LedgerEntry & {signature: string | null};
 
@@ -20,11 +21,29 @@ export function anchorOf(v: Pick<VersionRow, 'project_id' | 'version' | 'content
   return anchorHash({project_id: v.project_id, version: v.version, content: JSON.parse(v.content), signer: v.signer, decided: v.decided});
 }
 
-/** Combined verdict for a set of signature states: any invalid wins, then unsigned. */
-export function sealState(states: SignatureState[]): SignatureState {
-  if (states.includes('invalid')) return 'invalid';
-  if (states.includes('unsigned')) return 'unsigned';
+/** One seal's place in the project's history, in the words the pages use. */
+export type RecordSeal = 'valid' | 'invalid' | 'unknown_key' | 'unsigned';
+const asSeal = (c: SignatureCheck): RecordSeal => (c === 'legacy_key' ? 'valid' : c);
+
+/** Combined verdict: a broken seal wins, then a key we do not know, then a missing one. */
+export function sealState(states: RecordSeal[]): RecordSeal {
+  for (const bad of ['invalid', 'unknown_key', 'unsigned'] as const) if (states.includes(bad)) return bad;
   return 'valid';
+}
+
+/**
+ * LED-03: a missing seal is only plausible at the start of a record's life, before sealing was on.
+ * After the first sealed event, or once sealing became mandatory, an unsealed one was written by
+ * something other than this app, so it counts as invalid. Items are given oldest first.
+ */
+export function sealHistory(items: {at: string | null; check: SignatureCheck}[]): RecordSeal[] {
+  let sealed = false;
+  return items.map(({at, check}) => {
+    const state = asSeal(check);
+    if (state === 'unsigned' && (sealed || unsealedIsForged(at))) return 'invalid';
+    if (state === 'valid') sealed = true;
+    return state;
+  });
 }
 
 /**
@@ -43,20 +62,31 @@ export async function loadLedger(projectId: string, {forClient = false} = {}) {
   const baseline = latest && latest.status === 'approved' ? latest : null;
   const anchors: Record<number, string> = {};
   const anchorSignatures: Record<number, string | null> = {};
-  const anchorStates: Record<number, SignatureState> = {};
+  const events: {at: string | null; check: SignatureCheck; version?: number}[] = [];
   for (const v of versionRows) if (v.status === 'approved') {
     anchors[v.version] = await anchorOf(v);
     anchorSignatures[v.version] = v.signature ?? null;
-    anchorStates[v.version] = verifyRecord(anchorMessage(anchors[v.version]), v.signature);
+    events.push({at: v.decided, version: v.version, check: checkDecision(anchors[v.version], {...v, comment: v.comment ?? null, decision_context: v.decision_context ?? null}).check});
   }
   const entries = await Promise.all(entryRows.map(r => toEntry(r, forClient)));
-  const entryStates = entries.map(e => verifyRecord(entryMessage(e.hash), e.signature));
+  // The history in chain order, never in the order of its dates (those are part of the row and could
+  // be backdated): each decision comes just before the first entry that amends it.
+  type Step = {at: string | null; check: SignatureCheck; version?: number; index?: number};
+  const waiting: Step[] = [...events], timeline: Step[] = [];
+  entries.forEach((e, index) => {
+    while (waiting.length && waiting[0].version! <= e.baseline_version) timeline.push(waiting.shift()!);
+    timeline.push({at: e.created, check: verifyRecordDetailed(entryMessage(e.hash), e.signature), index});
+  });
+  timeline.push(...waiting);
+  const states = sealHistory(timeline);
+  const anchorStates: Record<number, RecordSeal> = {}, entryStates: RecordSeal[] = [];
+  timeline.forEach((e, n) => { if (e.version !== undefined) anchorStates[e.version] = states[n]; else entryStates[e.index!] = states[n]; });
   const content = baseline ? JSON.parse(baseline.content) as Scope : null;
   const current = baseline ? entries.filter(e => e.baseline_version === baseline.version) : [];
   return {
     baseline, content, anchors, entries,
     // SF-04: server-side verdict on the signatures; the chain alone can be recomputed by anyone with DB access.
-    seal: {state: sealState([...Object.values(anchorStates), ...entryStates]), anchors: anchorStates, entries: entryStates},
+    seal: {state: sealState(states), anchors: anchorStates, entries: entryStates},
     signatures: {anchors: anchorSignatures, key: publicSigningKey()},
     agreement: baseline && content ? computeAgreement(content, baseline.version, current) : null,
     head: entryRows.at(-1)?.hash ?? GENESIS,

@@ -19,6 +19,7 @@ import {stripeConfig, stripeWebhookSecret} from '@/lib/stripe';
 import {tsaConfig} from '@/lib/tsa';
 import {encryptionConfigured} from '@/lib/crypto-box';
 import {analyticsEnabled, posthogConfig} from '@/lib/analytics';
+import {keepPublishedHeads} from '@/lib/heads';
 import {configuredOrigin, trustedHops} from '@/lib/origin';
 
 type Env = Record<string, string | undefined>;
@@ -26,11 +27,25 @@ export type CheckStatus = 'ok' | 'warn' | 'off' | 'fail';
 export type Check = {status: CheckStatus} & Record<string, unknown>;
 
 /** Health: only what must hold for the service to accept traffic. */
+/** The triggers without which a decided version or a ledger entry could be changed, removed or emptied. */
+const GUARDS = ['versions_immutable', 'versions_no_truncate', 'ledger_append_only', 'ledger_no_truncate', 'projects_guard', 'version_cosigns_immutable', 'timestamps_immutable', 'payments_fixed', 'payment_claims_fixed'];
+let guardsSeenAt = 0;
+/** True when every guard exists and is enabled. A good answer is kept for a minute: the host polls /api/health. */
+export async function recordGuarded(now = Date.now()) {
+  if (now - guardsSeenAt < 60_000) return true;
+  const r = await db().prepare(`SELECT count(DISTINCT t.tgname)::int AS n FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace s ON s.oid=c.relnamespace WHERE s.nspname='scopeflow' AND t.tgenabled IN ('O','A') AND t.tgname = ANY (string_to_array(?, ','))`).bind(GUARDS.join(',')).first<{n: number}>();
+  const ok = r?.n === GUARDS.length;
+  if (ok) guardsSeenAt = now;
+  return ok;
+}
+
 export async function health(env: Env = process.env): Promise<{ok: boolean; database: boolean; signing: string; reason?: string}> {
   const signing = signingStatus(env);
   let database = false;
   try { await db().prepare('SELECT 1 AS ok').first(); database = true; } catch { /* reported below */ }
   if (!database) return {ok: false, database, signing, reason: 'database_unreachable'};
+  // LED-01: tables without their guards still answer SELECT 1, but a signed record in them could be rewritten.
+  if (!await recordGuarded()) return {ok: false, database, signing, reason: 'record_guards_missing'};
   if (env.NODE_ENV === 'production' && signing !== 'dedicated') return {ok: false, database, signing, reason: 'signing_not_dedicated'};
   return {ok: true, database, signing};
 }
@@ -101,6 +116,9 @@ const checks: Record<string, (env: Env) => Promise<Check> | Check> = {
   heads: async () => {
     const r = await db().prepare('SELECT MAX(date) AS last FROM scopeflow.head_digests').first<{last: string | null}>();
     const yesterday = new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
+    // LED-05: a ledger that lost entries since the last digest is an incident, not a late job.
+    const missing = r?.last ? (await keepPublishedHeads(new Date().toISOString().slice(0, 10), [])).missing : [];
+    if (missing.length) return {status: 'fail', last_published: r?.last ?? null, ledgers_missing_entries: missing.map(h => h.p)};
     return {status: r?.last && r.last >= new Date(Date.now() - 2 * 86400_000).toISOString().slice(0, 10) ? 'ok' : 'warn', last_published: r?.last ?? null, expected: yesterday};
   },
   models: env => { const s = llmStatus(env); return s.enabled ? {status: s.warning ? 'warn' : 'ok', provider: s.provider, model: s.model, careful_model: s.careful_model, ...(s.warning ? {warning: s.warning} : {})} : {status: 'off'}; },

@@ -409,7 +409,8 @@ try {
     const all = looked();
     ok(ids.every(o => all.has(o)), 'the next run continues with the rest');
     eq(D.log.filter(l => l.service === 'razorpay' && l.method === 'GET' && /^\/v1\/orders\/order_L4/.test(l.path)).length, 250, 'each order looked up once');
-    localSql(`DELETE FROM scopeflow.payments WHERE order_id LIKE 'order_L4%'; DELETE FROM scopeflow.payment_cursors WHERE name='reconcile:orders'`);
+    // LED-10: payment rows cannot be deleted while their guard is on.
+    localSql(`ALTER TABLE scopeflow.payments DISABLE TRIGGER USER; DELETE FROM scopeflow.payments WHERE order_id LIKE 'order_L4%'; ALTER TABLE scopeflow.payments ENABLE TRIGGER USER; DELETE FROM scopeflow.payment_cursors WHERE name='reconcile:orders'`);
   }
 } catch (e) {
   console.error(e);

@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import {PdfDocument, wrap, type Font} from './pdf';
+import {PdfDocument, hasUnprintable, UNPRINTABLE_NOTE, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
 import {itemsOf, formatMoney, label, type Scope} from './scope';
 import {fxLine, itemPriceText, schedule, totals} from './money';
@@ -16,20 +16,24 @@ export type ReceiptModel = {
   content: Scope; content_sha256: string;
   signer: string | null; decided: string | null; comment: string | null;
   anchor: string; signature: string | null; key: {kid: string; x: string} | null;
-  context: {channel?: string; ip?: string; user_agent?: string; owner_session?: boolean; via_api?: boolean; acknowledged?: boolean; identity?: {method?: string; email?: string; phone?: string; verified_at?: string}; identity_signature?: string | null} | null;
+  context: {channel?: string; ip?: string; user_agent?: string; owner_session?: boolean; via_api?: boolean; acknowledged?: boolean; identity?: {method?: string; email?: string; phone?: string; verified_at?: string}; identity_signature?: string | null; identity_unproven?: boolean} | null;
   ledger: {head: string; count: number} | null;
   /** Payments on the signed record of this version (Razorpay deposits and payments the creator recorded). */
   payments?: PaymentLine[];
   /** Countersignatures on this version, each Ed25519 over the anchor and its own details. */
-  cosigns?: {role: string; signer: string; signed: string; signature: string | null; verified_to?: string | null}[];
+  cosigns?: {role: string; signer: string; signed: string; signature: string | null; verified_to?: string | null; /** LED-07: the check made when this copy was produced. */ seal?: 'valid' | 'unsigned' | 'unknown_key' | 'invalid'}[];
   /** C1/C5/§6.1: the seal check and what the record proves. Absent in older callers: wording is then derived from `signature`. */
   seal?: SealStatus;
+  /** 2: the seal covers the whole decision; 1: only the text, the name and the date. Absent in older callers. */
+  seal_version?: 1 | 2 | null;
+  /** LED-03: the check of every change and payment on this version's ledger. */
+  record?: {state: 'valid' | 'invalid' | 'unknown_key' | 'unsigned'; reason: string | null} | null;
   /** When the client contact the code went to was put on file (C5: "on file since"). */
   contact_since?: string | null;
   /** SF-15: an Aadhaar eSign through a provider, when the record has one. */
   esign?: {provider: string; signed_sha256: string; completed: string | null} | null;
   /** RFC 3161 timestamps from an independent authority over this version's fingerprints. */
-  timestamps?: {subject: string; digest: string; tsa: string; gen_time: string}[];
+  timestamps?: {subject: string; digest: string; tsa: string; gen_time: string; state?: 'valid' | 'invalid'}[];
   time_zone: string; generated: string; verify_url: string;
 };
 
@@ -46,6 +50,13 @@ export function qrMatrix(text: string): boolean[][] {
   const size = qr.modules.size, data = qr.modules.data;
   return Array.from({length: size}, (_, r) => Array.from({length: size}, (_, c) => !!data[r * size + c]));
 }
+
+/** One line for a PDF when the ledger behind it does not fully verify. */
+export function recordWarning(r: {state: string; reason: string | null}) {
+  if (r.state === 'unsigned') return 'Some changes or payments shown here were saved without a seal, so we cannot prove they were never changed.';
+  return `WARNING: the changes and payments shown here do not verify. ${r.reason ?? ''} Do not rely on them until this is resolved.`.replace(/\s+/g, ' ');
+}
+const proofNote = (seal?: string) => (seal === undefined || seal === 'valid' ? '' : seal === 'unsigned' ? 'not sealed · ' : seal === 'unknown_key' ? 'NOT VERIFIED: sealed with an unknown key · ' : 'NOT VERIFIED: treat as not signed · ');
 
 const MARGIN = 48;
 export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null): Uint8Array {
@@ -105,7 +116,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   const masked = ctx.identity?.method === 'email_otp' ? maskAddress('email', ctx.identity.email ?? '') : ctx.identity?.method === 'sms_otp' || ctx.identity?.method === 'whatsapp_otp' ? maskAddress('sms', ctx.identity.phone ?? '') : null;
   if (ctx.identity?.method === 'email_otp') left('Identity check', `Email ${codeLine(masked!, since, m.time_zone)} at ${stamp(ctx.identity.verified_at ?? null, m.time_zone)}`);
   else if (masked) left('Identity check', `${ctx.identity!.method === 'sms_otp' ? 'SMS' : 'WhatsApp'} ${codeLine(masked, since, m.time_zone)} at ${stamp(ctx.identity!.verified_at ?? null, m.time_zone)}`);
-  else left('Identity check', 'None: the name was typed by the reviewer');
+  else left('Identity check', ctx.identity_unproven ? 'Not proven: a code check is stored, but its signature does not verify' : 'None: the name was typed by the reviewer');
   left('What this proves', evidenceStatement({decision: m.status, code_to: masked, on_file_since: since, owner_session: !!ctx.owner_session, time_zone: m.time_zone, plain: true}));
   left('Acceptance', acceptanceWording({esign: m.esign ? {provider: m.esign.provider} : null}));
   left('Acknowledged', ctx.acknowledged ? 'Yes: reviewed this version, fee, deliverables and revisions' : 'Not recorded');
@@ -121,15 +132,18 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   row('Content SHA-256', m.content_sha256, 'mono');
   para(fingerprintWording(m.content_sha256.slice(0, 16) + '…'), {size: 7.5, gray: 0.4});
   row('Record fingerprint', m.anchor, 'mono');
-  row('Signed (Ed25519)', m.signature ?? 'Not sealed (sealing was not configured when this was saved)', 'mono');
+  row('Signed (Ed25519)', m.signature ?? 'Not sealed', 'mono');
+  if (m.record && m.record.state !== 'valid' && (m.ledger || m.record.state !== 'unsigned')) row('Changes and payments', recordWarning(m.record), 'bold');
   if (m.key) row('Public key', `kid ${m.key.kid} · x ${m.key.x}`, 'mono');
   if (ctx.identity_signature) row('Identity signature', ctx.identity_signature, 'mono');
-  for (const c of m.cosigns ?? []) row('Countersignature', `${c.role}: ${c.signer}${c.verified_to ? ` (${codeLine(c.verified_to)})` : ''} · ${stamp(c.signed, m.time_zone)} · signature ${c.signature ?? 'not sealed'}`, 'mono');
+  for (const c of m.cosigns ?? []) row('Countersignature', `${c.role}: ${c.signer}${c.verified_to ? ` (${codeLine(c.verified_to)})` : ''} · ${stamp(c.signed, m.time_zone)} · ${proofNote(c.seal)}signature ${c.signature ?? 'not sealed'}`, 'mono');
   if (m.esign) row('Aadhaar eSign', `Digitally signed PDF from ${m.esign.provider}${m.esign.completed ? ` at ${stamp(m.esign.completed, m.time_zone)}` : ''} · SHA-256 ${m.esign.signed_sha256}`, 'mono');
-  for (const t of m.timestamps ?? []) row('RFC 3161 timestamp', `${t.subject === 'decision' ? 'Decision' : t.subject.startsWith('cosign:') ? 'Countersignature' : 'Record'} timestamped ${stamp(t.gen_time, m.time_zone)} by ${t.tsa} over ${t.digest}`, 'mono');
+  for (const t of m.timestamps ?? []) row('RFC 3161 timestamp', `${t.subject === 'decision' ? 'Decision' : t.subject.startsWith('cosign:') ? 'Countersignature' : 'Record'} timestamped ${stamp(t.gen_time, m.time_zone)} by ${t.tsa} over ${t.digest}${t.state === 'invalid' ? ' · NOT VERIFIED: this timestamp does not match the record' : ''}`, 'mono');
   if (m.ledger) row('Ledger head', `${m.ledger.head} (${m.ledger.count} ${m.ledger.count === 1 ? 'entry' : 'entries'})`, 'mono');
   row('Verify', m.verify_url, 'mono');
-  para('The record fingerprint is SHA-256 of "scopeflow-baseline-v1|project|version|content JSON|signer|decided". The signature is Ed25519 over "scopeflow-anchor-v1:" followed by that fingerprint, checkable with the public key published at /api/signing-key.', {size: 7.5, gray: 0.4});
+  para('The record fingerprint is SHA-256 of "scopeflow-baseline-v1|project|version|content JSON|signer|decided". ' + (m.seal_version === 2
+    ? 'The signature is Ed25519 over "scopeflow-anchor-v2:" + that fingerprint + ":" + SHA-256 of the decision (answer, comment, identity check and how it was given), checkable with the public key published at /api/signing-key. The exact format and a checker that runs without us are at /verify.'
+    : 'The signature is Ed25519 over "scopeflow-anchor-v1:" followed by that fingerprint, checkable with the public key published at /api/signing-key.'), {size: 7.5, gray: 0.4});
   if (m.cosigns?.length) para('A countersignature is Ed25519 over "scopeflow-cosign-v1:" + record fingerprint + ":" + SHA-256 of the JSON {cosigner_id, role, signer, signed}; it adds to the approval and never changes it.', {size: 7.5, gray: 0.4});
 
   heading('Scope of work');
@@ -162,6 +176,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   if (m.comment) { heading('Reviewer comment'); para(m.comment); }
 
   heading('About this receipt');
+  if (hasUnprintable(JSON.stringify([m.content, m.signer, m.comment, m.payments ?? []]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
   para(`Generated ${stamp(m.generated, m.time_zone)}. Project ${m.project_id}.`, {size: 8, gray: 0.35});
   para(`This is a record of ${m.esign ? 'an Aadhaar eSign through ' + m.esign.provider : 'an electronic acceptance (typed name + click)'}, recorded and sealed by ScopeFlow. The signer’s name is self-reported unless an identity check is shown above, and a code shows only that the person approving could read messages sent to that address. Scan the QR code or open the verify link to check that this record still matches the stored, sealed original.`, {size: 8, gray: 0.35});
   return doc.toBytes();

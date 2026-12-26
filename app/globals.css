@@ -832,6 +832,11 @@ label .fine{font-weight:var(--fw-1)}
 .pay-grid dd{margin:2px 0 0;font-family:var(--font-display);font-size:var(--fs-4);line-height:var(--lh-4);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pay-note{display:block;font-family:var(--font-ui);font-size:var(--fs-1);line-height:var(--lh-1);color:var(--ink-2);margin-top:2px}
 .receipt-list{list-style:none;padding:0;margin:var(--s2) 0 0}
+.copy-checks{list-style:none;padding:0;margin:var(--s2) 0 0}
+.copy-checks li{display:flex;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--rule);font-size:var(--fs-2);line-height:var(--lh-2);overflow-wrap:anywhere}
+.copy-checks li>span{min-width:0}
+.copy-checks li[data-result=fail] :is(svg,strong){color:var(--bad)}
+.copy-checks svg{flex:none;margin-top:2px}
 .receipt-list li{display:flex;justify-content:space-between;gap:var(--s3);padding:var(--s2) 0;border-top:1px solid var(--rule);font-size:var(--fs-2);line-height:var(--lh-2)}
 /* UX-C52: the dock clears the sticky save bar by its measured height (app/save-bar-height.tsx), not a fixed 118px. */
 .flow-col.editing .notice-dock{bottom:calc(var(--save-bar-h,106px) + 12px)}

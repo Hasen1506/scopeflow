@@ -140,9 +140,25 @@ its own process, recorded in `scopeflow.cron_runs`, so one failing job never ski
 
 Every job is idempotent. Manual setup: build `npm ci --omit=dev --ignore-scripts`, start command as above.
 
+## Cloud SQL and Cloud Run (the `SQL_*` variables)
+
+With no `DATABASE_URL`, the app connects with `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD` and `SQL_DB_NAME`. It uses
+the same `scopeflow` schema either way. Run `npm run db:migrate` before the first start: never create the
+tables with another tool, because the triggers that protect signed records exist only in the migrations.
+
+Versions before December 2026 kept this data in the `public` schema without those triggers. If the
+migration finds such data it stops, changes nothing and says so. Then:
+
+1. Stop the app, so nothing is written during the move, and take a database backup.
+2. Run `npm run db:adopt-public`. It builds `scopeflow`, copies every table, compares every row and commits
+   only if all of them match. The old tables stay in `public` as they were.
+3. Start the app, check that `/api/health` is 200 and open one signed record. Drop the old tables once you
+   are sure.
+
 ## Health and readiness
 
-`/api/health` (Render's health check) is 200 only when the database answers and, in production, records are
+`/api/health` (Render's health check) is 200 only when the database answers, the triggers that protect signed
+records are in place (`record_guards_missing` means the migrations did not run here) and, in production, records are
 signed with the dedicated key. Everything optional is reported by
 `GET /api/readiness` with `Authorization: Bearer $SCOPEFLOW_ADMIN_TOKEN`: `summary` maps each check
 (signing, database, db_role, mail, inbound, otp, otp_spend, payments, cron, tsa, heads, models, encryption,

@@ -3,13 +3,16 @@ import {useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {Fingerprint, ShieldAlert, ShieldCheck} from 'lucide-react';
 import {label} from '@/lib/scope';
-import {chipWording, parseReceiptInput, sealStatus} from '@/lib/evidence';
+import {chipWording, parseReceiptInput, sealHolds, sealStatus} from '@/lib/evidence';
 import {verifySealedEvidenceRecord, type VerifySealResult} from '@/lib/evidence-seal';
 import {api} from '@/app/ui';
+import {CheckSavedCopy} from './check-saved-copy';
 
 type Result = {
   record: 'match' | 'mismatch' | 'not_found';
   signature: 'valid' | 'legacy_key' | 'unknown_key' | 'invalid' | 'unsigned' | null;
+  covers?: 'decision' | 'text' | null;
+  ledger?: null | {state: 'valid' | 'invalid' | 'unknown_key' | 'unsigned'; reason: string | null; count: number; head: string; published: null | {date: string; seq: number; state: 'included' | 'missing' | 'digest_invalid'}};
   anchor?: string;
   evidence?: {chip: string; line: string};
   details: null | {title: string; client: string; version: number; status: string; signer: string | null; decided: string | null; content_sha256: string; kid: string | null; signature: string | null; code_to?: string | null; owner_session?: boolean};
@@ -57,8 +60,10 @@ export function VerifyRecord() {
     if (r.kind === 'fingerprint') { setA(r.a); if (!p.trim() || !v.trim()) { setReceiptError('Fingerprint added below. Now enter the project id and version printed on the receipt.'); return; } void check(p, v, r.a); return; }
     setP(r.p); setV(String(r.v)); setA(r.a); void check(r.p, String(r.v), r.a);
   }
-  const status = result?.record === 'match' ? sealStatus(result.signature) : null;
-  const good = status === 'dedicated' || status === 'legacy_key';
+  // A version 1 seal verifies, but it does not cover the answer: the page says which it is.
+  const status = result?.record !== 'match' ? null : sealHolds(sealStatus(result.signature)) && result.covers === 'text' ? 'text_only' : sealStatus(result.signature);
+  const ledger = result?.ledger ?? null, ledgerBad = ledger?.state === 'invalid' || ledger?.state === 'unknown_key';
+  const good = sealHolds(status) && !ledgerBad;
   const d = result?.details;
   const why = missing(p, v, a);
   return (<>
@@ -68,12 +73,13 @@ export function VerifyRecord() {
       <p className="quiet section-gap">Scan the QR code on a PDF receipt, use “Verify this record” on the review page, or enter the project id, version and record fingerprint printed on it.</p>
       {result && (
         <div className="muted-box" role="status" data-verdict={good ? 'valid' : 'invalid'} data-seal={status ?? 'none'}>
-          {good ? <p className="chain ok"><ShieldCheck size={16} /> {result.evidence?.chip ?? chipWording(status!)}: the stored record matches this fingerprint{status === 'legacy_key' ? ' and carries a seal from an earlier ContractLock key.' : ' and carries a valid ContractLock seal.'}</p>
-            : result.record === 'match' && status === 'unsigned' ? <p className="chain unsigned"><ShieldAlert size={16} /> {chipWording('unsigned')}: the record matches, but it was saved before sealing was on.</p>
-            : result.record === 'match' && result.signature === 'unknown_key' ? <p className="chain bad"><ShieldAlert size={16} /> The record matches its fingerprint, but its seal is from a key this server no longer trusts.</p>
-            : result.record === 'match' ? <p className="chain bad"><ShieldAlert size={16} /> The record matches its fingerprint but its seal does not verify. Treat this record as altered.</p>
+          {good ? <p className="chain ok"><ShieldCheck size={16} /> {result.evidence?.chip ?? chipWording(status!)}: the stored record matches this fingerprint.</p>
             : result.record === 'mismatch' ? <p className="chain bad"><ShieldAlert size={16} /> Not verified: the stored record no longer matches this fingerprint, or the fingerprint was mistyped.</p>
-            : <p className="chain bad"><ShieldAlert size={16} /> No decided record exists for this project and version.</p>}
+            : result.record === 'not_found' ? <p className="chain bad"><ShieldAlert size={16} /> No decided record exists for this project and version. If you hold a receipt for it, the record was removed: check your saved copy below.</p>
+            : sealHolds(status) ? <p className="chain bad"><ShieldAlert size={16} /> The approval matches, but the changes and payments recorded after it do not verify. Do not rely on them.</p>
+            : status === 'unsigned' ? <p className="chain unsigned"><ShieldAlert size={16} /> {chipWording('unsigned')}. The stored record matches this fingerprint.</p>
+            : status === 'unknown_key' ? <p className="chain bad"><ShieldAlert size={16} /> {chipWording('unknown_key')}. The stored record matches this fingerprint.</p>
+            : <p className="chain bad"><ShieldAlert size={16} /> The record matches its fingerprint but its seal does not verify. Treat this record as altered.</p>}
           {result.evidence && result.record === 'match' && <p className="fine">{result.evidence.line}</p>}
           {d && <dl className="verify-details">
             <dt>Scope</dt><dd>{d.title} · {d.client}</dd>
@@ -85,8 +91,9 @@ export function VerifyRecord() {
             {result.anchor && <><dt>Record fingerprint</dt><dd className="mono">{result.anchor}</dd></>}
             <dt>Content SHA-256</dt><dd className="mono">{d.content_sha256}</dd>
             <dt>Seal</dt><dd className="mono">{d.signature ?? 'none'}</dd>
+            {ledger && <><dt>Changes and payments since</dt><dd data-ledger-state={ledger.state}>{ledger.count === 0 && !ledgerBad ? 'None recorded.' : <>{ledger.count} recorded {ledger.count === 1 ? 'entry' : 'entries'}. {ledger.state === 'valid' ? 'The chain is unbroken and every entry is sealed.' : ledger.reason}</>}{ledger.published?.state === 'included' && ` Includes everything published on ${ledger.published.date}.`}</dd></>}
           </dl>}
-          <p className="fine">Compare these details with the printed receipt. This check confirms the record is unchanged; it does not confirm who approved it.</p>
+          <p className="fine">Compare these details with the printed receipt. This check looks at the record ContractLock holds now. It does not confirm who approved it.</p>
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}
@@ -99,6 +106,8 @@ export function VerifyRecord() {
       <div className="actions"><button className="primary" disabled={busy || !!why} aria-describedby={why ? 'verify-why' : undefined} onClick={() => check()}>{busy ? 'Checking…' : 'Verify'}</button></div>
       {why && <p className="fine" id="verify-why">{why}</p>}
     </section>
+
+    <CheckSavedCopy />
 
     <section id="evidence-check" className="editor section-gap" aria-labelledby="evidence-check-heading">
       <p className="eyebrow">LOCAL SHA-256 EVIDENCE CHECK · WORKS OFFLINE</p>

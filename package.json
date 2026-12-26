@@ -13,6 +13,7 @@
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "db:adopt-public": "node --env-file-if-exists=.env.local scripts/migrate.mjs --adopt-public",
     "db:migrate:deploy": "node scripts/migrate-deploy.mjs",
     "typecheck": "tsc --noEmit",
     "test:local": "node --env-file-if-exists=.env.local tests/run-local.mjs",

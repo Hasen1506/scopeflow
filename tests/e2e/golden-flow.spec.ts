@@ -145,7 +145,7 @@ test('golden flow: owner composes and versions a scope, client signs, change ord
   const [kid, sig] = String(receipt.signature).split('.');
   const jwk = published.keys.find(k => k.kid === kid)!;
   expect(jwk).toBeTruthy();
-  expect(verify(null, Buffer.from('scopeflow-anchor-v1:' + receipt.anchor), createPublicKey({key: {kty: 'OKP', crv: 'Ed25519', x: jwk.x}, format: 'jwk'}), Buffer.from(sig, 'base64url'))).toBe(true);
+  expect(verify(null, Buffer.from(`scopeflow-anchor-v2:${receipt.anchor}:${createHash('sha256').update('scopeflow-decision-v2|' + JSON.stringify(receipt.decision)).digest('hex')}`), createPublicKey({key: {kty: 'OKP', crv: 'Ed25519', x: jwk.x}, format: 'jwk'}), Buffer.from(sig, 'base64url'))).toBe(true);
   golden('signed-receipt.json', normalize(receipt));
 
   // --- Owner sees the approval and records a change order -------------------------------

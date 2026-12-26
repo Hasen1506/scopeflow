@@ -46,7 +46,7 @@ function buildCpus() {
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingIncludes: {
-    "/api/**": ["./assets/fonts/**/*", "./public/termslock-logo.*"],
+    "/api/**": ["./assets/fonts/**/*", "./public/termslock-logo.*", "./public/contractlock-verify.mjs"],
     "/**": ["./assets/fonts/**/*"],
   },
   agentRules: false,

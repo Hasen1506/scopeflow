@@ -15,6 +15,7 @@ import RetainerCounter from '@/app/components/slots/retainer-counter';
 import type {RetainerView} from '@/lib/retainer'; // integration: WS-05's real RetainerCounter props replace the placeholder's Record<string, unknown>
 import {OtpGate} from './otp-gate';
 import {SlotOr} from './slot';
+import {lastSeen, rememberHead, stillContains} from './last-seen';
 import {agreementNow, coImpact, type AgreementNow, type CoImpact} from './money-view';
 import styles from './client.module.css';
 
@@ -24,13 +25,19 @@ type CoShown = CoView & {display?: string};
 type Check = {state: 'checking'} | RecordCheck;
 
 /** Recomputes the record's fingerprints locally (lib/record-check.ts), so the client does not have to trust our server's word. */
-function useVerification(scope: Version, ledger: ClientLedger, t: Translate): Check {
+function useVerification(scope: Version, ledger: ClientLedger, timeZone: string, t: Translate): Check {
   const [check, setCheck] = useState<Check>({state: 'checking'});
   useEffect(() => {
     let live = true;
-    checkClientRecord(scope, ledger).then(c => { if (live) setCheck(c); }, () => { if (live) setCheck({state: 'failed', detail: t('check.browserFail')}); });
+    checkClientRecord(scope, ledger).then(c => {
+      if (!live) return;
+      const seen = lastSeen(scope.project_id);
+      if (c.state === 'ok' && !stillContains(seen, ledger.entries)) { setCheck({state: 'failed', detail: t('check.shorter', {count: seen!.count, date: formatInZone(seen!.at, timeZone)})}); return; }
+      if (c.state === 'ok') rememberHead(scope.project_id, c.count, c.head);
+      setCheck(c);
+    }, () => { if (live) setCheck({state: 'failed', detail: t('check.browserFail')}); });
     return () => { live = false; };
-  }, [scope, ledger, t]);
+  }, [scope, ledger, timeZone, t]);
   return check;
 }
 
@@ -78,7 +85,7 @@ type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 
 export function AgreementView({token, scope, ledger, timeZone = 'UTC', onChanged, identity = null, otpSession = '', onOtpVerified, t = tEn, lang: _lang = 'en', readonly = false}: {token: string; scope: Version; ledger: ClientLedger; timeZone?: string; onChanged: () => Promise<void>; identity?: Identity; otpSession?: string; onOtpVerified?: (session: string) => void; t?: Translate; lang?: Lang; readonly?: boolean}) {
   const visible = ledger.entries.filter(e => e.baseline_version === scope.version);
   const a = computeAgreement(scope.content, scope.version, visible), cur = a.currency;
-  const check = useVerification(scope, ledger, t);
+  const check = useVerification(scope, ledger, timeZone, t);
   const pending = a.change_orders.filter(c => c.status === 'proposed');
   const decided = a.change_orders.filter(c => c.status !== 'proposed');
   const allItems = [...a.items, ...a.removed];
@@ -89,7 +96,7 @@ export function AgreementView({token, scope, ledger, timeZone = 'UTC', onChanged
       <p className="eyebrow">{t('agreement.eyebrow')}</p>
       <div className="small-title"><h2>{t('agreement.title')}</h2>
         {check.state === 'ok' && check.signed && <span className="chain ok" title={check.head}><ShieldCheck size={14} />{t('chip.sealed')}</span>}
-        {/* §6.1 wording: the record is unchanged but carries no ContractLock seals (saved before sealing was on). */}
+        {/* §6.1 wording: the chain is unbroken but some of it carries no seal, so a rewrite could not be ruled out. */}
         {check.state === 'ok' && !check.signed && <span className="chain unsigned" title={check.head}><ShieldAlert size={14} />{t('chip.unsealed')}</span>}
         {check.state === 'failed' && <span className="chain bad"><ShieldAlert size={14} />{t('chip.failed')}</span>}
       </div>

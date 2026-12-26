@@ -5,6 +5,16 @@
   "decided": "<timestamp>",
   "content_sha256": "26b3e197810e7306b594d187a407e3859d59a051f173b5850bb043b752b74041",
   "anchor": "<chain-hash>",
+  "seal_version": 2,
+  "decision": {
+    "status": "approved",
+    "comment": "",
+    "acknowledged": true,
+    "owner_session": false,
+    "via_api": false,
+    "contact_since": null,
+    "identity": null
+  },
   "signature": "<ed25519-signature>",
   "key": {
     "kty": "OKP",
