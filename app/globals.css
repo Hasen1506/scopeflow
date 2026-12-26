@@ -1717,9 +1717,9 @@ html[lang="ta"] h2,html[lang="hi"] h2{line-height:var(--lh-4)}
 }
 @media (max-width:760px){
   .page-top{margin-bottom:var(--s5)}
-  /* Quick start is offered again in the editor's own start bar; two buttons here push "New scope" off a phone. */
-  .ws-bar .quick-start,.ws-bar .kbd-hint{display:none}
-  .ws-bar .primary{width:44px;min-height:40px;padding:0;gap:0}
+  /* The chat is on the phone, so both starts stay, as icons. */
+  .ws-bar .kbd-hint{display:none}
+  .ws-bar .primary,.ws-bar .quick-start{width:44px;min-height:40px;padding:0;gap:0}
   .ws-new{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .list-tools{grid-template-columns:minmax(0,1fr) minmax(0,.7fr)}
 }
@@ -1735,6 +1735,36 @@ html[lang="ta"] h2,html[lang="hi"] h2{line-height:var(--lh-4)}
 .lp-hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:var(--s7);align-items:start}
 .lp-hero h1{max-width:12ch}
 .lp-hero .lead{font-size:var(--fs-4);line-height:var(--lh-2);max-width:36ch;margin-top:var(--s4)}
+/* Two ways into a draft, as plain words with a rule under the chosen one. */
+.lp-ways{display:flex;gap:var(--s5);margin-top:var(--s6);border-bottom:1px solid var(--rule)}
+.lp-ways button{min-height:44px;margin-bottom:-1px;padding:0 2px;border:0;border-bottom:2px solid transparent;background:none;color:var(--ink-2);font:inherit;font-family:var(--font-ui);font-size:var(--fs-2);line-height:var(--lh-2)}
+.lp-ways button:hover{color:var(--ink)}
+.lp-ways button[aria-pressed=true]{border-bottom-color:var(--accent);color:var(--ink);font-weight:var(--fw-ui)}
+.lp-ways+.lp-form,.lp-ways+.from-chat{margin-top:var(--s5)}
+.guided-dialog .lp-ways{margin-top:0}
+.from-chat{max-width:540px}
+.from-chat>label{margin:0}
+.from-chat textarea{margin:7px 0 var(--s2);resize:vertical}
+.from-chat .actions{margin-top:var(--s4)}
+.fc-who{display:flex;flex-wrap:wrap;gap:0 var(--s5);margin:var(--s4) 0 0;padding:0;border:0}
+.fc-who legend{padding:0;font-family:var(--font-ui);font-size:var(--fs-2);line-height:var(--lh-2);font-weight:var(--fw-ui)}
+.fc-who label{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;margin:0;font-weight:var(--fw-1)}
+.fc-who input{width:auto;margin:0}
+.fc-found{margin:var(--s4) 0 0;border-top:1px solid var(--rule)}
+.fc-found>div{display:grid;grid-template-columns:minmax(0,8.5rem) minmax(0,1fr);gap:var(--s4);padding:var(--s3) 0;border-bottom:1px solid var(--rule)}
+.fc-found dt{font-size:var(--fs-2);line-height:var(--lh-2);color:var(--ink-2)}
+.fc-found dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.fc-found strong{display:block}
+.fc-found q{display:block;font-size:var(--fs-1);line-height:var(--lh-1);color:var(--ink-2)}
+@media (max-width:560px){.fc-found>div{grid-template-columns:minmax(0,1fr);gap:0}}
+.fc-later{margin-top:var(--s4)}
+.fc-later p,.fc-later ul{margin:0}
+.fc-later ul{padding-left:1.1em;list-style:disc}
+.fc-missing{margin:var(--s4) 0 0;font-size:var(--fs-2);line-height:var(--lh-2);color:var(--ink-2)}
+.guided-dialog.is-chat{max-width:min(640px,calc(100vw - 2rem))!important}
+.guided-dialog.is-chat .from-chat{max-width:none}
+/* The way on stays in view under a long reading. */
+.guided-dialog.is-chat .from-chat .actions{position:sticky;bottom:-28px;padding:var(--s3) 0 28px;border-top:1px solid var(--rule);background:var(--popover)}
 .lp-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:end;margin-top:var(--s6);max-width:540px}
 .lp-form>label{margin:0;min-width:0}
 .lp-form .wide{grid-column:1/-1}

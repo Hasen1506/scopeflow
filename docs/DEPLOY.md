@@ -48,9 +48,9 @@ registration is done by the business, not in code.
 
 | Variable | What it does |
 | --- | --- |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Turns AI on (defaults: `gpt-4o-mini` / `claude-haiku-5-5`; careful tier `gpt-4o` / `claude-sonnet-5-5`). |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Any one turns on drafting, reading a pasted chat with AI and the scope check (used in that order; `SCOPEFLOW_LLM_PROVIDER` puts one first). Defaults: `gpt-4o-mini` / `claude-haiku-5-5` / `gemini-3.8-flash`; careful tier `gpt-4o` / `claude-sonnet-5-6` / `gemini-4-hydrogen`. `GEMINI_API_KEY` also runs the advisor and the photo reader. |
 | `SCOPEFLOW_LLM_PROVIDER` | `openai` or `anthropic` when both keys are set (OpenAI wins otherwise). |
-| `SCOPEFLOW_OPENAI_MODEL`, `SCOPEFLOW_ANTHROPIC_MODEL` (and `_CAREFUL`) | Model overrides. |
+| `SCOPEFLOW_OPENAI_MODEL`, `SCOPEFLOW_ANTHROPIC_MODEL`, `SCOPEFLOW_GEMINI_MODEL` (and `_CAREFUL`) | Model overrides. |
 | `SCOPEFLOW_EMBEDDINGS` | `openai` (uses `OPENAI_API_KEY`, `text-embedding-3-small`) or `voyage` (`VOYAGE_API_KEY`, `voyage-3.5`): the radar also matches requests to clauses by meaning, across languages. Optional `SCOPEFLOW_EMBEDDING_MODEL`, `SCOPEFLOW_EMBEDDING_MIN` (default 0.45). |
 
 **Model lifecycle.** The daily job runs `node scripts/check-models.mjs`: it asks each provider's Models API

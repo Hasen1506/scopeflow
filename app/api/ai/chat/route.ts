@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { aiFailure, aiGate, aiOff } from '@/lib/ai-gate';
 import { appendAdvisorTurn, clearAdvisorMessages, listAdvisorMessages } from '@/lib/events-store';
 import { failure, json, ownerAuth, readText, safeOrigin } from '@/lib/server';
+import {CAREFUL_MODELS, DEFAULT_MODELS} from '@/lib/llm';
 
 export const dynamic = 'force-dynamic';
 const MAX_BYTES = 160 * 1024;
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return json({ error: parsed.error.issues[0]?.message || 'Check your message.' }, 400);
 
   const { message, persona, speed, collectionId, contextSummary, history } = parsed.data;
-  const model = speed === 'fast' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+  const model = (speed === 'fast' ? DEFAULT_MODELS : CAREFUL_MODELS).gemini;
 
   const EDITOR_PATCH_GUIDE = `
 EDITOR DRAFTING & PATCH CAPABILITY:

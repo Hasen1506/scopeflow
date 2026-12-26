@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import Link from 'next/link';
-import {ArrowUpRight,BookUser,ShieldCheck,Sparkles,X,Zap} from 'lucide-react';
+import {ArrowUpRight,BookUser,MessageSquareText,ShieldCheck,Sparkles,X,Zap} from 'lucide-react';
 import {toast} from 'sonner';
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '@/components/ui/select';
 import {Scope,itemsOf,hasDepositScheduleConflict,DEPOSIT_SCHEDULE_CONFLICT} from '@/lib/scope';
@@ -22,6 +22,8 @@ import type {Ws} from './state';
 import {stepState} from './step-state';
 import {errorId,describedBy} from '@/lib/a11y';
 import {SaveBarHeight} from '../save-bar-height';
+import {providerName} from '@/lib/llm-names';
+import {useAppLang} from '../components/app-lang-provider';
 
 const QUICK_UNIVERSAL_STARTERS: {id: VerticalId; label: string}[] = [
   {id: 'housing-rent', label: 'Rent & deposit'},
@@ -70,6 +72,7 @@ function focusScopeField(field: string, itemId?: string, subfield?: 'title' | 'a
 
 function EditorFieldsView({w}: {w: Ws}) {
   const advisorOn = useAdvisorAvailable();
+  const {strings} = useAppLang();
   const {emailTouched,setEmailTouched,fieldErrs,active,ai,aiQuality,applyTemplate,blockReason,brief,busy,clientEmail,deleteTemplate,draft,draftSync,draftWithAi,fees,field,fromTemplate,hasMoneyTerms,isSample,library,loading,moneySummary,optional,preview,problems,save,saveEmail,saveTemplate,savedEmail,setAiQuality,setBrief,setClientEmail,setDraft,setGuidedOpen,setImportError,setImportOpen,setIsSample,setItems,setNotice,setSendFallback,setSupersede,setTplName,setTplOpen,signedIn,startFromAgreement,supersede,tplName,tplOpen}=w;
   const [dirOpen, setDirOpen] = useState(false);
   const [showMoreTemplates, setShowMoreTemplates] = useState(false);
@@ -147,15 +150,16 @@ function EditorFieldsView({w}: {w: Ws}) {
      </div>
      {active&&clientEmail.trim().toLowerCase()!==savedEmail&&<p className="fine pull-up">Not saved yet. <button type="button" className="help-link" disabled={busy} onClick={saveEmail}>Save email</button> (no new version needed)</p>}
       {/* Compact Ways to start: 1-row quick actions + modern universal starters + expandable business templates */}
-     <details className="disclosure section-gap start-options" open={!startedEditing||undefined}><summary>Ways to start <span className="quiet">· {advisorOn||ai.enabled?'AI draft, ':''}quick start, everyday &amp; business templates</span></summary>
+     <details className="disclosure section-gap start-options" open={!startedEditing||undefined}><summary>Ways to start <span className="quiet">· from a chat, a few questions or a template</span></summary>
       <div className="start-compact">
         <div className="start-quick-bar">
           {ai.enabled ? (
-            <details className="ai-draft inline-ai-draft"><summary>Draft from a brief with AI</summary><p className="fine">Describe the project in a few sentences. {ai.provider==='openai'?'OpenAI':'Anthropic'} drafts a scope into the editor; nothing is saved or sent.</p><AiQuality ai={ai} value={aiQuality} onChange={setAiQuality}/><label>Project brief<textarea rows={3} maxLength={4000} placeholder="e.g. Five-page website for a dental clinic in Chennai, bilingual, with booking form, launch in six weeks, budget ₹1.5 lakh" value={brief} onChange={e=>setBrief(e.target.value)}/></label><button className="secondary" disabled={busy||brief.trim().length<20||!signedIn} onClick={draftWithAi}>{busy?'Drafting…':'Draft with AI'}</button></details>
+            <details className="ai-draft inline-ai-draft"><summary>Draft from a brief with AI</summary><p className="fine">Describe the project in a few sentences. {providerName(ai.provider)} drafts a scope into the editor; nothing is saved or sent.</p><AiQuality ai={ai} value={aiQuality} onChange={setAiQuality}/><label>Project brief<textarea rows={3} maxLength={4000} placeholder="e.g. Five-page website for a dental clinic in Chennai, bilingual, with booking form, launch in six weeks, budget ₹1.5 lakh" value={brief} onChange={e=>setBrief(e.target.value)}/></label><button className="secondary" disabled={busy||brief.trim().length<20||!signedIn} onClick={draftWithAi}>{busy?'Drafting…':'Draft with AI'}</button></details>
           ) : advisorOn && (
-            <button type="button" className="primary events-compact-btn" onClick={openAiDrafter}><Sparkles size={13} aria-hidden="true"/>Draft with AI Advisor</button>
+            <button type="button" className="secondary events-compact-btn" onClick={openAiDrafter}><Sparkles size={13} aria-hidden="true"/>Draft with AI Advisor</button>
           )}
-          <button type="button" className="secondary events-compact-btn" onClick={()=>setGuidedOpen(true)}><Zap size={13} aria-hidden="true"/>Quick start</button>
+          <button type="button" className="primary events-compact-btn" onClick={()=>setGuidedOpen('chat')}><MessageSquareText size={13} aria-hidden="true"/>{strings.chat.button}</button>
+          <button type="button" className="secondary events-compact-btn" onClick={()=>setGuidedOpen('form')}><Zap size={13} aria-hidden="true"/>{strings.editor.quickFillBtn}</button>
           <Link className="secondary events-compact-btn" href="/check"><ShieldCheck size={13} aria-hidden="true"/>Scan a quote</Link>
           <button type="button" className="link-button start-import-btn" onClick={()=>{setImportOpen(true);setImportError('');}}>Import JSON…</button>
         </div>

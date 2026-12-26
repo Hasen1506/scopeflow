@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import {Plus} from 'lucide-react';
+import {MessageSquareText,Plus} from 'lucide-react';
 import {InsightsPanel} from '../insights-panel';
 import {EmptyState,Skeleton} from '../ui';
 import {daysAgo} from '@/lib/time';
@@ -34,7 +34,7 @@ export function projectList(w:Ws){const {amountLine,busy,cardAction,cards,discar
   const row=(c:Card)=><li key={c.s.project_id} className="project-row"><div className="pr-main"><h3 className="pc-title"><button type="button" className="pc-open" onClick={()=>void select(c.s)} disabled={busy} aria-describedby={'pc-'+c.s.project_id}>{c.s.content.title}</button></h3><p id={'pc-'+c.s.project_id} className="pr-sub">{sub(c)}</p></div><p className="pr-money">{amountLine(c)}</p><div className="pr-action">{cardAction(c)}</div></li>;
   if(loading)return <Skeleton rows={4} label="Loading projects…"/>;
   if(!signedIn)return <EmptyState title="Your projects live here">Sign in to see your saved projects and what to do next. <Link className="help-link" href="/auth/sign-in?return_to=%2F">Sign in</Link></EmptyState>;
-  if(scopes.length===0&&!hasDrafts)return <EmptyState title="Start with your first scope" action={<><button className="primary" onClick={()=>void parkAndNewScope()}><Plus size={16}/>Write your first scope</button><Link className="secondary" href="/hub">Check a quote you were given</Link></>}>Write what you will do and what it costs. Saving makes a link your client can approve without an account.</EmptyState>;
+  if(scopes.length===0&&!hasDrafts)return <EmptyState title="Start with your first scope" action={<><button className="primary" onClick={()=>w.setGuidedOpen('chat')}><MessageSquareText size={16}/>Paste the chat with your client</button><button className="secondary" onClick={()=>void parkAndNewScope()}><Plus size={16}/>Write your first scope</button></>}>Paste the conversation where you agreed the work and the price, or write it yourself. Saving makes a link your client can approve without an account.</EmptyState>;
   const owed=dueCount?moneyMap(dueByCurrency):null;
   return <>
      {ins&&ins.projects>0&&<p className="home-money"><span><strong>{moneyMap(ins.fee_now)}</strong> agreed</span>{owed&&<span><strong>{owed}</strong> still to collect</span>}</p>}

@@ -229,7 +229,8 @@ test('lintScope surfaces Packers & Movers traps in the editor and applySmartFix 
 test('Tamil and Hindi strings include concise nav labels and editor chrome translations', () => {
   for (const lang of ['en', 'ta', 'hi'] as const) {
     const s = getAppStrings(lang);
-    assert.ok(s.nav.allDeals.length <= 16, `${lang} allDeals nav label should stay concise: ${s.nav.allDeals}`);
+    for (const word of [s.nav.projects, s.nav.templates, s.nav.tools, s.nav.account]) assert.ok(word.length <= 16, `${lang} nav label should stay concise: ${word}`);
+    assert.equal(s.nav.toolLinks.length, 6); assert.equal(s.nav.accountLinks.length, 3);
     assert.ok(s.nav.vault.length <= 14, `${lang} vault nav label should stay concise: ${s.nav.vault}`);
     assert.ok(s.editor.fullWidthEdit.length > 0 && s.editor.testReviewLink.length > 0 && s.editor.liveSheet.length > 0);
   }

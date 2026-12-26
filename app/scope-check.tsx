@@ -2,6 +2,7 @@
 import {useEffect, useId, useRef, useState} from 'react';
 import {Copy, Search} from 'lucide-react';
 import type {RadarResult} from '@/lib/radar';
+import {providerName} from '@/lib/llm-names';
 import type {Agreement, ChangeOrder} from '@/lib/ledger';
 import type {Scope} from '@/lib/scope';
 import {api, post} from './ui';
@@ -76,7 +77,7 @@ export function ScopeCheck({projectId, busy, onDraft, onLogRound, onRevise, ai: 
           <ul>{result.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
           {result.citations.length > 0 && <ul className="citations" aria-label="Clauses cited">{result.citations.map(c => <li key={c.id}><span className="diff-badge diff-change">§{c.id}</span> <span className="quiet">{c.kind}</span> “{c.text}”</li>)}</ul>}
           {result.note && <p className="fine">{result.note}</p>}
-          <p className="fine">{result.engine === 'llm' ? `An AI reading (${used?.provider === 'anthropic' ? 'Anthropic' : 'OpenAI'}${used?.model ? ', ' + used.model : ''}) checked against the numbered clauses; it must cite clauses that exist.` : `A keyword check against your deliverables and exclusions${used?.enabled ? '' : ' (the AI check is not set up on this server)'}.`} Read the request yourself before replying.</p>
+          <p className="fine">{result.engine === 'llm' ? `An AI reading (${providerName(used?.provider)}${used?.model ? ', ' + used.model : ''}) checked against the numbered clauses; it must cite clauses that exist.` : `A keyword check against your deliverables and exclusions${used?.enabled ? '' : ' (the AI check is not set up on this server)'}.`} Read the request yourself before replying.</p>
           <label>Suggested reply<textarea rows={3} readOnly value={result.reply} onFocus={e => e.target.select()} /></label>
           <div className="actions">
             <button type="button" className="secondary" onClick={async () => { try { await navigator.clipboard.writeText(result.reply); flagCopy('ok'); } catch { flagCopy('fail'); } }}><Copy size={15} />{copied === 'ok' ? 'Copied' : 'Copy reply'}</button>{copied === 'fail' && <span className="error-text" role="status">Copy failed. Select the reply and copy it.</span>}

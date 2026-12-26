@@ -342,7 +342,7 @@ test('model guard: a model the provider no longer serves is reported; retirement
   const seen = [];
   const fetchImpl = async url => { seen.push(url); return new Response('{}', {status: url.includes('claude-haiku-4-5') ? 404 : 200}); };
   const r = await checkModels({ANTHROPIC_API_KEY: 'k', SCOPEFLOW_ANTHROPIC_MODEL: 'claude-haiku-4-5'}, {today: '2026-10-09', fetchImpl});
-  assert.deepEqual(r.map(x => [x.tier, x.model, x.status]), [['fast', 'claude-haiku-4-5', 'missing'], ['careful', 'claude-sonnet-5-5', 'available']]);
+  assert.deepEqual(r.map(x => [x.tier, x.model, x.status]), [['fast', 'claude-haiku-4-5', 'missing'], ['careful', 'claude-sonnet-5-6', 'available']]);
   assert.match(r[0].warning, /not served by anthropic any more .* SCOPEFLOW_ANTHROPIC_MODEL to a current model/);
   assert.equal(r[1].warning, null);
   assert.equal(seen[0], 'https://api.anthropic.com/v1/models/claude-haiku-4-5');

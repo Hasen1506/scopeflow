@@ -1,21 +1,23 @@
 // Optional language-model access for AI drafting (PR D) and the scope-creep radar (PR E).
 //
-// Off unless the operator sets OPENAI_API_KEY or ANTHROPIC_API_KEY (OpenAI wins when both are
-// set; SCOPEFLOW_LLM_PROVIDER=openai|anthropic forces one). Models are configurable with
-// SCOPEFLOW_OPENAI_MODEL / SCOPEFLOW_ANTHROPIC_MODEL. Every call asks for one JSON object,
+// Off unless the operator sets OPENAI_API_KEY, ANTHROPIC_API_KEY or GEMINI_API_KEY (used in that order;
+// SCOPEFLOW_LLM_PROVIDER=openai|anthropic|gemini puts one first). Models are configurable with
+// SCOPEFLOW_OPENAI_MODEL / SCOPEFLOW_ANTHROPIC_MODEL / SCOPEFLOW_GEMINI_MODEL. Every call asks for one JSON object,
 // has a timeout, and never echoes the API key in an error. `fetchImpl` is injectable so tests
 // never touch the network.
 
-export type LlmProvider = 'openai' | 'anthropic';
+import {PROVIDER_NAMES, type LlmProvider} from './llm-names.ts';
+export {PROVIDER_NAMES, type LlmProvider};
+const PROVIDERS = Object.keys(PROVIDER_NAMES) as LlmProvider[];
+const ENV_NAME: Record<LlmProvider, string> = {openai: 'OPENAI', anthropic: 'ANTHROPIC', gemini: 'GEMINI'};
 /** fast: the cheap default for drafting and the radar. careful: a stronger model the owner can pick per request. */
 export type LlmTier = 'fast' | 'careful';
 export type LlmConfig = {provider: LlmProvider; apiKey: string; model: string; tier?: LlmTier; /** L11: tried in order when this model answers 404 or "deprecated". */ fallbacks?: LlmConfig[]};
 type Env = Record<string, string | undefined>;
 
-// Checked 2026-10-09 against the providers' model lists. Anthropic: claude-haiku-5-5 is the current
-// Haiku (claude-haiku-4-5 is still served but is the previous generation), claude-sonnet-5-5 the current Sonnet.
-export const DEFAULT_MODELS: Record<LlmProvider, string> = {openai: 'gpt-4o-mini', anthropic: 'claude-haiku-5-5'};
-export const CAREFUL_MODELS: Record<LlmProvider, string> = {openai: 'gpt-4o', anthropic: 'claude-sonnet-5-5'};
+// Checked 2026-12-25 against the providers' model lists.
+export const DEFAULT_MODELS: Record<LlmProvider, string> = {openai: 'gpt-4o-mini', anthropic: 'claude-haiku-5-5', gemini: 'gemini-3.8-flash'};
+export const CAREFUL_MODELS: Record<LlmProvider, string> = {openai: 'gpt-4o', anthropic: 'claude-sonnet-5-6', gemini: 'gemini-4-hydrogen'};
 
 // L11 (WS-06): model registry with ordered fallbacks per tier. SCOPEFLOW_MODELS overrides it, as
 // "fast=openai:gpt-4o-mini,anthropic:claude-haiku-5-5;careful=openai:gpt-4o" or JSON
@@ -27,8 +29,8 @@ export const CAREFUL_MODELS: Record<LlmProvider, string> = {openai: 'gpt-4o', an
 // (The fallback ids follow the providers' published model lists as of the last check; the daily
 // check-models job flags any that stop being served.)
 export const FALLBACK_MODELS: Record<LlmTier, Record<LlmProvider, string[]>> = {
-  fast: {openai: ['gpt-4.1-mini'], anthropic: ['claude-sonnet-5-5']},
-  careful: {openai: ['gpt-4.1'], anthropic: ['claude-opus-4-7']},
+  fast: {openai: ['gpt-4.1-mini'], anthropic: ['claude-sonnet-5-6'], gemini: ['gemini-4-hydrogen']},
+  careful: {openai: ['gpt-4.1'], anthropic: ['claude-opus-5-6'], gemini: ['gemini-3.8-flash']},
 };
 type ModelRef = {provider: LlmProvider; model: string};
 /** Parses SCOPEFLOW_MODELS; null when unset or unusable. */
@@ -44,7 +46,7 @@ export function parseModelRegistry(value: string | undefined | null): Partial<Re
     const tier = k.trim().toLowerCase() as LlmTier;
     if (tier !== 'fast' && tier !== 'careful') continue;
     const refs = list.map(x => x.trim()).filter(Boolean).map(x => { const [p, ...m] = x.split(':'); return {provider: p.trim().toLowerCase() as LlmProvider, model: m.join(':').trim()}; })
-      .filter(r => (r.provider === 'openai' || r.provider === 'anthropic') && /^[A-Za-z0-9._:-]{2,80}$/.test(r.model));
+      .filter(r => PROVIDERS.includes(r.provider) && /^[A-Za-z0-9._:-]{2,80}$/.test(r.model));
     if (refs.length) out[tier] = refs;
   }
   return Object.keys(out).length ? out : null;
@@ -72,6 +74,7 @@ export const MODEL_RETIREMENTS: Record<string, string> = {
   'claude-3-5-haiku-20241022': '2026-02-19', 'claude-3-5-haiku-latest': '2026-02-19', 'claude-3-haiku-20240307': '2026-04-20',
   'claude-3-7-sonnet-20250219': '2026-02-19', 'claude-sonnet-4-20250514': '2026-05-14', 'claude-opus-4-20250514': '2026-05-14',
   'claude-haiku-4-5': '2026-10-15', 'claude-haiku-4-5-20251001': '2026-10-15',
+  'gemini-2.5-flash': '2026-12-01', 'gemini-2.5-pro': '2026-12-01', 'gemini-3.1-flash-lite': '2027-05-07',
   'gpt-3.5-turbo': '2025-09-01', 'gpt-4-32k': '2025-06-06',
 };
 /** null, or a warning when `model` is retired or retires within `days` days of `today`. */
@@ -82,6 +85,9 @@ export function retirementWarning(model: string, today = new Date().toISOString(
   const left = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
   return left <= days ? `The configured model ${model} is scheduled to retire on ${date} (in ${left} day${left === 1 ? '' : 's'}). Change the model setting before then.` : null;
 }
+
+const HOSTS: Record<LlmProvider, string> = {openai: 'https://api.openai.com', anthropic: 'https://api.anthropic.com', gemini: 'https://generativelanguage.googleapis.com'};
+const authHeaders = (c: LlmConfig): Record<string, string> => c.provider === 'openai' ? {Authorization: `Bearer ${c.apiKey}`} : c.provider === 'gemini' ? {'x-goog-api-key': c.apiKey} : {'x-api-key': c.apiKey, 'anthropic-version': '2023-06-01'};
 
 export type ModelCheck = {provider: LlmProvider; tier: LlmTier; model: string; status: 'available' | 'missing' | 'unreachable'; warning: string | null};
 /**
@@ -94,33 +100,33 @@ export async function checkModels(env: Env = process.env, {today = new Date().to
   // L11: with `chain`, every model in each tier's chain (primary and fallbacks), so a fallback that is gone too is caught early.
   for (const tier of ['fast', 'careful'] as LlmTier[]) for (const c of chain ? modelChain(env, tier) : modelChain(env, tier).slice(0, 1)) {
     if (out.some(o => o.model === c.model && o.provider === c.provider)) continue;
-    const base = env.SCOPEFLOW_MODELS_API_URL?.trim().replace(/\/+$/, '') || (c.provider === 'openai' ? 'https://api.openai.com' : 'https://api.anthropic.com');
+    const base = env.SCOPEFLOW_MODELS_API_URL?.trim().replace(/\/+$/, '') || HOSTS[c.provider];
     let status: ModelCheck['status'] = 'unreachable';
     try {
-      const r = await fetchImpl(`${base}/v1/models/${encodeURIComponent(c.model)}`, {headers: c.provider === 'openai' ? {Authorization: `Bearer ${c.apiKey}`} : {'x-api-key': c.apiKey, 'anthropic-version': '2023-06-01'}, signal: AbortSignal.timeout(10000)});
+      const r = await fetchImpl(`${base}/${c.provider === 'gemini' ? 'v1beta' : 'v1'}/models/${encodeURIComponent(c.model)}`, {headers: authHeaders(c), signal: AbortSignal.timeout(10000)});
       status = r.ok ? 'available' : r.status === 404 ? 'missing' : 'unreachable';
     } catch { status = 'unreachable'; }
-    const warning = status === 'missing' ? `The configured ${tier} model ${c.model} is not served by ${c.provider} any more (Models API 404). Set ${c.provider === 'openai' ? 'SCOPEFLOW_OPENAI_MODEL' : 'SCOPEFLOW_ANTHROPIC_MODEL'}${tier === 'careful' ? '_CAREFUL' : ''} to a current model (or update SCOPEFLOW_MODELS).` : retirementWarning(c.model, today, days);
+    const warning = status === 'missing' ? `The configured ${tier} model ${c.model} is not served by ${c.provider} any more (Models API 404). Set SCOPEFLOW_${ENV_NAME[c.provider]}_MODEL${tier === 'careful' ? '_CAREFUL' : ''} to a current model (or update SCOPEFLOW_MODELS).` : retirementWarning(c.model, today, days);
     out.push({provider: c.provider, tier, model: c.model, status, warning});
   }
   return out;
 }
 
 function envModel(env: Env, provider: LlmProvider, tier: LlmTier) {
-  const key = provider === 'openai' ? 'SCOPEFLOW_OPENAI_MODEL' : 'SCOPEFLOW_ANTHROPIC_MODEL';
+  const key = `SCOPEFLOW_${ENV_NAME[provider]}_MODEL`;
   return tier === 'careful'
     ? env[key + '_CAREFUL']?.trim() || CAREFUL_MODELS[provider]
     : env[key]?.trim() || DEFAULT_MODELS[provider];
 }
 /** The ordered model chain for a tier (providers without a key are skipped). */
 export function modelChain(env: Env = process.env, tier: LlmTier = 'fast'): LlmConfig[] {
-  const keys: Record<LlmProvider, string | undefined> = {openai: env.OPENAI_API_KEY?.trim() || undefined, anthropic: env.ANTHROPIC_API_KEY?.trim() || undefined};
+  const keys: Record<LlmProvider, string | undefined> = {openai: env.OPENAI_API_KEY?.trim() || undefined, anthropic: env.ANTHROPIC_API_KEY?.trim() || undefined, gemini: env.GEMINI_API_KEY?.trim() || undefined};
   const forced = env.SCOPEFLOW_LLM_PROVIDER?.trim().toLowerCase();
   const registry = parseModelRegistry(env.SCOPEFLOW_MODELS)?.[tier];
   let refs: ModelRef[];
   if (registry) refs = registry;
   else {
-    const order: LlmProvider[] = forced === 'anthropic' ? ['anthropic', 'openai'] : ['openai', 'anthropic'];
+    const order = PROVIDERS.filter(p => p === forced).concat(PROVIDERS.filter(p => p !== forced));
     refs = order.flatMap(p => [{provider: p, model: envModel(env, p, tier)}, ...FALLBACK_MODELS[tier][p].map(model => ({provider: p, model}))]);
   }
   const seen = new Set<string>();
@@ -192,23 +198,27 @@ export async function completeJson(prompt: {system: string; user: string; maxTok
 
 async function completeOnce({system, user, maxTokens = 2000}: {system: string; user: string; maxTokens?: number}, {config = llmConfig(), fetchImpl = fetch, timeoutMs = 45000}: {config?: LlmConfig | null; fetchImpl?: typeof fetch; timeoutMs?: number} = {}): Promise<unknown> {
   if (!config) throw new LlmError('AI is not configured on this server.');
-  const request: {url: string; headers: Record<string, string>; body: unknown} = config.provider === 'openai'
-    ? {url: (process.env.SCOPEFLOW_OPENAI_URL?.trim().replace(/\/+$/, '') || 'https://api.openai.com') + '/v1/chat/completions', headers: {Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json'},
-       body: {model: config.model, temperature: 0, max_tokens: maxTokens, response_format: {type: 'json_object'}, messages: [{role: 'system', content: system}, {role: 'user', content: user}]}}
-    : {url: (process.env.SCOPEFLOW_ANTHROPIC_URL?.trim().replace(/\/+$/, '') || 'https://api.anthropic.com') + '/v1/messages', headers: {'x-api-key': config.apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json'},
-       body: anthropicBody(config, system, user, maxTokens)};
+  const base = process.env[`SCOPEFLOW_${ENV_NAME[config.provider]}_URL`]?.trim().replace(/\/+$/, '') || HOSTS[config.provider], name = PROVIDER_NAMES[config.provider];
+  const request: {path: string; body: unknown} = config.provider === 'openai'
+    ? {path: '/v1/chat/completions', body: {model: config.model, temperature: 0, max_tokens: maxTokens, response_format: {type: 'json_object'}, messages: [{role: 'system', content: system}, {role: 'user', content: user}]}}
+    : config.provider === 'gemini'
+    // Thinking counts toward the output limit on current Gemini models, so the cap is raised as for Claude.
+    ? {path: `/v1beta/models/${encodeURIComponent(config.model)}:generateContent`, body: {systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: {responseMimeType: 'application/json', maxOutputTokens: Math.max(maxTokens, 8000)}}}
+    : {path: '/v1/messages', body: anthropicBody(config, system, user, maxTokens)};
   let response: Response;
   try {
-    response = await fetchImpl(request.url, {method: 'POST', headers: request.headers, body: JSON.stringify(request.body), signal: AbortSignal.timeout(timeoutMs)});
+    response = await fetchImpl(base + request.path, {method: 'POST', headers: {...authHeaders(config), 'Content-Type': 'application/json'}, body: JSON.stringify(request.body), signal: AbortSignal.timeout(timeoutMs)});
   } catch {
-    throw new LlmError(`The ${config.provider === 'openai' ? 'OpenAI' : 'Anthropic'} API could not be reached.`);
+    throw new LlmError(`The ${name} API could not be reached.`);
   }
   const data = await response.json().catch(() => null) as Record<string, unknown> | null;
   if (response.status === 404 || ((response.status === 400 || response.status === 410) && GONE.test(JSON.stringify(data ?? {}).slice(0, 2000)))) throw new ModelGone(`The configured model ${config.model} is not available (HTTP ${response.status}).`);
-  if (!response.ok || !data) throw new LlmError(`The ${config.provider === 'openai' ? 'OpenAI' : 'Anthropic'} API refused the request (HTTP ${response.status}).`);
-  if (data.stop_reason === 'refusal') throw new LlmError('The model declined this request.');
+  if (!response.ok || !data) throw new LlmError(`The ${name} API refused the request (HTTP ${response.status}).`);
+  const candidate = (data.candidates as {finishReason?: string; content?: {parts?: {text?: string; thought?: boolean}[]}}[] | undefined)?.[0];
+  if (data.stop_reason === 'refusal' || (data.promptFeedback as {blockReason?: string} | undefined)?.blockReason || /^(SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII)$/.test(candidate?.finishReason ?? '')) throw new LlmError('The model declined this request.');
   const text = config.provider === 'openai'
     ? (data.choices as {message?: {content?: string}}[] | undefined)?.[0]?.message?.content
+    : config.provider === 'gemini' ? candidate?.content?.parts?.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('') || undefined
     : (data.content as {type?: string; text?: string}[] | undefined)?.find(part => part.type === 'text')?.text;
   if (typeof text !== 'string') throw new LlmError('The model returned no text.');
   return extractJson(text);
