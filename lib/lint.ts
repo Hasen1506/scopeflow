@@ -265,7 +265,7 @@ function appendLine(existing: string, addition: string): string {
   if (!add) return existing;
   if (!base) return add;
   if (base.toLowerCase().includes(add.toLowerCase())) return existing;
-  const sep = /[.!?]$/.test(base) ? '\n' : '.\n';
+  const sep = /[.!?।]$/.test(base) ? '\n' : '.\n';
   return `${base}${sep}${add}`.slice(0, 3000);
 }
 

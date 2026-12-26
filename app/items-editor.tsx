@@ -107,7 +107,7 @@ export function ItemsEditor({items: kept, currency, onChange, errorRef, copy, fi
  * line total it makes shown under it (no "unit" in these names: the row's Unit field keeps its label to itself). The switch keeps the money the same; it is offered per unit only when the
  * line total divides exactly by the qty, so switching never changes what the client pays.
  */
-function PriceField({item, name, currency, perUnit, onLine, onUnit, onMode}: {item: Item; name: string; currency: string; perUnit: boolean; onLine: (price: number | null) => void; onUnit: (unit: number | null) => void; onMode: (perUnit: boolean) => void}) {
+export function PriceField({item, name, currency, perUnit, onLine, onUnit, onMode}: {item: Item; name: string; currency: string; perUnit: boolean; onLine: (price: number | null) => void; onUnit: (unit: number | null) => void; onMode: (perUnit: boolean) => void}) {
   const {w, say} = useWork();
   const value = perUnit ? item.unit_price : item.price, what = perUnit ? 'Price each' : 'Price';
   // R5-04: the field keeps exactly what was typed ("1e400" stays "1e400" with its inline error); the item gets the
@@ -138,7 +138,7 @@ function PriceField({item, name, currency, perUnit, onLine, onUnit, onMode}: {it
 
 /** UX-C37: the field keeps what is typed, so clearing it to type a new number does not snap back to 1. The item
  *  keeps its last valid quantity while the field is empty; on blur an empty or invalid field shows that value again. */
-function QtyInput({value, onChange}: {value: number; onChange: (qty: number) => void}) {
+export function QtyInput({value, onChange}: {value: number; onChange: (qty: number) => void}) {
   const [raw, setRaw] = useState(String(value));
   const [seen, setSeen] = useState(value);
   // The item changed from outside (undo, template, AI draft): show the new quantity.

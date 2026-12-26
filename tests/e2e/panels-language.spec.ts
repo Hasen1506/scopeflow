@@ -92,6 +92,8 @@ for (const lang of ['hi', 'ta'] as const) test(`${lang}: an agreement is written
   await page.goto('/?new=1');
   await page.getByRole('button', {name: LOOK_STRINGS[lang].write, exact: true}).click();
   const field = (n: string) => page.locator(`[data-scope-field=${n}]`), save = page.getByRole('button', {name: w('Save & create review link')});
+  // The whole form is still there, behind one link on the page they will see (write-page.spec.ts has the page itself).
+  await page.getByRole('button', {name: w('Show all details')}).click();
   await expect(field('title')).toBeVisible();
   // Every folded part of the form is opened, and an empty form is refused in the same language, at the fields.
   await page.locator('main details').evaluateAll(all => all.forEach(d => { (d as HTMLDetailsElement).open = true; }));

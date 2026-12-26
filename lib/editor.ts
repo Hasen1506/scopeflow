@@ -91,8 +91,9 @@ export function restoreDraft(raw: string | null, now = Date.now(), account: stri
 }
 /** Is this draft worth keeping (i.e. not the untouched example or an empty form)? */
 export function meaningfulDraft(draft: Scope, sample: Scope, ...blanks: Scope[]) {
-  const text = JSON.stringify(draft);
-  return text !== JSON.stringify(sample) && blanks.every(b => text !== JSON.stringify(b));
+  // Which side the writer is on, and no rounds of changes, are how the new look starts an empty page: not something typed.
+  const {payer: _side, ...rest} = draft, same = (b: Scope) => JSON.stringify({...rest, revisions: draft.revisions || b.revisions}) === JSON.stringify(b);
+  return !same(sample) && JSON.stringify(draft) !== JSON.stringify(sample) && !blanks.some(same);
 }
 /** Browser only: forget every stored draft (sign-out, account deletion, switching account). */
 export function forgetDrafts() {

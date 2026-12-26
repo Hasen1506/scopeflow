@@ -62,14 +62,25 @@ the rest of the money before the work is done.
 | NL-50 | Asha | A one-click fix read "Add Add a clause…", and some warnings gave figures nobody could show a source for ("#1 scam", "25–40%") | The label is the clause's own name; the warnings say what can go wrong, without a figure |
 | NL-51 | Asha | Starting from "Rent & Deposits" set off the app's own warning that the line "sounds plural" | Each start names one piece of work, such as "Flat or room rent" |
 | NL-52 | Asha, on a phone | Starter buttons were squeezed into tall columns, the rate in the tax table was off the screen, and "Quick splits" touched the button beside it | One line each, the rate beside its section, and a gap |
+| NL-53 | Everyone who writes one | The new look asked for an agreement with the old look's form: some thirty boxes, most of them empty, beside a preview of the page that mattered | The page is the editor. Their sheet, filled in as you go; tap a line and only that line opens; one question at a time beside it, needed ones first; extras are small buttons; one button at the bottom. The whole form is still behind "Show all details" |
+| NL-54 | A caterer | Was asked about "revision rounds", which nobody has for a lunch, and every draft promised two of them | A question is asked only where it fits the deal and the side (`lib/write-asks.ts`). Rounds start at none and are asked about for work made to someone's taste |
+| NL-55 | Ravi, paying | The traps to look out for were a score under the form, read after everything was written | They are among the questions, with the clause shown before it is added, and only for the side that falls into them |
+| NL-56 | Asha, changing a sent agreement | The form to revise it opened at the bottom of the page, under the approval | The sheet opens where it is, and closes again |
+| NL-57 | Asha | A line of work with one letter in it was refused when saving, without showing which line | Saving opens the line that was refused |
+| NL-58 | Hindi writers | A clause added after a sentence that ended in "।" got a full stop as well | The danda ends a sentence |
+| NL-59 | Asha, after "make it 60, not 50" | "Change the text" on Today opened the agreement and closed the page for writing again. The app took the address it had just written itself for a link to follow, so the first agreement opened was always loaded twice | Once an agreement is open, the address is the app's own. It is loaded once, and the page for writing stays open |
+| NL-60 | A tenant, on a phone | While a long question filled the screen, the save button sat half under the menu | It has the whole page to stick to, and stays above the menu |
+| NL-61 | The same tenant | Paying, and asked for the price "before tax, if you charge any" | "The price you were told" |
 
 NL-16 to NL-30 were found by using the built version in a browser, not on the canvas; NL-31 to NL-43 by the journeys
-below; NL-44 to NL-52 by going through the open agreement, the form and the list in Hindi and Tamil. All 52
+below; NL-44 to NL-52 by going through the open agreement, the form and the list in Hindi and Tamil; NL-53 to NL-61 by writing agreements on the new page. All 61
 are built.
+
+![Before: the form beside the page. After: the page itself, with one question at a time](audit-2026-12/img/write-page.jpg)
 
 ![Money in Hindi and Changes in Tamil](audit-2026-12/img/panels-language.jpg)
 
-## 139 journeys
+## 155 journeys
 
 Each is one person with one thing to do, from the first page to the last, in a real Chromium: it clicks, types and
 reads what is on the screen, as the owner, the client or both in two separate browsers. Phones, a tablet and a
@@ -87,6 +98,7 @@ the Emirates, Japan, Kenya, the United States and Brazil.
 | G | 15 | First visits and sign-up, a wrong password, the pages anyone can read |
 | H | 10 | Keyboard only, text at 200%, dark in all five looks |
 | I | 18 | Every main page in Hindi and Tamil, the switch of looks, signing out |
+| K | 16 | The writing page: a caterer, a designer, a contractor, a host, a home owner and a tenant answer every question by choosing, in their own words, by skipping or after going back; EN, HI, TA; then the other side says yes |
 
 ![The plan of a wedding on a phone, in English and Tamil](audit-2026-12/img/plan-phone.jpg)
 
@@ -124,7 +136,8 @@ The old look stays, for good, and is what a new visitor gets. The switch is in t
   `app/workspace/shell.tsx` shows it. The forms are the same components, so a fix in one is a fix in both.
 
 `tests/e2e/new-look.spec.ts` walks the switch, both sides and every page in light and dark; `tests/e2e/payer-side.spec.ts` walks the payer's, and
-`tests/e2e/plan-page.spec.ts` the plan and the findings from NL-31 on.
+`tests/e2e/plan-page.spec.ts` the plan and the findings from NL-31 on, and `tests/e2e/write-page.spec.ts` the writing page (NL-53 on;
+its questions are in `tests/property/write-asks.test.mjs`).
 
 ## The record behind it
 

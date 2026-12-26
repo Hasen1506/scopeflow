@@ -39,8 +39,9 @@ test('a landlord’s message is checked: the risky lines, a polite message, then
   await expect(page.getByRole('link', {name: 'Open WhatsApp'})).toHaveAttribute('href', /My%20own%20words|My\+own\+words/);
 
   await page.getByRole('button', {name: 'Write it as an agreement'}).click();
-  await expect(page.getByLabel('Property / Agreement name')).toHaveValue('Rental and deposit');
-  await expect(page.locator('main textarea').filter({hasText: 'Only real damage'}).first()).toBeVisible();
+  // Their page, already filled in: the name, and what was asked for as a line of its own.
+  await expect(page.getByRole('heading', {level: 1, name: 'Rental and deposit'})).toBeVisible();
+  await expect(page.locator('.paper')).toContainText('Only real damage');
   await page.goBack();
   await expect(page.locator('mark').first()).toBeVisible();
 });
@@ -89,8 +90,8 @@ test('"Get a yes" writes the agreement, and the event knows it when you come bac
   await o.post('/api/events', {id: 'ev' + id, kind: 'marriage', title: 'TEST Sangeet', currency: 'INR', startDate: day(40), subEvents: [], vendors: [vendor('c' + id, 'music-dj', 'DJ Nikhil', 60000, 0, null)]});
   await page.goto('/events');
   await page.getByRole('button', {name: /Get a yes/}).first().click();
-  await expect(page.getByLabel('Client', {exact: true}).or(page.getByLabel(/^Vendor/)).first()).toHaveValue('DJ Nikhil');
-  await page.getByRole('button', {name: /Save & create review link/}).first().click();
+  await expect(page.locator('.paper')).toContainText('DJ Nikhil');
+  await page.getByRole('button', {name: 'Save and make the link'}).click();
   await expect(page.getByRole('tab', {name: 'Agreement'})).toBeVisible();
   await page.goto('/events');
   await expect(page.getByText('Sent, no answer yet')).toBeVisible();
