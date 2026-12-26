@@ -88,7 +88,7 @@ export function LangSwitcher({compact = false}: {compact?: boolean}) {
   return (
     <div
       className={`inline-flex items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-0.5 ${
-        compact ? 'text-[11px]' : 'text-[12px]'
+        compact ? 'text-xs' : 'text-xs'
       }`}
       role="group"
       aria-label="Interface language"

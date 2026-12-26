@@ -59,11 +59,12 @@ test('an app cannot connect under one of our names', async () => {
 });
 
 test('AI is offered only where it can answer, and never on a page where someone signs, pays or signs in', () => {
-  const src = read('app/components/advisor-chat.tsx');
+  const src = read('app/components/advisor.tsx');
   const re = new RegExp(/const NO_ADVISOR = \/(.+)\/;/.exec(src)[1]);
   for (const p of ['/review/abc', '/cosign/abc', '/pay/abc', '/auth/sign-in', '/verify', '/oauth/authorize', '/onboarding', '/payment-return']) assert.match(p, re, p);
   for (const p of ['/', '/hub', '/events', '/account', '/reviewer-guide']) assert.doesNotMatch(p, re, p);
-  assert.match(src, /if \(!available\) return null;/);
+  assert.match(src, /return available \? <AdvisorChat \/> : null;/);
+  assert.match(read('app/components/advisor-chat.tsx'), /if \(!available\) return null;/);
   for (const f of ['app/lint-panel.tsx', 'app/workspace/editor.tsx', 'app/events/events-hub.tsx']) assert.match(read(f), /useAdvisorAvailable\(\)/, f);
   assert.match(read('app/api/auth/session/route.ts'), /advisor: advisorConfigured\(\)/);
 });

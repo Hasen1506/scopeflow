@@ -86,7 +86,7 @@ export function InsightsPanel({signedIn}: {signedIn: boolean}) {
       </>}
       {data.series?.some(x => x.change_orders || Object.keys(x.recovered).length || Object.keys(x.goodwill).length) && <>
         <h4 className="section-gap">By month</h4>
-        <div className="table-scroll"><table className="insights-series"><caption className="sr-only">Change orders, money recovered and goodwill by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Change orders</th><th scope="col">Recovered</th><th scope="col">Goodwill</th></tr></thead>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="By month, scrolls sideways"><table className="insights-series"><caption className="sr-only">Change orders, money recovered and goodwill by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Change orders</th><th scope="col">Recovered</th><th scope="col">Goodwill</th></tr></thead>
           <tbody>{data.series.filter(x => x.change_orders || Object.keys(x.recovered).length || Object.keys(x.goodwill).length).map(x => <tr key={x.month}><th scope="row">{x.month}</th><td>{x.change_orders}</td><td>{money(x.recovered)}</td><td>{money(x.goodwill)}</td></tr>)}</tbody></table></div>
       </>}
       {data.observations.length > 0 && <ul className="observations">{data.observations.map((o, i) => <li key={i}>{o}</li>)}</ul>}

@@ -8,7 +8,7 @@ import { SITE_ORIGIN_FALLBACK } from "@/config/site";
 import { ThemeProvider } from "./components/slots/theme-switcher";
 import { AuthProvider } from "@/lib/auth/client";
 import { AppLangProvider } from "./components/app-lang-provider";
-import AdvisorChat from "./components/advisor-chat";
+import Advisor from "./components/advisor";
 import "./globals.css";
 import "./print.css";
 
@@ -64,8 +64,10 @@ export const metadata: Metadata = {
     "verify a signed agreement",
     "MSME late payment interest calculator",
   ],
+  // Each page is its own canonical address ("./" is the page being served). A fixed "/" here told search
+  // engines that every page is a copy of the home page.
   alternates: {
-    canonical: "/",
+    canonical: "./",
   },
   openGraph: {
     type: "website",
@@ -121,7 +123,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: sessionScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
-      <body className="antialiased"><AuthProvider><AppLangProvider><a className="skip-link" href="#content">Skip to content</a>{children}<SiteFooter /><AdvisorChat /><ThemeProvider /><Toaster position="bottom-center" duration={2600} /></AppLangProvider></AuthProvider></body>
+      <body className="antialiased"><AuthProvider><AppLangProvider><a className="skip-link" href="#content">Skip to content</a>{children}<SiteFooter /><Advisor /><ThemeProvider /><Toaster position="bottom-center" duration={2600} /></AppLangProvider></AuthProvider></body>
     </html>
   );
 }

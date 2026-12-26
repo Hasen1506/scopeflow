@@ -9,7 +9,7 @@ import {coSha256, coSummary, coTotals, pctOfMinor, type Agreement, type CoView} 
 import {formatMoney, type Scope} from '@/lib/scope';
 import {fromMinor, toMinor} from '@/lib/minor';
 import {afterConsent} from '@/lib/a11y';
-import {api, post} from '@/app/ui';
+import {api, post} from '@/app/ui-core';
 import styles from '../ws-05/ws-05.module.css';
 
 export type CoCardProps = {

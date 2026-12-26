@@ -505,6 +505,10 @@ export function deliveriesOf(entries: readonly Pick<LedgerEntry, 'seq' | 'kind' 
   return out;
 }
 
+/** A refused delivery the creator still has to put right: nothing for the same milestone (or for the whole project) was delivered after it. */
+export const refusedDelivery = (deliveries: readonly DeliveryView[]): boolean =>
+  deliveries.some(d => d.state === 'objected' && !deliveries.some(later => later.seq > d.seq && (!later.milestone_id || later.milestone_id === d.milestone_id)));
+
 const nextMonth = (day: string) => { const [y, m] = day.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
 function dateBounds(date: string, ctx: EntryContext, what: string): string | null {
   if (ctx.today && date > addDays(ctx.today, 1)) return `The date ${what} cannot be in the future.`;

@@ -24,8 +24,8 @@ export function LinkProblem({problem, t, timeZone = 'UTC', onRetry}: {problem: L
       <div className="actions section-gap">
         {kind === 'unavailable' && onRetry && <button className="primary" onClick={onRetry}>{t('problem.retry')}</button>}
         {kind !== 'unavailable' && <a className="primary" href={askSenderHref(t, sender)}>{sender?.name ? t('problem.askSenderNamed', {name: sender.name}) : t('problem.askSender')}</a>}
-        <Link className="secondary" href="/">{t('problem.home')}</Link>
-        <Link className="help-link" href="/verify">{t('problem.check')}</Link>
+        <Link prefetch={false} className="secondary" href="/">{t('problem.home')}</Link>
+        <Link prefetch={false} className="help-link" href="/verify">{t('problem.check')}</Link>
       </div>
     </section>
   );

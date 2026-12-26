@@ -75,7 +75,7 @@ test('R5-01: the reaudit cases: /share quote and fields, identity panels, eviden
   assert.match(read('app/components/evidence/identity-slots.module.css'), /\.panel \{[^}]*background: var\(--surface\)/);
   assert.match(read('app/components/evidence/record-evidence.module.css'), /\.box \{[^}]*background: var\(--surface\)/);
   assert.match(read('app/components/ws-05/ws-05.module.css'), /\.totals > div \{[^}]*background: var\(--surface-2\)/);
-  assert.match(read('app/components/ws03-slots.module.css'), /\.clause \{[^}]*color: var\(--paper-ink\); background: var\(--paper\)/);
+  assert.match(read('app/components/ws03-slots.module.css'), /\.clause \{[^}]*color: var\(--paper-ink\);\s+background: var\(--paper\)/);
   assert.match(read('app/components/slots/whatsapp-share.module.css'), /\.text \{[^}]*color: var\(--paper-ink\); background: var\(--paper\)/);
   // Theme A light is where it broke: cream --ink on cream --paper.
   const a = tokensFor('A light');
@@ -132,8 +132,9 @@ test('R5-02: /share starts the fee empty (following), warns on a different fee a
 
 // ---- R5-03: deliverable title at 390 --------------------------------------------------------------------------
 test('R5-03: at <= 600px the item row wraps so the title input takes the full first line', () => {
-  const m = css.match(/@media \(max-width:600px\)\{\.item-main\{flex-wrap:wrap\}\.item-main>input\{flex:1 1 calc\(100% - 34px\);min-width:0\}\.item-tools\{flex:1 0 100%;justify-content:flex-end\}\}/);
-  assert.ok(m, 'phone rule for .item-main');
+  const phone = css.slice(css.indexOf('.items.deliverables{margin:var(--s4) -14px'));
+  assert.match(css, /@media \(max-width:600px\)\{\s+\.items\.deliverables\{margin:var\(--s4\) -14px/, 'the phone block');
+  assert.match(phone, /^[^@]*\.item-main\{display:flex;flex-wrap:wrap[^@]*\.item-main>input\{order:4;flex:1 0 100%;width:100%;min-width:0/, 'the title has a line of its own');
 });
 
 // ---- R5-04: huge amounts --------------------------------------------------------------------------------------

@@ -11,7 +11,7 @@ import {formatInZone, formatDay} from '@/lib/time';
 import {afterConsent} from '@/lib/a11y';
 import {tEn, type Lang, type Translate} from '@/lib/i18n';
 import {Checkbox} from '@/components/ui/checkbox';
-import {api, post} from '@/app/ui';
+import {api, post} from '@/app/ui-core';
 import RetainerCounter from '@/app/components/slots/retainer-counter';
 import type {RetainerView} from '@/lib/retainer'; // integration: WS-05's real RetainerCounter props replace the placeholder's Record<string, unknown>
 import {OtpGate} from './otp-gate';
@@ -115,7 +115,7 @@ export function AgreementView({token, scope, ledger, timeZone = 'UTC', onChanged
         <div><span>{t('agreement.goodwill')}</span><strong className="money-fig">{formatMoney(a.goodwill_value, cur)}</strong></div>
       </div>
       {ledger.retainer !== undefined && ledger.retainer !== null && <SlotOr name="retainer-counter"><RetainerCounter retainer={ledger.retainer} /></SlotOr>}
-      {!readonly && ledger.waiting_version == null && pending.length > 0 && identity && onOtpVerified && <OtpGate token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={onOtpVerified} purpose={t(pending.length > 1 ? 'co.otpMany' : 'co.otpOne')} />}
+      {!readonly && ledger.waiting_version == null && pending.length > 0 && identity && onOtpVerified && <OtpGate t={t} token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={onOtpVerified} purpose={t(pending.length > 1 ? 'co.otpMany' : 'co.otpOne')} />}
       {/* integration: WS-05 ships CoCard, but its English-only card lacks this page's translated copy, the
           M7 impact lines (co-impact) and the #co-N.change-order anchors; mounted through SlotOr it also
           replaced the fallback a tick after first paint, detaching the form under the reader. The client

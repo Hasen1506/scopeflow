@@ -93,7 +93,7 @@ export function VoiceRecorderButton({
     <button
       type="button"
       onClick={() => void toggleRecord()}
-      className={`!min-h-[36px] !px-3 inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border text-[12px] font-medium transition ${
+      className={`!min-h-[36px] !px-3 inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border text-xs font-medium transition ${
         recording
           ? 'border-[var(--bad)] bg-[var(--bad)] !text-white'
           : 'border-[var(--rule-strong)] bg-transparent !text-[var(--ink)] hover:border-[var(--accent)]'

@@ -59,6 +59,8 @@ test('components: no inline font styles and no arbitrary Tailwind type sizes', (
   const files = [...walk('app', /\.(tsx|ts)$/), ...walk('components', /\.(tsx|ts)$/)];
   const bad = [];
   for (const f of files) {
+    // The share image is drawn outside the page (next/og has no stylesheets), so inline sizes are its only way.
+    if (f === 'app/opengraph-image.tsx') continue;
     const t = readFileSync(join(root, f), 'utf8');
     for (const m of t.matchAll(/style=\{\{[^}]*\b(fontSize|fontFamily|fontWeight|lineHeight|font)\s*:/g)) bad.push(`${relative(root, join(root, f))}: inline ${m[1]}`);
     for (const m of t.matchAll(/\b(text|leading)-\[[\d.]+(px|rem|em)?\]|\bfont-\[[^\]]+\]/g)) bad.push(`${f}: ${m[0]}`);

@@ -10,7 +10,11 @@ const LINK_HINT='Review links are shown only in the signed-in ContractLock works
 // M26b (WS-08): listing projects never writes. Retention redaction runs only in the daily job
 // (scripts/redact-expired.mjs) and when the owner saves a new retention period.
 // H10: projects of a closed account (owner_deleted) are not listed.
-export async function GET(request:Request){try{const auth=await ownerAuth(request);if(!auth)return json({error:'Sign in or provide a valid API token.'},401);if(!await allowRead('owner:'+auth.user))return json({error:'Too many requests. Try again in a minute.'},429);const r=await db().prepare('SELECT v.*,p.archived,p.client_email FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND p.latest=v.version ORDER BY p.created DESC LIMIT 100').bind(auth.user).all();return json({scopes:r.results.map(row=>parseRow(row,{withToken:auth.via==='session'}))});}catch(e){return failure(e);}}
+// Newest first, 100 at a time: `next` names the last project of a full page; ask again with ?before=<it>.
+const PAGE=100;
+export async function GET(request:Request){try{const auth=await ownerAuth(request);if(!auth)return json({error:'Sign in or provide a valid API token.'},401);if(!await allowRead('owner:'+auth.user))return json({error:'Too many requests. Try again in a minute.'},429);const before=new URL(request.url).searchParams.get('before');
+ const r=await db().prepare(`SELECT v.*,p.archived,p.client_email FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND p.latest=v.version${before?' AND (p.created,p.id)<(SELECT b.created,b.id FROM projects b WHERE b.id=? AND b.owner=?)':''} ORDER BY p.created DESC,p.id DESC LIMIT ${PAGE+1}`).bind(auth.user,...(before?[before,auth.user]:[])).all();
+ const page=r.results.slice(0,PAGE);return json({scopes:page.map(row=>parseRow(row,{withToken:auth.via==='session'})),next:r.results.length>PAGE?String((page[PAGE-1] as {project_id:string}).project_id):null});}catch(e){return failure(e);}}
 type OwnerNewProject={default_currency:string|null;timezone:string|null};
 export async function POST(request:Request){try{
  if(!safeOrigin(request))return json({error:'Origin not allowed.'},403);

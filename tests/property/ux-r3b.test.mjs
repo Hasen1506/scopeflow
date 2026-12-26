@@ -86,7 +86,7 @@ test('R3-06/R3-07/R3-08/R3-13/R3-15/R3-17: notify rule, connect wording, idle sa
   assert.match(read('app/saved-status.tsx'), /style=\{saved \? undefined : \{minHeight: 0, margin: 0\}\}/);
   const ui = read('app/ui.tsx');
   assert.match(ui, /a\.href!=='\/templates'/);
-  assert.match(ui, /aria-current=\{path==='\/'&&session\?\.user\?'page':undefined\}/);
+  assert.match(ui, /\{isSignedIn&&<Link href="\/" onClick=\{home\} aria-current=\{path==='\/'\?'page':undefined\}>/);
   assert.match(read('app/onboarding/page.tsx'), /<fieldset className="section-gap"><legend>Workspace mode/);
 });
 
@@ -108,5 +108,5 @@ test('visual #11/#20/#29, C11/C13: small layout and hierarchy fixes', () => {
   assert.match(read('app/workspace/shell.tsx'), /!active&&!coarse&&/);
   const ins = read('app/insights-panel.tsx');
   assert.ok(!/<h2/.test(ins), 'insights sit under the dashboard heading');
-  assert.match(read('app/review/[token]/review.tsx'), /<Link className="help-link" href="\/">\{t\('actions\.create'\)\}<\/Link>/);
+  assert.match(read('app/review/[token]/review.tsx'), /<Link (?:prefetch=\{false\} )?className="help-link" href="\/">\{t\('actions\.create'\)\}<\/Link>/);
 });

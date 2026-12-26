@@ -39,7 +39,7 @@ export function ClientNotices({projectId, list, reload = 0}: {projectId: string;
   const s = data.share, base = {client: s.client, title: s.title, link: s.link};
   const rows = list === 'change_orders'
     ? data.change_orders.filter(c => c.status === 'proposed').map(c => ({key: 'co-' + c.seq, name: `CO-${c.seq} ${c.title}`, kind: 'change_order' as const, email: c.email, values: {...base, seq: c.seq, co_title: c.title, amount: c.amount ?? undefined}}))
-    : data.invoices.map(i => ({key: 'inv-' + i.seq, name: i.number, kind: 'invoice' as const, email: i.email, values: {...base, number: i.number, amount: i.amount, due: i.due ?? undefined}}));
+    : data.invoices.map(i => ({key: 'inv-' + i.seq, name: `Send ${i.number} to your client`, kind: 'invoice' as const, email: i.email, values: {...base, number: i.number, amount: i.amount, due: i.due ?? undefined}}));
   if (!rows.length) return null;
   return <ul className="receipt-list" aria-label={list === 'change_orders' ? 'Client notices for change orders' : 'Client notices for invoices'}>
     {/* R3-15: on a phone the notice wraps under the name instead of squeezing into a narrow second column. */}

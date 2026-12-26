@@ -8,7 +8,7 @@ import {summarizeScopeForAdvisor} from '@/lib/advisor-patch';
 import type {Scope} from '@/lib/scope';
 import {clarityVerdict} from '@/lib/a11y';
 import {SettledStatus} from './a11y';
-import {openAdvisorDrawer, useAdvisorAvailable} from './components/advisor-chat';
+import {openAdvisorDrawer, useAdvisorAvailable} from './components/advisor';
 
 const icons = {error: OctagonAlert, warn: AlertTriangle, info: Info};
 

@@ -516,13 +516,13 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
       <div className="flex flex-col gap-3 border-b border-[var(--rule)] pb-4 md:flex-row md:items-end md:justify-between md:pb-6">
         <div className="max-w-2xl">
           <p className="eyebrow ruled">{H.eyebrow}</p>
-          <h1 className="mt-1.5 text-[28px] leading-[1.12] md:text-[42px]">
+          <h1 className="mt-1.5">
             {H.titlePre} <em>{H.titleEm}</em>
           </h1>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--ink-2)] md:text-[15px]">{H.subtitle}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-2)] md:text-sm">{H.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/vault" className="secondary !min-h-[40px] !px-3.5 text-[13px] whitespace-nowrap">
+          <Link href="/vault" className="secondary !min-h-[40px] !px-3.5 text-sm whitespace-nowrap">
             <Lock size={14} aria-hidden="true" />
             {H.myVaultBtn}
           </Link>
@@ -544,7 +544,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
               onChange={(e) => setSearch(e.target.value)}
               placeholder={H.searchPlaceholder}
               aria-label="Search deal type"
-              className="!h-[44px] !min-h-[44px] !w-full !rounded-[var(--r-sm)] !border !border-[var(--rule)] !bg-[var(--surface)] !pl-10 !pr-3.5 !text-[14px] !text-[var(--ink)] placeholder:!text-[var(--ink-3)] focus:!border-[var(--accent)]"
+              className="!h-[44px] !min-h-[44px] !w-full !rounded-[var(--r-sm)] !border !border-[var(--rule)] !bg-[var(--surface)] !pl-10 !pr-3.5 !text-sm !text-[var(--ink)] placeholder:!text-[var(--ink-3)] focus:!border-[var(--accent)]"
             />
           </div>
           <div className="flex gap-1 overflow-x-auto rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-1">
@@ -555,7 +555,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                   key={cat.id}
                   type="button"
                   onClick={() => setCategory(cat.id)}
-                  className={`!min-h-[34px] !px-3 !py-1 shrink-0 whitespace-nowrap rounded-[4px] text-[13px] font-medium transition ${
+                  className={`!min-h-[34px] !px-3 !py-1 shrink-0 whitespace-nowrap rounded-[4px] text-sm font-medium transition ${
                     active
                       ? 'bg-[var(--accent)] !text-[var(--on-accent)]'
                       : 'bg-transparent !text-[var(--ink-2)] hover:!text-[var(--ink)]'
@@ -583,10 +583,10 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                     : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]'
                 }`}
               >
-                <div className="whitespace-nowrap text-[13px] font-semibold leading-tight !text-[var(--ink)]">
+                <div className="whitespace-nowrap text-sm font-semibold leading-tight !text-[var(--ink)]">
                   {v.shortName}
                 </div>
-                <div className="mt-0.5 whitespace-nowrap text-[11px] !text-[var(--ink-3)]">{v.category}</div>
+                <div className="mt-0.5 whitespace-nowrap text-xs !text-[var(--ink-3)]">{v.category}</div>
               </button>
             );
           })}
@@ -599,7 +599,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
             <p className="eyebrow flush">{activeVertical.name}</p>
-            <h2 className="mt-1 text-[21px] leading-snug md:text-[28px]">{activeVertical.tagline}</h2>
+            <h2 className="mt-1 text-lg leading-snug md:text-xl">{activeVertical.tagline}</h2>
           </div>
           <div className="inline-flex self-start shrink-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-1 sm:self-auto">
             {(['INR', 'USD'] as const).map((cur) => {
@@ -609,7 +609,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                   key={cur}
                   type="button"
                   onClick={() => handleCurrencySwitch(cur)}
-                  className={`!min-h-[34px] !px-3 !py-1 whitespace-nowrap rounded-[4px] text-[13px] font-medium transition ${
+                  className={`!min-h-[34px] !px-3 !py-1 whitespace-nowrap rounded-[4px] text-sm font-medium transition ${
                     active
                       ? 'bg-[var(--accent)] !text-[var(--on-accent)]'
                       : 'bg-transparent !text-[var(--ink-2)] hover:!text-[var(--ink)]'
@@ -625,9 +625,9 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
         {/* Compact 4-Metric KPI Strip */}
         <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-3">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.riskLevel}</div>
+            <div className="text-xs uppercase tracking-wider text-[var(--ink-3)]">{H.riskLevel}</div>
             <div
-              className={`mt-1 text-[18px] font-semibold tabular-nums md:text-[21px] ${
+              className={`mt-1 text-base font-semibold tabular-nums md:text-lg ${
                 !scored
                   ? 'text-[var(--ink-3)]'
                   : evaluation.riskScore >= 65
@@ -642,22 +642,22 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
           </div>
 
           <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-3">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.moneyExposed}</div>
-            <div className="mt-1 text-[18px] font-semibold tabular-nums text-[var(--ink)] md:text-[21px]">
+            <div className="text-xs uppercase tracking-wider text-[var(--ink-3)]">{H.moneyExposed}</div>
+            <div className="mt-1 text-base font-semibold tabular-nums text-[var(--ink)] md:text-lg">
               {scored ? formatCurrencyAmount(evaluation.moneyAtRisk, currency) : '–'}
             </div>
           </div>
 
           <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-3">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.moneyShielded}</div>
-            <div className="mt-1 text-[18px] font-semibold tabular-nums text-[var(--ok)] md:text-[21px]">
+            <div className="text-xs uppercase tracking-wider text-[var(--ink-3)]">{H.moneyShielded}</div>
+            <div className="mt-1 text-base font-semibold tabular-nums text-[var(--ok)] md:text-lg">
               {scored ? formatCurrencyAmount(evaluation.moneyProtected, currency) : '–'}
             </div>
           </div>
 
           <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-3">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--ink-3)]">{H.advanceBalance}</div>
-            <div className="mt-1 text-[15px] font-semibold tabular-nums text-[var(--ink)] md:text-[18px]">
+            <div className="text-xs uppercase tracking-wider text-[var(--ink-3)]">{H.advanceBalance}</div>
+            <div className="mt-1 text-sm font-semibold tabular-nums text-[var(--ink)] md:text-base">
               {totalAmount > 0 ? `${formatCurrencyAmount(advanceAmount, currency)} / ${formatCurrencyAmount(balanceAmount, currency)}` : '–'}
             </div>
           </div>
@@ -669,7 +669,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
             type="button"
             onClick={() => setScannerOpen((o) => !o)}
             aria-expanded={scannerOpen}
-            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-[14px] font-medium !text-[var(--ink)]"
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium !text-[var(--ink)]"
           >
             <span className="inline-flex items-center gap-2">
               <Sparkles size={15} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
@@ -685,8 +685,8 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
           {scannerOpen && (
             <div className="border-t border-[var(--rule)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12px] text-[var(--ink-3)]">{canUseAi ? H.scannerHint : H.scannerHintLocal}</p>
-                {canUseAi && <label className="secondary !m-0 !inline-flex !min-h-[34px] cursor-pointer items-center gap-1.5 !px-3 text-[12px]">
+                <p className="text-xs text-[var(--ink-3)]">{canUseAi ? H.scannerHint : H.scannerHintLocal}</p>
+                {canUseAi && <label className="secondary !m-0 !inline-flex !min-h-[34px] cursor-pointer items-center gap-1.5 !px-3 text-xs">
                   <Upload size={13} aria-hidden="true" />
                   <span>{H.uploadQuotePhoto}</span>
                   <input type="file" accept="image/*" onChange={handleQuotePhotoUpload} className="sr-only" />
@@ -698,17 +698,17 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                 onChange={(e) => setRawQuote(e.target.value)}
                 placeholder="Paste WhatsApp message, quote, or verbal promise..."
                 aria-label="Paste quote or WhatsApp message"
-                className="w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-[14px] leading-relaxed text-[var(--ink)]"
+                className="w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-sm leading-relaxed text-[var(--ink)]"
               />
               {uploadedPreview && (
                 <div className="flex items-center gap-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={uploadedPreview} alt="Uploaded quote" className="h-12 w-12 rounded object-cover" />
-                  <div className="flex-1 text-[12px] text-[var(--ink-2)]">Photo added. Tap “Read with AI” to read it.</div>
+                  <div className="flex-1 text-xs text-[var(--ink-2)]">Photo added. Tap “Read with AI” to read it.</div>
                   <button
                     type="button"
                     onClick={() => setUploadedPreview(null)}
-                    className="!min-h-[28px] !px-2 text-[12px] !text-[var(--ink-3)] hover:!text-[var(--ink)]"
+                    className="!min-h-[28px] !px-2 text-xs !text-[var(--ink-3)] hover:!text-[var(--ink)]"
                   >
                     Remove
                   </button>
@@ -723,14 +723,14 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                       selectVertical(sample.vertical, sample.quote);
                       toast.success(`Example loaded: ${sample.label}. Replace it with your own quote.`);
                     }}
-                    className="!min-h-[30px] shrink-0 whitespace-nowrap rounded-[4px] border border-[var(--rule)] bg-[var(--bg)] !px-2.5 !py-1 text-[12px] !text-[var(--ink-2)] hover:border-[var(--rule-strong)] hover:!text-[var(--ink)]"
+                    className="!min-h-[30px] shrink-0 whitespace-nowrap rounded-[4px] border border-[var(--rule)] bg-[var(--bg)] !px-2.5 !py-1 text-xs !text-[var(--ink-2)] hover:border-[var(--rule-strong)] hover:!text-[var(--ink)]"
                   >
                     {sample.label}
                   </button>
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={runDeterministicScan} className="primary !min-h-[38px] !px-4 text-[13px]">
+                <button type="button" onClick={runDeterministicScan} className="primary !min-h-[38px] !px-4 text-sm">
                   <Sparkles size={14} aria-hidden="true" />
                   {H.scanQuoteNow}
                 </button>
@@ -738,14 +738,14 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                   type="button"
                   onClick={runAiScan}
                   disabled={aiScanning}
-                  className="secondary !min-h-[38px] !px-4 text-[13px]"
+                  className="secondary !min-h-[38px] !px-4 text-sm"
                 >
                   <FileCheck2 size={14} aria-hidden="true" />
                   {aiScanning ? 'Reading…' : H.deepScanBtn}
                 </button>}
               </div>
               {aiNotes && (
-                <p className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-[12px] text-[var(--ink-2)]">
+                <p className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink-2)]">
                   {aiNotes}
                 </p>
               )}
@@ -758,21 +758,21 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
           {/* LEFT: Live Deal Details + Media Attachments + Traps */}
           <div className="min-w-0 space-y-4 lg:col-span-7">
             <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5">
-              <h3 className="text-[17px] font-semibold text-[var(--ink)]">{H.dealDetailsTitle}</h3>
-              <p className="mt-0.5 text-[12px] text-[var(--ink-3)]">{H.dealDetailsSub}</p>
+              <h3 className="text-base font-semibold text-[var(--ink)]">{H.dealDetailsTitle}</h3>
+              <p className="mt-0.5 text-xs text-[var(--ink-3)]">{H.dealDetailsSub}</p>
 
               <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
-                <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                   <span>{activeVertical.counterpartyRole}</span>
                   <input
                     type="text"
                     value={counterparty}
                     onChange={(e) => setCounterparty(e.target.value)}
                     placeholder={`e.g. ${activeVertical.defaultDeal.partyName}`}
-                    className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                    className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
                   />
                 </label>
-                <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                   <span>
                     {H.yourNameLabel} ({activeVertical.userRole})
                   </span>
@@ -781,24 +781,24 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                     value={yourName}
                     onChange={(e) => setYourName(e.target.value)}
                     placeholder="e.g. Aarav Nair"
-                    className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                    className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
                   />
                 </label>
-                <label className="!m-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)] sm:col-span-2">
+                <label className="!m-0 flex flex-col gap-1 text-xs text-[var(--ink-2)] sm:col-span-2">
                   <span>{H.dealTitleLabel}</span>
                   <input
                     type="text"
                     value={dealTitle}
                     onChange={(e) => setDealTitle(e.target.value)}
                     placeholder={`e.g. ${activeVertical.defaultDeal.subject}`}
-                    className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-[14px] text-[var(--ink)]"
+                    className="!h-[42px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)]"
                   />
                 </label>
               </div>
 
               {/* Paired 2-column numeric/date row even on 390px mobile to save vertical space */}
               <div className="mt-3 grid grid-cols-2 gap-2.5">
-                <label className="!m-0 min-w-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                <label className="!m-0 min-w-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                   <span>
                     {H.agreedTotalLabel} ({currency})
                   </span>
@@ -808,10 +808,10 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                     value={totalAmount || ''}
                     placeholder={String(currency === 'INR' ? activeVertical.defaultDeal.amountINR : activeVertical.defaultDeal.amountUSD)}
                     onChange={(e) => setTotalAmount(Math.max(0, Number(e.target.value) || 0))}
-                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-[14px] tabular-nums text-[var(--ink)]"
+                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-sm tabular-nums text-[var(--ink)]"
                   />
                 </label>
-                <label className="!m-0 min-w-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                <label className="!m-0 min-w-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                   <span>{H.advancePctLabel}</span>
                   <input
                     type="number"
@@ -820,26 +820,26 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                     value={advancePct || ''}
                     placeholder="0"
                     onChange={(e) => setAdvancePct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
-                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-[14px] tabular-nums text-[var(--ink)]"
+                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-sm tabular-nums text-[var(--ink)]"
                   />
                 </label>
-                <label className="!m-0 min-w-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                <label className="!m-0 min-w-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                   <span>{H.handoverDateLabel}</span>
                   <input
                     type="date"
                     value={handoverDate}
                     onChange={(e) => setHandoverDate(e.target.value)}
-                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-[14px] text-[var(--ink)]"
+                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-sm text-[var(--ink)]"
                   />
                 </label>
-                <label className="!m-0 min-w-0 flex flex-col gap-1 text-[12px] text-[var(--ink-2)]">
+                <label className="!m-0 min-w-0 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
                   <span>{H.utrLabel}</span>
                   <input
                     type="text"
                     value={utrRef}
                     onChange={(e) => setUtrRef(e.target.value)}
                     placeholder="UPI / UTR ref"
-                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-[14px] text-[var(--ink)]"
+                    className="!h-[42px] w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] px-2.5 text-sm text-[var(--ink)]"
                   />
                 </label>
               </div>
@@ -848,8 +848,8 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
               <div className="mt-3.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-[13px] font-medium text-[var(--ink)]">{H.attachMediaTitle}</div>
-                    <p className="text-[11px] text-[var(--ink-3)]">{H.attachMediaSub}</p>
+                    <div className="text-sm font-medium text-[var(--ink)]">{H.attachMediaTitle}</div>
+                    <p className="text-xs text-[var(--ink-3)]">{H.attachMediaSub}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <VoiceRecorderButton
@@ -857,7 +857,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                       label={strings.vault.recordVoiceBtn}
                       stopLabel={strings.vault.stopVoiceBtn}
                     />
-                    <label className="secondary !m-0 !inline-flex !min-h-[36px] cursor-pointer items-center gap-1.5 !px-3 text-[12px]">
+                    <label className="secondary !m-0 !inline-flex !min-h-[36px] cursor-pointer items-center gap-1.5 !px-3 text-xs">
                       <Paperclip size={13} aria-hidden="true" />
                       <span>{hashingMedia ? 'Saving…' : H.attachMediaBtn}</span>
                       <input
@@ -876,7 +876,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                     {pendingMedia.map((m) => (
                       <li
                         key={m.id}
-                        className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5 text-[12px]"
+                        className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           {m.kind === 'video' ? (
@@ -889,7 +889,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                             <FileText size={14} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
                           )}
                           <span className="truncate font-medium text-[var(--ink)]">{m.name}</span>
-                          <span className="shrink-0 text-[11px] text-[var(--ink-3)]">{formatFileSize(m.size)}</span>
+                          <span className="shrink-0 text-xs text-[var(--ink-3)]">{formatFileSize(m.size)}</span>
                         </div>
                         <button
                           type="button"
@@ -910,10 +910,10 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
             <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-[17px] font-semibold text-[var(--ink)]">{H.trapsTitle}</h3>
-                  <p className="text-[12px] text-[var(--ink-3)]">{H.trapsSub}</p>
+                  <h3 className="text-base font-semibold text-[var(--ink)]">{H.trapsTitle}</h3>
+                  <p className="text-xs text-[var(--ink-3)]">{H.trapsSub}</p>
                 </div>
-                <button type="button" onClick={enableAllSafeguards} className="primary !min-h-[36px] !px-3.5 text-[13px]">
+                <button type="button" onClick={enableAllSafeguards} className="primary !min-h-[36px] !px-3.5 text-sm">
                   <ShieldCheck size={14} aria-hidden="true" />
                   {H.activateAllBtn}
                 </button>
@@ -937,7 +937,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                     >
                       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
                             {shielded ? (
                               <span className="font-semibold text-[var(--ok)]">{H.safeguardOn}</span>
                             ) : triggered ? (
@@ -949,13 +949,13 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                               {exposure > 0 && <>· up to {formatCurrencyAmount(exposure, currency)}</>}
                             </span>
                           </div>
-                          <h4 className="mt-0.5 text-[15px] font-semibold text-[var(--ink)]">{trap.title}</h4>
-                          <p className="mt-0.5 text-[13px] leading-snug text-[var(--ink-2)]">{trap.whyItHurts}</p>
+                          <h4 className="mt-0.5 text-sm font-semibold text-[var(--ink)]">{trap.title}</h4>
+                          <p className="mt-0.5 text-sm leading-snug text-[var(--ink-2)]">{trap.whyItHurts}</p>
                         </div>
                         <button
                           type="button"
                           onClick={() => toggleSafeguard(trap.safeguardId)}
-                          className={`!min-h-[36px] !px-3 !py-1.5 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--r-sm)] border text-[13px] font-medium transition ${
+                          className={`!min-h-[36px] !px-3 !py-1.5 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--r-sm)] border text-sm font-medium transition ${
                             shielded
                               ? 'border-[var(--ok)] bg-[var(--surface-2)] !text-[var(--ok)]'
                               : 'border-[var(--rule-strong)] bg-transparent !text-[var(--ink)] hover:border-[var(--accent)]'
@@ -976,11 +976,11 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
           <div className="min-w-0 lg:col-span-5">
             <div className="rounded-[var(--r)] border border-[var(--rule)] bg-[var(--surface)] p-4 md:p-5 lg:sticky lg:top-6">
               <p className="eyebrow flush">{H.proofEyebrow}</p>
-              <h3 className="mt-1 text-[20px] leading-snug text-[var(--ink)]">{H.proofTitle}</h3>
-              <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-3)]">{H.proofSub}</p>
+              <h3 className="mt-1 text-lg leading-snug text-[var(--ink)]">{H.proofTitle}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-3)]">{H.proofSub}</p>
 
               {/* Unified Live Progression Tracker (Tracks all 3 layers cleanly) */}
-              <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-2 text-center text-[11px]">
+              <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-2 text-center text-xs">
                 <div className="rounded-[4px] bg-[var(--surface)] px-1.5 py-1.5">
                   <div className="font-semibold text-[var(--ink)]">1. {H.stepConfirm}</div>
                   <div className="mt-0.5 text-[var(--ink-3)]">
@@ -1004,7 +1004,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
               </div>
 
               {/* Deal Snapshot */}
-              <dl className="mt-3 space-y-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-[13px]">
+              <dl className="mt-3 space-y-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--bg)] p-3 text-sm">
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--ink-3)]">Deal</dt>
                   <dd className="truncate font-medium text-[var(--ink)]">{dealTitle || '–'}</dd>
@@ -1029,15 +1029,15 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
 
               {/* PRIMARY RECOMMENDED ACTION: 1-Tap Review Link (auto-tracks in Vault!) */}
               <div className="mt-4 rounded-[var(--r-sm)] border border-[var(--accent)] bg-[var(--bg)] p-3.5">
-                <div className="flex items-center justify-between gap-2 text-[12px]">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[var(--ink)]">{H.recLinkLabel}</span>
                   <FileCheck2 size={15} className="text-[var(--accent)]" aria-hidden="true" />
                 </div>
-                <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-3)]">{H.recLinkDesc}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--ink-3)]">{H.recLinkDesc}</p>
                 <button
                   type="button"
                   onClick={handleBuildReviewLink}
-                  className="primary mt-3 w-full justify-center !min-h-[42px] text-[14px]"
+                  className="primary mt-3 w-full justify-center !min-h-[42px] text-sm"
                 >
                   {H.recLinkBtn}
                   <ArrowRight size={15} aria-hidden="true" />
@@ -1050,7 +1050,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                   type="button"
                   onClick={() => setWaFallbackOpen((o) => !o)}
                   aria-expanded={waFallbackOpen}
-                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-[13px] font-medium !text-[var(--ink)]"
+                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm font-medium !text-[var(--ink)]"
                 >
                   <span className="inline-flex items-center gap-2">
                     <MessageCircle size={15} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
@@ -1061,12 +1061,12 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
 
                 {waFallbackOpen && (
                   <div className="border-t border-[var(--rule)] p-3.5 space-y-2.5">
-                    <p className="text-[12px] leading-relaxed text-[var(--ink-3)]">{H.fallbackWaDesc}</p>
+                    <p className="text-xs leading-relaxed text-[var(--ink-3)]">{H.fallbackWaDesc}</p>
 
                     {/* Choose message language right here (EN / தமிழ் / हिन्दी) */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[var(--ink-3)]">{H.waLangLabel}</span>
-                      <div className="inline-flex rounded-[4px] border border-[var(--rule)] bg-[var(--surface)] p-0.5 text-[11px]">
+                      <span className="text-xs text-[var(--ink-3)]">{H.waLangLabel}</span>
+                      <div className="inline-flex rounded-[4px] border border-[var(--rule)] bg-[var(--surface)] p-0.5 text-xs">
                         {(['en', 'ta', 'hi'] as const).map((code) => (
                           <button
                             key={code}
@@ -1084,14 +1084,14 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                       </div>
                     </div>
 
-                    <pre className="max-h-[210px] overflow-auto whitespace-pre-wrap rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-3 font-sans text-[12px] leading-relaxed text-[var(--ink)]">
+                    <pre className="max-h-[210px] overflow-auto whitespace-pre-wrap rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-3 font-sans text-xs leading-relaxed text-[var(--ink)]">
                       {localizedRecap}
                     </pre>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={handleSendWhatsApp}
-                        className="primary justify-center !min-h-[40px] text-[13px]"
+                        className="primary justify-center !min-h-[40px] text-sm"
                       >
                         <Send size={13} aria-hidden="true" />
                         {H.openWaBtn}
@@ -1099,7 +1099,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                       <button
                         type="button"
                         onClick={() => handleCopyRecap('wa')}
-                        className="secondary justify-center !min-h-[40px] text-[13px]"
+                        className="secondary justify-center !min-h-[40px] text-sm"
                       >
                         {copiedKey === 'wa' ? <Check size={13} /> : <Copy size={13} />}
                         {copiedKey === 'wa' ? H.copied : H.copyWaBtn}
@@ -1115,7 +1115,7 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                   type="button"
                   onClick={() => setSmsFallbackOpen((o) => !o)}
                   aria-expanded={smsFallbackOpen}
-                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-[13px] font-medium !text-[var(--ink-2)] hover:!text-[var(--ink)]"
+                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm font-medium !text-[var(--ink-2)] hover:!text-[var(--ink)]"
                 >
                   <span className="inline-flex items-center gap-2">
                     <AlertTriangle size={14} className="shrink-0 text-[var(--warn)]" aria-hidden="true" />
@@ -1125,11 +1125,11 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
                 </button>
                 {smsFallbackOpen && (
                   <div className="border-t border-[var(--rule)] p-3.5 space-y-2.5">
-                    <p className="text-[12px] leading-relaxed text-[var(--ink-3)]">{H.fallbackSmsDesc}</p>
+                    <p className="text-xs leading-relaxed text-[var(--ink-3)]">{H.fallbackSmsDesc}</p>
                     <button
                       type="button"
                       onClick={() => handleCopyRecap('sms')}
-                      className="secondary w-full justify-center !min-h-[38px] text-[13px]"
+                      className="secondary w-full justify-center !min-h-[38px] text-sm"
                     >
                       {copiedKey === 'sms' ? <Check size={14} /> : <Copy size={14} />}
                       {copiedKey === 'sms' ? H.copied : H.copySmsBtn}
@@ -1140,15 +1140,15 @@ export default function UniversalHubClient({initialId = 'housing-rent'}: {initia
 
               {/* ALWAYS-ON PRIVATE BACKUP (Only you see — never dependent on other party!) */}
               <div className="mt-4 border-t border-[var(--rule)] pt-3.5">
-                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink)]">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
                   <Lock size={13} className="text-[var(--accent)]" aria-hidden="true" />
                   <span>{H.vaultAlwaysTitle}</span>
                 </div>
-                <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-3)]">{H.vaultAlwaysDesc}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--ink-3)]">{H.vaultAlwaysDesc}</p>
                 <button
                   type="button"
                   onClick={() => persistDealToVault(lastTrackedState ?? 'vault_only', true)}
-                  className="secondary mt-2.5 w-full justify-center !min-h-[40px] text-[13px]"
+                  className="secondary mt-2.5 w-full justify-center !min-h-[40px] text-sm"
                 >
                   <Lock size={14} aria-hidden="true" />
                   {H.saveVaultBtn}

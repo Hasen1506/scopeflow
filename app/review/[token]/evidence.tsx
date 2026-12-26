@@ -22,14 +22,14 @@ export function EvidenceBlock({evidence, t, sealShown = false}: {evidence: Recor
   return (
     <div className="muted-box" data-testid="record-evidence" aria-labelledby="record-evidence-title">
       <p><strong id="record-evidence-title">{t('evidence.title')}</strong>{seal?.chip && !sealShown && <> <span className={`chain ${sealChain(seal.status)}`} data-status={seal.status ?? undefined} data-testid="record-evidence-seal">{seal.chip}</span></>}</p>
-      {seal?.line && <p className="fine">{seal.line}</p>}
       {statement && <p className="fine">{statement}</p>}
       {code_to && <p className="fine">{t('evidence.honest')}</p>}
-      {owner_session === true && <p className="fine warn-text" data-testid="record-evidence-owner-session">{t('evidence.ownerSession')}</p>}
+      {/* The statement above already says so when the server sends one. */}
+      {owner_session === true && !statement && <p className="fine warn-text" data-testid="record-evidence-owner-session">{t('evidence.ownerSession')}</p>}
       {code_to && <p className="fine">{t('evidence.codeTo', {to: code_to})}</p>}
       {on_file_since_text && <p className="fine">{t('evidence.onFile', {since: on_file_since_text})}</p>}
-      {fingerprint && <p className="fine mono">{t('evidence.fingerprint')}: {fingerprint}</p>}
       {verifyHref && <p className="fine"><a className="help-link" href={verifyHref}>{t('evidence.verify')}</a></p>}
+      {(seal?.line || fingerprint) && <details className="fine"><summary>{t('evidence.technical')}</summary>{seal?.line && <p className="fine">{seal.line}</p>}{fingerprint && <p className="fine mono">{t('evidence.fingerprint')}: {fingerprint}</p>}</details>}
     </div>
   );
 }

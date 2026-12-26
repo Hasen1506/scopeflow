@@ -25,7 +25,7 @@ test('refresh lands on Projects only if the owner did not navigate or edit meanw
   const state = src('app/workspace/state.tsx');
   // The mark is taken when refresh starts, before /api/me and /api/scopes are awaited.
   assert.match(state, /const refresh=useCallback\(async function refresh\(\)\{const navAt=nav\.current\.mark\(\);/);
-  assert.match(state, /if\(!landed\.current\)\{landed\.current=true;if\(!new URLSearchParams\(location\.search\)\.get\('project'\)&&nav\.current\.unchanged\(navAt\)\)setTabState\('home'\);\}/);
+  assert.match(state, /if\(!landed\.current\)\{landed\.current=true;const sp=[^}]*Boolean\(sp\.get\('project'\)\);if\(!openedDirect&&nav\.current\.unchanged\(navAt\)\)/);
   // Every owner tab switch (New scope, opening a project, Projects…) and every draft edit counts.
   assert.match(state, /const setTab=useCallback\(\(t:'home'\|'project'\)=>\{nav\.current\.bump\(\);setTabState\(t\);\},\[\]\);/);
   for (const f of ['function field<K extends keyof Scope>(k:K,value:Scope[K]){nav.current.bump();', 'function setItems(items:Item[]){nav.current.bump();']) assert.ok(state.includes(f), f);

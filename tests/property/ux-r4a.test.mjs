@@ -114,7 +114,7 @@ test('R4-08: native checkboxes and radios draw their own box with a --rule-stron
 test('R4-10: a short milestone title is flagged after the field is left, not while retyping', () => {
   const src = read('app/terms-editor.tsx');
   assert.match(src, /const short = m\.title\.trim\(\)\.length < 2 && editing !== m\.id/);
-  assert.match(src, /onFocus=\{\(\) => setEditing\(m\.id\)\} onBlur=\{\(\) => setEditing\(null\)\}/);
+  assert.match(src, /onFocus=\{\(\) => setEditing\(m\.id\)\}\s+onBlur=\{\(\) => setEditing\(null\)\}/);
 });
 
 test('R4-12: the payment terms placeholder fits a 390px field', () => {

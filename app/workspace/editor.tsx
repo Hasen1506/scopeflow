@@ -13,7 +13,7 @@ import {currencyList} from '@/lib/currency';
 import {AiQuality} from '../scope-check';
 import TdsField from '../components/slots/tds-field';
 import ContactDirectoryPicker from '../components/contact-directory-picker';
-import {openAdvisorDrawer, useAdvisorAvailable} from '../components/advisor-chat';
+import {openAdvisorDrawer, useAdvisorAvailable} from '../components/advisor';
 import {summarizeScopeForAdvisor} from '@/lib/advisor-patch';
 import {readContactsDirectory,upsertDirectoryContact,writeContactsDirectory} from '@/lib/contacts-directory';
 import {buildUniversalScope, type VerticalId} from '@/lib/universal-verticals';
@@ -146,7 +146,7 @@ function EditorFieldsView({w}: {w: Ws}) {
      </div>
      {active&&clientEmail.trim().toLowerCase()!==savedEmail&&<p className="fine pull-up">Not saved yet. <button type="button" className="help-link" disabled={busy} onClick={saveEmail}>Save email</button> (no new version needed)</p>}
       {/* Compact Ways to start: 1-row quick actions + modern universal starters + expandable business templates */}
-     <details className="disclosure section-gap start-options" open={!startedEditing||undefined}><summary>Ways to start <span className="quiet">· {advisorOn||ai.enabled?'AI draft, ':''}quick fill, everyday &amp; business templates</span></summary>
+     <details className="disclosure section-gap start-options" open={!startedEditing||undefined}><summary>Ways to start <span className="quiet">· {advisorOn||ai.enabled?'AI draft, ':''}quick start, everyday &amp; business templates</span></summary>
       <div className="start-compact">
         <div className="start-quick-bar">
           {ai.enabled ? (

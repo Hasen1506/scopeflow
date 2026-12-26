@@ -19,26 +19,18 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth/client';
-import { api } from '@/app/ui';
+import { advisorAllowedOn, useAdvisorAvailable, type AdvisorPersona, type OpenAdvisorDetail } from './advisor';
+import { api } from '@/app/ui-core';
 import { extractAdvisorPatch, mergeDraftPatch, type EditorDraftPatch } from '@/lib/advisor-patch';
 import { blank } from '@/lib/scope';
 import { GUIDED_STASH_KEY } from '@/lib/protection-packs';
 
-export type AdvisorPersona = 'wedding-planner' | 'rights-shield' | 'scope-coach';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   model?: string;
-}
-
-interface OpenAdvisorDetail {
-  persona?: AdvisorPersona;
-  mode?: 'editor' | 'events';
-  prompt?: string;
-  contextSummary?: string;
-  collectionId?: string | null;
 }
 
 const PERSONAS: {
@@ -88,17 +80,6 @@ const EDITOR_STARTERS = [
   'Draft a complete wedding vendor agreement with overtime cap, setup deadline, and tiered cancellation terms.',
   'Draft a full rental deposit & Day-1 handover agreement with itemized-bill-only deductions.',
 ];
-
-/** Pages where someone reads, signs, pays, checks a record or signs in: nothing may sit between them and that. */
-const NO_ADVISOR = /^\/(review|cosign|pay|payment-return|auth|verify|oauth|onboarding|share)(\/|$)/;
-export const advisorAllowedOn = (path: string | null) => !NO_ADVISOR.test(path ?? '/');
-/** Whether to offer AI here: signed in, on a server that has an AI provider. */
-export const useAdvisorAvailable = () => useAuth().user?.advisor === true;
-
-export function openAdvisorDrawer(detail?: OpenAdvisorDetail) {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<OpenAdvisorDetail>('termslock:open-advisor', { detail }));
-}
 
 export default function AdvisorChat() {
   const router = useRouter();

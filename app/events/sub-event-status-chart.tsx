@@ -103,14 +103,14 @@ export const SubEventStatusChart = memo(function SubEventStatusChart({
         </ResponsiveContainer>
       </div>
 
-      <dl className="events-chart-legend" aria-label="Status counts">
+      <ul className="events-chart-legend" aria-label="Status counts">
         {chartData.map((item) => {
           const ratio = Math.min(1, Math.max(0, item.count / denominator));
           return (
-            <div key={item.status} className="events-chart-stat">
+            <li key={item.status} className="events-chart-stat">
               <div className="events-chart-stat-row">
-                <dt>{item.label}</dt>
-                <dd>{item.count}</dd>
+                <span>{item.label}</span>
+                <strong>{item.count}</strong>
               </div>
               <div className="events-status-bar-track" aria-hidden="true">
                 <span
@@ -118,10 +118,10 @@ export const SubEventStatusChart = memo(function SubEventStatusChart({
                   style={{ transform: `scaleX(${ratio})` }}
                 />
               </div>
-            </div>
+            </li>
           );
         })}
-      </dl>
+      </ul>
     </section>
   );
 });

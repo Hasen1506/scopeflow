@@ -1,5 +1,5 @@
 'use client';
-import {Brand} from '@/app/ui';
+import {Brand} from '@/app/ui-core';
 import LanguagePicker from '@/app/components/slots/language-picker';
 import type {Lang} from '@/lib/i18n';
 import styles from './client.module.css';
@@ -11,7 +11,7 @@ import styles from './client.module.css';
 export function ClientHeader({lang, onLang}: {lang: Lang; onLang: (lang: Lang) => void}) {
   return (
     <header className={'topbar ' + styles.header}>
-      <Brand beta={false} />
+      <Brand beta={false} prefetch={false} />
       <LanguagePicker value={lang} onChange={onLang} />
     </header>
   );

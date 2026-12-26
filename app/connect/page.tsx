@@ -209,10 +209,10 @@ export default function Connect(){
         Five deal &amp; clarity tools work instantly without sign-in; reading or saving account scopes uses OAuth 2.1 (or a static Bearer token).
        </p>
        <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="secondary !min-h-[34px] !px-3 !text-[12px]" onClick={()=>copyText(mcpUrl||'/mcp','url')}>
+        <button type="button" className="secondary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(mcpUrl||'/mcp','url')}>
          {copiedKind==='url'?<><Check size={13} aria-hidden="true"/> Copied URL</>:<><Copy size={13} aria-hidden="true"/> Copy MCP URL</>}
         </button>
-        <button type="button" className="secondary !min-h-[34px] !px-3 !text-[12px]" onClick={()=>copyText(mcpConfigJson,'config')}>
+        <button type="button" className="secondary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(mcpConfigJson,'config')}>
          {copiedKind==='config'?<><Check size={13} aria-hidden="true"/> Copied JSON</>:<><Copy size={13} aria-hidden="true"/> Copy Claude / Cursor JSON</>}
         </button>
        </div>
@@ -231,47 +231,47 @@ export default function Connect(){
         </div>
        </div>
        <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="primary !min-h-[38px] !px-3.5 !text-[13px]" onClick={testMcpConnection} disabled={testingMcp}>
+        <button type="button" className="primary !min-h-[38px] !px-3.5 !text-sm" onClick={testMcpConnection} disabled={testingMcp}>
          <Zap size={14} aria-hidden="true"/> {testingMcp?'Testing /mcp…':'Test MCP connection now'}
         </button>
-        <button type="button" className="secondary !min-h-[38px] !px-3.5 !text-[13px]" onClick={runLiveAgentQuoteScan} disabled={runningScan}>
+        <button type="button" className="secondary !min-h-[38px] !px-3.5 !text-sm" onClick={runLiveAgentQuoteScan} disabled={runningScan}>
          <Play size={14} aria-hidden="true"/> {runningScan?'Running agent scan…':'Try live agent quote scan'}
         </button>
        </div>
 
-       {mcpError&&<p className="mt-2.5 text-[12px] text-[var(--bad)]" role="alert">{mcpError}</p>}
+       {mcpError&&<p className="mt-2.5 text-xs text-[var(--bad)]" role="alert">{mcpError}</p>}
 
        {mcpToolsList&&(
         <div className="mt-3 border-t border-[var(--rule)] pt-3" data-testid="mcp-live-tools">
-         <p className="text-[12px] font-semibold text-[var(--good)]">
+         <p className="text-xs font-semibold text-[var(--good)]">
           Live &amp; accurate · {mcpToolsList.length} tools advertised in {mcpLatencyMs}ms
          </p>
          <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
           <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
-           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-3)]">
+           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-3)]">
             Instant deal tools ({instantTools.length} · zero auth)
            </p>
-           <ul className="mt-1.5 space-y-1 text-[12px] text-[var(--ink-2)]">
+           <ul className="mt-1.5 space-y-1 text-xs text-[var(--ink-2)]">
             {instantTools.map(t=>(
              <li key={t.name} className="break-words">
-              <code className="text-[11px] text-[var(--accent)]">{t.name}</code>
+              <code className="text-xs text-[var(--accent)]">{t.name}</code>
               {t.title?<span className="text-[var(--ink-3)]"> — {t.title}</span>:null}
              </li>
             ))}
            </ul>
           </div>
           <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
-           <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-3)]">
+           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-3)]">
             Account &amp; ledger tools ({accountTools.length} · OAuth 2.1)
            </p>
-           <ul className="mt-1.5 space-y-1 text-[12px] text-[var(--ink-2)]">
+           <ul className="mt-1.5 space-y-1 text-xs text-[var(--ink-2)]">
             {accountTools.slice(0,8).map(t=>(
              <li key={t.name} className="break-words">
-              <code className="text-[11px] text-[var(--ink)]">{t.name}</code>
+              <code className="text-xs text-[var(--ink)]">{t.name}</code>
              </li>
             ))}
             {accountTools.length>8&&(
-             <li className="text-[11px] text-[var(--ink-3)]">+{accountTools.length-8} more invoice, radar &amp; retainer tools</li>
+             <li className="text-xs text-[var(--ink-3)]">+{accountTools.length-8} more invoice, radar &amp; retainer tools</li>
             )}
            </ul>
           </div>
@@ -281,24 +281,24 @@ export default function Connect(){
 
        {liveScan&&(
         <div className="mt-3 border-t border-[var(--rule)] pt-3" data-testid="mcp-live-scan">
-         <p className="text-[12px] font-semibold text-[var(--ink)]">
+         <p className="text-xs font-semibold text-[var(--ink)]">
           Agent scan result ({liveScan.latencyMs}ms) · {liveScan.verticalName}
          </p>
-         <p className="mt-1 text-[12px] text-[var(--ink-2)]">
+         <p className="mt-1 text-xs text-[var(--ink-2)]">
           Risk: <strong>{liveScan.riskScore}/100 ({liveScan.riskBand})</strong> · At risk: <strong>{liveScan.moneyAtRiskFormatted}</strong> · {liveScan.trapTitles.length} traps caught
          </p>
          {liveScan.trapTitles.length>0&&(
-          <ul className="mt-1.5 space-y-0.5 text-[12px] text-[var(--ink-2)]">
+          <ul className="mt-1.5 space-y-0.5 text-xs text-[var(--ink-2)]">
            {liveScan.trapTitles.map(title=>(
             <li key={title}>• {title}</li>
            ))}
           </ul>
          )}
          <details className="mt-2">
-          <summary className="cursor-pointer text-[12px] font-medium text-[var(--accent)]">
+          <summary className="cursor-pointer text-xs font-medium text-[var(--accent)]">
            View ready-to-send confirmation message returned by MCP ({lang.toUpperCase()})
           </summary>
-          <pre className="mt-1.5 whitespace-pre-wrap break-words rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2.5 text-[11px] text-[var(--ink-2)]">{liveScan.recap}</pre>
+          <pre className="mt-1.5 whitespace-pre-wrap break-words rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2.5 text-xs text-[var(--ink-2)]">{liveScan.recap}</pre>
          </details>
         </div>
        )}
@@ -358,7 +358,7 @@ export default function Connect(){
      <section className="editor min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
        <h2>Draft with any AI chat (zero setup)</h2>
-       <button type="button" className="secondary !min-h-[34px] !px-3 !text-[12px]" onClick={()=>copyText(prompt,'prompt')}>
+       <button type="button" className="secondary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(prompt,'prompt')}>
         {copiedKind==='prompt'?<><Check size={13} aria-hidden="true"/> Copied prompt</>:<><Copy size={13} aria-hidden="true"/> Copy prompt</>}
        </button>
       </div>

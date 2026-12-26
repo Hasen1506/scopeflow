@@ -23,6 +23,9 @@
 .banner p{margin:var(--s1) 0 0}
 .bannerWarn{border-left-color:var(--warn);background:var(--warn-bg)}
 
+/* The outcome sits above the sheet; the sheet's frame is drawn 7px outside it, so the text above keeps clear. */
+.outcome{margin-bottom:var(--s5)}
+.shell>:global(.eyebrow),.shell>:global(.fine){margin-bottom:var(--s4)}
 /* SF-23: the approval moment. Quiet confirmation, then exactly one next step. */
 .success{border:1px solid var(--rule);border-left:3px solid var(--ok);border-radius:var(--r);background:var(--ok-bg);padding:var(--s5);margin-bottom:var(--s4)}
 .success h2{margin:0 0 var(--s2)}

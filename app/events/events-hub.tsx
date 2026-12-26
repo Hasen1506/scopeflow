@@ -61,7 +61,7 @@ import { buildSubEventsCsv, buildSubEventsCsvFilename } from '@/lib/event-csv';
 import { SubEventList, VendorList } from './event-lists';
 import { SubEventStatusChart } from './sub-event-status-chart';
 import { SubEventBudgetChart } from './sub-event-budget-chart';
-import { openAdvisorDrawer, useAdvisorAvailable } from '@/app/components/advisor-chat';
+import { openAdvisorDrawer, useAdvisorAvailable } from '@/app/components/advisor';
 import { api, Skeleton } from '@/app/ui';
 import { useAppLang } from '@/app/components/app-lang-provider';
 import { buildLocalizedRecap } from '@/lib/i18n/app-strings';
@@ -1434,7 +1434,7 @@ export default function EventsHub() {
           )}
 
           {viewMode === 'contacts' ? (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
               <table className="msme-table">
                 <thead>
                   <tr>

@@ -3,7 +3,7 @@ import {linkDialogCopy,decidedStatus,reviewMailto} from '@/lib/review-link-copy'
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {toast} from 'sonner';
 import {Scope,Version,Item,scopeSchema,sample,blank,itemLine,hasDepositScheduleConflict,DEPOSIT_SCHEDULE_CONFLICT} from '@/lib/scope';
-import {applyOwnerDefaults,draftDefaults,type OwnerDefaults} from '@/lib/profile';
+import {applyOwnerDefaults,draftDefaults,localCurrency,type OwnerDefaults} from '@/lib/profile';
 import {type LedgerView} from '../ledger-panel';
 import {stageOf,trackerSteps,nextStep} from '@/lib/stage';
 import {api,post,type ApiError} from '../ui';
@@ -20,7 +20,8 @@ import {SHORTCUTS_KEY,shortcutsEnabled,singleKeyShortcutAllowed} from '@/lib/a11
 import {EMAIL,type Overview,type Tpl,type CosignLink} from './types';
 import {registerStageTool} from './stage-tool';
 import {restoreOnLoad} from './draft-restore';
-import {homeCards,cardActionFor,amountLine,waiting,type Card} from './home-cards';
+import {loadScopes} from './load-scopes';
+import {homeCards,clientDid,cardActionFor,amountLine,waiting,type Card} from './home-cards';
 import {nextActionsFor,toTop} from './next-actions';
 import {projectActions} from './project-actions';
 import {navGuard} from '@/lib/nav-guard';
@@ -32,6 +33,8 @@ export {STALE_DAYS,EMAIL,moneyMap,type OvProject,type Overview,type Tpl,type Cos
 
 
 
+/** The currency of the reader's own country, for a new draft until they choose one in Account. */
+const hereCurrency=()=>localCurrency(navigator.language,Intl.DateTimeFormat().resolvedOptions().timeZone);
 /** All workspace state and actions (moved verbatim from the Workspace component, L8). */
 export function useWorkspace(){
  const {user:fbUser,loading:authLoading}=useAuth();
@@ -84,7 +87,7 @@ export function useWorkspace(){
    // R5-05: the unsaved draft's client email, kept in this tab (back from /templates with Use template).
    if(!incomingParams.get('project')){const e=readDraftEmail(()=>sessionStorage,who);if(e)setClientEmail(e);}
    setAccount(who);}
-  setSignedIn(me.signedIn);rememberSession(!!me.signedIn);setMailOn(!!me.mail);setAccountZone(me.defaults?.timezone??null);if(me.ai)setAi(me.ai);setOtpChannels(me.otp_channels??(me.otp?['email']:[]));if(me.signedIn){const [scopesRes,,tplRes,stRes,prRes]=await Promise.allSettled([api('/api/scopes'),loadOverview(),api('/api/templates'),api('/api/settings'),api('/api/profile')]);if(scopesRes.status==='fulfilled'){setScopes(scopesRes.value.scopes);if(!landed.current){landed.current=true;const sp=new URLSearchParams(location.search);const openedDirect=guidedApplied.current||tplApplied.current||sp.get('guided')==='1'||Boolean(sp.get('template'))||Boolean(sp.get('project'));if(!openedDirect&&nav.current.unchanged(navAt))setTabState('home');}}if(tplRes.status==='fulfilled'&&tplRes.value?.templates)setLibrary(tplRes.value.templates);if(stRes.status==='fulfilled'&&stRes.value?.settings){const pr=prRes.status==='fulfilled'?prRes.value:null;setDefaults({exclusions:stRes.value.settings.default_exclusions??'',notes:stRes.value.settings.default_terms??'',...(pr?draftDefaults(pr.profile):{})});}}}catch(e){setError((e as Error).message);}finally{setLoading(false);}},[loadOverview]);
+  setSignedIn(me.signedIn);rememberSession(!!me.signedIn);setMailOn(!!me.mail);setAccountZone(me.defaults?.timezone??null);if(me.ai)setAi(me.ai);setOtpChannels(me.otp_channels??(me.otp?['email']:[]));if(!me.signedIn)setDefaults({currency:hereCurrency()});if(me.signedIn){const [scopesRes,,tplRes,stRes,prRes]=await Promise.allSettled([loadScopes(),loadOverview(),api('/api/templates'),api('/api/settings'),api('/api/profile')]);if(scopesRes.status==='fulfilled'){setScopes(scopesRes.value);if(!landed.current){landed.current=true;const sp=new URLSearchParams(location.search);const openedDirect=guidedApplied.current||tplApplied.current||sp.get('guided')==='1'||Boolean(sp.get('template'))||Boolean(sp.get('project'));if(!openedDirect&&nav.current.unchanged(navAt))setTabState('home');}}if(tplRes.status==='fulfilled'&&tplRes.value?.templates)setLibrary(tplRes.value.templates);if(stRes.status==='fulfilled'&&stRes.value?.settings){const pr=prRes.status==='fulfilled'?prRes.value:null;setDefaults({currency:hereCurrency(),exclusions:stRes.value.settings.default_exclusions??'',notes:stRes.value.settings.default_terms??'',...(pr?draftDefaults(pr.profile):{})});}}}catch(e){setError((e as Error).message);}finally{setLoading(false);}},[loadOverview]);
   // Load the account, restore an unsaved draft kept in this browser (BUG-14) and open ?project= deep links.
   // Wait for Firebase auth to settle first so signed-in users send their Bearer token on the very first /api/me call.
   const fbUid=fbUser?.uid??'';
@@ -232,7 +235,7 @@ export function useWorkspace(){
  const [shortcutsOn,setShortcutsOnState]=useState(true);
  useEffect(()=>{try{const on=shortcutsEnabled(localStorage.getItem(SHORTCUTS_KEY));if(!on)queueMicrotask(()=>setShortcutsOnState(false));}catch{/* storage unavailable: shortcuts stay on */}},[]);
  function setShortcutsOn(on:boolean){setShortcutsOnState(on);try{if(on)localStorage.removeItem(SHORTCUTS_KEY);else localStorage.setItem(SHORTCUTS_KEY,'off');}catch{/* kept for this page only */}}
- function goHome(){setShowLanding(false);clearLandingUrl();setTab('home');if(signedIn){void loadOverview();api('/api/scopes').then(d=>setScopes(d.scopes),()=>{/* keep the list we have */});}}
+ function goHome(){setShowLanding(false);clearLandingUrl();setTab('home');if(signedIn){void loadOverview();loadScopes().then(setScopes,()=>{/* keep the list we have */});}}
  function openWorkspace(){if(signedIn||Boolean(fbUser)){goHome();}else{tryEditor();}requestAnimationFrame(()=>window.scrollTo({top:0}));}
  const homeRef=useRef(goHome);useEffect(()=>{homeRef.current=(signedIn||Boolean(fbUser))?goHome:tryEditor;});
  const landingRef=useRef(()=>{});useEffect(()=>{landingRef.current=()=>{setShowLanding(true);setTrying(false);if(typeof window!=='undefined'){const p=new URLSearchParams(location.search);if(p.get('view')!=='landing'){p.set('view','landing');window.history.replaceState(null,'',`${location.pathname}?${p.toString()}`);}window.scrollTo({top:0});}};});
@@ -256,14 +259,14 @@ export function useWorkspace(){
  const ovById=new Map((overview?.projects??[]).map(p=>[p.project_id,p]));
  const activeOv=active?ovById.get(active.project_id):undefined;
  const pendingCos=ledgerView?.agreement?.pending??activeOv?.pending_changes??0;
- const stageInput={saved:!!active,status:active?.status,revoked:active?.revoked,archived,pendingChanges:pendingCos,inForce:active&&active.status!=='approved'?ledgerView?.baseline?.version??activeOv?.in_force??null:null,client:draft.client};
+ const stageInput={saved:!!active,status:active?.status,revoked:active?.revoked,archived,pendingChanges:pendingCos,inForce:active&&active.status!=='approved'?ledgerView?.baseline?.version??activeOv?.in_force??null:null,client:draft.client,...clientDid(activeOv)};
  const stage=stageOf(stageInput),steps=trackerSteps(stageInput),next=nextStep(stageInput);
  const receiptUrl=(v:Version)=>`/api/scopes/${v.project_id}/receipt?version=${v.version}&tz=${encodeURIComponent(timeZone??'UTC')}`;
  const calloutCopies=!!active&&!archived&&(next.kind==='send'||next.kind==='copy_link');
  const nextActions=nextActionsFor({active,signedIn,loading,next,archived,activeOv,busy,mailOn,remind,sendForSignature,copyLinkToSend,copyReviewLink,setReviseOpen,receiptUrl,setCoSignal,setActionError,setProjectAction});
  // ---- Projects home ---------------------------------------------------------------------------
  const {cards,filtered,count,urgent,dueByCurrency,dueCount}=homeCards(scopes,ovById,overview,statusFilter,query);
- const unsaved=signedIn&&!active&&!isSample&&meaningfulDraft(draft,sample,blank);
+ const unsaved=signedIn&&!active&&!isSample&&meaningfulDraft(draft,sample,blank,{...blank,...defaults});
  // The draft kept with the account stays one tap away while another project is open.
  const unsavedCard=unsaved?<UnsavedCard title={draft.title} sync={draftSync} onOpen={()=>setTab('project')}/>:signedIn&&active&&keptDraft?<UnsavedCard title={keptDraft.title} sync={null} onOpen={()=>{const kept=keptDraft;void newScope().then(ok=>{if(ok){setDraft(kept);setNotice('Your unsaved draft is open again.');}});}}/>:null;
  const ins=overview?.insights;

@@ -22,7 +22,7 @@ export default function DataNotice({lang = 'en', retentionDays = null, dataNotic
   return (
     <aside className={styles.notice} aria-labelledby="data-notice-title" data-testid="data-notice">
       <p><strong id="data-notice-title">{t('notice.title')}</strong></p>
-      <p className="fine">{t('notice.body')} {days ? t('notice.days', {days}) : t('notice.noDays')} <Link className="help-link" href="/privacy#client-data">{t('notice.privacy')}</Link></p>
+      <p className="fine">{t('notice.body')} {days ? t('notice.days', {days}) : t('notice.noDays')} <Link prefetch={false} className="help-link" href="/privacy#client-data">{t('notice.privacy')}</Link></p>
       {typeof dataNotice === 'string' && dataNotice.trim() && <p className="fine" data-testid="data-notice-server">{dataNotice}</p>}
     </aside>
   );
