@@ -25,7 +25,7 @@ async function approve(request: APIRequestContext, token: string) {
 }
 async function openProject(page: Page, title: string) {
   await page.goto('/');
-  await page.getByRole('list', {name: 'Projects'}).getByRole('button', {name: title}).click();
+  await page.locator('.project-rows').getByRole('button', {name: title}).click();
 }
 
 test('ws-03: cap, TDS, change-order tax and MSMED interest in the invoice panel', async ({page}) => {

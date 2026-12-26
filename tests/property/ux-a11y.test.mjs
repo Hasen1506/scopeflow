@@ -115,7 +115,7 @@ test('UX-C40: the brand colour is checked as typed with the server rule (empty =
 });
 
 test('small UX items: CSS guards (C12 consequence, C17 archived, C48 targets, C51 preview, C54 table, C58 overlay)', () => {
-  assert.match(css, /\.consequence\{[^}]*border-left:3px solid var\(--warn\)/);
+  assert.match(css, /\.consequence\{[^}]*font-weight:var\(--fw-2\)/);
   assert.match(css, /\.stage-archived\{[^}]*dashed/);
   assert.match(css, /@media \(max-width:760px\)\{\s*\.icon\{width:44px;height:44px\}/);
   assert.match(css, /\.preview-col\{max-height:calc\(100vh - 40px\);overflow:auto/);

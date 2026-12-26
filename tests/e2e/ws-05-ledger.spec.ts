@@ -34,7 +34,7 @@ async function changeOrder(page: Page, baseURL: string, projectId: string, paylo
 }
 async function openProject(page: Page, title: string) {
   await page.goto('/');
-  await page.getByRole('list', {name: 'Projects'}).getByRole('button', {name: title}).click();
+  await page.locator('.project-rows').getByRole('button', {name: title}).click();
   const ledger = page.locator('section.ledger');
   await expect(ledger.getByText('Current fee')).toBeVisible();
   return ledger;

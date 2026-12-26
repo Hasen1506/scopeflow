@@ -133,7 +133,7 @@ test('N9: the operator billing note is keyed on admin emails or an explicit opt-
 test('visual #2: money figures never break mid-number on the review page or the workspace', () => {
   const css = code('app/globals.css');
   // R4-04 added the agreement tiles' money figures (.agreement-grid strong.money-fig) to the same rule.
-  assert.match(css, /\.scope-stats strong,\.summary-strip strong,\.pay-fig,\.terms-line strong,\.item-price(,[^{]+)?\{white-space:nowrap;overflow-wrap:normal;word-break:normal\}/);
+  assert.match(css, /\.scope-stats strong,\.home-money strong,\.pay-fig,\.terms-line strong,\.item-price(,[^{]+)?\{white-space:nowrap;overflow-wrap:normal;word-break:normal\}/);
   // R3-02: in the payment tiles only the figure is kept on one line; the explanatory notes wrap.
   assert.doesNotMatch(css, /\.pay-grid dd[^{]*\{[^}]*nowrap/);
   const moneyTsx = code('app/workspace/money.tsx');
@@ -162,6 +162,6 @@ test('visual #9: a price shows the line total; a unit price says "each"; a legac
 test('visual #16: the approval card shows the current review link (Open, Copy) whenever the version has a live link', () => {
   const a = src('app/workspace/approval.tsx');
   assert.ok(a.includes("const reviewLink=link||(active&&!active.revoked&&typeof location!=='undefined'?location.origin+'/review/'+active.token:'');"));
-  assert.ok(a.includes('{reviewLink&&<div className="muted-box"><label>Review link<input readOnly value={reviewLink}'));
+  assert.ok(a.includes('{reviewLink&&<div className="link-box"><label>Review link<input readOnly value={reviewLink}'));
   assert.ok(a.includes('href={reviewLink} target="_blank"'));
 });

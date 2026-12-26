@@ -4,7 +4,6 @@ import {useEffect,useState} from 'react';
 import {Check,Copy,Play,ShieldCheck,Zap} from 'lucide-react';
 import {Header,api} from '../ui';
 import {sample} from '@/lib/scope';
-import {NextStep} from '../workflow';
 import {useAuth} from '@/lib/auth/client';
 import {useAppLang} from '../components/app-lang-provider';
 import styles from '../oauth/authorize/consent.module.css';
@@ -188,28 +187,18 @@ export default function Connect(){
   <>
    <Header/>
    <main id="content" tabIndex={-1} className="shell overflow-x-clip">
-    <div className="page-heading">
-     <div>
-      <p className="eyebrow">AGENTS · MCP &amp; API</p>
-      <h1>Your agent prepares fast.{' '}<br/>You make the call.</h1>
-     </div>
-    </div>
-
-    <NextStep title="Connect ChatGPT, Claude, Cursor, or Codex directly — or paste a JSON draft" actions={<Link className="secondary" href="/hub">Open All Deals</Link>}>
-     Agents can immediately scan any quote across all 14 deal verticals, draft protected terms, and check clarity with zero setup — and once signed in via OAuth 2.1 or a token, they can manage your saved agreements, change orders, and invoices without ever touching client approval links.
-    </NextStep>
+    <header className="page-top"><h1>Connect an assistant</h1><p className="lead">ChatGPT, Claude, Cursor and Codex can check a quote and draft an agreement for you. Once you sign in, they can also work with your saved projects. They never approve anything for a client.</p></header>
 
     <div className="work-grid">
      <section className="editor min-w-0">
-      <h2>Live MCP connector &amp; agent tools</h2>
-      <div className="muted-box min-w-0">
-       <strong>Remote MCP endpoint (JSON-RPC 2.0 + OAuth 2.1)</strong>
+      <h2>Connect it live</h2>
+      <div className="min-w-0">
        <p className="mt-2">
         Add <code className="break-all">{mcpUrl||'/mcp'}</code> to ChatGPT, Claude, Cursor, or Codex.
-        Five deal &amp; clarity tools work instantly without sign-in; reading or saving account scopes uses OAuth 2.1 (or a static Bearer token).
+        Checking quotes works without signing in; reading or saving your scopes asks you to sign in (OAuth 2.1).
        </p>
        <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="secondary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(mcpUrl||'/mcp','url')}>
+        <button type="button" className="primary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(mcpUrl||'/mcp','url')}>
          {copiedKind==='url'?<><Check size={13} aria-hidden="true"/> Copied URL</>:<><Copy size={13} aria-hidden="true"/> Copy MCP URL</>}
         </button>
         <button type="button" className="secondary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(mcpConfigJson,'config')}>
@@ -218,24 +207,19 @@ export default function Connect(){
        </div>
        <p className="fine mt-2.5 flex items-start gap-1.5">
         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-[var(--good)]" aria-hidden="true"/>
-        <span>Safety guarantee: agents never receive client review links, so they can never sign or approve on anyone’s behalf.</span>
+        <span>An assistant never gets your client’s review link, so it can’t sign or approve for anyone.</span>
        </p>
       </div>
 
       {/* Live verification buttons */}
-      <div className="section-gap rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-2)] p-3.5">
-       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-         <p className="eyebrow flush">LIVE INTEGRATION CHECK</p>
-         <p className="fine mt-0.5">Verify the live MCP server and run a real quote scan right now.</p>
-        </div>
-       </div>
+      <div className="section-gap">
+       <h3>Try it here</h3>
        <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="primary !min-h-[38px] !px-3.5 !text-sm" onClick={testMcpConnection} disabled={testingMcp}>
-         <Zap size={14} aria-hidden="true"/> {testingMcp?'Testing /mcp…':'Test MCP connection now'}
+        <button type="button" className="secondary !min-h-[38px] !px-3.5 !text-sm" onClick={testMcpConnection} disabled={testingMcp}>
+         <Zap size={14} aria-hidden="true"/> {testingMcp?'Testing /mcp…':'Test the connection'}
         </button>
         <button type="button" className="secondary !min-h-[38px] !px-3.5 !text-sm" onClick={runLiveAgentQuoteScan} disabled={runningScan}>
-         <Play size={14} aria-hidden="true"/> {runningScan?'Running agent scan…':'Try live agent quote scan'}
+         <Play size={14} aria-hidden="true"/> {runningScan?'Running agent scan…':'Scan an example quote'}
         </button>
        </div>
 
@@ -331,7 +315,7 @@ export default function Connect(){
        <h3>Account API token (REST &amp; static Bearer MCP)</h3>
        <p className="fine">Tokens expire after 30 days and have access to scopes in your account. Creating a new token revokes the old one.</p>
        <div className="actions section-gap">
-        <button className="primary" onClick={()=>key()} disabled={busy||gated} aria-describedby={gate?'token-gate':undefined}>Create / rotate token</button>
+        <button className="secondary" onClick={()=>key()} disabled={busy||gated} aria-describedby={gate?'token-gate':undefined}>Create / rotate token</button>
         <button className="secondary" onClick={()=>key(true)} disabled={busy||gated} aria-describedby={gate?'token-gate':undefined}>Revoke token</button>
        </div>
        {gate&&<p id="token-gate" className="fine">{gate} {signedIn===false&&<Link className="help-link" href="/auth/sign-in?return_to=%2Fconnect">Sign in</Link>}</p>}

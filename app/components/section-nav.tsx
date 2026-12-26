@@ -14,7 +14,6 @@ export function SectionNav({refreshKey}: {refreshKey?: unknown}) {
     setItems(next);
   }, [refreshKey]);
   return <nav ref={ref} className="section-nav" aria-label="On this page" hidden={items.length < 4}>
-    <span className="section-nav-label">Jump to</span>
     <ul>{items.map(x => <li key={x.id}><a href={'#' + x.id}>{x.label}</a></li>)}</ul>
   </nav>;
 }

@@ -12,7 +12,6 @@ export default function Guide() {
       <Header />
       <main id="content" tabIndex={-1} className="review-shell policy">
         <section className="editor">
-          <p className="eyebrow">GUIDE</p>
           <h1>How ContractLock works</h1>
           <p>
             You write down the work and the price, send a private link, and the other person agrees on that page without

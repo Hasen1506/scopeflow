@@ -2,10 +2,9 @@
 import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import QRCode from 'qrcode';
-import {Header,Skeleton,api} from '../ui';
+import {EmptyState,Header,Skeleton,api} from '../ui';
 import {resolveAccountSaveTarget} from '@/lib/account-shortcut';
 import {ContactLink} from '../contact';
-import {NextStep} from '../workflow';
 import {SectionNav} from '../components/section-nav';
 import {stateCodes, stateName} from '@/lib/gst';
 import {checkGstin, looksLikeGstin} from '@/lib/gstin';
@@ -190,11 +189,12 @@ export default function Account(){
  },[]);
  const auditHref=`/api/audit/export?format=${audit.format}${audit.from?`&from=${audit.from}`:''}${audit.to?`&to=${audit.to}`:''}`;
  return <><Header/><main id="content" tabIndex={-1} className="review-shell policy"><section className="editor">
-  <p className="eyebrow">ACCOUNT · SETTINGS</p><h1>Keep control of <em>your work.</em></h1>
+  <h1>Settings</h1>
   {loadError&&<p className="error" role="alert">Couldn’t load your account: {loadError}</p>}
   {/* UX-C24: one placeholder while sign-in and settings load, then the sections arrive together (no jumps). */}
   {checking?<div className="account-loading"><Skeleton cards={3} lines={4} label="Loading your settings…"/></div>:<>
-  {signedOut?<NextStep title="Sign in to manage your data" actions={<Link className="primary" href="/auth/sign-in?return_to=%2Faccount">Sign in</Link>}>Retention, your email wording and deletion are per account.</NextStep>:<NextStep title={me&&!me.onboarded?'Finish setting up your workspace':'Set your details once'} actions={<>{me&&!me.onboarded&&<Link className="primary" href="/onboarding">Set up</Link>}<Link className="secondary" href="/">Back to projects</Link></>}>Your email wording, business details for invoices and the defaults below apply to every new scope.</NextStep>}
+  {signedOut&&<EmptyState title="Sign in to see your settings" action={<Link className="primary" href="/auth/sign-in?return_to=%2Faccount">Sign in</Link>}/>}
+  {me&&!me.onboarded&&<p className="muted-box">Your business details are not filled in yet. <Link className="help-link" href="/onboarding">Fill them in</Link></p>}
   {me&&<p className="fine" aria-label="Plan and mode"><Link className="help-link" href="/plans">Plan: <strong data-testid="plan-badge">{me.plan.name}</strong></Link> · Mode: <strong>{MODE_LABEL[mode]}</strong> · <Link className="help-link" href="/account/features">All features</Link></p>}
   {me&&<SectionNav refreshKey={`${mode}|${!!settings}|${signedOut}`}/>}
   {me&&<section aria-labelledby="h-mode"><h2 id="h-mode">Workspace mode</h2><p className="fine">A mode changes the defaults, the order of sections and the wording. It never hides a feature: everything stays under <Link className="help-link" href="/account/features">All features</Link>. A project can keep its own mode.</p>

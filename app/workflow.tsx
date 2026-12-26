@@ -1,7 +1,7 @@
 'use client';
 // Shared building blocks of the restructured workspace: stage chip, the Scope → Approval → Changes → Payment
-// tracker, the "next step" callout, project status cards and the summary strip. Both themes, tokens only.
-import {Check,AlertTriangle,Circle,ArrowRight} from 'lucide-react';
+// tracker and the "next step" callout. Both themes, tokens only.
+import {Check,AlertTriangle,Circle} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {STAGE_LABEL,type StageId,type Step} from '@/lib/stage';
 
@@ -19,9 +19,5 @@ export function StageTracker({steps,compact=false,linked=true}:{steps:Step[];com
 
 /** The one thing to do next on this screen. Actions are the real controls, never a copy of another button. */
 export function NextStep({title,children,actions,tone='info'}:{title:ReactNode;children?:ReactNode;actions?:ReactNode;tone?:'info'|'attention'|'ok'}){
- return <aside className={'next-step tone-'+tone} aria-label="Next step"><div className="next-step-body"><p className="next-step-eyebrow"><ArrowRight size={13} aria-hidden="true"/>Next step</p><p className="next-step-title">{title}</p>{children&&<p className="next-step-detail">{children}</p>}</div>{actions&&<div className="actions next-step-actions">{actions}</div>}</aside>;
-}
-
-export function SummaryStrip({items}:{items:{label:string;value:string;note?:string}[]}){
- return <dl className="summary-strip">{items.map(i=><div key={i.label}><dt>{i.label}</dt><dd><strong>{i.value}</strong>{i.note&&<span>{i.note}</span>}</dd></div>)}</dl>;
+ return <aside className={'next-step tone-'+tone} aria-label="Next step"><div className="next-step-body"><p className="next-step-title">{title}</p>{children&&<p className="next-step-detail">{children}</p>}</div>{actions&&<div className="actions next-step-actions">{actions}</div>}</aside>;
 }

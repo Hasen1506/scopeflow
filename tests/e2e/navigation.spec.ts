@@ -38,7 +38,8 @@ test('navigation: Projects home, one-tap next steps, the project page and the Ac
   // Signed-in owners land on the Projects home; with nothing saved, the next step is the first scope.
   const home = page.getByRole('tab', {name: /Projects \(0\)/});
   await expect(home).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('complementary', {name: 'Next step'})).toContainText('Start with your first scope');
+  await expect(page.getByRole('heading', {name: 'Start with your first scope'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Write your first scope'})).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(2); // was Scope editor / Projects / Insights
 
   // Account menu holds the account pages (were top-level nav links).
@@ -47,20 +48,21 @@ test('navigation: Projects home, one-tap next steps, the project page and the Ac
   await expect(menu.getByRole('menuitem')).toHaveText([/Settings/, /MSME calculator/, /Connect/, /Plans/]);
   await menu.getByRole('menuitem', {name: /Plans/}).click();
   await expect(page).toHaveURL(/\/plans$/);
-  await expect(page.getByRole('complementary', {name: 'Next step'})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1, name: 'Plans'})).toBeVisible();
   await page.getByRole('navigation', {name: 'Main'}).getByRole('link', {name: 'Projects'}).click();
   await expect(page).toHaveURL(/\/$/);
 
-  // Status cards, priority order and the summary strip.
+  // Rows grouped by who has to act, the money that is agreed, and the most urgent project named above them.
   await seed(page, baseURL!);
   await page.reload();
   await expect(page.getByRole('tab', {name: /Projects \(3\)/})).toHaveAttribute('aria-selected', 'true');
-  const cards = page.getByRole('list', {name: 'Projects'}).getByRole('listitem').filter({has: page.locator('.pc-title')});
+  const cards = page.locator('.project-row');
   await expect(cards).toHaveCount(3);
-  await expect(cards.locator('.stage-chip')).toHaveText(['Change pending', 'Awaiting review', 'Approved']);
-  await expect(page.locator('.summary-strip > div').filter({hasText: 'Change orders pending'}).locator('strong')).toHaveText('1');
-  await expect(cards.nth(0)).toContainText('1 change order pending · +$500.00');
-  await expect(page.getByRole('complementary', {name: 'Next step'})).toContainText('Change order awaiting Northwind Labs');
+  await expect(page.getByRole('list', {name: 'Waiting for the client'}).locator('.pc-title')).toHaveText(['Changing onboarding', 'Pending website']);
+  await expect(page.getByRole('list', {name: 'Agreed'}).locator('.pc-title')).toHaveText(['Approved packaging']);
+  await expect(page.locator('.home-money')).toContainText('$5,000.00 agreed');
+  await expect(cards.nth(0)).toContainText('Change order awaiting Northwind Labs');
+  await expect(cards.nth(0)).toContainText('+$500.00 waiting');
 
   // One tap: copy a pending project's review link straight from its card.
   await cards.filter({hasText: 'Pending website'}).getByRole('button', {name: 'Copy review link'}).click();
@@ -94,7 +96,7 @@ test('navigation: Projects home, one-tap next steps, the project page and the Ac
   await expect(page.getByRole('tab', {name: 'New scope'})).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByLabel('Project name')).toHaveValue('');
 
-  // Insights moved into the home: a summary strip plus the full breakdown one tap away.
+  // Insights moved into the home: one line of money plus the full breakdown one tap away.
   await page.getByRole('tab', {name: /Projects/}).click();
   await page.getByLabel('Search projects').fill('');
   await page.getByText('All insights').click();

@@ -129,9 +129,11 @@ test('the client sees what waits for them first, in their language; the owner se
   await send('/api/scopes', scope({title: 'TEST Newer, waiting'}));
   const owner = await context.newPage();
   await owner.goto('/');
-  await expect(owner.locator('.next-step').first()).toContainText('TEST Kaveri Foods says they paid ₹40,000.00');
-  await expect(owner.locator('.project-card').first()).toContainText('TEST Older and quiet');
-  await owner.locator('.next-step').first().getByRole('link', {name: 'Check and confirm'}).click();
+  const waiting = owner.getByRole('list', {name: 'Needs you'}).locator('.project-row').first();
+  await expect(waiting).toContainText('TEST Older and quiet');
+  await expect(waiting).toContainText('TEST Kaveri Foods says they paid ₹40,000.00');
+  await expect(owner.locator('.project-row').first()).toContainText('TEST Older and quiet');
+  await waiting.getByRole('link', {name: 'Check and confirm'}).click();
   await expect(owner.getByTestId('claim').filter({hasText: 'TEST Older and quiet'})).toContainText('412356789012');
   await page.context().close(); await context.close();
 });

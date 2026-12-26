@@ -28,7 +28,7 @@ import { useAuth } from '@/lib/auth/client';
 import { privateStore, readPrivate, writePrivate } from '@/lib/private-storage';
 import { formatMoney } from '@/lib/currency';
 import { JURISDICTIONS, type JurisdictionId } from '@/lib/legal-shield';
-import { GUIDED_STASH_KEY } from '@/lib/protection-packs';
+import { handToEditor } from '@/lib/deal-draft';
 import {
   buildScopeFromEventVendor,
   cleanLegacyPhantomGuests,
@@ -444,11 +444,7 @@ export default function EventsHub() {
       const current = activeRef.current;
       if (!current) return;
       const scope = buildScopeFromEventVendor(current, vendor);
-      try {
-        window.sessionStorage.setItem(GUIDED_STASH_KEY, JSON.stringify(scope));
-      } catch {
-        /* ignore */
-      }
+      handToEditor(scope, '/events');
       router.push('/?guided=1');
     },
     [router],
@@ -690,7 +686,6 @@ export default function EventsHub() {
       <div className="events-page">
         <div className="events-top-bar">
           <div>
-            <p className="eyebrow">EVENTS AND VENDORS</p>
             <h1>
               One place for <em>every event</em> and vendor.
             </h1>
@@ -706,7 +701,6 @@ export default function EventsHub() {
       <div className="events-page">
         <div className="events-top-bar">
           <div>
-            <p className="eyebrow">EVENTS AND VENDORS</p>
             <h1>
               One place for <em>every event</em> and vendor.
             </h1>
@@ -718,7 +712,6 @@ export default function EventsHub() {
         <section className="events-blueprint-panel" aria-label="Start your first event collection">
           <div className="events-panel-head">
             <div>
-              <p className="eyebrow flush">YOUR FIRST EVENT</p>
               <h2>What are you planning?</h2>
             </div>
           </div>
@@ -730,7 +723,6 @@ export default function EventsHub() {
                 className="events-blueprint-card"
                 onClick={() => createNewFromBlueprint(bp.kind)}
               >
-                <span className="eyebrow flush">{bp.badge}</span>
                 <strong>{bp.name}</strong>
                 <p className="fine">{bp.description}</p>
               </button>
@@ -746,7 +738,6 @@ export default function EventsHub() {
       <header className="events-top-bar">
         <div className="events-top-head">
           <div>
-            <p className="eyebrow">{E.eyebrow}</p>
             <h1>
               {E.titlePre} <em>{E.titleEm}</em>
             </h1>

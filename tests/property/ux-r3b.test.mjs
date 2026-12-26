@@ -105,7 +105,9 @@ test('visual #11/#20/#29, C11/C13: small layout and hierarchy fixes', () => {
   assert.match(read('app/components/slots/cosigner-editor.tsx'), /disabled=\{busy \|\| !dirty/);
   assert.ok(!read('app/components/slots/contact-change.tsx').includes("Current: {current || 'none'}"));
   assert.match(read('app/review/[token]/client.module.css'), /\.header \.picker\{order:2\}/);
-  assert.match(read('app/workspace/shell.tsx'), /!active&&!coarse&&/);
+  // The save shortcut is named once, beside the save button, and never on a phone.
+  assert.doesNotMatch(read('app/workspace/shell.tsx'), /<\/span> to save\./);
+  assert.match(read('app/workspace/editor.tsx'), /kbd-hint/);
   const ins = read('app/insights-panel.tsx');
   assert.ok(!/<h2/.test(ins), 'insights sit under the dashboard heading');
   assert.match(read('app/review/[token]/review.tsx'), /<Link (?:prefetch=\{false\} )?className="help-link" href="\/">\{t\('actions\.create'\)\}<\/Link>/);

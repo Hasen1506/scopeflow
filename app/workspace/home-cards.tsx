@@ -14,12 +14,10 @@ export type Card={s:Version;ov:OvProject|undefined;stage:StageId;steps:ReturnTyp
 export function homeCards(scopes:Version[],ovById:Map<string,OvProject>,overview:Overview|null,statusFilter:string,query:string){
  const cards=scopes.map(s=>{const ov=ovById.get(s.project_id);const input={saved:true,status:s.status,revoked:s.revoked,archived:s.archived,pendingChanges:ov?.pending_changes??0,inForce:s.status==='approved'?null:ov?.in_force??null,client:s.content.client,...clientDid(ov)};return {s,ov,stage:stageOf(input),steps:trackerSteps(input),next:nextStep(input)};});
  const filtered=cards.filter(c=>(statusFilter==='archived'?c.stage==='archived':c.stage!=='archived'&&(statusFilter==='all'||c.stage===statusFilter))&&[c.s.content.title,c.s.content.client].some(x=>x.toLowerCase().includes(query.toLowerCase()))).sort((x,y)=>rank(x)-rank(y));
- const count=(st:StageId)=>cards.filter(c=>c.stage===st).length;
- const urgent=cards.filter(c=>c.stage!=='archived').sort((x,y)=>rank(x)-rank(y))[0];
  // Money still owed on approved agreements (agreed total with tax, less every payment on the record), per currency.
  const owed=(overview?.projects??[]).filter(p=>!p.sender_pays&&(p.balance??0)>0&&cards.some(c=>c.s.project_id===p.project_id&&c.stage!=='archived'));
  const dueByCurrency=owed.reduce<Record<string,number>>((m,p)=>({...m,[p.currency]:Math.round(((m[p.currency]??0)+(p.balance??0))*100)/100}),{}),dueCount=owed.length;
- return {cards,filtered,count,urgent,dueByCurrency,dueCount};
+ return {cards,filtered,dueByCurrency,dueCount};
 }
  /** How long an awaiting scope has waited since it was saved or last emailed, and whether a reminder is due. */
 export const waiting=(c:Card)=>{const age=daysAgo(c.ov?.last_sent??c.s.created),reminders=c.ov?.reminders??0;return {age,reminders,due:c.stage==='awaiting'&&!c.s.revoked&&age.days>=STALE_DAYS&&reminders<3};};
@@ -33,6 +31,8 @@ export function cardActionFor(c:Card,{busy,remind,copy,select}:CardActions){
   if(k==='change_order')return <button className="secondary" disabled={busy} onClick={()=>void select(c.s,'change_order')}><FilePlus2 size={15}/>Record change order</button>;
   return <button className="secondary" disabled={busy} onClick={()=>void select(c.s)}>Open project</button>;
  }
-export const amountLine=(c:Card)=>{const o=c.ov,cur=c.s.content.currency;if(!o)return <span><b>Quoted</b> {money(c.s.content)}</span>;
-  if(o.agreed_fee===null)return <><span><b>Quoted</b> {formatMoney(o.quoted_fee,cur)}</span><span className="quiet">Not approved yet</span></>;
-  return <><span><b>Approved{o.in_force!==null&&o.in_force!==o.version?` in version ${o.in_force}`:''}</b> {formatMoney(o.agreed_fee,cur)}{o.agreed_total!==null&&o.agreed_total!==o.agreed_fee&&<span className="quiet"> · {formatMoney(o.agreed_total,cur)} with tax</span>}</span>{o.pending_changes>0&&<span className="warn-ink"><b>{o.pending_changes} change order{o.pending_changes>1?'s':''} pending</b>{o.pending_value?` · ${o.pending_value>0?'+':''}${formatMoney(o.pending_value,cur)}`:''}</span>}{o.balance===0?<span className="ok-ink"><b>Paid in full</b> · {formatMoney(o.paid,cur)}</span>:o.paid>0?<span><b>{o.sender_pays?'You paid':'Received'}</b> {formatMoney(o.paid,cur)} · <b>{o.sender_pays?'Still to pay':'Due'}</b> {formatMoney(o.balance??0,cur)}</span>:o.deposit_due!==null?<span><b>{o.sender_pays?'Deposit to pay':'Deposit due'}</b> {formatMoney(o.deposit_due,cur)}</span>:o.balance!==null&&<span><b>{o.sender_pays?'To pay':'Due'}</b> {formatMoney(o.balance,cur)}</span>}</>;};
+/** What the project is worth now: the figure, then the one fact about it that matters (owed, paid, change waiting). */
+export const amountLine=(c:Card)=>{const o=c.ov,cur=c.s.content.currency;if(!o)return <b>{money(c.s.content)}</b>;
+  if(o.agreed_fee===null)return <b>{formatMoney(o.quoted_fee,cur)}</b>;
+  const total=o.agreed_total??o.agreed_fee;
+  return <><b>{formatMoney(total,cur)}</b>{o.pending_changes>0?<span className="warn-ink">{o.pending_value?`${o.pending_value>0?'+':''}${formatMoney(o.pending_value,cur)} waiting`:'change waiting'}</span>:o.balance===0?<span>Paid in full</span>:o.paid>0?<span>{formatMoney(o.balance??0,cur)} {o.sender_pays?'still to pay':'still due'}</span>:o.deposit_due!==null?<span>{formatMoney(o.deposit_due,cur)} deposit {o.sender_pays?'to pay':'due'}</span>:null}</>;};

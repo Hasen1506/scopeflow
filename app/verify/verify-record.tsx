@@ -68,7 +68,6 @@ export function VerifyRecord() {
   const why = missing(p, v, a);
   return (<>
     <section className="editor">
-      <p className="eyebrow">RECEIPT CHECK</p>
       <h1>Verify a ContractLock receipt</h1>
       <p className="quiet section-gap">Scan the QR code on a PDF receipt, use “Verify this record” on the review page, or enter the project id, version and record fingerprint printed on it.</p>
       {result && (

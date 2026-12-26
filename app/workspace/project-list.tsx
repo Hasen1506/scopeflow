@@ -1,45 +1,48 @@
 'use client';
 import Link from 'next/link';
 import {Plus} from 'lucide-react';
-import {StageChip,StageTracker,NextStep,SummaryStrip} from '../workflow';
 import {InsightsPanel} from '../insights-panel';
 import {EmptyState,Skeleton} from '../ui';
 import {daysAgo} from '@/lib/time';
 import {moneyMap} from './state';
 import type {Ws} from './state';
+import type {Card} from './home-cards';
 
 /** The unsaved draft kept with the account: shown on the Projects home so it is not lost. */
-export function UnsavedCard({title,sync,onOpen}:{title:string;sync:'saving'|'saved'|'error'|null;onOpen:()=>void}){return <div className="project-card stage-draft unsaved-card"><div className="pc-head"><p className="pc-title">{title.trim()||'Untitled scope'}</p><StageChip stage="draft"/></div><p className="pc-client">Not saved yet · {sync==='error'?'could not reach your account; kept on this page and retrying':'kept with your account'}</p><div className="pc-next"><p>Finish it and save to get a review link</p><button className="secondary" onClick={onOpen}>Continue draft</button></div></div>;}
+export function UnsavedCard({title,sync,onOpen}:{title:string;sync:'saving'|'saved'|'error'|null;onOpen:()=>void}){return <li className="project-row unsaved-card"><div className="pr-main"><h3 className="pc-title"><button type="button" className="pc-open" onClick={onOpen}>{title.trim()||'Untitled draft'}</button></h3><p className="pr-sub">{sync==='error'?'Not saved. Your account could not be reached; kept on this page and retrying':'Unsaved draft'}</p></div><div className="pr-action"><button className="secondary" onClick={onOpen}>Continue draft</button></div></li>;}
 
-export function projectList(w:Ws){const {active,amountLine,busy,cardAction,cards,count,discardParkedDraft,dueByCurrency,dueCount,filtered,ins,insightsOpen,loading,overview,parkAndNewScope,parkedDrafts,query,resumeParkedDraft,scopes,searchRef,select,setInsightsOpen,setQuery,setStatusFilter,setTab,signedIn,statusFilter,unsavedCard,urgent,waiting}=w;
-  const parkedCards=parkedDrafts.length>0?<>{parkedDrafts.map(p=><div key={p.id} className="project-card stage-draft unsaved-card"><div className="pc-head"><p className="pc-title">{p.draft.title.trim()||'Untitled draft'}</p><StageChip stage="draft"/></div><p className="pc-client">Parked draft{p.draft.client.trim()?` · ${p.draft.client.trim()}`:''} · saved {daysAgo(p.savedAt).text||'just now'}</p><div className="pc-next"><p>Kept aside so you can work on multiple drafts</p><div className="actions"><button type="button" className="secondary" onClick={()=>void resumeParkedDraft(p.id)}>Resume draft</button><button type="button" className="help-link" onClick={()=>discardParkedDraft(p.id)}>Discard</button></div></div></div>)}</>:null;
-  return (loading?<Skeleton cards={3} lines={1} label="Loading projects…"/>:!signedIn?<EmptyState title="Your projects live here">Sign in to see your saved projects, where each one stands and what to do next. <Link className="help-link" href="/auth/sign-in?return_to=%2F">Sign in</Link></EmptyState>
-    :scopes.length===0?<>
-      {unsavedCard
-        ?<NextStep title="Continue your draft or start a new scope" actions={<><button className="primary" onClick={()=>setTab('project')}>Continue draft</button><button className="secondary" onClick={()=>void parkAndNewScope()}><Plus size={16}/>Start new scope</button></>}>You have an unsaved draft in progress below. Resume it to finish and save, or start a new scope — your current draft will be parked safely here so you never have to drop or finish it first.</NextStep>
-        :<NextStep title="Start with your first scope" actions={<button className="primary" onClick={()=>void parkAndNewScope()}><Plus size={16}/>Write your first scope</button>}>Pick a template or start blank. Saving creates the review link your client approves; every project then shows up here with its stage and what to do next.</NextStep>}
-      {unsavedCard}
-      {parkedCards}
-      <EmptyState title="No saved scopes yet">Projects appear here as status cards: draft, awaiting approval, approved, change pending.</EmptyState></>
-    :<>
-     {urgent&&<NextStep tone={urgent.stage==='changes_requested'||urgent.stage==='change_pending'?'attention':urgent.stage==='approved'?'ok':'info'} title={<>{urgent.next.title}<span className="quiet"> · {urgent.s.content.title}</span></>} actions={cardAction(urgent)}>{urgent.next.detail}</NextStep>}
-     <SummaryStrip items={[
-      {label:'Awaiting review',value:String(count('awaiting')),note:count('changes_requested')?`not counting ${count('changes_requested')} sent back with changes requested`:'scopes with a live link'},
-      {label:'Change orders pending',value:String(cards.reduce((n,c)=>n+(c.ov?.pending_changes??0),0)),note:'awaiting your clients'},
-      {label:'Agreed value',value:ins?moneyMap(ins.fee_now):'…',note:ins?`before tax, ${ins.projects} approved agreement${ins.projects===1?'':'s'}`:undefined},
-      {label:'Still to collect',value:overview?moneyMap(dueByCurrency):'…',note:overview?(dueCount?`with tax, on ${dueCount} approved project${dueCount===1?'':'s'}`:'nothing outstanding'):undefined},
-     ]}/>
-     <h2 className="sr-only">Projects</h2>
-     <div className="list-tools"><label>Search projects <span className="kbd" aria-hidden="true">/</span><input ref={searchRef} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Project or client name" aria-keyshortcuts="/"/></label><label>Stage<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">All active projects</option><option value="changes_requested">Changes requested</option><option value="change_pending">Change pending</option><option value="awaiting">Awaiting review</option><option value="draft">Draft (no live link)</option><option value="approved">Approved</option><option value="archived">Archived</option></select></label></div>
-     {unsavedCard}
-     {parkedCards}
-     {filtered.length===0?<div className="empty-filter"><p className="empty">No projects match these filters.</p><button className="secondary" onClick={()=>{setQuery('');setStatusFilter('all');}}>Clear filters</button></div>
-     :<ul className="project-grid" aria-label="Projects">{filtered.map(c=><li key={c.s.project_id} className={'project-card stage-'+c.stage+(c.s.project_id===active?.project_id?' active':'')}>
-      <div className="pc-head"><h3 className="pc-title"><button type="button" className="pc-open" onClick={()=>void select(c.s)} disabled={busy} aria-describedby={'pc-'+c.s.project_id}>{c.s.content.title}</button></h3><StageChip stage={c.stage}/></div>
-      <div id={'pc-'+c.s.project_id} className="pc-body"><p className="pc-client">{c.s.content.client} · Version {c.s.version}{(()=>{if(c.stage==='changes_requested'){const a=daysAgo(c.s.decided);return a.text?<span> · answered {a.text}</span>:null;}if(c.stage!=='awaiting')return null;const w=waiting(c);if(!w.age.text)return null;const what=w.reminders?`reminded ${w.age.text}`:c.ov?.last_sent?`emailed ${w.age.text}`:`link created ${w.age.text}`;/* #14: nothing was emailed; the link was only made */const seen=c.ov?(c.ov.viewed?`opened ${daysAgo(c.ov.viewed.last).text}`:'not opened yet'):'';return <>{w.due?<span className="warn-ink"> · {what}, worth a nudge</span>:<span> · {what}</span>}{seen&&<span> · {seen}</span>}</>;})()}</p><StageTracker steps={c.steps} compact linked={false}/><p className="pc-money">{amountLine(c)}</p></div>
-      <div className="pc-next"><p>{c.next.title}</p>{cardAction(c)}</div>
-     </li>)}</ul>}
-     <details className="disclosure insights-more" onToggle={e=>setInsightsOpen(e.currentTarget.open)}><summary>All insights <span className="quiet">· by client, revision rounds, goodwill</span></summary>{insightsOpen&&<InsightsPanel signedIn={signedIn}/>}</details>
-    </>
-  );
+/** Who has to act decides the group, so no row needs a badge to say it. */
+const GROUPS=[{id:'you',title:'Needs you'},{id:'drafts',title:'Not sent yet'},{id:'client',title:'Waiting for the client'},{id:'agreed',title:'Agreed'},{id:'archived',title:'Archived'}] as const;
+export function groupOf(c:Pick<Card,'stage'|'next'>):typeof GROUPS[number]['id']{
+  if(c.stage==='archived')return 'archived';
+  if(c.next.kind==='confirm_payment'||c.next.kind==='fix_delivery'||c.stage==='changes_requested')return 'you';
+  return c.stage==='draft'?'drafts':c.stage==='approved'?'agreed':'client';
+}
+
+export function projectList(w:Ws){const {amountLine,busy,cardAction,cards,discardParkedDraft,dueByCurrency,dueCount,filtered,ins,insightsOpen,loading,parkAndNewScope,parkedDrafts,query,resumeParkedDraft,scopes,searchRef,select,setInsightsOpen,setQuery,setStatusFilter,signedIn,statusFilter,unsavedCard,waiting}=w;
+  const filtering=statusFilter!=='all'||!!query;
+  const drafts=filtering?null:<>{unsavedCard}{parkedDrafts.map(p=><li key={p.id} className="project-row unsaved-card"><div className="pr-main"><h3 className="pc-title"><button type="button" className="pc-open" onClick={()=>void resumeParkedDraft(p.id)}>{p.draft.title.trim()||'Untitled draft'}</button></h3><p className="pr-sub">{p.draft.client.trim()?`${p.draft.client.trim()} · `:''}Draft set aside {daysAgo(p.savedAt).text||'just now'}</p></div><div className="pr-action"><button type="button" className="help-link" onClick={()=>discardParkedDraft(p.id)}>Discard</button><button type="button" className="secondary" onClick={()=>void resumeParkedDraft(p.id)}>Resume draft</button></div></li>)}</>;
+  const hasDrafts=!filtering&&(!!unsavedCard||parkedDrafts.length>0);
+  /** One line under the title: the client, then only what is worth knowing now. */
+  const sub=(c:Card)=>{
+    if(groupOf(c)==='you'||c.stage==='change_pending')return <>{c.s.content.client} · <span className="warn-ink">{c.next.title}</span></>;
+    if(c.stage!=='awaiting')return <>{c.s.content.client}{c.s.version>1&&` · Version ${c.s.version}`}</>;
+    const wait=waiting(c),what=wait.reminders?`reminded ${wait.age.text}`:c.ov?.last_sent?`emailed ${wait.age.text}`:`link made ${wait.age.text}`;
+    const seen=c.ov?(c.ov.viewed?`opened ${daysAgo(c.ov.viewed.last).text}`:'not opened yet'):'';
+    return <>{c.s.content.client}{c.s.version>1&&` · Version ${c.s.version}`}{wait.age.text&&<span className={wait.due?'warn-ink':undefined}> · {what}</span>}{seen&&` · ${seen}`}</>;
+  };
+  const row=(c:Card)=><li key={c.s.project_id} className="project-row"><div className="pr-main"><h3 className="pc-title"><button type="button" className="pc-open" onClick={()=>void select(c.s)} disabled={busy} aria-describedby={'pc-'+c.s.project_id}>{c.s.content.title}</button></h3><p id={'pc-'+c.s.project_id} className="pr-sub">{sub(c)}</p></div><p className="pr-money">{amountLine(c)}</p><div className="pr-action">{cardAction(c)}</div></li>;
+  if(loading)return <Skeleton rows={4} label="Loading projects…"/>;
+  if(!signedIn)return <EmptyState title="Your projects live here">Sign in to see your saved projects and what to do next. <Link className="help-link" href="/auth/sign-in?return_to=%2F">Sign in</Link></EmptyState>;
+  if(scopes.length===0&&!hasDrafts)return <EmptyState title="Start with your first scope" action={<><button className="primary" onClick={()=>void parkAndNewScope()}><Plus size={16}/>Write your first scope</button><Link className="secondary" href="/hub">Check a quote you were given</Link></>}>Write what you will do and what it costs. Saving makes a link your client can approve without an account.</EmptyState>;
+  const owed=dueCount?moneyMap(dueByCurrency):null;
+  return <>
+     {ins&&ins.projects>0&&<p className="home-money"><span><strong>{moneyMap(ins.fee_now)}</strong> agreed</span>{owed&&<span><strong>{owed}</strong> still to collect</span>}</p>}
+     {cards.length>2&&<div className="list-tools"><label><span className="sr-only">Search projects</span><input ref={searchRef} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by project or client" aria-keyshortcuts="/"/></label><label><span className="sr-only">Stage</span><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">Active</option><option value="changes_requested">Changes requested</option><option value="change_pending">Change pending</option><option value="awaiting">Awaiting review</option><option value="draft">Draft (no live link)</option><option value="approved">Approved</option><option value="archived">Archived</option></select></label></div>}
+     {filtering&&filtered.length===0?<div className="empty-filter"><p className="empty">No projects match.</p><button className="secondary" onClick={()=>{setQuery('');setStatusFilter('all');}}>Clear search</button></div>
+     :GROUPS.map(g=>{const list=filtered.filter(c=>groupOf(c)===g.id),extra=g.id==='drafts'&&hasDrafts;return (list.length>0||extra)&&<section key={g.id} className="project-group" aria-labelledby={'group-'+g.id}><h2 id={'group-'+g.id}>{g.title}</h2><ul className="project-rows" aria-labelledby={'group-'+g.id}>{extra&&drafts}{list.map(row)}</ul></section>;})}
+     {cards.length<=2&&cards.some(c=>c.stage==='archived')&&!filtering&&<button type="button" className="help-link" onClick={()=>setStatusFilter('archived')}>Show archived projects</button>}
+     {cards.length<=2&&statusFilter==='archived'&&<button type="button" className="help-link" onClick={()=>setStatusFilter('all')}>Show active projects</button>}
+     {ins&&ins.projects>0&&<details className="disclosure insights-more" onToggle={e=>setInsightsOpen(e.currentTarget.open)}><summary>All insights <span className="quiet">· by client, revision rounds, goodwill</span></summary>{insightsOpen&&<InsightsPanel signedIn={signedIn}/>}</details>}
+    </>;
 }

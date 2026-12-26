@@ -47,70 +47,62 @@ export interface AppStrings {
     ladder: Array<{rank: string; title: string; body: string}>;
   };
   hub: {
-    eyebrow: string;
     titlePre: string;
     titleEm: string;
     subtitle: string;
-    myVaultBtn: string;
-    searchPlaceholder: string;
-    allCat: string;
-    catHome: string;
-    catMoney: string;
-    catWork: string;
-    catEvents: string;
-    riskLevel: string;
-    moneyExposed: string;
-    moneyShielded: string;
-    advanceBalance: string;
-    scannerToggleOpen: string;
-    scannerToggleClose: string;
-    scannerHint: string;
-    /** The hint where no AI is offered (signed out, or none configured). */
-    scannerHintLocal: string;
-    uploadQuotePhoto: string;
-    scanQuoteNow: string;
-    deepScanBtn: string;
-    dealDetailsTitle: string;
-    dealDetailsSub: string;
+    kindLabel: string;
+    quoteLabel: string;
+    quotePlaceholder: string;
+    hintLocal: string;
+    hintAi: string;
+    uploadPhoto: string;
+    photoAdded: string;
+    remove: string;
+    readAi: string;
+    readingAi: string;
+    tryExample: string;
+    watchTitle: string;
+    foundOne: string;
+    foundMany: string;
+    inQuote: string;
+    addAll: string;
+    dealTitle: string;
+    titleLabel: string;
+    totalLabel: string;
+    advanceLabel: string;
+    dateLabel: string;
+    more: string;
     yourNameLabel: string;
-    dealTitleLabel: string;
-    agreedTotalLabel: string;
-    advancePctLabel: string;
-    handoverDateLabel: string;
     utrLabel: string;
-    attachMediaTitle: string;
-    attachMediaSub: string;
-    attachMediaBtn: string;
-    trapsTitle: string;
-    trapsSub: string;
-    activateAllBtn: string;
-    safeguardOn: string;
-    safeguardOff: string;
-    proofEyebrow: string;
-    proofTitle: string;
-    proofSub: string;
-    stepVault: string;
-    stepConfirm: string;
-    stepTrack: string;
-    recLinkLabel: string;
-    recLinkDesc: string;
-    recLinkBtn: string;
-    fallbackWaToggle: string;
-    fallbackWaDesc: string;
-    openWaBtn: string;
-    copyWaBtn: string;
+    filesTitle: string;
+    filesNote: string;
+    attach: string;
+    sheetTitle: string;
+    getLink: string;
+    getLinkSignedOut: string;
+    signInInstead: string;
+    saving: string;
+    fullEditor: string;
+    messageInstead: string;
+    messageNote: string;
+    messageLang: string;
+    openWa: string;
+    copy: string;
     copied: string;
-    fallbackSmsToggle: string;
-    fallbackSmsDesc: string;
-    copySmsBtn: string;
-    vaultAlwaysTitle: string;
-    vaultAlwaysDesc: string;
-    saveVaultBtn: string;
-    waLangLabel: string;
-    statusSavedMsg: string;
+    keepPrivate: string;
+    savedPrivate: string;
+    needTitle: string;
+    needParty: string;
+    needTotal: string;
+    needOther: string;
+    readyTitle: string;
+    readyBody: string;
+    linkLabel: string;
+    copyLink: string;
+    openProject: string;
+    another: string;
   };
   vault: {
-    eyebrow: string;
     titlePre: string;
     titleEm: string;
     subtitle: string;
@@ -160,7 +152,6 @@ export interface AppStrings {
     emptyBody: string;
   };
   events: {
-    eyebrow: string;
     titlePre: string;
     titleEm: string;
     subtitle: string;
@@ -180,9 +171,6 @@ export interface AppStrings {
     statusDisputed: string;
   };
   editor: {
-    yourWorkspace: string;
-    headingPre: string;
-    headingEm: string;
     quickFillBtn: string;
     newScopeBtn: string;
     fullWidthEdit: string;
@@ -202,7 +190,7 @@ export interface AppStrings {
 const EN: AppStrings = {
   nav: {
     projects: 'Projects',
-    allDeals: 'All Deals',
+    allDeals: 'Check a deal',
     vault: 'Vault',
     events: 'Events',
     rightsCheck: 'Rights check',
@@ -255,69 +243,62 @@ const EN: AppStrings = {
     ],
   },
   hub: {
-    eyebrow: '14 kinds of deal',
     titlePre: 'Check a deal',
     titleEm: 'before you pay',
-    subtitle: 'Pick the kind of deal and paste the quote you were given. See what is missing, choose the terms you want, then send them to be agreed.',
-    myVaultBtn: 'Private Vault',
-    searchPlaceholder: 'Search deal (rent, movers, car, loan, wedding…)',
-    allCat: 'All (14)',
-    catHome: 'Home & Life',
-    catMoney: 'Money & Assets',
-    catWork: 'Work & Business',
-    catEvents: 'Events & Travel',
-    riskLevel: 'Risk',
-    moneyExposed: 'At risk',
-    moneyShielded: 'Covered by terms',
-    advanceBalance: 'Advance / balance',
-    scannerToggleOpen: 'Paste the quote you received',
-    scannerToggleClose: 'Hide the quote',
-    scannerHint: 'A rule check reads the text on this device. “Read with AI” sends it to our AI provider.',
-    scannerHintLocal: 'The check runs on this device. Nothing you paste leaves it.',
-    uploadQuotePhoto: 'Upload photo',
-    scanQuoteNow: 'Check the text',
-    deepScanBtn: 'Read with AI',
-    dealDetailsTitle: 'The deal',
-    dealDetailsSub: 'These details go into the agreement, the WhatsApp message and your private notes.',
+    subtitle: 'Paste the quote you were given. See what is missing, add the terms you want and send it to be agreed.',
+    kindLabel: 'What kind of deal is it?',
+    quoteLabel: 'The quote or message you were given',
+    quotePlaceholder: 'Paste it here',
+    hintLocal: 'The check runs on this device. Nothing you paste leaves it.',
+    hintAi: 'The check runs on this device. “Read with AI” sends the text and photo to our AI provider.',
+    uploadPhoto: 'Add a photo',
+    photoAdded: 'Photo added',
+    remove: 'Remove',
+    readAi: 'Read with AI',
+    readingAi: 'Reading…',
+    tryExample: 'Try an example',
+    watchTitle: 'Terms worth adding',
+    foundOne: '1 of these is a problem in your quote',
+    foundMany: '{n} of these are problems in your quote',
+    inQuote: 'In your quote',
+    addAll: 'Add all',
+    dealTitle: 'The deal',
+    titleLabel: 'What is it for?',
+    totalLabel: 'Total',
+    advanceLabel: 'Advance %',
+    dateLabel: 'Date',
+    more: 'Your name, a payment already made, or files',
     yourNameLabel: 'Your name',
-    dealTitleLabel: 'What is this deal for?',
-    agreedTotalLabel: 'Agreed total',
-    advancePctLabel: 'Advance %',
-    handoverDateLabel: 'Target date',
-    utrLabel: 'Payment UTR / ref',
-    attachMediaTitle: 'Photos, recordings and receipts',
-    attachMediaSub: 'Kept in this browser on this device. They are not uploaded, and clearing the browser deletes them.',
-    attachMediaBtn: 'Attach files',
-    trapsTitle: 'What to watch for',
-    trapsSub: 'Add a term to include it in the agreement and the message.',
-    activateAllBtn: 'Add all terms',
-    safeguardOn: 'Term added',
-    safeguardOff: 'Add this term',
-    proofEyebrow: 'Next step',
-    proofTitle: 'Get it agreed',
-    proofSub: 'An agreement sent by link is the strongest record. A WhatsApp reply is better than nothing.',
-    stepVault: 'Private notes',
-    stepConfirm: 'Agreed by both',
-    stepTrack: 'Kept in Vault',
-    recLinkLabel: 'Recommended',
-    recLinkDesc: 'Opens a draft with these details and terms. Save it there to get the link to send. They don’t need an account.',
-    recLinkBtn: 'Continue to the agreement',
-    fallbackWaToggle: 'They won’t open a link? Use WhatsApp recap',
-    fallbackWaDesc: 'Opens WhatsApp with the terms written out. Ask them to reply “Confirmed” and keep a screenshot.',
-    openWaBtn: 'Send on WhatsApp',
-    copyWaBtn: 'Copy message',
+    utrLabel: 'Payment reference (UTR)',
+    filesTitle: 'Photos, recordings and receipts',
+    filesNote: 'Kept in this browser only. Clearing the browser deletes them.',
+    attach: 'Attach files',
+    sheetTitle: 'The agreement',
+    getLink: 'Get the link to send',
+    getLinkSignedOut: 'Create a free account to get the link',
+    signInInstead: 'Sign in',
+    saving: 'Saving…',
+    fullEditor: 'Open in the full editor',
+    messageInstead: 'Send it as a message instead',
+    messageNote: 'Weaker than an approved agreement. Ask them to reply “Confirmed” and keep a screenshot.',
+    messageLang: 'Message language',
+    openWa: 'Open WhatsApp',
+    copy: 'Copy message',
     copied: 'Copied',
-    fallbackSmsToggle: 'No WhatsApp or they refuse to reply? Copy SMS / Email',
-    fallbackSmsDesc: 'Copy the same terms as plain text and send them however you like.',
-    copySmsBtn: 'Copy plain-text recap',
-    vaultAlwaysTitle: 'Private notes on this device',
-    vaultAlwaysDesc: 'Saves the terms and files in this browser. Nobody else sees them, and nothing is sent.',
-    saveVaultBtn: 'Save to my Vault',
-    waLangLabel: 'Message language',
-    statusSavedMsg: 'Saved to your Vault on this device.',
+    keepPrivate: 'Only keep a private note',
+    savedPrivate: 'Saved in the Vault on this device.',
+    needTitle: 'Say what the deal is for (at least 3 letters).',
+    needParty: 'Enter their name.',
+    needTotal: 'Enter the total you agreed.',
+    needOther: 'One of the details is not valid yet:',
+    readyTitle: 'Ready to send',
+    readyBody: '{who} opens this link, reads the agreement and approves it or asks for changes. They don’t need an account.',
+    linkLabel: 'Link to send',
+    copyLink: 'Copy link',
+    openProject: 'Open the project',
+    another: 'Check another deal',
   },
   vault: {
-    eyebrow: 'Private · on this device only',
     titlePre: 'Your own notes',
     titleEm: 'on every deal',
     subtitle: 'Keep photos, recordings, payment references and replies for deals that have no signed agreement. Everything stays in this browser: export a copy if it matters, because clearing the browser deletes it.',
@@ -367,7 +348,6 @@ const EN: AppStrings = {
     emptyBody: 'Add a deal to keep its photos, messages and payment references together. For work with a client, write an agreement instead: both sides agree to it and the record is signed.',
   },
   events: {
-    eyebrow: 'Events and vendors',
     titlePre: 'One place for',
     titleEm: 'every event and vendor.',
     subtitle: 'Keep what you agreed, what you paid and who to call. Send each vendor their terms to confirm.',
@@ -387,9 +367,6 @@ const EN: AppStrings = {
     statusDisputed: 'Issue flagged',
   },
   editor: {
-    yourWorkspace: 'Your workspace',
-    headingPre: 'Scopes &',
-    headingEm: 'agreements',
     quickFillBtn: 'Quick start',
     newScopeBtn: 'New scope',
     fullWidthEdit: 'Full-width edit',
@@ -409,7 +386,7 @@ const EN: AppStrings = {
 const TA: AppStrings = {
   nav: {
     projects: 'திட்டங்கள்',
-    allDeals: 'ஒப்பந்தங்கள்',
+    allDeals: 'ஒப்பந்தச் சோதனை',
     vault: 'பெட்டகம்',
     events: 'நிகழ்வுகள்',
     rightsCheck: 'சரிபார்ப்பு',
@@ -462,69 +439,62 @@ const TA: AppStrings = {
     ],
   },
   hub: {
-    eyebrow: '14 வகை ஒப்பந்தங்கள்',
     titlePre: 'ஒப்பந்தத்தைச் சரிபாருங்கள்,',
     titleEm: 'பணம் கொடுக்கும் முன்',
-    subtitle: 'ஒப்பந்த வகையைத் தேர்ந்து, வந்த கோட்டை ஒட்டுங்கள். என்ன விடுபட்டது என்று பார்த்து, வேண்டிய விதிகளைச் சேர்த்து, ஒப்புதலுக்கு அனுப்புங்கள்.',
-    myVaultBtn: 'பெட்டகம்',
-    searchPlaceholder: 'தேடு (வாடகை, மூவர்ஸ், கார், கடன், திருமணம்…)',
-    allCat: 'அனைத்தும் (14)',
-    catHome: 'வீடு & வாழ்க்கை',
-    catMoney: 'பணம் & சொத்து',
-    catWork: 'வேலை & வணிகம்',
-    catEvents: 'நிகழ்வு & பயணம்',
-    riskLevel: 'அபாயம்',
-    moneyExposed: 'ஆபத்தில்',
-    moneyShielded: 'விதிகளால் காக்கப்படுவது',
-    advanceBalance: 'முன்பணம் / மீதி',
-    scannerToggleOpen: 'உங்களுக்கு வந்த கோட்டை ஒட்டவும்',
-    scannerToggleClose: 'ஸ்கேனரை மறை',
-    scannerHint: 'விதிச் சோதனை இந்தச் சாதனத்திலேயே நடக்கும். “AI மூலம் படி” உரையை எங்கள் AI சேவைக்கு அனுப்பும்.',
-    scannerHintLocal: 'சரிபார்ப்பு இந்தச் சாதனத்திலேயே நடக்கிறது. நீங்கள் ஒட்டுவது எதுவும் வெளியே செல்லாது.',
-    uploadQuotePhoto: 'புகைப்படம்',
-    scanQuoteNow: 'உரையைச் சரிபார்',
-    deepScanBtn: 'AI மூலம் படி',
-    dealDetailsTitle: 'ஒப்பந்த விவரங்கள் & கோப்புகள்',
-    dealDetailsSub: 'இந்த விவரங்கள் ஒப்பந்தம், வாட்ஸ்அப் செய்தி, உங்கள் தனிப்பட்ட குறிப்பு ஆகியவற்றில் சேரும்.',
+    subtitle: 'உங்களுக்கு வந்த கோட்டை ஒட்டுங்கள். என்ன விடுபட்டது என்று பார்த்து, வேண்டிய விதிகளைச் சேர்த்து, ஒப்புதலுக்கு அனுப்புங்கள்.',
+    kindLabel: 'இது எந்த வகை ஒப்பந்தம்?',
+    quoteLabel: 'உங்களுக்கு வந்த கோட் அல்லது செய்தி',
+    quotePlaceholder: 'இங்கே ஒட்டவும்',
+    hintLocal: 'சரிபார்ப்பு இந்தச் சாதனத்திலேயே நடக்கிறது. நீங்கள் ஒட்டுவது வெளியே செல்லாது.',
+    hintAi: 'சரிபார்ப்பு இந்தச் சாதனத்திலேயே நடக்கிறது. “AI மூலம் படி” உரையையும் படத்தையும் எங்கள் AI சேவைக்கு அனுப்பும்.',
+    uploadPhoto: 'படம் சேர்',
+    photoAdded: 'படம் சேர்ந்தது',
+    remove: 'நீக்கு',
+    readAi: 'AI மூலம் படி',
+    readingAi: 'படிக்கிறது…',
+    tryExample: 'ஓர் உதாரணம் பார்க்க',
+    watchTitle: 'சேர்க்க வேண்டிய விதிகள்',
+    foundOne: 'இவற்றில் 1 சிக்கல் உங்கள் கோட்டில் உள்ளது',
+    foundMany: 'இவற்றில் {n} சிக்கல்கள் உங்கள் கோட்டில் உள்ளன',
+    inQuote: 'உங்கள் கோட்டில்',
+    addAll: 'அனைத்தையும் சேர்',
+    dealTitle: 'ஒப்பந்தம்',
+    titleLabel: 'இது எதற்காக?',
+    totalLabel: 'மொத்தத் தொகை',
+    advanceLabel: 'முன்பணம் %',
+    dateLabel: 'தேதி',
+    more: 'உங்கள் பெயர், ஏற்கெனவே செலுத்தியது அல்லது கோப்புகள்',
     yourNameLabel: 'உங்கள் பெயர்',
-    dealTitleLabel: 'ஒப்பந்தத்தின் தலைப்பு',
-    agreedTotalLabel: 'மொத்தத் தொகை',
-    advancePctLabel: 'முன்பணம் %',
-    handoverDateLabel: 'இலக்கு தேதி',
-    utrLabel: 'பணம் UTR / குறிப்பு',
-    attachMediaTitle: 'புகைப்படம், வீடியோ, அழைப்புப் பதிவு & ரசீதுகள்',
-    attachMediaSub: 'இந்தச் சாதனத்தின் உலாவியில் மட்டும் இருக்கும்; பதிவேற்றப்படாது. உலாவியை அழித்தால் இவையும் அழியும்.',
-    attachMediaBtn: 'கோப்பு சேர்',
-    trapsTitle: 'கவனிக்க வேண்டியவை',
-    trapsSub: 'பாதுகாப்பு விதிகளை இயக்கினால் ஒப்பந்தத்தில் தானாகச் சேரும்.',
-    activateAllBtn: 'அனைத்தையும் இயக்கு',
-    safeguardOn: 'பாதுகாப்பு உள்ளது',
-    safeguardOff: 'பாதுகாப்பு சேர்',
-    proofEyebrow: 'அடுத்த படி',
-    proofTitle: 'ஒப்புதல் பெறுங்கள்',
-    proofSub: 'இணைப்பில் அனுப்பும் ஒப்பந்தமே வலுவான பதிவு. வாட்ஸ்அப் பதில் அதற்கு அடுத்தது.',
-    stepVault: 'தனிப்பட்ட காப்பு',
-    stepConfirm: 'இருதரப்பு உறுதி',
-    stepTrack: 'பெட்டக கண்காணிப்பு',
-    recLinkLabel: 'பரிந்துரை',
-    recLinkDesc: 'இந்த விவரங்களுடன் வரைவைத் திறக்கும். அங்கே சேமித்தால் அனுப்ப வேண்டிய இணைப்பு கிடைக்கும். அவர்களுக்குக் கணக்கு தேவையில்லை.',
-    recLinkBtn: 'ஒப்பந்தத்துக்குத் தொடர்க',
-    fallbackWaToggle: 'இணைப்பைத் திறக்க மாட்டார்களா? வாட்ஸ்அப் சுருக்கம்',
-    fallbackWaDesc: 'விதிமுறைகளுடன் வாட்ஸ்அப்பைத் திறக்கும். “Confirmed” என்று பதிலளிக்கக் கேட்டு, திரைப்பிடிப்பை வைத்திருங்கள்.',
-    openWaBtn: 'வாட்ஸ்அப்பில் அனுப்பு',
-    copyWaBtn: 'நகலெடு',
+    utrLabel: 'பணம் செலுத்திய குறிப்பு (UTR)',
+    filesTitle: 'படங்கள், பதிவுகள், ரசீதுகள்',
+    filesNote: 'இந்த உலாவியில் மட்டும் இருக்கும். உலாவியை அழித்தால் இவையும் அழியும்.',
+    attach: 'கோப்பு சேர்',
+    sheetTitle: 'ஒப்பந்தம்',
+    getLink: 'அனுப்ப வேண்டிய இணைப்பைப் பெறுக',
+    getLinkSignedOut: 'இணைப்பைப் பெற இலவசக் கணக்கு தொடங்குக',
+    signInInstead: 'உள்நுழை',
+    saving: 'சேமிக்கிறது…',
+    fullEditor: 'முழு எடிட்டரில் திற',
+    messageInstead: 'இணைப்புக்குப் பதில் செய்தியாக அனுப்பு',
+    messageNote: 'ஒப்புதல் பெற்ற ஒப்பந்தத்தை விட வலு குறைவு. “Confirmed” என்று பதிலளிக்கக் கேட்டு, திரைப்பிடிப்பை வைத்திருங்கள்.',
+    messageLang: 'செய்தி மொழி',
+    openWa: 'வாட்ஸ்அப்பைத் திற',
+    copy: 'செய்தியை நகலெடு',
     copied: 'நகலெடுக்கப்பட்டது',
-    fallbackSmsToggle: 'வாட்ஸ்அப் இல்லையா? SMS / மின்னஞ்சல் நகலெடு',
-    fallbackSmsDesc: 'SMS/மின்னஞ்சலில் அனுப்பி, கீழே தனிப்பட்ட பெட்டகத்தில் சேமிக்கவும்.',
-    copySmsBtn: 'உரை நகலெடு',
-    vaultAlwaysTitle: 'இந்தச் சாதனத்தில் தனிப்பட்ட குறிப்பு',
-    vaultAlwaysDesc: 'விவரங்கள், புகைப்படம், வீடியோ & அழைப்புப் பதிவுகளை இந்தச் சாதனத்தில் பாதுகாப்பாகச் சேமிக்கும்.',
-    saveVaultBtn: 'பெட்டகத்தில் சேமி',
-    waLangLabel: 'செய்தி மொழி',
-    statusSavedMsg: 'இந்தச் சாதனத்தின் பெட்டகத்தில் சேமிக்கப்பட்டது.',
+    keepPrivate: 'தனிப்பட்ட குறிப்பாக மட்டும் வை',
+    savedPrivate: 'இந்தச் சாதனத்தின் பெட்டகத்தில் சேமிக்கப்பட்டது.',
+    needTitle: 'ஒப்பந்தம் எதற்காக என்று எழுதுங்கள் (குறைந்தது 3 எழுத்து).',
+    needParty: 'அவர்களின் பெயரை எழுதுங்கள்.',
+    needTotal: 'ஒப்புக்கொண்ட மொத்தத் தொகையை எழுதுங்கள்.',
+    needOther: 'ஒரு விவரம் இன்னும் சரியாக இல்லை:',
+    readyTitle: 'அனுப்பத் தயார்',
+    readyBody: '{who} இந்த இணைப்பைத் திறந்து, ஒப்பந்தத்தைப் படித்து, ஒப்புதல் தருவார் அல்லது மாற்றம் கேட்பார். அவர்களுக்குக் கணக்கு தேவையில்லை.',
+    linkLabel: 'அனுப்ப வேண்டிய இணைப்பு',
+    copyLink: 'இணைப்பை நகலெடு',
+    openProject: 'திட்டத்தைத் திற',
+    another: 'வேறு ஒப்பந்தத்தைச் சரிபார்',
   },
   vault: {
-    eyebrow: 'தனிப்பட்ட ஆதாரப் பெட்டகம் · உங்களுக்கு மட்டும்',
     titlePre: 'ஒவ்வொரு ஒப்பந்தத்துக்கும்',
     titleEm: 'உங்கள் சொந்தக் குறிப்புகள்',
     subtitle: 'கையொப்பமிட்ட ஒப்பந்தம் இல்லாதவற்றின் புகைப்படம், பதிவு, பண விவரங்களை இங்கே வையுங்கள். எல்லாம் இந்த உலாவியில் மட்டுமே இருக்கும்; உலாவியை அழித்தால் அழியும், எனவே ஒரு நகலை ஏற்றுமதி செய்யுங்கள்.',
@@ -574,7 +544,6 @@ const TA: AppStrings = {
     emptyBody: 'புகைப்படங்கள், செய்திகள், பண விவரங்களை ஒன்றாக வைக்க ஒரு ஒப்பந்தத்தைச் சேருங்கள். வாடிக்கையாளர் வேலைக்கு ஒப்பந்தமே எழுதுங்கள்: இருவரும் ஒப்புக்கொள்வர், பதிவு கையொப்பமிடப்படும்.',
   },
   events: {
-    eyebrow: 'நிகழ்வு & வெண்டர் மையம் · ஒருங்கிணைந்த ஆதாரம் & பெட்டகம்',
     titlePre: 'அனைத்து துணை நிகழ்வுகள் &',
     titleEm: 'வெண்டர்களுக்கும் ஒரே மையம்.',
     subtitle: 'திருமணம், வீட்டுப் புதுப்பிப்பு அல்லது பல நாள் நிகழ்வுகள் — ஒவ்வொரு வெண்டருக்கும் 1-தட்டல் இணைப்பு, தமிழ்/இந்தி/ஆங்கில வாட்ஸ்அப் & தனிப்பட்ட பெட்டக காப்பு.',
@@ -594,9 +563,6 @@ const TA: AppStrings = {
     statusDisputed: 'சிக்கல் உள்ளது',
   },
   editor: {
-    yourWorkspace: 'உங்கள் பணியிடம்',
-    headingPre: 'ஒப்பந்தங்கள் &',
-    headingEm: 'விதிமுறைகள்',
     quickFillBtn: 'விரைவுத் தொடக்கம்',
     newScopeBtn: 'புதிய ஒப்பந்தம்',
     fullWidthEdit: 'முழுத் திரை',
@@ -616,7 +582,7 @@ const TA: AppStrings = {
 const HI: AppStrings = {
   nav: {
     projects: 'प्रोजेक्ट्स',
-    allDeals: 'सभी सौदे',
+    allDeals: 'सौदा जांचें',
     vault: 'वॉल्ट',
     events: 'इवेंट्स',
     rightsCheck: 'अधिकार जांच',
@@ -669,69 +635,62 @@ const HI: AppStrings = {
     ],
   },
   hub: {
-    eyebrow: '14 तरह के सौदे',
     titlePre: 'सौदा जांचें,',
     titleEm: 'पैसे देने से पहले',
-    subtitle: 'सौदे का प्रकार चुनें और मिला हुआ कोट पेस्ट करें। देखें क्या छूटा है, ज़रूरी शर्तें जोड़ें और मंज़ूरी के लिए भेजें।',
-    myVaultBtn: 'प्राइवेट वॉल्ट',
-    searchPlaceholder: 'सौदा खोजें (किराया, मूवर्स, कार, उधार, शादी…)',
-    allCat: 'सभी (14)',
-    catHome: 'घर और जीवन',
-    catMoney: 'पैसा और संपत्ति',
-    catWork: 'काम और व्यापार',
-    catEvents: 'इवेंट और यात्रा',
-    riskLevel: 'जोखिम',
-    moneyExposed: 'जोखिम में राशि',
-    moneyShielded: 'शर्तों से सुरक्षित',
-    advanceBalance: 'एडवांस / बकाया',
-    scannerToggleOpen: 'आपको मिला कोट यहाँ चिपकाएं',
-    scannerToggleClose: 'कोट स्कैनर छुपाएं',
-    scannerHint: 'नियम-जांच इसी डिवाइस पर होती है। “AI से पढ़ें” टेक्स्ट हमारी AI सेवा को भेजता है।',
-    scannerHintLocal: 'जाँच इसी डिवाइस पर होती है। आप जो चिपकाते हैं, वह बाहर नहीं जाता।',
-    uploadQuotePhoto: 'फ़ोटो अपलोड करें',
-    scanQuoteNow: 'टेक्स्ट जांचें',
-    deepScanBtn: 'AI से पढ़ें',
-    dealDetailsTitle: 'सौदे का विवरण और सबूत फ़ाइलें',
-    dealDetailsSub: 'ये विवरण एग्रीमेंट, व्हाट्सएप मैसेज और आपके निजी नोट्स में जाते हैं।',
+    subtitle: 'मिला हुआ कोट पेस्ट करें। देखें क्या छूटा है, ज़रूरी शर्तें जोड़ें और मंज़ूरी के लिए भेजें।',
+    kindLabel: 'यह किस तरह का सौदा है?',
+    quoteLabel: 'आपको मिला कोट या मैसेज',
+    quotePlaceholder: 'यहाँ पेस्ट करें',
+    hintLocal: 'जांच इसी डिवाइस पर होती है। आप जो पेस्ट करते हैं, वह बाहर नहीं जाता।',
+    hintAi: 'जांच इसी डिवाइस पर होती है। “AI से पढ़ें” टेक्स्ट और फ़ोटो हमारी AI सेवा को भेजता है।',
+    uploadPhoto: 'फ़ोटो जोड़ें',
+    photoAdded: 'फ़ोटो जुड़ गई',
+    remove: 'हटाएं',
+    readAi: 'AI से पढ़ें',
+    readingAi: 'पढ़ रहे हैं…',
+    tryExample: 'एक उदाहरण देखें',
+    watchTitle: 'जोड़ने लायक शर्तें',
+    foundOne: 'इनमें से 1 दिक्कत आपके कोट में है',
+    foundMany: 'इनमें से {n} दिक्कतें आपके कोट में हैं',
+    inQuote: 'आपके कोट में',
+    addAll: 'सभी जोड़ें',
+    dealTitle: 'सौदा',
+    titleLabel: 'यह किस बारे में है?',
+    totalLabel: 'कुल राशि',
+    advanceLabel: 'एडवांस %',
+    dateLabel: 'तारीख़',
+    more: 'आपका नाम, पहले किया पेमेंट या फ़ाइलें',
     yourNameLabel: 'आपका नाम',
-    dealTitleLabel: 'यह सौदा किस बारे में है?',
-    agreedTotalLabel: 'कुल तय राशि',
-    advancePctLabel: 'एडवांस %',
-    handoverDateLabel: 'तारीख़',
-    utrLabel: 'पेमेंट UTR / रेफ़रेंस',
-    attachMediaTitle: 'फ़ोटो, वीडियो, कॉल रिकॉर्डिंग और रसीदें (सिर्फ़ आपके डिवाइस पर)',
-    attachMediaSub: 'सिर्फ़ इस डिवाइस के ब्राउज़र में रहती हैं, अपलोड नहीं होतीं। ब्राउज़र डेटा मिटाने पर ये भी मिट जाएंगी।',
-    attachMediaBtn: 'फ़ाइलें जोड़ें',
-    trapsTitle: 'किन बातों पर ध्यान दें',
-    trapsSub: 'सुरक्षा शर्तें चालू करें ताकि वे आपके समझौते में अपने आप जुड़ जाएं।',
-    activateAllBtn: 'सभी चालू करें',
-    safeguardOn: 'सुरक्षा सक्रिय',
-    safeguardOff: 'सुरक्षा जोड़ें',
-    proofEyebrow: 'अगला कदम',
-    proofTitle: 'मंज़ूरी लें',
-    proofSub: 'लिंक से भेजा एग्रीमेंट सबसे मज़बूत रिकॉर्ड है। व्हाट्सएप जवाब उसके बाद आता है।',
-    stepVault: 'प्राइवेट बैकअप',
-    stepConfirm: 'आपसी कन्फ़र्मेशन',
-    stepTrack: 'वॉल्ट में ट्रैक',
-    recLinkLabel: 'सुझाव',
-    recLinkDesc: 'इन विवरणों के साथ ड्राफ़्ट खोलता है। वहाँ सेव करने पर भेजने का लिंक मिलेगा। सामने वाले को अकाउंट नहीं चाहिए।',
-    recLinkBtn: 'एग्रीमेंट पर जाएं',
-    fallbackWaToggle: 'लिंक नहीं खोलेंगे? व्हाट्सएप रीकैप भेजें',
-    fallbackWaDesc: 'शर्तों के साथ व्हाट्सएप खोलता है। “Confirmed” जवाब मांगें और स्क्रीनशॉट रखें।',
-    openWaBtn: 'व्हाट्सएप पर भेजें',
-    copyWaBtn: 'मैसेज कॉपी करें',
+    utrLabel: 'पेमेंट रेफ़रेंस (UTR)',
+    filesTitle: 'फ़ोटो, रिकॉर्डिंग और रसीदें',
+    filesNote: 'सिर्फ़ इसी ब्राउज़र में रहती हैं। ब्राउज़र डेटा मिटाने पर मिट जाएंगी।',
+    attach: 'फ़ाइलें जोड़ें',
+    sheetTitle: 'एग्रीमेंट',
+    getLink: 'भेजने का लिंक पाएं',
+    getLinkSignedOut: 'लिंक पाने के लिए मुफ़्त अकाउंट बनाएं',
+    signInInstead: 'साइन इन',
+    saving: 'सेव हो रहा है…',
+    fullEditor: 'पूरे एडिटर में खोलें',
+    messageInstead: 'लिंक की जगह मैसेज भेजें',
+    messageNote: 'मंज़ूर एग्रीमेंट से कमज़ोर है। “Confirmed” जवाब मांगें और स्क्रीनशॉट रखें।',
+    messageLang: 'मैसेज की भाषा',
+    openWa: 'व्हाट्सएप खोलें',
+    copy: 'मैसेज कॉपी करें',
     copied: 'कॉपी हो गया',
-    fallbackSmsToggle: 'व्हाट्सएप नहीं है या जवाब नहीं दे रहे? SMS / ईमेल कॉपी करें',
-    fallbackSmsDesc: 'व्हाट्सएप के बिना भी काम करता है। SMS/ईमेल से भेजें और नीचे प्राइवेट वॉल्ट में रिकॉर्ड सेव कर लें।',
-    copySmsBtn: 'सादा टेक्स्ट कॉपी करें',
-    vaultAlwaysTitle: 'इस डिवाइस पर निजी नोट्स',
-    vaultAlwaysDesc: 'आपके विवरण, शर्तें, फ़ोटो, वीडियो और कॉल रिकॉर्डिंग इस डिवाइस पर प्राइवेट सेव करता है।',
-    saveVaultBtn: 'वॉल्ट में सेव करें',
-    waLangLabel: 'मैसेज की भाषा',
-    statusSavedMsg: 'इस डिवाइस के वॉल्ट में सेव हो गया।',
+    keepPrivate: 'सिर्फ़ निजी नोट रखें',
+    savedPrivate: 'इस डिवाइस के वॉल्ट में सेव हो गया।',
+    needTitle: 'लिखें कि सौदा किस बारे में है (कम से कम 3 अक्षर)।',
+    needParty: 'उनका नाम लिखें।',
+    needTotal: 'तय हुई कुल राशि लिखें।',
+    needOther: 'एक विवरण अभी सही नहीं है:',
+    readyTitle: 'भेजने के लिए तैयार',
+    readyBody: '{who} यह लिंक खोलकर एग्रीमेंट पढ़ेंगे और मंज़ूर करेंगे या बदलाव मांगेंगे। उन्हें अकाउंट नहीं चाहिए।',
+    linkLabel: 'भेजने का लिंक',
+    copyLink: 'लिंक कॉपी करें',
+    openProject: 'प्रोजेक्ट खोलें',
+    another: 'दूसरा सौदा जांचें',
   },
   vault: {
-    eyebrow: 'प्राइवेट एविडेंस वॉल्ट · सिर्फ़ आप देख सकते हैं',
     titlePre: 'हर सौदे पर',
     titleEm: 'आपके अपने नोट्स',
     subtitle: 'जिन सौदों का हस्ताक्षरित एग्रीमेंट नहीं है, उनकी फ़ोटो, रिकॉर्डिंग और पेमेंट रेफ़रेंस यहाँ रखें। सब कुछ सिर्फ़ इस ब्राउज़र में रहता है; ब्राउज़र डेटा मिटाने पर मिट जाएगा, इसलिए एक कॉपी एक्सपोर्ट करें।',
@@ -781,7 +740,6 @@ const HI: AppStrings = {
     emptyBody: 'फ़ोटो, मैसेज और पेमेंट रेफ़रेंस एक साथ रखने के लिए सौदा जोड़ें। क्लाइंट के काम के लिए एग्रीमेंट लिखें: दोनों पक्ष सहमत होते हैं और रिकॉर्ड हस्ताक्षरित होता है।',
   },
   events: {
-    eyebrow: 'मल्टी-इवेंट और वेंडर हब · यूनिफाइड प्रूफ और वॉल्ट से जुड़ा',
     titlePre: 'हर फंक्शन और वेंडर के लिए',
     titleEm: 'एक ही हब।',
     subtitle: 'शादी, होम रिनोवेशन या बड़े इवेंट — हर वेंडर के लिए 1-टैप लिंक, हिन्दी/तमिल/अंग्रेज़ी व्हाट्सएप फ़ॉलबैक और प्राइवेट वॉल्ट बैकअप।',
@@ -801,9 +759,6 @@ const HI: AppStrings = {
     statusDisputed: 'समस्या दर्ज',
   },
   editor: {
-    yourWorkspace: 'आपका वर्कस्पेस',
-    headingPre: 'स्कोप और',
-    headingEm: 'एग्रीमेंट',
     quickFillBtn: 'जल्दी शुरू करें',
     newScopeBtn: 'नया एग्रीमेंट',
     fullWidthEdit: 'फुल-विड्थ एडिट',
