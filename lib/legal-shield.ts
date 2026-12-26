@@ -461,7 +461,7 @@ const TRAP_RULES: TrapRule[] = [
     id: 'non-refundable-deposit',
     scenarios: ['rental', 'catering', 'event-vendor', 'renovation'],
     severity: 'high',
-    pattern: /non[\s-]*refundable\s*(?:security\s*)?(?:deposit|advance|booking)|(?:strictly\s*)?non[\s-]*refundable|forfeit(?:ed|ure)?\s*(?:of\s*)?(?:full|entire|100%|the)?\s*(?:security\s*)?(?:deposit|advance)/i,
+    pattern: /non[\s-]*refundable\s*(?:security\s*)?(?:deposit|advance|booking)|(?:strictly\s*)?non[\s-]*refundable|forfeit(?:ed|ure)?\s*(?:of\s*)?(?:full|entire|100%|the)?\s*(?:security\s*)?(?:deposit|advance)|\b(?:full|entire|whole|100%)\s*(?:security\s*)?(?:deposit|advance)[^.\n]{0,25}(?:lost|forfeit|gone|kept)|\bno\s*refunds?\b/i,
     title: 'Blanket "non-refundable" or 100% forfeiture clause',
     whyItHurts: 'Lets the other side keep your entire advance or security deposit even if they re-rent the flat or re-book the date with zero actual loss.',
     legalNote: j =>
@@ -477,7 +477,7 @@ const TRAP_RULES: TrapRule[] = [
     id: 'discretionary-refund',
     scenarios: ['rental', 'catering', 'renovation', 'event-vendor', 'freelance'],
     severity: 'high',
-    pattern: /(?:landlord|owner|vendor|client|company)['’]?s\s*(?:sole\s*)?(?:discretion|satisfaction)|fully\s*satisfied|after\s*inspection\s*(?:only|as\s*decided)|as\s*and\s*when/i,
+    pattern: /(?:landlord|owner|vendor|client|company)['’]?s\s*(?:sole\s*)?(?:discretion|satisfaction)|fully\s*satisfied|after\s*inspection\s*(?:only|as\s*decided)|as\s*and\s*when|\b(?:if|when|once|after|until)\s*(?:i\s*am|i['’]m|we\s*are|he\s*is|she\s*is|they\s*are|(?:the\s*)?(?:owner|landlord|vendor)\s*is)\s*satisf/i,
     title: 'Subjective or "at discretion" refund / payment trigger',
     whyItHurts: 'Gives the paying party an unlimited excuse to stall your refund or final payment indefinitely.',
     legalNote: j =>
@@ -589,6 +589,9 @@ const MISSING_CHECKS: MissingCheck[] = [
       'No extra charge or variation is valid unless approved in writing with its fixed price and delivery impact before the extra work starts.',
   },
 ];
+
+/** Every rule by its id: the new look has its own plain words for each (lib/i18n/payer-strings.ts). */
+export const RULE_IDS: readonly string[] = [...TRAP_RULES, ...MISSING_CHECKS].map(r => r.id);
 
 /** The same advice in the payment words of the place: UPI and UTR mean nothing outside India. */
 export function placeWords<T>(value: T, country: JurisdictionRule['country']): T {

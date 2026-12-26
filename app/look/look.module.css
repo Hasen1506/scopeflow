@@ -32,6 +32,8 @@
 .you{grid-area:1/1/3/3;padding-right:60px;background:var(--you);color:var(--on-you);--b-fill:var(--on-you);--b-ink:var(--you);--b-line:var(--on-you);--focus:var(--on-you);--focus-halo:transparent}
 .them{grid-area:2/2/4/4;padding-left:60px;background:var(--them);color:var(--on-them);--b-fill:var(--on-them);--b-ink:var(--them);--b-line:var(--on-them);--focus:var(--on-them);--focus-halo:transparent}
 .both{position:relative;z-index:1;grid-area:2/2/3/3;background:var(--both);color:var(--on-both)}
+/* A ticked box in the sheet's own colour would vanish into it. */
+.sheets.sheets input[type=checkbox]{border-color:var(--b-line)}
 .sheets h2,.sheets h3{color:inherit;font-size:var(--fs-4);line-height:var(--lh-4)}
 .sheets section{display:grid;gap:18px;justify-items:start}
 .turns{list-style:none;margin:0;padding:0;display:grid;width:100%}
@@ -76,7 +78,8 @@
 .rows{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--rule)}
 .rows>li{display:grid;grid-template-columns:40px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr);gap:6px 20px;align-items:center;padding:16px 0;border-top:1px solid var(--rule)}
 .rows>li.draft{grid-template-columns:40px minmax(0,1fr) auto}
-.rows h3{font-size:var(--fs-3);line-height:var(--lh-3);font-stretch:100%;letter-spacing:0}
+.rows>li.plan{grid-template-columns:minmax(0,1fr) auto}
+.rows.rows :is(h3,h4){font-weight:var(--fw-3);font-size:var(--fs-3);line-height:var(--lh-3);font-stretch:100%;letter-spacing:0}
 .rows p{color:var(--ink-2)}
 .name{padding:0;border:0;background:none;text-align:left;font-weight:var(--fw-3);font-size:var(--fs-3);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .name:hover{text-decoration:underline;text-decoration-thickness:2px}
@@ -196,4 +199,60 @@
   .lines tbody th,.lines td{padding:0;border:0}
   .lines td:last-child{width:auto}
   .claims>section,.aside,.seal{padding:20px}
+}
+
+/* ---- For the person who pays: the check, the event, the letters ------------------------------ */
+.pickers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;align-items:end}
+.pickers label{margin:0}
+.checked{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);grid-template-rows:auto 1fr;gap:var(--s4) var(--s6);align-items:start}
+.checked>.found{display:grid;gap:var(--s5);grid-column:2;grid-row:1 / 3;min-width:0}
+.about{display:grid;gap:14px}
+.quote{display:grid;gap:10px;margin:0;padding:24px 26px;background:var(--them-soft)}
+.quote figcaption{font-weight:var(--fw-3)}
+.quote blockquote{margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:var(--fs-4);line-height:var(--lh-4)}
+.quote mark{padding:2px 3px;background:var(--them);color:var(--on-them);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.quote sup{margin-left:3px;font-weight:var(--fw-3)}
+.traps{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.traps>li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:18px;padding:22px 0;border-bottom:1px solid var(--rule)}
+.traps>li>div{display:grid;gap:8px}
+.traps h2{font-size:var(--fs-4);line-height:var(--lh-4)}
+.num{display:grid;place-items:center;width:34px;height:34px;padding-top:2px;background:var(--them);color:var(--on-them);font-weight:var(--fw-3)}
+.num[data-gap=true]{background:none;color:var(--ink);box-shadow:inset 0 0 0 3px var(--them)}
+.askFor{display:flex;align-items:flex-start;gap:12px;margin:4px 0 0;padding:14px 16px;background:var(--you-soft);font-weight:var(--fw-1);cursor:pointer}
+.askFor input{margin:2px 0 0;flex:none}
+.send{display:grid;gap:14px;justify-items:start}
+.send label{width:100%;margin:0}
+.send textarea{field-sizing:content;min-height:220px;max-height:none}
+.send h2{font-size:var(--fs-4);line-height:var(--lh-4)}
+.askAll,div.more{display:grid;gap:16px;width:100%}
+.askAll label{margin:0;color:inherit}
+.askAll fieldset{display:grid;gap:0;margin:0;padding:0;border:0}
+.askAll legend{padding:0;margin-bottom:4px;font-weight:var(--fw-3)}
+.askAll fieldset label{display:flex;align-items:center;gap:14px;min-height:48px;border-top:2px solid color-mix(in srgb,currentColor 38%,transparent);font-size:var(--fs-3);font-weight:var(--fw-3);cursor:pointer}
+.askAll fieldset label.apart{margin-top:12px;border-top-style:dashed;font-weight:var(--fw-1)}
+.askAll fieldset input{margin:0;flex:none}
+.askAll .fill{justify-self:start}
+.plain{padding:4px 0;border:0;background:none;color:inherit;font-weight:var(--fw-3);text-decoration:underline;text-underline-offset:3px}
+.problem{padding:12px 14px;background:var(--bad-bg);color:var(--bad)}
+.rows.people>li{grid-template-columns:40px minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,1fr) 130px}
+.rows.replies>li{grid-template-columns:40px minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,.7fr) 210px}
+.people :global(.secondary){justify-self:end;text-align:center}
+.price{font-weight:var(--fw-3)}
+.rows .price{color:var(--ink)}
+.answers{display:grid;gap:8px}
+.answers+.answers{margin-top:var(--s4)}
+.pick{margin:6px 0 0}
+.pick select{max-width:100%}
+.cards>section{align-content:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.letters{display:grid;gap:16px;padding-top:14px}
+.letter{margin:0;padding:20px 22px;background:var(--surface);white-space:pre-line;overflow-wrap:anywhere}
+@media (max-width:900px){.checked{grid-template-columns:minmax(0,1fr);gap:var(--s5)}.checked>.found{grid-column:1;grid-row:auto}}
+@media (max-width:760px){
+  .more[data-open=false]{display:none}
+  .quote{margin-inline:-20px;padding-inline:20px}
+  .rows.people>li,.rows.replies>li{grid-template-columns:40px minmax(0,1fr)}
+  .rows.people>li>:nth-child(n+3){grid-column:2}
+  .people :global(.secondary){justify-self:start}
+  .people p:empty,.people .sum:empty{display:none}
 }

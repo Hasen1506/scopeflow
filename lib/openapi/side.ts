@@ -33,6 +33,6 @@ export const fragment: OpenApiFragment = {
     SidePoint: {type: 'object', additionalProperties: false, required: ['topic', 'text'], properties: {topic: {type: 'string', maxLength: 120}, text: {type: 'string', maxLength: 2000}, amount_is: {enum: ['extra', 'total']}, amount: {type: 'number'}, wants_price: {type: 'boolean'}, options: {type: 'array', maxItems: 4, items: {type: 'string', maxLength: 200}, description: 'Answers you can live with. Picking one word for word settles the question.'}, name: {type: 'string'}}},
     SideEntryInput: {type: 'object', additionalProperties: false, required: ['kind', 'payload'], properties: {
       kind: {enum: ['kept', 'shown', 'file_removed', 'point', 'point_reply']}, request_id: {type: 'string', pattern: '^[A-Za-z0-9_-]{8,120}$'},
-      payload: {type: 'object', description: 'kept: title, what (photo, message, document, note), note, said_by, happened, files (SideFile[]), visible. shown: ref_seq. file_removed: ref_seq, file_id, copy_sha256. point: SidePoint. point_reply: ref_seq, to_seq (the words you answer), reply (agree, offer, no), text, amount.'}}},
+      payload: {type: 'object', description: 'kept: title, what (photo, message, document, note), note, said_by, happened, files (SideFile[]), visible, again_of (optional: the seq of an earlier photo of the same thing). shown: ref_seq. file_removed: ref_seq, file_id, copy_sha256. point: SidePoint. point_reply: ref_seq, to_seq (the words you answer), reply (agree, offer, no), text, amount.'}}},
   },
 };

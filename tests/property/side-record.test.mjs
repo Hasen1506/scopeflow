@@ -137,3 +137,19 @@ test('any change to any field of any entry is caught, here and outside', async (
   // Another project's chain cannot be passed off as this one's.
   assert.equal((await K.verifySideChain('p_other', e)).intact, false);
 });
+
+test('the same thing photographed again points at the earlier photo, and only at one that is there', async () => {
+  const e = [], first = await photo('first day'), last = {...await photo('last day'), id: 'c'.repeat(32)};
+  await add(e, 'kept', {title: 'Hall wall', what: 'photo', files: [first]}, 'owner');
+  await add(e, 'kept', note, 'owner');
+  const again = again_of => ({title: 'Hall wall, again', what: 'photo', files: [last], again_of});
+  await assert.rejects(add(e, 'kept', again(2), 'owner'), /earlier photo/, 'a note is not a photo');
+  await assert.rejects(add(e, 'kept', again(9), 'owner'), /earlier photo/);
+  await add(e, 'kept', again(1), 'owner');
+  const items = K.keptItems(e);
+  assert.equal(K.earlierOf(items[2], items).seq, 1); assert.equal(K.earlierOf(items[0], items), null);
+  assert.equal(K.earlierOf(items[2], items.slice(1)), null, 'a reader who may not see the first one sees no pair');
+  assert.equal((await verifyRecordFile(seal(e), {keys: await keys()})).verdict, 'verified');
+  // An entry written before there was such a field is hashed exactly as it was.
+  assert.ok(!('again_of' in e[0].payload));
+});

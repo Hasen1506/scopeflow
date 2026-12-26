@@ -1,4 +1,6 @@
+import {normalizeDraft} from './editor';
 import {GUIDED_STASH_KEY} from './protection-packs';
+import {scopeSchema, type Scope} from './scope';
 import type {VerticalId} from './universal-verticals';
 
 /**
@@ -68,6 +70,15 @@ export function handToEditor(scope: unknown, from: string): boolean {
     if (BACK_LABELS[from]) sessionStorage.setItem(EDITOR_FROM_KEY, from); else sessionStorage.removeItem(EDITOR_FROM_KEY);
     return true;
   } catch { return false; }
+}
+/** What another page handed over, once. A page may not know the title or the price yet: the editor asks for them. */
+export function takeHanded(): Scope | null {
+  try {
+    const raw = sessionStorage.getItem(GUIDED_STASH_KEY); sessionStorage.removeItem(GUIDED_STASH_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw), whole = scopeSchema.safeParse(value);
+    return whole.success ? whole.data : normalizeDraft(value);
+  } catch { return null; }
 }
 /** The page the unsaved draft in the editor came from, or null. */
 export function editorCameFrom(): string | null {

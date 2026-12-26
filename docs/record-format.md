@@ -87,7 +87,8 @@ stands under `side` in the record file; a file made before there is a decision h
 
 - `kept`: a photo, message, document or note. Each file carries two fingerprints: `sha256` of the original
   on that person's own device, and `copy_sha256` of the smaller copy ContractLock stores. `happened` is the
-  day the person says it happened; `created` is when it was kept. `payload` is null when it is private.
+  day the person says it happened; `created` is when it was kept. `again_of`, when present, is the
+  `seq` of an earlier photo of the same thing: how it was, and how it is now. `payload` is null when it is private.
 - `kept_answer` (`client`): the other side says entry `ref_seq` is `right` or `wrong`, with a name.
 - `shown`: a private entry was shown from now on. `file_removed`: a stored copy was deleted; its
   fingerprints stay in the `kept` entry, so an original can still be matched.

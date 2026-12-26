@@ -1,5 +1,5 @@
 import type {Metadata} from 'next';
-import ShieldClient from './shield-client';
+import CheckSwitch from './check-switch';
 
 export const metadata: Metadata = {
   title: 'Rights & Deposit Check — ContractLock',
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function CheckPage() {
-  return <ShieldClient />;
+  return <CheckSwitch />;
 }

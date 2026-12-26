@@ -475,6 +475,8 @@
   "side.saidWrong": "இது சரியில்லை என்று {signer} {date} அன்று சொன்னார்: {reason}",
   "side.change": "என் பதிலை மாற்று",
   "side.kept": "{date} அன்று வைக்கப்பட்டது",
+  "side.before": "முன்பு",
+  "side.after": "பின்பு",
   "side.happened": "{date} அன்று நடந்தது",
   "side.open": "{name} ஐத் திற",
   "side.gone": "நகல் நீக்கப்பட்டது, கைரேகை உள்ளது",

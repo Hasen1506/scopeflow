@@ -12,9 +12,19 @@ import {describedBy, errorId, moveFocusTarget, rowName} from '@/lib/a11y';
 export const badNumber = (el: HTMLInputElement) => el.validity?.badInput === true;
 const num = (value: string, fallback: number) => (value === '' || Number.isNaN(Number(value)) ? fallback : Number(value));
 
-export function ItemsEditor({items, currency, onChange, errorRef, copy}: {items: Item[]; currency: string; onChange: (items: Item[]) => void; errorRef?: string; copy?: ScopeFieldCopy}) {
-  const update = (index: number, patch: Partial<Item>) => onChange(items.map((x, i) => (i === index ? {...x, ...patch} : x)));
-  const replace = (index: number, item: Item) => onChange(items.map((x, i) => (i === index ? item : x)));
+const NEW_LINE: Omit<Item, 'id'> = {title: '', qty: 1, unit: '', price: null, acceptance: ''};
+
+export function ItemsEditor({items: kept, currency, onChange, errorRef, copy, firstLine = false}: {items: Item[]; currency: string; onChange: (items: Item[]) => void; errorRef?: string; copy?: ScopeFieldCopy; firstLine?: boolean}) {
+  // NL-30: a new agreement starts with one empty line to write on. It is only shown: it becomes a deliverable when
+  // something is typed in it, so an untouched form is still an empty one (nothing to keep, nothing to ask about).
+  // It gets its id then, and keeps its place on the page (`born`), so the field being typed in is not swapped out.
+  const spare = kept.length === 0 && firstLine, items = spare ? [{...NEW_LINE, id: 'spare'}] : kept;
+  const [born, setBorn] = useState('');
+  const replace = (index: number, item: Item) => {
+    if (!spare) return onChange(items.map((x, i) => (i === index ? item : x)));
+    const id = newId(); setBorn(id); onChange([{...item, id}]);
+  };
+  const update = (index: number, patch: Partial<Item>) => replace(index, {...items[index], ...patch});
   // R4-02: rows priced per unit. A row with a unit_price always is; an emptied unit-price field keeps its row here
   // so the field does not jump back to a line total while the owner retypes it.
   const [perUnit, setPerUnit] = useState<ReadonlySet<string>>(() => new Set(items.filter(i => i.unit_price != null).map(i => i.id)));
@@ -36,12 +46,13 @@ export function ItemsEditor({items, currency, onChange, errorRef, copy}: {items:
   // A3: removing a row keeps keyboard focus in the list: on the next row's title, else the previous one, else "Add deliverable".
   // X3: the latest list, so Undo puts the row back into what is there now (not a stale copy).
   // Updated after render (react-hooks/refs forbids writing a ref during render).
-  const latest = useRef(items);
-  useEffect(() => { latest.current = items; }, [items]);
+  const latest = useRef(kept);
+  useEffect(() => { latest.current = kept; }, [kept]);
   const remove = (index: number) => {
     const removed = items[index];
     const next = items.filter((_, i) => i !== index);
     onChange(next);
+    setBorn('');
     toast(`Removed ${removed.title.trim() ? `“${removed.title.trim()}”` : 'an untitled deliverable'}.`, {action: {label: 'Undo', onClick: () => { const cur = latest.current; if (cur.some(x => x.id === removed.id)) return; const back = [...cur]; back.splice(Math.min(index, back.length), 0, removed); onChange(back); requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-item-title="${removed.id}"]`)?.focus()); }}});
     const target = next[index] ?? next[index - 1];
     requestAnimationFrame(() => (target ? root.current?.querySelector<HTMLElement>(`[data-item-title="${target.id}"]`) : root.current?.querySelector<HTMLElement>('[data-add-item]'))?.focus());
@@ -53,19 +64,19 @@ export function ItemsEditor({items, currency, onChange, errorRef, copy}: {items:
   const acceptPh = copy?.acceptancePlaceholder ?? 'e.g. Approved in Figma/staging, source files delivered';
   return (
     <fieldset ref={root} className="items deliverables" data-scope-field="items" aria-describedby={errorRef}>
-      <legend><span className="deliverables-title">Deliverables</span>{items.length > 0 && <span className="count-chip">{items.length} {items.length === 1 ? 'deliverable' : 'deliverables'}</span>}<span className="quiet deliverables-hint">Each one is tracked across versions and change orders.</span></legend>
+      <legend><span className="deliverables-title">Deliverables</span>{kept.length > 0 && <span className="count-chip">{items.length} {items.length === 1 ? 'deliverable' : 'deliverables'}</span>}<span className="quiet deliverables-hint">Each one is tracked across versions and change orders.</span></legend>
       {items.length === 0 && <p className="fine">No deliverables yet. Add each thing you will hand over.</p>}
       {items.map((item, index) => (
-        <div className="item-row" key={item.id}>
+        <div className="item-row" key={item.id === born ? 'spare' : item.id}>
           <div className="item-main">
             <span className="item-num" aria-hidden="true">{index + 1}</span>
             <span className="item-mobile-label" aria-hidden="true">Deliverable {index + 1}</span>
             <input data-item-title={item.id} aria-label={`Deliverable ${index + 1}`} placeholder={deliverablePh} maxLength={200} value={item.title} onChange={e => update(index, {title: e.target.value})} />
-            <div className="item-tools">
+            {!spare && <div className="item-tools">
               <button type="button" className="icon" data-move={`${item.id}:up`} aria-label={`Move ${item.title || 'untitled item ' + (index + 1)} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={15} /></button>
               <button type="button" className="icon" data-move={`${item.id}:down`} aria-label={`Move ${item.title || 'untitled item ' + (index + 1)} down`} disabled={index === items.length - 1} onClick={() => move(index, 1)}><ArrowDown size={15} /></button>
               <button type="button" className="icon" aria-label={`Remove ${rowName(items.map(x => x.title), index, 'untitled item')}`} onClick={() => remove(index)}><X size={15} /></button>
-            </div>
+            </div>}
           </div>
           <div className="item-meta">
             <label className="item-meta-field"><span className="item-meta-label">Qty</span><QtyInput value={item.qty} onChange={qty => update(index, {qty})} /></label>
@@ -78,7 +89,10 @@ export function ItemsEditor({items, currency, onChange, errorRef, copy}: {items:
         </div>
       ))}
       <div className="small-title items-foot">
-        <button type="button" className="secondary" data-add-item="" onClick={() => onChange([...items, {id: newId(), title: '', qty: 1, unit: '', price: null, acceptance: ''}])}><Plus size={16} />Add deliverable</button>
+        <button type="button" className="secondary" data-add-item="" onClick={() => {
+          if (!spare) return onChange([...items, {id: newId(), ...NEW_LINE}]);
+          replace(0, items[0]); root.current?.querySelector<HTMLElement>('[data-item-title]')?.focus();
+        }}><Plus size={16} />Add deliverable</button>
         <span className="sr-only" role="status" aria-atomic="true">{moved}</span>
         {pricedCount > 0 && <span className="fine items-total-note">Itemised total: {formatMoney(total, currency)}{unpriced ? ` (${unpriced} unpriced)` : ''}</span>}
       </div>

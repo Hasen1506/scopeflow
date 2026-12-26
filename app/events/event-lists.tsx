@@ -2,6 +2,7 @@
 
 import { memo, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { PAYER_STRINGS } from '@/lib/i18n/payer-strings';
 import { Check, ChevronDown, FileSignature, Lock, MessageCircle, Phone, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -406,14 +407,22 @@ export const VendorCard = memo(function VendorCard({
 
       <div className="events-vendor-actions">
         <div className="events-vendor-primary-actions">
-          <button
-            type="button"
-            className="primary events-compact-btn"
-            onClick={() => onOpenEditor(vendor)}
-          >
-            <FileSignature size={14} aria-hidden="true" />
-            <span>{labels.buildLinkBtn}</span>
-          </button>
+          {/* One agreement for each vendor: once there is one, this opens it and never starts a second. */}
+          {vendor.projectId ? (
+            <Link className="primary events-compact-btn" href={`/?project=${vendor.projectId}`}>
+              <FileSignature size={14} aria-hidden="true" />
+              <span>{PAYER_STRINGS[lang].openDeal}</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="primary events-compact-btn"
+              onClick={() => onOpenEditor(vendor)}
+            >
+              <FileSignature size={14} aria-hidden="true" />
+              <span>{labels.buildLinkBtn}</span>
+            </button>
+          )}
           <a
             className="secondary events-compact-btn"
             href={waHref}
