@@ -1,10 +1,26 @@
 // The failures an owner meets most, in the app's other languages. The server answers in English (its messages are
-// also the API's); a message without a line here is shown as it is, because its detail matters more than its language.
+// also the API's); a message without a line here is shown as it is, because its detail matters more than its language. $1 is the detail (an amount, a number) of the rule.
 // Loaded only when something failed and the app is not in English. The client's page has its own (errors.ts).
 import type {AppLang} from './core';
 
 type Said = Record<Exclude<AppLang, 'en'>, string>;
 const RULES: [RegExp, Said][] = [
+  [/^Add your business name in Settings/, {hi: 'पहले सेटिंग में अपने कारोबार का नाम लिखें (कारोबार के ब्योरे): वह इसी कागज़ पर छपता है।', ta: 'முதலில் அமைப்புகளில் உங்கள் தொழில் பெயரை எழுதுங்கள் (தொழில் விவரங்கள்): அது இந்த ஆவணத்தில் அச்சாகும்.'}],
+  [/^Only (.+) is left to invoice on this/, {hi: 'अब सिर्फ़ $1 का इनवॉइस बनाना बाकी है।', ta: 'இன்னும் $1 க்கு மட்டுமே விலைப்பட்டியல் போட முடியும்.'}],
+  [/^Nothing is left to invoice|has already been invoiced in full/, {hi: 'इसका पूरा इनवॉइस बन चुका है।', ta: 'இதற்கு முழுவதும் விலைப்பட்டியல் போட்டாகிவிட்டது.'}],
+  [/^(?:The amount must be more than zero|Give an amount)/, {hi: 'शून्य से ज़्यादा रकम लिखें।', ta: 'பூஜ்ஜியத்தைவிட அதிகமான தொகையை எழுதுங்கள்.'}],
+  [/^This invoice is smaller than the advances/, {hi: 'यह इनवॉइस उस एडवांस से छोटा है जो इसमें घटेगा। पूरी बाकी रकम का इनवॉइस बनाएँ।', ta: 'இந்த விலைப்பட்டியல் கழிக்க வேண்டிய முன்பணத்தைவிடச் சிறியது. மீதி முழுவதற்கும் விலைப்பட்டியல் போடுங்கள்.'}],
+  [/^Another (?:invoice|refund)/, {hi: 'ठीक इसी समय एक और दर्ज हुआ। पेज फिर से लोड करके देखें कि क्या बाकी है।', ta: 'இதே நேரத்தில் இன்னொன்று பதிவானது. பக்கத்தை மீண்டும் திறந்து மீதி என்ன என்று பாருங்கள்.'}],
+  [/GST rule 46/, {hi: 'GST नियम 46 के हिसाब से इनवॉइस नंबर ज़्यादा से ज़्यादा 16 अक्षर का और सिर्फ़ अक्षर, अंक, “-” और “/” वाला हो सकता है। सेटिंग में छोटा प्रीफ़िक्स रखें।', ta: 'GST விதி 46 இன்படி விலைப்பட்டியல் எண் 16 எழுத்துகளுக்குள், எழுத்து, எண், “-”, “/” மட்டும் இருக்க வேண்டும். அமைப்புகளில் சிறிய முன்னொட்டை வையுங்கள்.'}],
+  [/^Reference (.+) is already on the record: (.+) received/, {hi: 'रेफ़रेंस $1 रिकॉर्ड में पहले से है ($2)। दोबारा तभी दर्ज करें जब यह दूसरा भुगतान हो।', ta: 'குறிப்பு எண் $1 ஏற்கனவே பதிவில் உள்ளது ($2). இது வேறு பணம் என்றால் மட்டும் மீண்டும் பதிவு செய்யுங்கள்.'}],
+  [/^A refund cannot be more than the (.+) paid so far/, {hi: 'लौटाई रकम अब तक मिले $1 से ज़्यादा नहीं हो सकती।', ta: 'திருப்பும் தொகை இதுவரை வந்த $1 ஐ விட அதிகமாக இருக்க முடியாது.'}],
+  [/^At most (.+) of this payment can still be refunded/, {hi: 'इस भुगतान में से अब ज़्यादा से ज़्यादा $1 लौटाए जा सकते हैं।', ta: 'இந்தப் பணத்தில் இன்னும் அதிகபட்சம் $1 திருப்பலாம்.'}],
+  [/^Refund an online payment with/, {hi: 'ऑनलाइन भुगतान को उसी भुगतान के “पैसा लौटाएँ” बटन से लौटाएँ, ताकि पैसा सच में वापस जाए।', ta: 'ஆன்லைன் பணத்தை அந்தப் பணத்தின் “பணத்தைத் திருப்பு” பொத்தானால் திருப்புங்கள்; அப்போதுதான் பணம் உண்மையில் திரும்பும்.'}],
+  [/^The refund was issued|^This refund is already/, {hi: 'पैसा लौटाया जा रहा है। थोड़ी देर में रिकॉर्ड में दिखेगा।', ta: 'பணம் திருப்பப்படுகிறது. சிறிது நேரத்தில் பதிவில் தெரியும்.'}],
+  [/^This refund request was refused|account that took this payment is not available/, {hi: 'ऑनलाइन पैसा नहीं लौट सका। किसी और तरीके से लौटाकर यहाँ दर्ज करें।', ta: 'ஆன்லைனில் பணத்தைத் திருப்ப முடியவில்லை. வேறு வழியில் திருப்பி, இங்கே பதிவு செய்யுங்கள்.'}],
+  [/^CO-\d+ (?:is already|does not exist)|^This change order has already been settled/, {hi: 'इस बदलाव का फ़ैसला हो चुका है। पेज फिर से लोड करें।', ta: 'இந்த மாற்றத்துக்கு முடிவு சொல்லப்பட்டுவிட்டது. பக்கத்தை மீண்டும் திறங்கள்.'}],
+  [/^The approved baseline is version (\d+)/, {hi: 'मंज़ूर संस्करण अब $1 है। कुछ जोड़ने से पहले समझौता फिर पढ़ें।', ta: 'ஒப்புக்கொண்ட பதிப்பு இப்போது $1. எதையும் சேர்க்கும் முன் ஒப்பந்தத்தை மீண்டும் படியுங்கள்.'}],
+  [/^Invoices are issued once|^Receipt vouchers are issued once/, {hi: 'क्लाइंट की मंज़ूरी के बाद यह बन सकता है।', ta: 'வாடிக்கையாளர் ஒப்புக்கொண்ட பிறகே இதை உருவாக்க முடியும்.'}],
   [/^(?:Too many (?:requests|attempts|checks|changes)|Write limit reached)/, {hi: 'बहुत जल्दी-जल्दी कोशिश हुई। एक मिनट बाद फिर कोशिश करें।', ta: 'மிக வேகமாக முயற்சித்தீர்கள். ஒரு நிமிடம் கழித்து மீண்டும் முயலுங்கள்.'}],
   [/^Sign in (?:or provide|required|to |on )|^Unauthorized/, {hi: 'पहले साइन इन करें, फिर दोबारा कोशिश करें।', ta: 'முதலில் உள்நுழைந்து, பிறகு மீண்டும் முயலுங்கள்.'}],
   [/signed in to a different account/, {hi: 'इस ब्राउज़र में अब दूसरा अकाउंट खुला है। पेज फिर से लोड करें।', ta: 'இந்த உலாவியில் இப்போது வேறு கணக்கு திறந்துள்ளது. பக்கத்தை மீண்டும் ஏற்றுங்கள்.'}],
@@ -20,5 +36,7 @@ const RULES: [RegExp, Said][] = [
   [/^(?:You are offline|Failed to fetch|Load failed|NetworkError|The server did not answer|Request failed|Something went wrong)/i, {hi: 'सर्वर तक नहीं पहुँच सके। इंटरनेट देखें और फिर कोशिश करें।', ta: 'சேவையகத்தை அடைய முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயலுங்கள்.'}],
 ];
 export function sayOwnerError(message: string, lang: AppLang): string {
-  return lang === 'en' ? message : RULES.find(([r]) => r.test(message))?.[1][lang] ?? message;
+  if (lang === 'en') return message;
+  for (const [rule, said] of RULES) { const m = rule.exec(message); if (m) return said[lang].replace(/\$(\d)/g, (_, n: string) => m[Number(n)] ?? ''); }
+  return message;
 }

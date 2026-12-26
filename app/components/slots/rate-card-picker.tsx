@@ -9,6 +9,7 @@ import type {PricedLine, RateCard} from '@/lib/rate-card-core';
 import {formatMoney} from '@/lib/scope';
 import {fromMinor} from '@/lib/minor';
 import {api, post} from '@/app/ui';
+import {useWork} from '@/app/use-work';
 import styles from '../ws-05/ws-05.module.css';
 
 export type RateCardPickerProps = {
@@ -18,6 +19,7 @@ export type RateCardPickerProps = {
 };
 
 export default function RateCardPicker({currency, projectId, onPick}: RateCardPickerProps) {
+  const {w} = useWork();
   const [card, setCard] = useState<RateCard | null>(null);
   const [itemId, setItemId] = useState('');
   const [qty, setQty] = useState('1');
@@ -27,7 +29,7 @@ export default function RateCardPicker({currency, projectId, onPick}: RateCardPi
   useEffect(() => { let live = true; api('/api/rate-card').then(r => { if (live) setCard(r.rate_card); }, e => { if (live) setError((e as Error).message); }); return () => { live = false; }; }, []);
   const items = (card?.items ?? []).filter(i => i.currency === currency);
   if (!card) return error ? <p className="error" role="alert">{error}</p> : null;
-  if (!items.length) return <p className="fine rate-card-picker">No {currency} items on your rate card yet. Add them under Account → Rate card.</p>;
+  if (!items.length) return <p className="fine rate-card-picker">{w('No {cur} items on your rate card yet. Add them under Account → Rate card.', {cur: currency})}</p>;
   async function use() {
     setError('');
     try {
@@ -38,12 +40,12 @@ export default function RateCardPicker({currency, projectId, onPick}: RateCardPi
   }
   const m = (n: number) => formatMoney(fromMinor(n, currency), currency);
   return (
-    <fieldset className={'items rate-card-picker'}><legend>From your rate card</legend>
+    <fieldset className={'items rate-card-picker'}><legend>{w('From your rate card')}</legend>
       <div className={styles.row}>
-        <label>Rate-card item<select value={itemId || items[0].id} onChange={e => setItemId(e.target.value)}>{items.map(i => <option key={i.id} value={i.id}>{i.title} · {m(i.unit_price_minor)}{i.unit ? ' / ' + i.unit : ''}</option>)}</select></label>
-        <label>Quantity<input type="number" min={0.25} step="0.25" value={qty} onChange={e => setQty(e.target.value)} /></label>
+        <label>{w('Rate-card item')}<select value={itemId || items[0].id} onChange={e => setItemId(e.target.value)}>{items.map(i => <option key={i.id} value={i.id}>{i.title} · {m(i.unit_price_minor)}{i.unit ? ' / ' + i.unit : ''}</option>)}</select></label>
+        <label>{w('Quantity')}<input type="number" min={0.25} step="0.25" value={qty} onChange={e => setQty(e.target.value)} /></label>
         {card.multipliers.map(x => <label key={x.id} className="check-row"><input type="checkbox" checked={mult.includes(x.id)} onChange={e => setMult(v => e.target.checked ? [...v, x.id] : v.filter(y => y !== x.id))} />{x.label} ({x.pct > 0 ? '+' : ''}{x.pct}%)</label>)}
-        <button type="button" className="secondary" onClick={() => void use()}>Use this price</button>
+        <button type="button" className="secondary" onClick={() => void use()}>{w('Use this price')}</button>
       </div>
       {line && <p className="fine">{line.line.title} × {line.line.qty}: {m(line.line.subtotal_minor)}{line.line.tax.pct > 0 ? ` + ${line.tax_label} ${m(line.line.tax.amount_minor)} = ${m(line.line.total_minor)}` : ''}</p>}
       {error && <p className="error" role="alert">{error}</p>}

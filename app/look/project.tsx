@@ -26,6 +26,7 @@ import {ClaimAnswer, claimAmount, type Claim} from './claims';
 import {MoneyBar, moneyParts, Sheets, TwoSlips, type Part} from './mark';
 import {Letters} from './letters';
 import {usePayerWords, useWords} from './words';
+import {useWork} from '../use-work';
 import {sayNext} from '@/lib/i18n/next-strings';
 import s from './look.module.css';
 
@@ -57,7 +58,7 @@ function Dock({w, error}: {w: Ws; error: string}) {
 
 /** Not saved yet: the form, and beside it the page they will get. */
 function Draft({w, error}: Props) {
-  const {t} = useWords();
+  const {t} = useWords(), doc = useWork();
   return (
     <main className={s.page} id="content" tabIndex={-1}>
       <button type="button" className={s.back} onClick={w.goHome}>{t.today}</button>
@@ -66,14 +67,14 @@ function Draft({w, error}: Props) {
       <Dock w={w} error={error} />
       <div className={s.write}>
         <div className={s.forms}>{scopeStep(w)}</div>
-        <aside className={s.live} aria-label={t.theirsToo}><Paper scope={computable(w.preview)} version={1} status="draft" /></aside>
+        <aside className={s.live} aria-label={t.theirsToo}><Paper scope={computable(w.preview)} version={1} status="draft" t={doc.t} /></aside>
       </div>
     </main>
   );
 }
 
 function Agreement({w, tab, setTab, claims, onClaim, error}: Props) {
-  const {t, fill, day, lang} = useWords(), active = w.active!, lv = w.ledgerView, o = w.activeOv, side = useSide(active.project_id, w.ledgerReload);
+  const {t, fill, day, lang} = useWords(), doc = useWork(), active = w.active!, lv = w.ledgerView, o = w.activeOv, side = useSide(active.project_id, w.ledgerReload);
   // A newer version may be out while the one before it still stands.
   const inForce = active.status === 'approved' ? active : w.history.find(v => v.version === (lv?.baseline?.version ?? o?.in_force)) ?? null;
   const content = (inForce ?? active).content, who = content.client.trim(), youPay = senderPays(content), cur = content.currency, zone = w.timeZone;
@@ -128,7 +129,7 @@ function Agreement({w, tab, setTab, claims, onClaim, error}: Props) {
 
       <div {...panel('agreement')}>
         <div className={s.read}>
-          <div>{sheet ? <Paper scope={sheet.scope} now={sheet.now} version={active.version} status={active.status} /> : <Paper scope={computable(w.preview)} version={active.version + (w.changed ? 1 : 0)} status={w.changed ? 'draft' : active.status} />}</div>
+          <div>{sheet ? <Paper scope={sheet.scope} now={sheet.now} version={active.version} status={active.status} t={doc.t} /> : <Paper scope={computable(w.preview)} version={active.version + (w.changed ? 1 : 0)} status={w.changed ? 'draft' : active.status} t={doc.t} />}</div>
           <aside className={s.forms}>
             {inForce === active && !w.archived && <section className={s.aside}><h2>{t.otherWords}</h2><p>{t.otherWordsBody}</p><button type="button" className="secondary" onClick={() => setTab('changes')}>{t.change}</button></section>}
             {approvalStep(w)}

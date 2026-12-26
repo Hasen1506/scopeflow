@@ -31,6 +31,17 @@ test('asking for the agreed thing itself, or giving feedback on it, reads as bef
   assert.equal(ask('Can you also print the logo on shirts?', LOGO, 'Printing').verdict, 'out_of_scope');
 });
 
+// NL-45: found by clicking through the Hindi panels. "Design" in "the label design" is a name, not an order.
+test('a question about the agreed work is not a request for something new', () => {
+  const LABEL = [item('a', 'Label design'), item('b', 'Shop build')];
+  for (const m of ['When is the label design ready?', 'How is the label design coming along?', 'Is the design finished? The label is urgent', 'Has the shop build started yet?']) {
+    const r = ask(m, LABEL);
+    assert.equal(r.verdict, 'in_scope', m + ' → ' + r.reasons[0]); assert.equal(r.change_order, null);
+  }
+  // Still an order, wherever it stands in the message.
+  for (const m of ['Hi Asha design a poster with the label', 'Please design a poster with the label', 'While the label is printing build a small website']) assert.equal(ask(m, LABEL).verdict, 'out_of_scope', m);
+});
+
 test('when it is not clear, it says so and does not call it included', () => {
   assert.equal(ask('I need a file for the shop sign with the logo', LOGO).verdict, 'ambiguous');
 });
