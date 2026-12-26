@@ -4,6 +4,7 @@
 // owner picks a section AND types a rate. The s.393 table (with the old 194J/194C labels) is shown for
 // reference with the CA banner; picking a section does not fill the rate.
 import {useId} from 'react';
+import {useWork} from '@/app/use-work';
 import styles from '../ws03-slots.module.css';
 import {TDS_BANNER, TDS_TABLE, type TdsSection} from '@/lib/tds';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
@@ -13,8 +14,8 @@ export type TdsFieldProps = {value: TdsValue; onChange: (v: TdsValue) => void; d
 
 const NONE_VALUE = '__none__';
 
-export default function TdsField({value, onChange, disabled, label = 'TDS the client will deduct'}: TdsFieldProps) {
-  const id = useId();
+export default function TdsField({value, onChange, disabled, label}: TdsFieldProps) {
+  const id = useId(), {w, say} = useWork();
   const info = value ? TDS_TABLE.find(t => t.section === value.section_2025) : null;
   const selectVal = value?.section_2025 ?? NONE_VALUE;
 
@@ -34,17 +35,17 @@ export default function TdsField({value, onChange, disabled, label = 'TDS the cl
     <div className={styles.box}>
       <div className={styles.row}>
         <div className={styles.field}>
-          <span id={id + '-sl'} className={styles.fieldLabel}>{label}</span>
+          <span id={id + '-sl'} className={styles.fieldLabel}>{label ?? w('TDS the client will deduct')}</span>
           <Select value={selectVal} onValueChange={handleSectionChange} disabled={disabled}>
             <SelectTrigger aria-labelledby={id + '-sl'} className="w-full">
-              <SelectValue placeholder="No TDS" />
+              <SelectValue placeholder={w('No TDS')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE_VALUE}>No TDS (not applicable)</SelectItem>
+              <SelectItem value={NONE_VALUE}>{w('No TDS (not applicable)')}</SelectItem>
               {TDS_TABLE.map(t => (
                 <SelectItem key={t.section} value={t.section}>
                   {t.section === 'other'
-                    ? 'Another section'
+                    ? w('Another section')
                     : `s.${t.section.replace(/-.*/, '')} ${t.title}${t.legacy ? ` (old ${t.legacy})` : ''}`}
                 </SelectItem>
               ))}
@@ -53,7 +54,7 @@ export default function TdsField({value, onChange, disabled, label = 'TDS the cl
         </div>
         {value && (
           <label className={styles.field} htmlFor={id + '-r'}>
-            <span className={styles.fieldLabel}>TDS rate (%)</span>
+            <span className={styles.fieldLabel}>{w('TDS rate (%)')}</span>
             <input
               id={id + '-r'}
               type="number"
@@ -73,20 +74,19 @@ export default function TdsField({value, onChange, disabled, label = 'TDS the cl
       {value && info && (
         <p className="fine flush">
           {info.title}: {info.example}.
-          {info.statutory_rate !== null ? ` Statutory table rate is ${info.statutory_rate}%` : ''}
-          {info.threshold ? ` above ${info.threshold}` : ''}. Calculated on taxable value (GST excluded).
+          {info.statutory_rate !== null ? ` ${info.threshold ? w('Statutory table rate is {n}% above {limit}.', {n: info.statutory_rate, limit: info.threshold}) : w('Statutory table rate is {n}%.', {n: info.statutory_rate})}` : ''} {w('Calculated on taxable value (GST excluded).')}
         </p>
       )}
       <details className={styles.details}>
-        <summary className={styles.summary}>TDS sections reference (Income-tax Act 2025, s.393)</summary>
+        <summary className={styles.summary}>{w('TDS sections reference (Income-tax Act 2025, s.393)')}</summary>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Section</th>
-                <th>Old</th>
-                <th>For</th>
-                <th>Rate</th>
+                <th>{w('Section')}</th>
+                <th>{w('Old')}</th>
+                <th>{w('For')}</th>
+                <th>{w('Rate')}</th>
               </tr>
             </thead>
             <tbody>
@@ -102,7 +102,7 @@ export default function TdsField({value, onChange, disabled, label = 'TDS the cl
           </table>
         </div>
       </details>
-      <p className={styles.banner} role="note">{TDS_BANNER}</p>
+      <p className={styles.banner} role="note">{say(TDS_BANNER)}</p>
     </div>
   );
 }

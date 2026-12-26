@@ -4,6 +4,7 @@ import type {AppLang} from './core';
 const en = {
   today: 'Today', money: 'Money', you: 'You', add: 'New agreement', addShort: 'New', main: 'Main',
   tryNew: 'Try the new look',
+  skip: 'Skip to content', footHelp: 'Help', footReceipt: 'Verify a receipt', footContact: 'Contact', footPrivacy: 'Privacy', footTerms: 'Terms', footName: 'Help and legal',
   backOld: 'Back to the old look', lookTitle: 'Look', lookNow: 'You are using the new look. The old one is still here, exactly as you left it.', lookNowOld: 'You are using the old look.',
   both: 'Both said yes', youSaid: 'You said yes, they have not answered', theySaid: 'They answered or asked, it is your turn', nobody: 'Nobody has said yes yet',
   waiting0: 'Nothing is waiting for you', waiting1: 'One thing is waiting for you', waitingN: '{n} things are waiting for you',
@@ -42,6 +43,7 @@ export type LookStrings = typeof en;
 const hi: LookStrings = {
   today: 'आज', money: 'पैसा', you: 'आप', add: 'नया समझौता', addShort: 'नया', main: 'मुख्य',
   tryNew: 'नया रूप देखें',
+  skip: 'सीधे पेज पर जाएँ', footHelp: 'मदद', footReceipt: 'रसीद जाँचें', footContact: 'संपर्क', footPrivacy: 'निजता', footTerms: 'शर्तें', footName: 'मदद और नियम',
   backOld: 'पुराने रूप पर लौटें', lookTitle: 'रूप', lookNow: 'आप नया रूप इस्तेमाल कर रहे हैं। पुराना रूप वैसा ही है जैसा आपने छोड़ा था।', lookNowOld: 'आप पुराना रूप इस्तेमाल कर रहे हैं।',
   both: 'दोनों ने हाँ कहा', youSaid: 'आपने हाँ कहा, उनका जवाब बाकी है', theySaid: 'उन्होंने कुछ कहा या पूछा है, आपकी बारी है', nobody: 'अभी किसी ने हाँ नहीं कहा',
   waiting0: 'अभी कुछ बाकी नहीं है', waiting1: 'एक चीज़ आपके इंतज़ार में है', waitingN: '{n} चीज़ें आपके इंतज़ार में हैं',
@@ -74,6 +76,7 @@ const hi: LookStrings = {
 const ta: LookStrings = {
   today: 'இன்று', money: 'பணம்', you: 'நீங்கள்', add: 'புதிய ஒப்பந்தம்', addShort: 'புதிது', main: 'முதன்மை',
   tryNew: 'புதிய தோற்றத்தைப் பாருங்கள்',
+  skip: 'நேராகப் பக்கத்துக்குச் செல்', footHelp: 'உதவி', footReceipt: 'ரசீதைச் சரிபார்', footContact: 'தொடர்பு', footPrivacy: 'தனியுரிமை', footTerms: 'விதிமுறைகள்', footName: 'உதவியும் விதிகளும்',
   backOld: 'பழைய தோற்றத்துக்குத் திரும்பு', lookTitle: 'தோற்றம்', lookNow: 'நீங்கள் புதிய தோற்றத்தில் இருக்கிறீர்கள். பழையது நீங்கள் விட்டபடியே இருக்கிறது.', lookNowOld: 'நீங்கள் பழைய தோற்றத்தில் இருக்கிறீர்கள்.',
   both: 'இருவரும் சம்மதம்', youSaid: 'நீங்கள் சம்மதித்தீர்கள், அவர்கள் பதில் இன்னும் வரவில்லை', theySaid: 'அவர்கள் பதில் அல்லது கேள்வி அனுப்பினார்கள், உங்கள் முறை', nobody: 'இன்னும் யாரும் சம்மதிக்கவில்லை',
   waiting0: 'உங்களுக்காக எதுவும் காத்திருக்கவில்லை', waiting1: 'ஒன்று உங்களுக்காகக் காத்திருக்கிறது', waitingN: '{n} விஷயங்கள் உங்களுக்காகக் காத்திருக்கின்றன',

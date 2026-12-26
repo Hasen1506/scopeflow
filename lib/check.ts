@@ -58,11 +58,16 @@ function quantities(message: string) {
 // "make a visiting card with the logo": the thing asked for is the card; the logo is only mentioned. "The header" or
 // "my page" points at something that exists already, so only a new thing (a, an, some, two, or no article) counts.
 const asksFor = /\b(make|create|design|build|draw|write|shoot|record|develop|prepare|add|include|do|need|want|get|have|give|send)\s+(?:us\s+|me\s+)?(?!the\b|this\b|that\b|these\b|those\b|it\b|my\b|our\b|your\b|them\b|sure\b)((?:(?!\b(?:with|for|on|using|from|to|that|like|in|into|at|by|so|because|based)\b)[^.!?\n;,]){3,80})/gi;
+// "The label design ready", "how is the logo design coming along": design, build and record are also names of things.
+// After "the" or a word of the agreement they name what was agreed; anywhere else they still ask for something.
+const alsoNoun = /^(design|build|record)$/i, pointing = /^(the|this|that|my|our|your)$/i;
 const loose = /^(need|want|get|have|give|send)$/i;
 /** The first new thing asked for that shares no word with what was agreed, or null. */
 function newThing(message: string, agreed: Set<string>): {text: string; sure: boolean} | null {
   if (revision.test(message)) return null;
   for (const m of message.matchAll(asksFor)) {
+    const before = /([\p{L}\d]+)\s+$/u.exec(message.slice(0, m.index))?.[1] ?? '';
+    if (alsoNoun.test(m[1]) && (pointing.test(before) || overlap(tokens(before), agreed))) continue;
     const text = m[2].replace(/^(?:also|just|please|an?|some|one|two|three|few|more)\s+/i, '').replace(/\s+(?:also|too|as well|please|now)$/i, '').trim(), words = tokens(text);
     if (words.size && !overlap(words, agreed)) return {text: short(text), sure: !loose.test(m[1])};
   }

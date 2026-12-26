@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anek_Devanagari, Anek_Latin, Anek_Tamil, Fraunces, Instrument_Sans } from "next/font/google";
 import { Toaster } from "sonner";
-import { SiteFooter } from "./site-footer";
+import { SiteFooter, SkipLink } from "./site-footer";
 import { SESSION_HINT_KEY, themeScript } from "@/lib/theme";
 import { configuredOrigin } from "@/lib/origin";
 import { SITE_ORIGIN_FALLBACK } from "@/config/site";
@@ -128,7 +128,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: sessionScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
-      <body className="antialiased"><AuthProvider><AppLangProvider><a className="skip-link" href="#content">Skip to content</a>{children}<SiteFooter /><Advisor /><ThemeProvider /><Toaster position="bottom-center" duration={2600} /></AppLangProvider></AuthProvider></body>
+      <body className="antialiased"><AuthProvider><AppLangProvider><SkipLink />{children}<SiteFooter /><Advisor /><ThemeProvider /><Toaster position="bottom-center" duration={2600} /></AppLangProvider></AuthProvider></body>
     </html>
   );
 }

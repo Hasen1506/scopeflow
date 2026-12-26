@@ -162,6 +162,6 @@ test('visual #9: a price shows the line total; a unit price says "each"; a legac
 test('visual #16: the approval card shows the current review link (Open, Copy) whenever the version has a live link', () => {
   const a = src('app/workspace/approval.tsx');
   assert.ok(a.includes("const reviewLink=link||(active&&!active.revoked&&typeof location!=='undefined'?location.origin+'/review/'+active.token:'');"));
-  assert.ok(a.includes('{reviewLink&&<div className="link-box"><label>Review link<input readOnly value={reviewLink}'));
+  assert.ok(a.includes('{reviewLink&&<div className="link-box"><label>{w(\'Review link\')}<input readOnly value={reviewLink}'));
   assert.ok(a.includes('href={reviewLink} target="_blank"'));
 });

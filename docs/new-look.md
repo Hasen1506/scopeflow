@@ -53,9 +53,15 @@ the rest of the money before the work is done.
 | NL-41 | Priya | "It has not arrived" was never told to the person who had paid, and the same reference could not be sent again when the money came a day later | Their page says so, and takes the reference again. The first answer stays on file; one transfer can still count only once |
 | NL-42 | Meera | A price typed as "12-15" would have become 1215 | It asks for a number |
 | NL-43 | Everyone | Three small buttons were under 24 px high | 28 to 44 px |
+| NL-44 | Asha, in Hindi or Tamil | Inside an agreement, Changes, Money, invoices and the approval were still English | All of it in Hindi and Tamil, in both looks. The reply to a client is written in the language the client wrote in |
+| NL-45 | Asha | "When is the label design ready?" was called new work, asking for "ready", with a price to fill in | Read as a question about the agreed work |
+| NL-46 | Asha | A payment recorded on the page did not move "still to invoice" until the next visit | It moves at once |
+| NL-47 | Asha, in Hindi or Tamil | A refused invoice, payment or refund said why in English | Said in Hindi and Tamil, with its own figures |
 
 NL-16 to NL-30 were found by using the built version in a browser, not on the canvas; NL-31 to NL-43 by the journeys
-below. All 43 are built.
+below; NL-44 to NL-47 by going through the open agreement in Hindi and Tamil. All 47 are built.
+
+![Money in Hindi and Changes in Tamil](audit-2026-12/img/panels-language.jpg)
 
 ## 139 journeys
 

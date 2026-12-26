@@ -45,14 +45,17 @@ function LookSwitch() {
   return <button type="button" className="help-link" onClick={() => void switchLook()}>{on ? t.backOld : t.tryNew}</button>;
 }
 
+/** The first stop of the Tab key on every page, in the reader's language. */
+export function SkipLink() { return <a className="skip-link" href="#content">{LOOK_STRINGS[useAppLang().lang].skip}</a>; }
+
 export function SiteFooter() {
-  const path = usePathname() || '', client = CLIENT_PAGE.test(path);
+  const path = usePathname() || '', client = CLIENT_PAGE.test(path), t = LOOK_STRINGS[useAppLang().lang];
   const {user} = useAuth();
   // The site map and the picture introduce the product. Signed in, or on a tool, one line of links is enough.
   if (client) return null; // these pages end with their own footer, in the client's language (client-footer.tsx)
   if (user || !PUBLIC_PAGE.test(path)) return (
     <footer className="site-footer is-compact no-print">
-      <nav aria-label="Help and legal"><Link prefetch={false} href="/support">Help</Link><Link prefetch={false} href="/verify">Verify a receipt</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link><LookSwitch /></nav>
+      <nav aria-label={t.footName}><Link prefetch={false} href="/support">{t.footHelp}</Link><Link prefetch={false} href="/verify">{t.footReceipt}</Link><Link prefetch={false} href="/contact">{t.footContact}</Link><Link prefetch={false} href="/privacy">{t.footPrivacy}</Link><Link prefetch={false} href="/terms">{t.footTerms}</Link><LookSwitch /></nav>
     </footer>
   );
   return (
