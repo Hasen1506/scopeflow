@@ -1,52 +1,63 @@
 'use client';
-import {useEffect, useId, useRef, useState} from 'react';
-import {api, post} from '@/app/ui-core';
-import {tEn, type Translate} from '@/lib/i18n';
+import {useCallback, useEffect, useId, useRef, useState} from 'react';
+import {api, post, type ApiError} from '@/app/ui-core';
+import type {Translate} from '@/lib/i18n';
+
+export type CodeCheck = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'} | null;
+const TITLE = {email: 'otp.titleEmail', sms: 'otp.titleSms', whatsapp: 'otp.titleWhatsapp'} as const;
+const WHERE = {email: 'otp.whereEmail', sms: 'otp.whereSms', whatsapp: 'otp.whereWhatsapp'} as const;
+
+/** The line above the buttons: pressing one sends a code, and where to. Nothing when no code is asked for. */
+export function CodeNote({check, t}: {check: CodeCheck; t: Translate}) {
+  return check ? <p className="fine" data-testid="code-note">{t('otp.willSend', {to: check.to ?? t(WHERE[check.channel ?? 'email'])})}</p> : null;
+}
 
 /**
- * PR B + M14: the one-time code the creator can require before a decision, a change order or a
- * countersignature. A verified code yields a short-lived otp_session that backs exactly one record
- * (it is bound to that step and used once); the next step asks for a fresh code inline.
+ * PR B + M14: press first, code second. The form shows this in place of its buttons once one was pressed: the
+ * code goes out at once, the sixth digit checks it, and `onVerified` records the answer that was pressed. A
+ * verified code gives a short-lived session that backs exactly one record (bound to that step, used once).
  *
- * `endpoint` defaults to the client link's /api/review/<token>/otp; a countersigner's own link
- * passes /api/cosign/<token>/otp. `target` binds a change-order code to one change order.
+ * `endpoint` defaults to the client link's /api/review/<token>/otp; a countersigner's own link passes
+ * /api/cosign/<token>/otp. `step` and `target` bind the code to one delivery, payment or change order.
  */
-const WORDS = {email: {where: 'otp.whereEmail', send: 'otp.sendEmail'}, sms: {where: 'otp.whereSms', send: 'otp.sendSms'}, whatsapp: {where: 'otp.whereWhatsapp', send: 'otp.sendWhatsapp'}} as const;
-export function OtpGate({token, to, channel = 'email', session, onVerified, purpose, endpoint, target, step, t: tr = tEn}: {/** Binds the code to an answer about a delivery (the review link's other steps are inferred by the server). */ step?: 'delivery'; /** The reader's language; English when unset. */ t?: Translate; token: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'; session: string; onVerified: (session: string, email: string) => void; purpose?: string; endpoint?: string; target?: number | null}) {
-  const w = WORDS[channel] ?? WORDS.email, where = tr(w.where), what = purpose ?? tr('otp.decision');
-  const path = endpoint ?? `/api/review/${token}/otp`;
-  const [sent, setSent] = useState(''), [code, setCode] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [email, setEmail] = useState(''), [wait, setWait] = useState(0);
-  // Accessibility: focus the code field as soon as a code is sent, and announce where it went.
-  const input = useRef<HTMLInputElement>(null);
-  // A2: more than one gate can be on a page (decision, change order, countersign): ids are unique per instance.
-  const uid = useId(), titleId = `otp-title-${uid}`, errorElId = `otp-error-${uid}`;
-  useEffect(() => { if (sent) input.current?.focus(); }, [sent]);
+export function OtpGate({token, check, onVerified, onCancel, endpoint, target, step, t}: {
+  token: string; check: NonNullable<CodeCheck>; onVerified: (session: string) => void; onCancel: () => void;
+  endpoint?: string; target?: number | null; step?: 'delivery' | 'payment'; t: Translate;
+}) {
+  const channel = check.channel ?? 'email', path = endpoint ?? `/api/review/${token}/otp`, where = check.to ?? t(WHERE[channel]);
+  const [ready, setReady] = useState(false), [code, setCode] = useState(''), [busy, setBusy] = useState<'send' | 'verify' | null>('send'), [error, setError] = useState(''), [note, setNote] = useState(''), [wait, setWait] = useState(0);
+  const input = useRef<HTMLInputElement>(null), started = useRef(false);
+  const uid = useId(), titleId = `otp-title-${uid}`, errorId = `otp-error-${uid}`;
   // M15: a cooldown between codes; the button says how long.
-  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(s => s - 1), 1000); return () => clearTimeout(t); }, [wait]);
-  async function send() {
-    setError(''); setBusy(true);
-    try { const r = await api(path, post({action: 'send', ...(step ? {purpose: step} : {}), ...(target != null ? {target} : {})})); setSent(r.to || where); setCode(''); }
-    catch (e) { const err = e as Error & {data?: {retry_after?: number}}; setError(err.message); if (err.data?.retry_after) setWait(Math.min(900, Number(err.data.retry_after) || 0)); }
-    finally { setBusy(false); }
+  useEffect(() => { if (wait <= 0) return; const id = setTimeout(() => setWait(s => s - 1), 1000); return () => clearTimeout(id); }, [wait]);
+  // The field gets focus as soon as there is a code to type.
+  useEffect(() => { if (ready) input.current?.focus(); }, [ready]);
+  const send = useCallback(async () => {
+    setBusy('send'); setError(''); setNote('');
+    try { await api(path, post({action: 'send', ...(step ? {purpose: step} : {}), ...(target != null ? {target} : {})})); setCode(''); setReady(true); }
+    catch (e) {
+      const err = e as ApiError, retry = Number(err.data?.retry_after) || 0;
+      if (retry) setWait(Math.min(900, retry));
+      // Pressed again while the last code is still good: that code works, so the field opens for it.
+      if (err.code === 'otp_cooldown') { setReady(true); setNote(t('otp.prior')); } else setError(err.message);
+    } finally { setBusy(null); }
+  }, [path, step, target, t]);
+  useEffect(() => { if (started.current) return; started.current = true; queueMicrotask(() => { void send(); }); }, [send]);
+  async function verify(value: string) {
+    setBusy('verify'); setError('');
+    try { const r = await api(path, post({action: 'verify', code: value})); onVerified(r.otp_session); }
+    catch (e) { setError((e as Error).message); setBusy(null); requestAnimationFrame(() => input.current?.select()); }
   }
-  async function verify() {
-    setError(''); setBusy(true);
-    try { const r = await api(path, post({action: 'verify', code})); setEmail(r.email || sent); onVerified(r.otp_session, r.email || sent); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-  }
-  if (session) return <p className="chain ok" role="status">{tr(channel === 'email' ? 'otp.okEmail' : 'otp.okPhone', {purpose: what, to: email || sent || where})}</p>;
-  const sendLabel = wait > 0 ? tr('otp.wait', {seconds: wait}) : null;
   return (
-    <div className="muted-box otp-step" role="group" aria-labelledby={titleId}>
-      <strong id={titleId}>{tr('otp.title')}</strong>
-      <p className="fine">{tr('otp.body', {to: to ?? where, purpose: what})}</p>
-      {!sent
-        ? <button className="secondary" disabled={busy || wait > 0} aria-busy={busy || undefined} onClick={send}>{busy ? tr('otp.sending') : sendLabel ?? tr(w.send)}</button>
-        : <>
-          <p className="fine" role="status">{tr('otp.sent', {to: sent})}</p>
-          <label>{tr('otp.code')}<input ref={input} inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" maxLength={6} value={code} aria-invalid={error ? true : undefined} aria-describedby={error ? errorElId : undefined} onChange={e => { setCode(e.target.value.replace(/\D/g, '')); if (error) setError(''); /* A5: the error clears once the reader types again */ }} onKeyDown={e => { if (e.key === 'Enter' && code.length === 6 && !busy) void verify(); }} /></label>
-          <div className="actions"><button className="primary" disabled={busy || code.length !== 6} onClick={verify}>{tr(busy ? 'otp.checking' : 'otp.verify')}</button><button className="secondary" disabled={busy || wait > 0} onClick={send}>{sendLabel ?? tr('otp.again')}</button></div>
-        </>}
-      {error && <p className="error" role="alert" id={errorElId}>{error}</p>}
+    <div className="muted-box otp-step no-print" role="group" aria-labelledby={titleId}>
+      <strong id={titleId}>{t(TITLE[channel])}</strong>
+      <p className="fine" role="status">{busy === 'send' ? t('otp.sending', {to: where}) : ready ? note || t('otp.sent', {to: where}) : ''}</p>
+      {ready && <label>{t('otp.code')}<input ref={input} className="otp-code" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" maxLength={6} value={code} disabled={busy === 'verify'} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
+        onChange={e => { const v = e.target.value.replace(/\D/g, ''); setCode(v); setError(''); if (v.length === 6) void verify(v); }} /></label>}
+      {error && <p className="error" role="alert" id={errorId}>{error}</p>}
+      <div className="actions">{busy === 'verify' ? <span className="quiet" role="status">{t('otp.checking')}</span> : <>
+        <button type="button" className="secondary" disabled={!!busy || wait > 0} onClick={() => void send()}>{wait > 0 ? t('otp.wait', {seconds: wait}) : t('otp.again')}</button>
+        <button type="button" className="link-button" onClick={onCancel}>{t('otp.back')}</button></>}</div>
     </div>
   );
 }

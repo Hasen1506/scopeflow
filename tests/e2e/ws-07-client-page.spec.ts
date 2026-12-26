@@ -81,9 +81,12 @@ test('LT-01: after CO-1 +₹7,500.50 approved and CO-2 +₹1,000 declined the cl
   await expect(now(page, 'balance')).toHaveText('₹38,350.59');
   await expect(page.getByTestId('agreement-now')).toContainText('Fee (with 1 approved change order)');
   await expect(page.getByTestId('agreement-now')).toContainText('GST (18%)');
-  // The frozen v1 card is relabelled; CO-2 can't be re-decided (no decision form left).
-  await expect(page.getByText('AS FIRST APPROVED · VERSION 1')).toBeVisible();
-  await expect(page.locator('.paper .scope-stats')).toContainText('Fee as first approved');
+  // The sheet on top is the agreement today; what was first approved is a fold below it. CO-2 can't be re-decided (no decision form left).
+  await expect(page.locator('.paper').first()).toContainText('THE AGREEMENT TODAY');
+  await expect(page.locator('.paper .scope-stats').first()).toContainText('₹32,500.50');
+  await expect(page.locator('.paper .scope-stats').first()).toContainText('₹25,000.00 when first approved');
+  await page.getByTestId('first-approved').getByText('As first approved, version 1').click();
+  await expect(page.getByTestId('first-approved').locator('.scope-stats')).toContainText('₹25,000.00');
   await expect(page.locator('.change-order')).toHaveCount(0);
   await expect(page.getByRole('button', {name: /^Approve (change|for)/})).toHaveCount(0);
   await context.close(); await owner.context.close();
@@ -186,7 +189,7 @@ test('SF-09: ?lang=ta shows Tamil chrome, the approve flow works, and the scope 
   await page.goto('/review/' + v.token + '?lang=ta');
   await expect(page.locator('main')).toHaveAttribute('lang', 'ta');
   await expect(page.getByRole('heading', {name: 'எல்லாம் சரியாக உள்ளதா?'})).toBeVisible();
-  await expect(page.locator('.paper')).toContainText('நாங்கள் உருவாக்குவது');
+  await expect(page.locator('.paper')).toContainText('இதில் அடங்குபவை');
   // Content exactly as written: title, client, deliverables, acceptance, exclusions, notes, amounts.
   await expect(page.locator('.paper h1')).toHaveText('TEST Brand refresh');
   await expect(page.locator('.paper')).toContainText('TEST Kaveri Foods');

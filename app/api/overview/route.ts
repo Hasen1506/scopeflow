@@ -1,6 +1,6 @@
 import {IN_FORCE} from '@/lib/ledger-server';
 import {db, json, owner, failure} from '@/lib/server';
-import {computeAgreement, deliveriesOf, openRequests, paymentsOf, refusedDelivery, type LedgerEntry} from '@/lib/ledger';
+import {computeAgreement, deliveriesOf, openRequests, paymentAnswers, paymentsOf, refusedDelivery, type LedgerEntry} from '@/lib/ledger';
 import {computeInsights} from '@/lib/insights';
 import {totals} from '@/lib/money';
 import {fromMinor} from '@/lib/minor';
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       const {paid} = paymentsOf(byProject.get(row.project_id) ?? []);
       return {
         project_id: row.project_id, version: row.version, in_force: row.in_force, currency: agreement.currency,
-        ...(senderPays(signed) ? {sender_pays: true} : {}),
+        ...(senderPays(signed) ? {sender_pays: true, payment_missing: paymentAnswers(byProject.get(row.project_id) ?? []).some(p => p.state === 'missing')} : {}),
         quoted_fee: content.fee, quoted_total: quoted.total,
         agreed_fee: agreement.fee, agreed_total: agreed.total,
         pending_changes: agreement.pending, pending_value: round2(proposed.reduce((s, c) => s + c.fee_delta, 0)),

@@ -71,7 +71,7 @@ try {
     eq(localSql(`SELECT status,signer,decided,signature,decision_context FROM scopeflow.versions WHERE id=${q(id)}`)[0].results[0], before);
     eq(Number(localSql(`SELECT COUNT(*) AS n FROM scopeflow.version_links WHERE project_id=${q(project_id)} AND first_sent IS NOT NULL`)[0].results[0].n), 0);
     // Countersignature and contact-change records fail closed too.
-    eq((await A(`/api/scopes/${project_id}`, {method: 'PATCH', body: {cosigners: [{id: 'finance', role: 'Finance approver'}], client_email: 'c1@example.test'}})).status, 200);
+    eq((await A(`/api/scopes/${project_id}`, {method: 'PATCH', body: {cosigners: [{id: 'finance', role: 'Finance approver'}], client_email: 'c1@example.test', require_otp: false}})).status, 200);
     eq((await A('/api/review/' + token, {method: 'POST', body: await ack(main, token, {decision: 'approved', signer: 'Ada Client', comment: '', version: 1})})).status, 200);
     const link = (await A('/api/scopes/' + project_id)).data.cosign_links[0].cosign_path.split('/').pop();
     const sha = (await ack(main, token, {})).content_sha256;

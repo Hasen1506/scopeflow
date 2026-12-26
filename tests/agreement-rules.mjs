@@ -25,7 +25,7 @@ const co = {title: 'Extra page', reason: '', request_quote: '', add_items: [{id:
 
 async function agreed(over, client_email) {
   const s = is(await call('/api/scopes', {cookie: owner, body: content(over)}), 201).scope;
-  if (client_email) is(await call('/api/scopes/' + s.project_id, {method: 'PATCH', cookie: owner, body: {client_email}}), 200);
+  if (client_email) is(await call('/api/scopes/' + s.project_id, {method: 'PATCH', cookie: owner, body: {client_email, require_otp: false}}), 200);
   await decide(s.token, 1);
   return {id: s.project_id, token: s.token, versionId: s.id};
 }

@@ -2,7 +2,7 @@ import {db, hash} from './server';
 import {OTP_SESSION_TTL_MS, type IdentityEvidence} from './otp';
 import {OTP_UNIT_COST, OTP_WINDOW_MS, otpDailyBudget, otpSendAllowed, type OtpLimit} from './otp-limits';
 
-export type OtpAction = 'decision' | 'change_order' | 'delivery' | 'cosign';
+export type OtpAction = 'decision' | 'change_order' | 'delivery' | 'payment' | 'cosign';
 export type OtpBinding = {action?: OtpAction; target?: string | number | null};
 type OtpRow = {id: string; email: string; channel: string | null; verified: string; action: string | null; target: string | null; consumed: string | null};
 
@@ -54,14 +54,17 @@ const OWNER_DESTINATION = 'email=? AND version_id IN (SELECT v.id FROM versions 
 /** S7: advisory lock keys that serialize the limit check and the insert for one version / one address. */
 export const otpSendLockKeys = (o: {versionId: string; destination: string}) => [`scopeflow:otp-version:${o.versionId}`, `scopeflow:otp-destination:${o.destination.toLowerCase()}`] as const;
 
+/** Only codes nobody typed back count against the limits: a client who answers four changes in a row uses four codes and waits for none. */
+const untyped = (r: {results: {created: string; verified: string | null}[]}) => r.results.filter(x => !x.verified).map(x => Date.parse(x.created));
+
 /** M15: may a code for this version go to `destination` now? `counts` are what the check saw (S7 re-checks them at insert). */
 export async function otpSendLimit(o: SendLimitInput): Promise<OtpLimit & {counts?: {version: number; destination: number; since: string}}> {
   const now = Date.now(), since = new Date(now - OTP_WINDOW_MS).toISOString();
-  const version = await db().prepare(`SELECT created FROM review_otps WHERE ${versionWhere(o.cosignRole)} AND created > ? ORDER BY created`).bind(...versionArgs(o), since).all<{created: string}>();
-  const destination = await db().prepare(`SELECT created FROM review_otps WHERE ${OWNER_DESTINATION} AND created > ? ORDER BY created`).bind(o.destination, o.owner, since).all<{created: string}>();
+  const version = await db().prepare(`SELECT created,verified FROM review_otps WHERE ${versionWhere(o.cosignRole)} AND created > ? ORDER BY created`).bind(...versionArgs(o), since).all<{created: string; verified: string | null}>();
+  const destination = await db().prepare(`SELECT created,verified FROM review_otps WHERE ${OWNER_DESTINATION} AND created > ? ORDER BY created`).bind(o.destination, o.owner, since).all<{created: string; verified: string | null}>();
   const global = await db().prepare('SELECT created FROM review_otps WHERE email=? AND created > ? ORDER BY created').bind(o.destination, since).all<{created: string}>();
   const spent = await otpSpendToday(o.owner);
-  const verdict = otpSendAllowed({now, version: version.results.map(r => Date.parse(r.created)), destination: destination.results.map(r => Date.parse(r.created)), destinationGlobal: global.results.map(r => Date.parse(r.created)), spent: spent.units, cost: OTP_UNIT_COST[o.channel], budget: otpDailyBudget()});
+  const verdict = otpSendAllowed({now, version: untyped(version), destination: untyped(destination), destinationGlobal: global.results.map(r => Date.parse(r.created)), spent: spent.units, cost: OTP_UNIT_COST[o.channel], budget: otpDailyBudget()});
   return verdict.ok ? {...verdict, counts: {version: version.results.length, destination: global.results.length, since}} : verdict;
 }
 

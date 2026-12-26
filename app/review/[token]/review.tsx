@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {brandNameInk, readableOn, serverThemeSnapshot, subscribeTheme, themeSnapshot} from '@/lib/theme';
-import {sha256, paymentsOf, computeAgreement, deliveriesOf} from '@/lib/ledger';
+import {sha256, paymentAnswers, paymentsOf, computeAgreement, deliveriesOf} from '@/lib/ledger';
 import {Scope, Version, formatMoney, senderPays} from '@/lib/scope';
 import {api, post, Skeleton, type ApiError} from '@/app/ui-core';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -13,11 +13,12 @@ import {LANG_STORAGE_KEY, isLang, pickLang, translator, type Lang} from '@/lib/i
 import PayBlock from '@/app/components/slots/pay-block';
 import DataNotice from '@/app/components/slots/data-notice';
 import {AgreementView, ClientChanges, useVerification, type ClientLedger} from './agreement';
-import {Deliveries} from './deliveries';
-import {OtpGate} from './otp-gate';
+import {Deliveries, PaymentsSent} from './deliveries';
+import {CodeNote, OtpGate} from './otp-gate';
 import {Countersign, type CosignState} from './countersign';
 import {ClientHeader} from './client-header';
-import {ScopeDocument} from './scope-document';
+import {ScopeDocument} from '@/app/scope-document';
+import {sheetNow} from '@/app/scope-sheet';
 import {ClosedBanner, NewerBanner, WaitingBanner, readonlyOf, type ReadonlyInfo} from './closed';
 import {LinkProblem, problemOf, type LinkProblemState} from './link-problem';
 import {SlotOr} from './slot';
@@ -76,7 +77,7 @@ type RazorpayInstance = {open: () => void; on: (event: string, cb: (r: {error?: 
 export default function Review({token, queryLang = null, acceptLang = null}: {token: string; queryLang?: Lang | null; acceptLang?: Lang | null}) {
   const [data, setData] = useState<ReviewData | null>(null), [problem, setProblem] = useState<LinkProblemState | null>(null);
   const [busy, setBusy] = useState(false), [name, setName] = useState(''), [comment, setComment] = useState(''), [checked, setChecked] = useState(false);
-  const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null), [otpSession, setOtpSession] = useState('');
+  const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null), [asking, setAsking] = useState<string | null>(null);
   const [depositNote, setDepositNote] = useState(''), [paying, setPaying] = useState(false), [returned, setReturned] = useState<'ok' | 'cancel' | null>(null);
   const [invoiceNote, setInvoiceNote] = useState(''), [payingInvoice, setPayingInvoice] = useState<number | null>(null);
   // A6: both decision buttons share one busy pattern; `deciding` says which one shows "Saving…".
@@ -145,15 +146,16 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
   const servedNewer = Number(data?.newer_version), newerVersion = newer?.version ?? (Number.isInteger(servedNewer) && servedNewer > (scope?.version ?? 0) ? servedNewer : null) ?? (replaced ? scope!.latest : null);
   const evidence = data?.evidence ?? null, linkExpiresText = data?.link_expires_text ?? null;
 
-  async function decide(decision: string) {
+  /** Press first, code second: without a code yet, the pressed answer waits in `asking` until the code is typed. */
+  async function decide(decision: string, otpSession = '') {
     if (cooldown > 0) return;
     setDecideError(''); setUnavailable(false);
     if (ro.readonly) { setDecideError(t('closed.noActions')); return; }
     if (name.trim().length < 2) { setDecideError(t('decide.errName')); document.getElementById('signer-name')?.focus(); return; }
     if (!checked) { setDecideError(t('decide.errConsent')); document.getElementById('decide-consent')?.focus(); return; }
     if (decision === 'changes_requested' && !comment.trim()) { setDecideError(t('decide.errComment')); document.getElementById('decision-comment')?.focus(); return; }
-    if (identity && !otpSession) { setDecideError(t(identity.channel && identity.channel !== 'email' ? 'decide.errCodePhone' : 'decide.errCodeEmail')); return; }
-    setBusy(true); setDeciding(decision);
+    if (identity && !otpSession) { setAsking(decision); return; }
+    setAsking(null); setBusy(true); setDeciding(decision);
     try {
       // SF-15: the server checks the acknowledgement and that this is exactly the content shown.
       const content_sha256 = await sha256(JSON.stringify(scope!.content));
@@ -205,12 +207,15 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
   const agreementNowOf = ledger && scope ? computeAgreement(scope.content, scope.version, ownEntries) : null;
   const depositDue = !!deposit && !deposit.paid && recordedPaid < deposit.amount;
   const openInvoice = ledger?.invoices?.find(i => i.open > 0) ?? null;
-  const changedByCos = !!agreementNowOf?.change_orders.some(c => c.status === 'approved');
+  // The sheet on top is the agreement as it stands; what was first approved is one fold further down.
+  const sheet = scope && agreementNowOf ? sheetNow(scope.content, agreementNowOf) : null;
+  const sentToMe = scope && inForce && senderPays(scope.content) && ledger ? ledger.entries : null;
 
   // Everything still waiting for this client, most binding first: a change or a delivery to answer, then money.
   const steps = !scope || !ledger ? [] : [
     ...(waitingVersion === null ? agreementNowOf!.change_orders.filter(c => c.status === 'proposed').map(c => ({href: '#co-' + c.seq, label: t('success.answerCo', {seq: c.seq, title: c.title})})) : []),
     ...deliveriesOf(ownEntries).filter(d => d.state === 'open').map(d => ({href: '#delivery-' + d.seq, label: t('success.answerDelivery', {date: formatDay(d.delivered)})})),
+    ...(sentToMe ? paymentAnswers(sentToMe).filter(p => p.state === 'open').map(p => ({href: '#sent-' + p.seq, label: t('success.answerPayment', {amount: formatMoney(p.amount, scope.content.currency)})})) : []),
     ...(depositDue ? [{href: '#pay-deposit', label: t('success.payDeposit', {amount: formatMoney(deposit!.amount, deposit!.currency)})}]
       : openInvoice ? [{href: payFilled ? '#pay' : '#h-invoices', label: t('success.payInvoice', {number: openInvoice.number, amount: formatMoney(openInvoice.open, openInvoice.currency)})}] : []),
   ];
@@ -250,18 +255,17 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         <p className="quiet section-gap">{t('decide.intro')}</p>
         {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
         {data?.paused ? <p className="muted-box warn-box" role="alert" data-testid="approvals-paused">{t('decide.paused')} <a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href)}>{t('decide.tellSender')}</a></p> : <>
-        {identity && <OtpGate t={t} token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={setOtpSession} />}
         <label>{t('decide.name')}<input id="signer-name" autoComplete="name" aria-required="true" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
         <label>{t('decide.comment')} <span className="quiet">{t('decide.commentHint')}</span><textarea id="decision-comment" rows={3} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} aria-describedby="comment-kept" /></label>
         <p className="fine" id="comment-kept">{t('decide.commentKept')}</p>
         <label className="consent"><Checkbox id="decide-consent" aria-required="true" aria-invalid={(!!decideError && !checked) || undefined} checked={checked} onCheckedChange={v => { setChecked(v === true); setDecideError(e => afterConsent(e, t('decide.errConsent'), v === true)); }} />{t('decide.consent', {version: scope.version})}</label>
         {decideError && <div className="error" role="alert" id="decide-error"><p className="flush">{decideError}</p>{unavailable && <p className="flush">{resting && <span data-testid="decide-cooldown">{t(cooldown === 1 ? 'decide.retryInOne' : 'decide.retryIn', {seconds: cooldown})} </span>}<a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href, comment)} data-testid="tell-sender">{t('decide.tellSender')}</a></p>}</div>}
-        <div className="actions"><button className="primary" disabled={resting} aria-disabled={busy || resting || (!!identity && !otpSession) || undefined} aria-describedby={[identity && !otpSession ? 'decide-needs-code' : '', decideError ? 'decide-error' : ''].filter(Boolean).join(' ') || undefined} aria-busy={(busy && deciding === 'approved') || undefined} onClick={() => { if (busy) return; if (identity && !otpSession) { setDecideError(t(identity.channel && identity.channel !== 'email' ? 'decide.errCodePhone' : 'decide.errCodeEmail')); return; } void decide('approved'); }}>{busy && deciding === 'approved' ? t('decide.saving') : t('decide.approve')}</button><button className="secondary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'changes_requested') || undefined} onClick={() => { if (busy) return; void decide('changes_requested'); }}>{busy && deciding === 'changes_requested' ? t('decide.saving') : t('decide.requestChanges')}</button></div>
-        {identity && !otpSession && <p className="fine" id="decide-needs-code">{t('decide.needsCode')}</p>}
+        {asking && identity ? <OtpGate t={t} token={token} check={identity} onVerified={s => void decide(asking, s)} onCancel={() => setAsking(null)} /> : <><CodeNote check={identity} t={t} />
+        <div className="actions"><button className="primary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'approved') || undefined} onClick={() => { if (busy) return; void decide('approved'); }}>{busy && deciding === 'approved' ? t('decide.saving') : t('decide.approve')}</button><button className="secondary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'changes_requested') || undefined} onClick={() => { if (busy) return; void decide('changes_requested'); }}>{busy && deciding === 'changes_requested' ? t('decide.saving') : t('decide.requestChanges')}</button></div></>}
         </>}
       </>}
       {replaced && decideError && <p className="error" role="alert">{decideError}</p>}
-      {scope.status === 'pending' && !replaced && <p className="fine">{identity ? t(identity.channel && identity.channel !== 'email' ? 'decide.fineCodePhone' : 'decide.fineCodeEmail') : t('decide.fineNoCode')} {t('decide.fineMoney')}</p>}
+      {scope.status === 'pending' && !replaced && <p className="fine">{t(identity ? 'decide.fineCode' : 'decide.fineNoCode')} {t('decide.fineMoney')}</p>}
       <DataNotice lang={lang} retentionDays={data?.retention_days ?? notice?.retention_days ?? null} dataNotice={data?.data_notice ?? null} />{/* integration: the notice endpoint's data_notice is WS-08's English summary of the retention DataNotice already states (translated) from retention_days; showing both repeated it */}
       {/* The identity fine print stays visible next to the money line above (LT-13 copy snapshot); the glossary stays folded. */}
       {!ledger && <details className={styles.glossary}><summary>{t('glossary.title')}</summary><ul><li>{t('glossary.recordCheck')}</li><li>{t('glossary.seal')}</li><li>{t('glossary.co')}</li></ul></details>}
@@ -279,10 +283,11 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         {newerVersion && scope.status === 'pending' && <NewerBanner version={newerVersion} url={newer?.url ?? data?.newer_url ?? null} t={t} hasDraft={!!comment.trim()} />}
         {waitingVersion !== null && !ro.readonly && <WaitingBanner version={waitingVersion} url={data?.newer_url ?? null} t={t} />}
         {outcomeCard && <div className={'no-print ' + styles.outcome}>{outcomeCard}</div>}
-        {ledger && inForce && <ClientChanges token={token} scope={scope} ledger={ledger} check={check} onChanged={load} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} t={t} readonly={ro.readonly} />}
-        <p className="eyebrow no-print">{changedByCos ? t('page.eyebrowFirst', {version: scope.version}) : t('page.eyebrow', {version: scope.version})}</p>
-        {changedByCos && <p className="fine no-print">{t('page.firstApprovedNote')}</p>}
-        <ScopeDocument scope={scope.content} version={scope.version} status={scope.status} t={t} firstApproved={changedByCos} />
+        {ledger && inForce && <ClientChanges token={token} scope={scope} ledger={ledger} check={check} onChanged={load} identity={identity} t={t} readonly={ro.readonly} />}
+        {sentToMe && <PaymentsSent token={token} scope={scope.content} entries={sentToMe} identity={data?.answer_check ?? null} signer={scope.signer ?? ''} readonly={ro.readonly} t={t} onChanged={load} />}
+        {scope.status === 'pending' && <><p className="eyebrow no-print">{t('page.eyebrow', {version: scope.version})}</p>
+        {!replaced && !ro.readonly && !data?.replaces && <p className="quiet asked no-print" data-testid="asked-to-agree">{t('page.asked')}</p>}</>}
+        <ScopeDocument scope={sheet?.scope ?? scope.content} now={sheet?.now} version={scope.version} status={scope.status} t={t} />
         {data?.previous && <ScopeDiff previous={data.previous} current={scope.content} title={t('page.changesFrom', {version: data.previous_version ?? scope.version - 1})} t={t} />}
         {(replaced || scope.status === 'pending') && decision}
         {/* P3: deposit and invoices side by side when both are shown (two-col stacks on phones). */}
@@ -301,9 +306,10 @@ export default function Review({token, queryLang = null, acceptLang = null}: {to
         </div>
         {/* WS-04 PayBlock: one mount; it lists every open target itself (deposit, invoices, balance) and preselects the most urgent. */}
         {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} lang={lang} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
-        {!ro.readonly && cosign && inForce && <Countersign t={t} token={token} content={scope.content} version={scope.version} state={cosign} timeZone={timeZone} identity={identity} otpSession={otpSession} onOtpVerified={setOtpSession} onSigned={load} />}
+        {!ro.readonly && cosign && inForce && <Countersign t={t} state={cosign} timeZone={timeZone} />}
         {ledger && <Deliveries token={token} scope={scope.content} entries={ledger.entries.filter(e => e.baseline_version === scope.version)} identity={data?.answer_check ?? null} signer={scope.signer ?? ''} readonly={ro.readonly} t={t} onChanged={load} />}
         {ledger && <AgreementView token={token} scope={scope} ledger={ledger} check={check} timeZone={timeZone} t={t} />}
+        {sheet && <details className="more no-print" data-testid="first-approved"><summary>{t('page.firstApproved', {version: scope.version})}</summary><ScopeDocument scope={scope.content} version={scope.version} status={scope.status} t={t} heading="h2" /></details>}
         {!replaced && scope.status !== 'pending' && decision}
         <div className="actions section-gap no-print">
           {scope.status !== 'pending' && scope.decided && <a className="primary" href={`/api/review/${token}/receipt?tz=${encodeURIComponent(timeZone)}`} download>{t('actions.receipt')}</a>}

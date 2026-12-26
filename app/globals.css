@@ -177,7 +177,10 @@ label.label-for{margin-bottom:7px}
 .two-col>div,.three-col>div{min-width:0}
 .two-col:has(.field-stack),.two-col:has(textarea),.two-col.terms-pair{align-items:start}
 .inline-field{display:flex;gap:8px;align-items:stretch}
-.inline-field input{flex:1;min-width:0}
+.inline-field input{flex:1;min-width:0;margin-top:0}
+label .inline-field{margin-top:7px}
+/* The one-time code: six wide figures, so a wrong digit is seen before it is sent. */
+.otp-step input.otp-code{max-width:260px;font-family:var(--font-ui);font-size:var(--fs-4)!important;letter-spacing:.32em;text-align:center;font-variant-numeric:tabular-nums}
 .trust-settings{border-top:1px solid var(--rule);padding-top:14px}
 .trust-settings .h-sub{display:flex;gap:6px;align-items:center}
 .cosign-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
@@ -265,6 +268,9 @@ label.label-for{margin-bottom:7px}
 .paper h1,.paper h2,.paper h3,.paper strong{color:var(--paper-ink)}
 .paper .eyebrow,.paper-head,.paper-footer,.paper .quiet,.scope-stats span,.item-qty,.item-accept-line,.item-price{color:var(--paper-ink-2)}
 .paper .eyebrow{font-family:var(--font-ui);font-size:var(--fs-1);letter-spacing:.18em;font-weight:var(--fw-ui)}
+.asked{margin:0 0 var(--s4)}
+.cosign-box h2 svg{display:inline-block;vertical-align:-2px;margin-right:4px}
+.otp-step label{margin-top:var(--s4)}
 .paper-head{display:flex;justify-content:space-between;font-family:var(--font-ui);font-size:var(--fs-1);letter-spacing:.08em}
 .paper-head .eyebrow{margin:0}
 .paper h2,.paper h1.paper-title{font-family:var(--font-display);font-size:var(--fs-5);margin:26px 0 10px;line-height:var(--lh-5);letter-spacing:normal;overflow-wrap:anywhere}
@@ -280,6 +286,7 @@ label.label-for{margin-bottom:7px}
 .item-price{margin-left:auto;font-size:var(--fs-2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .scope-stats{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:1px solid var(--paper-rule);border-bottom:1px solid var(--paper-rule);padding:22px 0;margin:28px 0}
 .scope-stats span{display:block;font-family:var(--font-ui);font-size:var(--fs-1);letter-spacing:.08em;text-transform:uppercase}
+.scope-stats .fine{font-size:var(--fs-1);letter-spacing:normal;text-transform:none;margin-top:4px}
 .scope-stats strong{display:block;font-family:var(--font-display);font-size:var(--fs-5);font-weight:var(--fw-display);font-variant-numeric:tabular-nums;line-height:var(--lh-5);margin-top:4px}
 /* Visual #2: a money figure never breaks mid-number ("₹1,00,000.0" / "0"), whatever overflow-wrap the page sets. */
 .scope-stats strong,.home-money strong,.pay-fig,.terms-line strong,.item-price,.agreement-grid strong.money-fig{white-space:nowrap;overflow-wrap:normal;word-break:normal}

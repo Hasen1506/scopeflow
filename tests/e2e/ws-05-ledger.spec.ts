@@ -66,8 +66,8 @@ test('ws-05: CO-1 +₹7,500.50 approved on the client page; the receipt carries 
   await expect(cpage.locator('.change-order')).toHaveCount(0);
   await expect(cpage.locator('.agreement-grid')).toContainText('32,500.50');
   // LT-14: the CO deliverable is now part of the agreement the client sees.
-  const now = cpage.getByRole('heading', {name: 'Deliverables now'}).locator('xpath=following-sibling::ul[1]');
-  await expect(now.locator('li').filter({hasText: 'Instagram templates'})).toContainText('CO-1');
+  const now = cpage.locator('.paper').first().locator('.deliverable');
+  await expect(now.filter({hasText: 'Instagram templates'})).toContainText('Added by change 1');
   await client.close();
 });
 

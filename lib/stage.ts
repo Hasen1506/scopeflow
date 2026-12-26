@@ -8,7 +8,7 @@
 export type StageId = 'draft' | 'awaiting' | 'changes_requested' | 'approved' | 'change_pending' | 'archived';
 export type StepId = 'scope' | 'approval' | 'changes' | 'payment';
 export type StepState = 'done' | 'current' | 'todo' | 'attention';
-export type NextKind = 'save' | 'send' | 'copy_link' | 'replace_link' | 'revise' | 'change_order' | 'restore' | 'confirm_payment' | 'fix_delivery' | 'answer_request';
+export type NextKind = 'save' | 'send' | 'copy_link' | 'replace_link' | 'revise' | 'change_order' | 'restore' | 'confirm_payment' | 'fix_delivery' | 'answer_request' | 'check_payment';
 
 export type StageInput = {
   saved: boolean;
@@ -20,6 +20,8 @@ export type StageInput = {
   inForce?: number | null;
   /** What the client says they paid and the owner has not confirmed, already formatted ("₹5,000.00"). */
   claimed?: string | null;
+  /** The sender pays, and the person paid says a recorded payment has not arrived. */
+  paymentMissing?: boolean;
   /** The client answered a delivery with "not accepted" and nothing newer replaced it. */
   deliveryObjected?: boolean;
   /** Things the client asked for on their link that have no answer yet. */
@@ -72,7 +74,7 @@ export type Next = {kind: NextKind; title: string; detail: string};
 /** The single most useful next step for a project, phrased for the freelancer. */
 export function nextStep(i: StageInput & {client?: string}): Next {
   const next = nextOf(i);
-  return i.inForce && !i.archived && i.status !== 'approved' && !i.claimed && !i.deliveryObjected && !i.openRequests ? {...next, detail: `${next.detail} Until they approve it, version ${i.inForce} is still your agreement.`} : next;
+  return i.inForce && !i.archived && i.status !== 'approved' && !i.claimed && !i.deliveryObjected && !i.paymentMissing && !i.openRequests ? {...next, detail: `${next.detail} Until they approve it, version ${i.inForce} is still your agreement.`} : next;
 }
 function nextOf(i: StageInput & {client?: string}): Next {
   const who = i.client?.trim() || 'your client';
@@ -80,6 +82,7 @@ function nextOf(i: StageInput & {client?: string}): Next {
   // The client did something and is waiting for the owner: that comes before anything the owner might start.
   if (i.claimed) return {kind: 'confirm_payment', title: `${who} says they paid ${i.claimed}`, detail: 'Check that the money arrived, then confirm it. It counts, and goes on the signed record, only once you do.'};
   if (i.deliveryObjected) return {kind: 'fix_delivery', title: `${who} did not accept a delivery`, detail: 'What they said is missing is on the record under Changes. Fix it, then record the delivery again.'};
+  if (i.paymentMissing) return {kind: 'check_payment', title: `${who} says a payment has not arrived`, detail: 'Check the transfer with your bank and send them its reference. They can confirm it on the same link when it lands.'};
   if (i.openRequests) return {kind: 'answer_request', title: i.openRequests === 1 ? `${who} asked for something more` : `${who} asked for ${i.openRequests} more things`, detail: 'See whether the agreement covers it. Then put a price on it, or say it is included.'};
   switch (baseStage(i)) {
     case 'draft': return i.saved

@@ -1,5 +1,6 @@
 // M15: how often and how much one-time codes may be sent. Pure, so the schedule is unit tested.
 //
+// A code that was typed back correctly does not count for the version, the destination or the cooldown.
 // Per version: at most OTP_DAILY_PER_VERSION codes in any 24 hours, with an exponential cooldown
 // between sends (none before the first, then 30 s, 2 min, 10 min). Per destination address: at most
 // OTP_DAILY_PER_DESTINATION codes in 24 hours for one owner's projects (S6: counted per owner and

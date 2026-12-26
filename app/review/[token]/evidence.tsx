@@ -29,7 +29,7 @@ export function EvidenceBlock({evidence, t, sealShown = false}: {evidence: Recor
       {code_to && <p className="fine">{t('evidence.codeTo', {to: code_to})}</p>}
       {on_file_since_text && <p className="fine">{t('evidence.onFile', {since: on_file_since_text})}</p>}
       {verifyHref && <p className="fine"><a className="help-link" href={verifyHref}>{t('evidence.verify')}</a></p>}
-      {(seal?.line || fingerprint) && <details className="fine"><summary>{t('evidence.technical')}</summary>{seal?.line && <p className="fine">{seal.line}</p>}{fingerprint && <p className="fine mono">{t('evidence.fingerprint')}: {fingerprint}</p>}</details>}
+      {(seal?.line || fingerprint) && <details className="fine"><summary>{t('evidence.technical')}</summary>{seal?.line && <p className="fine">{seal.line}</p>}{fingerprint && <p className="fine mono">{t('evidence.fingerprint')}: <span data-testid="evidence-fingerprint">{fingerprint}</span></p>}</details>}
     </div>
   );
 }

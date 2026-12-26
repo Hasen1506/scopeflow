@@ -8,8 +8,8 @@ import {STALE_DAYS,type OvProject,type Overview} from './types';
 // Projects home: one card per project, its stage and next step, filtered and ordered by what needs the owner first.
 export const PRIORITY:Record<StageId,number>={changes_requested:0,change_pending:1,awaiting:2,draft:3,approved:4,archived:5};
 /** What the client did that waits for the owner (lib/stage.ts nextStep), from the overview row. */
-export const clientDid=(ov:OvProject|undefined)=>({claimed:ov?.claims?formatMoney(ov.claims.amount,ov.claims.currency):null,deliveryObjected:!!ov?.delivery_objected,openRequests:ov?.open_requests??0});
-const rank=(c:Card)=>c.next.kind==='confirm_payment'||c.next.kind==='fix_delivery'||c.next.kind==='answer_request'?-1:PRIORITY[c.stage];
+export const clientDid=(ov:OvProject|undefined)=>({claimed:ov?.claims?formatMoney(ov.claims.amount,ov.claims.currency):null,deliveryObjected:!!ov?.delivery_objected,openRequests:ov?.open_requests??0,paymentMissing:!!ov?.payment_missing});
+const rank=(c:Card)=>c.next.kind==='confirm_payment'||c.next.kind==='fix_delivery'||c.next.kind==='answer_request'||c.next.kind==='check_payment'?-1:PRIORITY[c.stage];
 export type Card={s:Version;ov:OvProject|undefined;stage:StageId;steps:ReturnType<typeof trackerSteps>;next:ReturnType<typeof nextStep>};
 export function homeCards(scopes:Version[],ovById:Map<string,OvProject>,overview:Overview|null,statusFilter:string,query:string){
  const cards=scopes.map(s=>{const ov=ovById.get(s.project_id);const input={saved:true,status:s.status,revoked:s.revoked,archived:s.archived,pendingChanges:ov?.pending_changes??0,inForce:s.status==='approved'?null:ov?.in_force??null,client:s.content.client,...clientDid(ov)};return {s,ov,stage:stageOf(input),steps:trackerSteps(input),next:nextStep(input)};});

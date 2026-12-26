@@ -116,8 +116,9 @@ test('H6: privacy and refund copy follow the code (closure keeps client records;
 
 // ---- L17 / M10 / M4 / round 6 ------------------------------------------------------------------------------
 test('L17: the review page has one h1, the scope title', () => {
-  const doc = read('app/review/[token]/scope-document.tsx');
-  assert.match(doc, /<h1 className="paper-title">\{scope\.title/);
+  const doc = read('app/scope-document.tsx');
+  assert.match(doc, /heading: Title = 'h1'/);
+  assert.match(doc, /<Title className="paper-title">\{scope\.title/);
   assert.match(read('app/globals.css'), /\.paper h2,\.paper h1\.paper-title\{/);
 });
 

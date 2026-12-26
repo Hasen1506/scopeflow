@@ -66,6 +66,11 @@ own words, and the name typed. The creator answers it either with a `change_orde
 it, which the client then approves or declines like any other, or with a `request_answer` (`included`, or
 `declined` with a reason). A request alone changes nothing in the agreement.
 
+When the sender pays (`payer: "sender"`), the person who was paid answers each recorded payment with
+`payment_answer`, always with `actor` `client`: `payment_seq` names the payment, `answer` is `arrived` or
+`missing`, and `note` and the name typed go with it. The last answer counts, and `arrived` is final. It never
+changes an amount: a payment said to be missing still stands as recorded, with both statements beside it.
+
 ## The end of the record
 
 A chain that lost its last entries still looks perfect, so each file states how long it was:

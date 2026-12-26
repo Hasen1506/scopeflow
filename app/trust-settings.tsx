@@ -43,8 +43,8 @@ export function TrustSettings({projectId, settings, channels, pending, expires, 
       <h4 className="h-sub"><ShieldCheck size={15} aria-hidden="true" /> Identity and signing</h4>
       <label className="check-row">
         <input type="checkbox" checked={settings.require_otp} disabled={busy || (!settings.require_otp && (destinationMissing || !canDeliver))} onChange={e => patch({require_otp: e.target.checked})} />
-        <span>Require a one-time code before the client decides
-          <span className="fine block">{!canDeliver ? `Unavailable: ${CHANNEL_LABEL[channel]} delivery is not configured on this server.` : destinationMissing ? `Save the client ${needsPhone ? 'phone number' : 'email'} first: the code is sent there.` : 'The client confirms a 6-digit code before approving the scope or a change order; the check is recorded in the signed decision.'}</span>
+        <span>Confirm it’s your client with a one-time code
+          <span className="fine block">{!canDeliver ? `Unavailable: ${CHANNEL_LABEL[channel]} delivery is not configured on this server.` : destinationMissing ? `Save the client’s ${needsPhone ? 'phone number' : 'email'} and this turns on by itself: the code goes there.` : 'They press Approve, type the 6 digits we send them, and it is done. The address the code went to is part of the signed record.'}</span>
         </span>
       </label>
       {channels.length > 1 || channel !== 'email' ? (

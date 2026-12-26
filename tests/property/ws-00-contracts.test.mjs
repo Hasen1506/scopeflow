@@ -25,8 +25,8 @@ const ACTIVE = ['change_order', 'settle', 'goodwill', 'revision_round', 'client_
 
 // changed by WS-05: the planned kinds are now enabled, each with its payload schema (tests/property/ws-05-ledger.test.mjs covers their rules).
 test('EntryKind: the original kinds keep their order; planned kinds are named and enabled', async () => {
-  // AGR-08 added the two halves of a delivery after them, then the client's request and its answer; kinds are only ever appended.
-  assert.deepEqual(L.entryKinds, [...ACTIVE, ...PLANNED, 'delivery', 'delivery_objected', 'change_request', 'request_answer']);
+  // AGR-08 added the two halves of a delivery after them, then the client's request and its answer, then the paid person's word on a payment; kinds are only ever appended.
+  assert.deepEqual(L.entryKinds, [...ACTIVE, ...PLANNED, 'delivery', 'delivery_objected', 'change_request', 'request_answer', 'payment_answer']);
   assert.deepEqual([...L.plannedEntryKinds], PLANNED);
   for (const k of PLANNED) {
     assert.equal(L.entryKindEnabled(k), true, k);

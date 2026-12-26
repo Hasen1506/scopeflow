@@ -36,7 +36,7 @@ test('ws-06: after proposing a change order the project shows "Client emailed ·
   await signUp(page, baseURL!, 'notice');
   const H = {Origin: baseURL!};
   const title = 'TEST WS-06 notice ' + Date.now();
-  const p = await project(page, baseURL!, {title, items: [{id: 'logo', title: 'Logo suite', qty: 1, unit: '', price: 1000, acceptance: ''}], tax_pct: 18, tax_label: 'GST'}, {client_email: `client-${randomUUID().slice(0, 8)}@acme.example`, client_phone: '+919876543210'});
+  const p = await project(page, baseURL!, {title, items: [{id: 'logo', title: 'Logo suite', qty: 1, unit: '', price: 1000, acceptance: ''}], tax_pct: 18, tax_label: 'GST'}, {client_email: `client-${randomUUID().slice(0, 8)}@acme.example`, client_phone: '+919876543210', require_otp: false});
   const co = await page.request.post(`/api/scopes/${p.project_id}/ledger`, {headers: H, data: {kind: 'change_order', baseline_version: 1, payload: {title: 'Extra reel', reason: '', request_quote: '', add_items: [], remove_item_ids: [], fee_delta: 400, days_delta: 0, revisions_delta: 0}, request_id: randomUUID()}});
   expect(co.status()).toBe(201);
 

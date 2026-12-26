@@ -14,6 +14,7 @@ import Landing from '../landing';
 import {daysAgo} from '@/lib/time';
 import {localCurrency} from '@/lib/profile';
 import {BACK_LABELS,editorCameFrom} from '@/lib/deal-draft';
+import {sheetNow} from '../scope-sheet';
 import {useWorkspace} from './state';
 import {projectList} from './project-list';
 import {scopeStep} from './editor';
@@ -45,6 +46,8 @@ export default function Workspace(){
   const authPending=authLoading||(Boolean(fbUser)&&loading);
   const holdForSignedIn=loading&&(authHint||hasSessionUser||!trying);
   const agreed=active?.status==='approved';
+  // Once changes are approved, the sheet is the agreement as it stands: the same one the client reads.
+  const lv=w.ledgerView,sheet=agreed&&!changed&&lv?.agreement&&lv.baseline?.version===active?.version?sheetNow(active!.content,lv.agreement):null;
   const wideShell=!showLanding&&(hasSessionUser||trying)&&tab==='project'&&layoutMode==='edit';
   // Visual re-audit #6: once the deposit/schedule conflict is fixed (Clear deposit), the banner stops naming it.
   const shownError=bannerAfterFix(error,DEPOSIT_SCHEDULE_CONFLICT,hasDepositScheduleConflict(draft));
@@ -87,7 +90,7 @@ export default function Workspace(){
      {settingsStep(w)}
      <div className="notice-dock" ref={dock}>{shownError&&<p className="error" role="alert">{shownError}</p>}{notice&&<p className="muted-box" role="status"><span>{notice}</span><button type="button" className="dismiss" aria-label="Dismiss message" onClick={()=>setNotice('')}><X size={14}/></button></p>}{undo&&<p className="muted-box" role="status"><span>Your previous draft was replaced. <button className="help-link" onClick={undoReplace}>Undo</button> <button className="help-link" onClick={()=>setUndo(null)}>Dismiss</button></span></p>}</div>
     </div>
-    <div className="preview-col"><div className="preview-bar no-print"><p className="eyebrow">{active&&!changed?E.lockedSheet:E.liveSheet}</p><div className="actions"><button className="secondary events-compact-btn" title="See the exact zero-signup page your vendor or client opens" onClick={()=>setPreviewModalOpen(true)}><Eye size={14}/>{E.testReviewLink}</button><button className="secondary events-compact-btn" onClick={()=>window.print()}><Printer size={14}/>{E.printPdf}</button></div></div><Paper scope={computable(preview)} version={active?active.version+(changed?1:0):1} status={active&&!changed?active.status:'draft'}/><p className="fine no-print">A workflow approval record. Reviewer names are self-reported; this is not a verified electronic signature.</p></div></div>
+    <div className="preview-col"><div className="preview-bar no-print"><p className="eyebrow">{sheet?E.todaySheet:active&&!changed?E.lockedSheet:E.liveSheet}</p><div className="actions"><button className="secondary events-compact-btn" title="See the exact zero-signup page your vendor or client opens" onClick={()=>setPreviewModalOpen(true)}><Eye size={14}/>{E.testReviewLink}</button><button className="secondary events-compact-btn" onClick={()=>window.print()}><Printer size={14}/>{E.printPdf}</button></div></div>{sheet?<Paper scope={sheet.scope} now={sheet.now} version={active!.version} status={active!.status}/>:<Paper scope={computable(preview)} version={active?active.version+(changed?1:0):1} status={active&&!changed?active.status:'draft'}/>}<p className="fine no-print">A workflow approval record. Reviewer names are self-reported; this is not a verified electronic signature.</p></div></div>
     </div>
    </TabsContent>
   </Tabs></>}</main>

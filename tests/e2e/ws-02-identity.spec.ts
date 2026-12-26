@@ -44,23 +44,22 @@ test('ws-02 countersigner: own link, code to finance@, signed with the masked ad
   // Finance opens their own link in a signed-out browser, gets a code at finance@, signs.
   await page.goto(links[0].cosign_path);
   await expect(page.getByRole('heading', {name: 'Countersign as Finance approver'})).toBeVisible();
-  await expect(page.getByText(/sent to f\*\*\*@e\*\*\*\.test/)).toBeVisible();
-  await page.getByRole('button', {name: 'Email me a code'}).click();
-  await expect(page.getByText(/Code sent to f\*\*\*@e\*\*\*\.test/)).toBeVisible();
-  const code = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(l => l.version_id === versionId && l.code && l.email === 'finance@example.test').at(-1)?.code : undefined;
-  await expect.poll(code).toBeTruthy();
-  await page.getByLabel('6-digit code').fill(code()!);
-  await page.getByRole('button', {name: 'Verify code'}).click();
-  await expect(page.getByText(/confirmed \(f\*\*\*@e\*\*\*\.test\)/)).toBeVisible();
+  // Press first, code second: the form says where the code will go, and it is sent when the button is pressed.
+  await expect(page.getByTestId('code-note')).toContainText('f***@e***.test');
   await expect(page.getByLabel('Your name')).toHaveValue('Fin Ance');
   await page.getByRole('checkbox').check();
   await page.getByRole('button', {name: 'Countersign', exact: true}).click();
+  await expect(page.getByText(/We sent a 6-digit code to f\*\*\*@e\*\*\*\.test/)).toBeVisible();
+  const code = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(l => l.version_id === versionId && l.code && l.email === 'finance@example.test').at(-1)?.code : undefined;
+  await expect.poll(code).toBeTruthy();
+  await page.getByLabel('6-digit code').fill(code()!);
   await expect(page.getByTestId('cosign-done')).toContainText('Finance approver: countersigned by Fin Ance (code verified to f***@e***.test)');
   // The client's record shows the countersignature with the masked address.
   const review = await (await clientApi.get('/api/review/' + token)).json();
   expect(review.cosign.roles[0].cosign.verified_to).toBe('f***@e***.test');
 
   // LT-09: the full fingerprint is shown, and "Verify this record" opens /verify prefilled with a match.
+  await page.getByText('Technical details').click();
   const fingerprint = (await page.getByTestId('evidence-fingerprint').textContent())!.trim();
   expect(fingerprint).toMatch(/^[a-f0-9]{64}$/);
   await page.getByRole('link', {name: 'Verify this record'}).click();

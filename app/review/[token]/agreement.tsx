@@ -12,7 +12,7 @@ import {tEn, type Translate} from '@/lib/i18n';
 import {api, post} from '@/app/ui-core';
 import RetainerCounter from '@/app/components/slots/retainer-counter';
 import type {RetainerView} from '@/lib/retainer'; // integration: WS-05's real RetainerCounter props replace the placeholder's Record<string, unknown>
-import {OtpGate} from './otp-gate';
+import {CodeNote, OtpGate, type CodeCheck} from './otp-gate';
 import {SlotOr} from './slot';
 import {lastSeen, rememberHead, stillContains} from './last-seen';
 import {agreementNow, coImpact, type AgreementNow, type CoImpact} from './money-view';
@@ -81,13 +81,12 @@ function ImpactLines({impact, t}: {impact: CoImpact; t: Translate}) {
   );
 }
 
-type Identity = {method: string; to: string | null; channel?: 'email' | 'sms' | 'whatsapp'} | null;
 type Shared = {token: string; scope: Version; ledger: ClientLedger; check: Check; t: Translate};
 /**
  * What the client does after approving: answer a change that waits for them (one press when their name is
  * known), and ask for something more in their own words. It comes before everything already settled.
  */
-export function ClientChanges({token, scope, ledger, check, onChanged, identity = null, otpSession = '', onOtpVerified, t, readonly = false}: Shared & {onChanged: () => Promise<void>; identity?: Identity; otpSession?: string; onOtpVerified?: (session: string) => void; readonly?: boolean}) {
+export function ClientChanges({token, scope, ledger, check, onChanged, identity = null, t, readonly = false}: Shared & {onChanged: () => Promise<void>; identity?: CodeCheck; readonly?: boolean}) {
   const visible = ledger.entries.filter(e => e.baseline_version === scope.version);
   const a = computeAgreement(scope.content, scope.version, visible);
   const pending = a.change_orders.filter(c => c.status === 'proposed');
@@ -97,9 +96,8 @@ export function ClientChanges({token, scope, ledger, check, onChanged, identity 
   return (
     <section className="editor agreement-view client-changes" id="changes" aria-labelledby="h-client-changes" data-testid="client-changes">
       <h2 id="h-client-changes">{t('ask.heading')}</h2>
-      {!readonly && ledger.waiting_version == null && pending.length > 0 && identity && onOtpVerified && <OtpGate t={t} token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={onOtpVerified} purpose={t(pending.length > 1 ? 'co.otpMany' : 'co.otpOne')} />}
       {/* The client page keeps its own translated card (not WS-05's CoCard) and sends the H17 proof: acknowledged + co_sha256. */}
-      {pending.map(co => <PendingChangeOrder key={co.seq} token={token} co={co} agreement={a} scope={scope.content} signer={scope.signer ?? ''} impact={coImpact(scope.content, visible, co)} verified={check.state === 'ok'} onChanged={onChanged} otpSession={identity ? otpSession : ''} needsOtp={!!identity} waiting={ledger.waiting_version ?? null} t={t} readonly={readonly} />)}
+      {pending.map(co => <PendingChangeOrder key={co.seq} token={token} co={co} agreement={a} scope={scope.content} signer={scope.signer ?? ''} impact={coImpact(scope.content, visible, co)} verified={check.state === 'ok'} onChanged={onChanged} identity={identity} waiting={ledger.waiting_version ?? null} t={t} readonly={readonly} />)}
       {asked.length > 0 && <>
         <h3 className="section-gap">{t('ask.yours')}</h3>
         <ul className="receipt-list" data-testid="asked">{asked.map(q => <li key={q.seq}><span>“{q.text}”{q.note && <span className="fine block">{q.note}</span>}</span><span className={q.state === 'included' ? 'ok-text' : 'quiet'}>{t('ask.' + q.state)}</span></li>)}</ul>
@@ -176,11 +174,6 @@ export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}:
           })}
         </ul>
       </>}
-      <h3 className="section-gap">{t('agreement.deliverablesNow')}</h3>
-      <ul className="diff-list">
-        {a.items.map(i => <li key={i.id}>{i.source !== 'baseline' ? <span className="diff-badge diff-add">CO-{i.source}</span> : <span className="diff-badge diff-change">{t('agreement.base')}</span>}<span>{i.title}{(i.qty > 1 || i.unit) && <span className="item-qty">× {i.qty}{i.unit ? ' ' + i.unit : ''}</span>}</span></li>)}
-        {a.removed.map(i => <li key={'x' + i.id}><span className="diff-badge diff-remove">{t('diff.removed')}</span><s>{i.title}</s></li>)}
-      </ul>
       {record.length > 0 && (
         <>
           <h3 className="section-gap">{t('agreement.record')}</h3>
@@ -207,21 +200,23 @@ function DecidedChangeOrder({co, impact, t}: {co: CoView; impact: CoImpact; t: T
   );
 }
 
-function PendingChangeOrder({token, co, agreement, scope, signer, impact, verified, onChanged, otpSession, needsOtp, waiting, t, readonly}: {waiting: number | null; signer: string; token: string; co: CoView; agreement: Agreement; scope: Version['content']; impact: CoImpact; verified: boolean; onChanged: () => Promise<void>; otpSession: string; needsOtp: boolean; t: Translate; readonly: boolean}) {
+function PendingChangeOrder({token, co, agreement, scope, signer, impact, verified, onChanged, identity, waiting, t, readonly}: {waiting: number | null; signer: string; token: string; co: CoView; agreement: Agreement; scope: Version['content']; impact: CoImpact; verified: boolean; onChanged: () => Promise<void>; identity: CodeCheck; t: Translate; readonly: boolean}) {
   // Whoever approved the agreement answers its changes: their name is already there, and one press away from being someone else's.
   const [name, setName] = useState(signer), [known, setKnown] = useState(signer.trim().length >= 2);
   const [comment, setComment] = useState('');
   const [declining, setDeclining] = useState(false);
+  // Press first, code second: the answer that was pressed waits here for its code.
+  const [asking, setAsking] = useState<'approved' | 'declined' | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const cur = agreement.currency;
-  async function decide(decision: 'approved' | 'declined') {
+  async function decide(decision: 'approved' | 'declined', otpSession = '') {
     setError('');
     if (!verified) return setError(t('co.errWait'));
     if (name.trim().length < 2) return setError(t('co.errName'));
     if (decision === 'declined' && !comment.trim()) return setError(t('co.errWhy'));
-    if (needsOtp && !otpSession) return setError(t('co.errCode'));
-    setBusy(true);
+    if (identity && !otpSession) return setAsking(decision);
+    setAsking(null); setBusy(true);
     try {
       // integration: WS-05 H17 proof. The sentence above the buttons says what an answer confirms, so pressing one is
       // the acknowledgement; the hash is of the change order exactly as this card shows it (lib/ledger.ts coCanonical).
@@ -229,7 +224,7 @@ function PendingChangeOrder({token, co, agreement, scope, signer, impact, verifi
       await api(`/api/review/${token}/change-order`, post({seq: co.seq, decision, signer: name, comment, ...proof, ...(otpSession ? {otp_session: otpSession} : {})})); await onChanged();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const blocked = busy || !verified || (needsOtp && !otpSession);
+  const blocked = busy || !verified;
   const effect = t('co.ifApproved', {before: formatMoney(agreement.fee, cur), after: formatMoney(agreement.fee + co.fee_delta, cur)})
     + (co.revisions_delta ? t('co.rounds', {before: agreement.revisions_allowed, after: agreement.revisions_allowed + co.revisions_delta}) : '')
     + (co.bank_delta && agreement.bank ? t(agreement.bank.unit === 'hours' ? 'co.bankHours' : 'co.bankBudget', {before: agreement.bank.allowed, after: agreement.bank.allowed + co.bank_delta}) : '')
@@ -251,9 +246,9 @@ function PendingChangeOrder({token, co, agreement, scope, signer, impact, verifi
         {declining && <label>{t('co.whyNot')}<textarea rows={2} maxLength={3000} value={comment} autoFocus onChange={e => setComment(e.target.value)} /></label>}
         <p className="fine">{t('co.meaning', {seq: co.seq})}</p>
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="actions">{declining
+        {asking && identity ? <OtpGate t={t} token={token} check={identity} target={co.seq} onVerified={s => void decide(asking, s)} onCancel={() => setAsking(null)} /> : <><CodeNote check={identity} t={t} /><div className="actions">{declining
           ? <><button className="primary" disabled={blocked} onClick={() => decide('declined')}>{busy ? t('decide.saving') : t('co.sendNo')}</button><button type="button" className="secondary" onClick={() => { setDeclining(false); setError(''); }}>{t('ask.cancel')}</button></>
-          : <><button className="primary" disabled={blocked} onClick={() => decide('approved')}>{busy ? t('decide.saving') : impact.total > 0 ? t('co.approveFor', {amount: fmt(impact.total, impact.currency)}) : t('co.approve')}</button><button className="secondary" disabled={blocked} onClick={() => setDeclining(true)}>{t('co.decline')}</button></>}</div></div>}
+          : <><button className="primary" disabled={blocked} onClick={() => decide('approved')}>{busy ? t('decide.saving') : impact.total > 0 ? t('co.approveFor', {amount: fmt(impact.total, impact.currency)}) : t('co.approve')}</button><button className="secondary" disabled={blocked} onClick={() => setDeclining(true)}>{t('co.decline')}</button></>}</div></>}</div>}
     </div>
   );
 }

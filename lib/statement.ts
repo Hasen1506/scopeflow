@@ -1,6 +1,6 @@
 import {PdfDocument, hasUnprintable, textWidth, UNPRINTABLE_NOTE, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
-import {paymentsOf, type Agreement, type LedgerEntry, type PaymentLine} from './ledger';
+import {paymentAnswers, paymentsOf, type Agreement, type LedgerEntry, type PaymentLine} from './ledger';
 import {fxLine, schedule, totals, type ScheduleLine} from './money';
 import {formatMoney, senderPays, type Scope} from './scope';
 import {formatDay, stamp} from './time';
@@ -21,6 +21,8 @@ export type StatementModel = {
   payment_terms: string | null; pending_change_orders: number;
   /** The person who sent the scope is the one paying (MON-14). */
   sender_pays?: boolean;
+  /** Sender pays: what the person paid said about each recorded payment, by entry. */
+  answers?: Record<number, string>;
   /** Payment milestones with what the payments received cover, oldest first. */
   schedule: (ScheduleLine & {covered: number; status: 'paid' | 'part' | 'open'})[];
   fx: string; bank: Agreement['bank'];
@@ -61,7 +63,7 @@ export function statementModel({project_id, version, content, agreement, entries
   // earlier (superseded) baseline still count toward the current agreement, as in lib/money-ledger.ts.
   const {lines, paid} = paymentsOf(entries);
   const extra: Partial<StatementModel> = {};
-  if (senderPays(content)) extra.sender_pays = true;
+  if (senderPays(content)) { extra.sender_pays = true; extra.answers = Object.fromEntries(paymentAnswers(entries).filter(a => a.state !== 'open').map(a => [a.seq, `${a.state === 'arrived' ? 'confirmed as received' : 'not received'} by ${a.by} on ${formatDay(a.on)}`])); }
   if (heads) extra.heads = heads;
   if (round_off) extra.round_off = round_off;
   if (billing) extra.billing = billing;
@@ -135,7 +137,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   if (!m.lines.length) para('No payments are on the record yet.', {size: 9.5, gray: 0.35});
   for (const l of m.lines) {
     const detail = [l.method, l.reference ? `ref. ${l.reference}` : '', l.source === 'owner' || l.source === 'refund' ? l.note : `Confirmed by ${l.method}`].filter(Boolean).join(' · ');
-    amount(`${formatDay(l.received)} · ${detail}`, money(l.amount), {note: `Record entry ${l.seq}${l.source === 'owner' || (l.source === 'refund' && !l.provider_refund_id) ? ', recorded by the creator' : ''}`});
+    amount(`${formatDay(l.received)} · ${detail}`, money(l.amount), {note: `Record entry ${l.seq}${l.source === 'owner' || (l.source === 'refund' && !l.provider_refund_id) ? ', recorded by the creator' : ''}${m.answers?.[l.seq] ? `, ${m.answers[l.seq]}` : ''}`});
   }
   y -= 2; doc.line(MARGIN, y, MARGIN + W, y); y -= 6;
   amount(m.sender_pays ? 'Total paid' : 'Total received', money(m.paid));
