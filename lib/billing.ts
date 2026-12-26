@@ -109,7 +109,10 @@ export function razorpayEventToUpdate(event: unknown): PlanUpdate | null {
 }
 /** A Stripe Billing webhook event as a plan update, or null. */
 export function stripeEventToUpdate(event: unknown): PlanUpdate | null {
-  const e = obj(event), type = String(e.type ?? ''), o = obj(obj(e.data).object), meta = obj(o.metadata);
+  const e = obj(event), type = String(e.type ?? ''), o = obj(obj(e.data).object);
+  // MON-08: an invoice carries the subscription's metadata (and, since API 2025-03-31, its id) in these places.
+  const parent = obj(obj(o.parent).subscription_details), details = type === 'invoice.paid' ? {...obj(obj(o.subscription_details).metadata), ...obj(parent.metadata)} : {};
+  const meta: Obj = {...details, ...obj(o.metadata)};
   const plan = isPlanId(meta.plan) ? meta.plan : null, owner = typeof meta.owner === 'string' ? meta.owner : typeof o.client_reference_id === 'string' ? o.client_reference_id : null;
   if (type === 'checkout.session.completed') {
     if (o.mode !== 'subscription' || typeof o.subscription !== 'string') return null;
@@ -117,13 +120,14 @@ export function stripeEventToUpdate(event: unknown): PlanUpdate | null {
   }
   if (type === 'customer.subscription.created' || type === 'customer.subscription.updated' || type === 'customer.subscription.deleted') {
     if (typeof o.id !== 'string') return null;
-    const s = String(o.status ?? ''), status = type.endsWith('deleted') ? 'expired' : s === 'active' || s === 'trialing' ? 'active' : s === 'past_due' || s === 'unpaid' ? 'halted' : s === 'canceled' ? 'cancelled' : s === 'incomplete' ? 'pending' : s === 'incomplete_expired' ? 'expired' : null;
-    return {owner, subscription: o.id, customer: typeof o.customer === 'string' ? o.customer : null, plan, interval: asInterval(meta.interval), status, period_end: unixIso(o.current_period_end) ?? unixIso(o.cancel_at)};
+    const s = String(o.status ?? ''), status = type.endsWith('deleted') ? 'expired' : (s === 'active' || s === 'trialing') && o.cancel_at_period_end === true ? 'cancelled' : s === 'active' || s === 'trialing' ? 'active' : s === 'past_due' || s === 'unpaid' ? 'halted' : s === 'canceled' ? 'cancelled' : s === 'incomplete' ? 'pending' : s === 'incomplete_expired' ? 'expired' : null;
+    return {owner, subscription: o.id, customer: typeof o.customer === 'string' ? o.customer : null, plan, interval: asInterval(meta.interval), status, period_end: unixIso(o.current_period_end) ?? unixIso(obj((obj(o.items).data as unknown[] | undefined)?.[0]).current_period_end) ?? unixIso(o.cancel_at)};
   }
   if (type === 'invoice.paid') {
-    if (typeof o.subscription !== 'string' || typeof o.id !== 'string' || typeof o.amount_paid !== 'number' || o.amount_paid <= 0) return null;
+    const subscription = typeof o.subscription === 'string' ? o.subscription : parent.subscription;
+    if (typeof subscription !== 'string' || typeof o.id !== 'string' || typeof o.amount_paid !== 'number' || o.amount_paid <= 0) return null;
     const line = obj((obj(o.lines).data as unknown[] | undefined)?.[0]), period = obj(line.period);
-    return {owner, subscription: o.subscription, plan, status: 'active', payment: {id: o.id, amount_minor: o.amount_paid, currency: String(o.currency ?? '').toUpperCase(), period_start: unixIso(period.start), period_end: unixIso(period.end)}, period_end: unixIso(period.end)};
+    return {owner, subscription, plan, interval: asInterval(meta.interval), customer: typeof o.customer === 'string' ? o.customer : null, status: 'active', payment: {id: o.id, amount_minor: o.amount_paid, currency: String(o.currency ?? '').toUpperCase(), period_start: unixIso(period.start), period_end: unixIso(period.end)}, period_end: unixIso(period.end)};
   }
   return null;
 }
@@ -225,7 +229,7 @@ export async function startCheckout(owner: string, plan: PlanId, interval: Inter
   } else {
     const s = stripeBilling(env)!, price = s.priceId(plan, interval);
     if (!price) billingUnavailable(`Set STRIPE_BILLING_PRICE_${plan.toUpperCase()}_${interval.toUpperCase()} to sell this plan.`);
-    const form = new URLSearchParams({mode: 'subscription', 'line_items[0][price]': price, 'line_items[0][quantity]': '1', client_reference_id: owner, success_url: origin + '/plans?checkout=done', cancel_url: origin + '/plans?checkout=cancelled',
+    const form = new URLSearchParams({mode: 'subscription', ...(current?.provider === 'stripe' && current.provider_customer ? {customer: current.provider_customer} : {}), 'line_items[0][price]': price, 'line_items[0][quantity]': '1', client_reference_id: owner, success_url: origin + '/plans?checkout=done', cancel_url: origin + '/plans?checkout=cancelled',
       'metadata[owner]': owner, 'metadata[plan]': plan, 'metadata[interval]': interval, 'subscription_data[metadata][owner]': owner, 'subscription_data[metadata][plan]': plan, 'subscription_data[metadata][interval]': interval});
     const res = await fetch(s.api + '/v1/checkout/sessions', {method: 'POST', headers: {Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/x-www-form-urlencoded'}, body: form});
     const data = await res.json().catch(() => ({})) as {id?: string; url?: string; customer?: string};
@@ -250,6 +254,18 @@ export async function applyPlanUpdate(provider: BillingProvider, eventId: string
   const row = (u.owner ? await planRowFor(u.owner) : null) ?? await db.prepare('SELECT * FROM scopeflow.accounts_plans WHERE provider=? AND provider_subscription=?').bind(provider, u.subscription).first<AccountPlanRow>();
   const owner = u.owner ?? row?.owner ?? null;
   if (!owner) return {applied: false, reason: 'unknown_subscription'} as const;
+  // MON-01: a subscription another purchase replaced. It never moves the plan again; money it still took gets
+  // its invoice, and the provider is asked once more to end it.
+  if (row && await db.prepare('SELECT 1 AS x FROM scopeflow.billing_superseded WHERE provider=? AND subscription=?').bind(provider, u.subscription).first()) {
+    const fresh = await db.prepare('INSERT INTO scopeflow.billing_events (provider,event_id,owner,kind,received) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING event_id').bind(provider, eventId, owner, kind, at).first();
+    if (!fresh) return {applied: false, reason: 'duplicate'} as const;
+    const invoice = u.payment ? await issueBillingInvoice(owner, provider, u.plan ?? row.plan as PlanId, u.interval ?? null, u.payment, at) : null;
+    if (u.payment) { await auditEvent(owner, 'billing.superseded_charge', {payment: u.payment.id, amount_minor: u.payment.amount_minor, currency: u.payment.currency, invoice}, provider); console.error('[billing] a replaced subscription was charged; refund it at the provider:', provider, u.payment.id); }
+    await cancelSuperseded(owner);
+    return {applied: false, reason: 'superseded', invoice} as const;
+  }
+  // A charge that arrives after the cancellation pays for the period already running; it does not start the plan again.
+  if (u.payment && row?.provider_subscription === u.subscription && (row.status === 'cancelled' || row.status === 'expired')) u = {...u, status: null};
   // A non-activating event for a subscription the account has since replaced (e.g. the old plan's
   // "cancelled" after an upgrade) must not downgrade the live subscription.
   if (isStaleSubscriptionEvent(row, u)) return {applied: false, reason: 'other_subscription'} as const;
@@ -263,6 +279,11 @@ export async function applyPlanUpdate(provider: BillingProvider, eventId: string
     // Release the dedupe row so the provider's retry of this event is applied, not dropped as a duplicate.
     await db.prepare('DELETE FROM scopeflow.billing_events WHERE provider=? AND event_id=?').bind(provider, eventId).run().catch(() => null);
     throw e;
+  }
+  // MON-01: the plan this one replaces ends now, so the account is never charged for both.
+  if (row?.provider_subscription && row.provider && row.provider_subscription !== u.subscription && next.status === 'active' && (row.status === 'active' || row.status === 'halted')) {
+    await db.prepare('INSERT INTO scopeflow.billing_superseded (provider,subscription,owner,replaced_by,superseded_at) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING').bind(row.provider, row.provider_subscription, owner, u.subscription, at).run();
+    await cancelSuperseded(owner);
   }
   let invoice: string | null = null;
   if (u.payment && isPlanId(next.plan)) invoice = await issueBillingInvoice(owner, provider, next.plan as PlanId, next.interval, u.payment, at);
@@ -286,7 +307,7 @@ async function issueBillingInvoice(owner: string, provider: BillingProvider, pla
   const profile = await db.prepare('SELECT business_name,business_address,tax_id,gst_state FROM business_profiles WHERE owner=?').bind(owner).first<{business_name: string | null; business_address: string | null; tax_id: string | null; gst_state: string | null}>();
   const g = profile?.tax_id ? checkGstin(profile.tax_id) : null;
   const buyer: BillingBuyer = {name: profile?.business_name || 'ScopeFlow customer', address: profile?.business_address ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : profile?.gst_state || null};
-  const year = issued.slice(0, 4), id = randomUUID();
+  const year = billingInvoiceYear(issued), id = randomUUID();
   // Numbers are taken and the invoice inserted in one statement under a lock, so they have no gaps.
   const contentFor = (number: string) => JSON.stringify(billingInvoiceContent({number, issued, seller: billingSeller(), buyer, plan, interval, period: {start: payment.period_start ?? null, end: payment.period_end ?? null}, currency: payment.currency, total_minor: payment.amount_minor, provider, payment: payment.id}));
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -301,23 +322,54 @@ async function issueBillingInvoice(owner: string, provider: BillingProvider, pla
   return null;
 }
 
-/** Cancels the account's live subscription at the provider (account deletion). True when nothing is left running. */
-export async function cancelSubscription(owner: string, env: Env = process.env) {
-  const row = await planRowFor(owner);
-  if (!row?.provider_subscription || !['active', 'halted', 'pending'].includes(row.status) || row.provider_subscription.startsWith('sub_local_') || row.provider_subscription.startsWith('cs:')) return true;
+/** Asks the provider to end a subscription, now or when the paid period ends. True when it is (or already was) ended. */
+async function cancelAtProvider(provider: string | null, subscription: string, atPeriodEnd: boolean, env: Env): Promise<boolean> {
+  if (subscription.startsWith('sub_local_') || subscription.startsWith('cs:')) return true;
+  // Already over at the provider: nothing left to cancel.
+  const over = async (res: Response) => res.status === 404 || (res.status === 400 && /cancelled|canceled|completed|expired|no such subscription/i.test(await res.text().catch(() => '')));
   try {
-    if (row.provider === 'razorpay') {
+    if (provider === 'razorpay') {
       const r = razorpayBilling(env); if (!r) return false;
-      const res = await fetch(`${r.api}/v1/subscriptions/${encodeURIComponent(row.provider_subscription)}/cancel`, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(r.keyId + ':' + r.keySecret).toString('base64')}, body: JSON.stringify({cancel_at_cycle_end: 0})});
-      return res.ok;
+      const res = await fetch(`${r.api}/v1/subscriptions/${encodeURIComponent(subscription)}/cancel`, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(r.keyId + ':' + r.keySecret).toString('base64')}, body: JSON.stringify({cancel_at_cycle_end: atPeriodEnd ? 1 : 0}), signal: AbortSignal.timeout(10_000)});
+      return res.ok || over(res);
     }
-    if (row.provider === 'stripe') {
+    if (provider === 'stripe') {
       const s = stripeBilling(env); if (!s) return false;
-      const res = await fetch(`${s.api}/v1/subscriptions/${encodeURIComponent(row.provider_subscription)}`, {method: 'DELETE', headers: {Authorization: 'Bearer ' + s.key}});
-      return res.ok;
+      const url = `${s.api}/v1/subscriptions/${encodeURIComponent(subscription)}`, headers = {Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/x-www-form-urlencoded'};
+      // Ending it now credits the unused days to the customer's balance at Stripe, which their next invoice uses.
+      const res = await fetch(url, atPeriodEnd ? {method: 'POST', headers, body: 'cancel_at_period_end=true', signal: AbortSignal.timeout(10_000)} : {method: 'DELETE', headers, body: 'invoice_now=true&prorate=true', signal: AbortSignal.timeout(10_000)});
+      return res.ok || over(res);
     }
   } catch { return false; }
   return false;
+}
+/** MON-01: ends replaced subscriptions that are still running at the provider (one owner's, or all in the daily job). Returns how many are left. */
+export async function cancelSuperseded(owner?: string, env: Env = process.env): Promise<number> {
+  const db = await database();
+  const open = (await db.prepare(`SELECT provider,subscription FROM scopeflow.billing_superseded WHERE cancelled_at IS NULL${owner ? ' AND owner=?' : ''} ORDER BY superseded_at LIMIT 200`).bind(...(owner ? [owner] : [])).all<{provider: string; subscription: string}>()).results;
+  let left = 0;
+  for (const x of open) {
+    if (!await cancelAtProvider(x.provider, x.subscription, false, env)) { left++; console.error('[billing] a replaced subscription is still running at', x.provider); continue; }
+    await db.prepare('UPDATE scopeflow.billing_superseded SET cancelled_at=? WHERE provider=? AND subscription=?').bind(new Date().toISOString(), x.provider, x.subscription).run();
+  }
+  return left;
+}
+/** Cancels everything the account pays for at the provider (account deletion). True when nothing is left running. */
+export async function cancelSubscription(owner: string, env: Env = process.env) {
+  const left = await cancelSuperseded(owner, env), row = await planRowFor(owner);
+  if (!row?.provider_subscription || !['active', 'halted', 'pending'].includes(row.status)) return left === 0;
+  return await cancelAtProvider(row.provider, row.provider_subscription, false, env) && left === 0;
+}
+/** The account stops renewing its plan: the provider ends it with the paid period, and the plan stays until then. */
+export async function cancelRenewal(owner: string, env: Env = process.env, now = Date.now()): Promise<{plan: string; until: string | null}> {
+  const row = await planRowFor(owner);
+  if (!row?.provider_subscription || !['active', 'halted'].includes(row.status)) throw new BillingError('There is no paid plan to cancel on this account.', 409, 'no_subscription');
+  // A plan whose payment failed has nothing left to run out: it ends now.
+  const atPeriodEnd = row.status === 'active' && !!row.period_end && Date.parse(row.period_end) > now;
+  if (!await cancelAtProvider(row.provider, row.provider_subscription, atPeriodEnd, env)) throw new BillingError('The payment provider did not confirm the cancellation, so nothing changed. Try again in a minute.', 502, 'provider_error');
+  await (await database()).prepare("UPDATE scopeflow.accounts_plans SET status='cancelled',grace_until=NULL,updated=? WHERE owner=? AND provider_subscription=?").bind(new Date(now).toISOString(), owner, row.provider_subscription).run();
+  await auditEvent(owner, 'billing.renewal_cancelled', {plan: row.plan, until: atPeriodEnd ? row.period_end : null});
+  return {plan: row.plan, until: atPeriodEnd ? row.period_end : null};
 }
 
 /** The local double's events for a test checkout: activated, then charged for one period. */

@@ -2,7 +2,7 @@ import {db, json, owner, failure} from '@/lib/server';
 import {computeAgreement, paymentsOf, type LedgerEntry} from '@/lib/ledger';
 import {computeInsights, filterOptions, filterProjects, insightsCsv, mergeBaselines, RBI_BANK_RATE_PCT, type InsightsFilter, type InvoiceFact, type ProjectAgreement} from '@/lib/insights';
 import {totals} from '@/lib/money';
-import type {Scope} from '@/lib/scope';
+import {senderPays, type Scope} from '@/lib/scope';
 
 // Patterns across the account's approved agreements. Read-only; private to the owner.
 // SF-16 (WS-09): every approved baseline of a project is folded (a supersede no longer drops earlier change
@@ -45,7 +45,8 @@ export async function GET(request: Request) {
     }
     const versionsBy = new Map<string, typeof baselines.results>();
     for (const b of baselines.results) versionsBy.set(b.project_id, [...(versionsBy.get(b.project_id) ?? []), b]);
-    const all: ProjectAgreement[] = [...versionsBy.entries()].map(([projectId, versions]) => {
+    // MON-14: insights are about work you are paid for. Agreements where you are the one paying are left out.
+    const all: ProjectAgreement[] = [...versionsBy.entries()].filter(([, versions]) => !senderPays(JSON.parse(versions[versions.length - 1].content) as Scope)).map(([projectId, versions]) => {
       const entries = byProject.get(projectId) ?? [];
       const folded = versions.map(v => ({content: JSON.parse(v.content) as Scope, agreement: computeAgreement(JSON.parse(v.content) as Scope, v.version, entries.filter(e => e.baseline_version === v.version))}));
       const content = folded[folded.length - 1].content, agreement = mergeBaselines(folded.map(f => f.agreement));

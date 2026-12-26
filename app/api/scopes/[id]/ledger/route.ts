@@ -1,18 +1,22 @@
 import {z} from 'zod';
 import {db, json, owner, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
-import {payloadSchemas, checkEntry, verifyChain, paymentsOf, type Refund, type Settle, type ChangeOrder} from '@/lib/ledger';
-import {loadLedger, appendEntry, appendEntries, LedgerConflict} from '@/lib/ledger-server';
+import {payloadSchemas, checkEntry, deliveriesOf, verifyChain, paymentsOf, samePayment, type PaymentReceived, type Refund, type Settle, type ChangeOrder} from '@/lib/ledger';
+import {changeBlocked, changesText, loadLedger, appendEntry, appendEntries, LedgerConflict} from '@/lib/ledger-server';
+import {formatMoney} from '@/lib/scope';
+import {formatDay} from '@/lib/time';
 import {entryContext} from '@/lib/ledger-math';
 type Ctx = {params: Promise<{id: string}>};
 
 // WS-05: tds_credit and delivery_accepted are owner-recordable too; retainer usage goes through
 // /api/scopes/[id]/periods (it proposes overage change orders).
-const ownerKinds = ['change_order', 'goodwill', 'revision_round', 'client_input', 'payment_received', 'refund', 'settle', 'tds_credit', 'delivery_accepted'] as const;
+const ownerKinds = ['change_order', 'goodwill', 'revision_round', 'client_input', 'payment_received', 'refund', 'settle', 'tds_credit', 'delivery', 'delivery_accepted'] as const;
 const requestSchema = z.object({
   kind: z.enum(ownerKinds),
   baseline_version: z.number().int().min(1),
   payload: z.unknown(),
   request_id: z.string().regex(/^[A-Za-z0-9_-]{8,120}$/).optional(),
+  /** MON-03: record the payment although its reference is already on the record. */
+  confirm_duplicate: z.boolean().optional(),
 }).strict();
 
 function unsalted(payload: string) { const {salt: _salt, ...rest} = JSON.parse(payload); return rest; }
@@ -31,7 +35,9 @@ async function view(id: string) {
   return {
     baseline: ledger.baseline && {version: ledger.baseline.version, signer: ledger.baseline.signer, decided: ledger.baseline.decided, content: ledger.content},
     open: !!ledger.baseline,
-    reason: ledger.baseline ? null : latest?.status === 'pending' ? `Version ${latest.version} is awaiting the client. The ledger opens once it is approved.` : 'The ledger opens once the client approves the latest version.',
+    // AGR-03: a newer version that is not (yet) agreed. The baseline stays in force; only new change orders wait while it is pending.
+    superseding: ledger.superseding, change_orders_wait: changeBlocked(ledger.superseding, 'owner'),
+    reason: ledger.baseline ? null : latest?.status === 'pending' ? `Version ${latest.version} is awaiting the client. The ledger opens once it is approved.` : 'The ledger opens once the client approves a version.',
     agreement: ledger.agreement, entries: ledger.entries, chain, seal,
   };
 }
@@ -91,7 +97,9 @@ export async function POST(request: Request, ctx: Ctx) {
         return json({replayed: true, seq: prior.seq, ...(await view(id))}, 200);
       }
     }
-    const context = entryContext(access.timezone, ledger.baseline.decided);
+    const wait = changesText(kind, parsed.data) ? changeBlocked(ledger.superseding, 'owner') : null;
+    if (wait) return json({error: wait, code: 'newer_version_pending'}, 409);
+    const context = {...entryContext(access.timezone, ledger.baseline.decided), deliveries: deliveriesOf(ledger.entries.filter(e => e.baseline_version === baseline_version))};
     const revises = kind === 'change_order' ? (parsed.data as ChangeOrder).revises : undefined;
     let problem: string | null;
     if (revises !== undefined) {
@@ -106,10 +114,15 @@ export async function POST(request: Request, ctx: Ctx) {
     // stops anyone confirming a guessed value or title against that hash.
     const stored = kind === 'goodwill' && (parsed.data as {visible: boolean}).visible === false ? {...(parsed.data as object), salt: crypto.randomUUID()} : parsed.data;
     if (problem) return json({error: problem}, kind === 'settle' && /already/.test(problem) ? 409 : 400);
+    if (kind === 'payment_received' && !input.data.confirm_duplicate) {
+      const p = parsed.data as PaymentReceived, same = samePayment(ledger.entries, p.reference);
+      if (same) return json({error: `Reference ${p.reference} is already on the record: ${formatMoney(same.amount, ledger.content.currency)} received ${formatDay(same.received)} (entry ${same.seq}). Record it again only if this is another payment.`, code: 'duplicate_reference', seq: same.seq}, 409);
+    }
     if (kind === 'refund') {
       const r = parsed.data as Refund;
       if (r.method === 'razorpay' || r.method === 'stripe' || r.provider_refund_id) return json({error: 'Refund an online payment with Refund on that payment, so the provider returns the money.'}, 400);
-      const {paid} = paymentsOf(ledger.entries.filter(e => e.baseline_version === baseline_version));
+      // AGR-02: money belongs to the project; what was paid under an earlier version can be refunded under this one.
+      const {paid} = paymentsOf(ledger.entries);
       if (r.amount > paid + 0.005) return json({error: `A refund cannot be more than the ${paid.toFixed(2)} paid so far.`, code: 'refund_exceeds_paid'}, 400);
     }
     try {

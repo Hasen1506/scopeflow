@@ -86,7 +86,7 @@ async function appendPayment(order: OrderRow, event: PaidEvent, channel: Payment
     let open: number;
     if (order.purpose === 'invoice') {
       const tz = (await database.prepare('SELECT timezone FROM projects WHERE id=?').bind(order.project_id).first<{timezone: string | null}>())?.timezone ?? null;
-      const inv = (await clientInvoices(order.project_id, ledger.baseline.version, ledger.entries, tz)).find(i => i.seq === order.invoice_seq);
+      const inv = (await clientInvoices(order.project_id, ledger.baseline.version, ledger.entries, tz, content)).find(i => i.seq === order.invoice_seq);
       // M4: a missing (or no longer listed) invoice has nothing open, so the capture is flagged as excess.
       open = inv ? toMinor(inv.open, content.currency) : 0;
     // A deposit order counts toward the deposit. A legacy order (purpose unset, created before

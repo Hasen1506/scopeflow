@@ -10,6 +10,9 @@ export async function POST(request: Request) {
     let event: {id?: string; type?: string}; try { event = JSON.parse(raw); } catch { return json({error: 'Invalid JSON.'}, 400); }
     const update = stripeEventToUpdate(event);
     if (!update || typeof event.id !== 'string') return json({ignored: 'event'});
-    return json(await applyPlanUpdate('stripe', event.id.slice(0, 120), String(event.type), update));
+    const r = await applyPlanUpdate('stripe', event.id.slice(0, 120), String(event.type), update);
+    // MON-08: money for a subscription not known yet (its first event is still on the way): the provider sends it again.
+    if (!r.applied && r.reason === 'unknown_subscription' && update.payment) return json({error: 'This subscription is not known yet.', code: 'retry_later'}, 503);
+    return json(r);
   } catch (e) { return failure(e); }
 }

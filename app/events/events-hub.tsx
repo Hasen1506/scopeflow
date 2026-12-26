@@ -34,6 +34,8 @@ import {
   cleanLegacyPhantomGuests,
   COLLECTION_BLUEPRINTS,
   computeCollectionTotals,
+  eventAmount,
+  vendorMoney,
   createCollectionFromBlueprint,
   LOCAL_EVENTS_STORAGE_KEY,
   makeId,
@@ -375,8 +377,8 @@ export default function EventsHub() {
       contactPhone: newVendorPhone.trim(),
       contactEmail: newVendorEmail.trim(),
       whatsappNumber: newVendorPhone.trim(),
-      agreedFee: Math.max(0, Math.round(Number(newVendorFee) || 0)),
-      advancePaid: Math.max(0, Math.round(Number(newVendorAdvance) || 0)),
+      agreedFee: eventAmount(newVendorFee, active.currency),
+      advancePaid: eventAmount(newVendorAdvance, active.currency),
       paymentDueDate: '',
       utrReference: newVendorUtr.trim(),
       agreementStatus: 'draft',
@@ -462,8 +464,7 @@ export default function EventsHub() {
       const sub = vendor.subEventId
         ? current.subEvents.find((s) => s.id === vendor.subEventId)
         : undefined;
-      const balance = Math.max(0, vendor.agreedFee - vendor.advancePaid);
-      const advPct = vendor.agreedFee > 0 ? Math.round((vendor.advancePaid / vendor.agreedFee) * 100) : 0;
+      const { balance, paidPct: advPct } = vendorMoney(vendor, current.currency);
       const dealTitle = `${current.title}${sub ? ` — ${sub.title}` : ''} (${vendor.vendorName})`;
       const message = buildLocalizedRecap({
         lang,
@@ -1061,7 +1062,7 @@ export default function EventsHub() {
         <div className="events-kpi">
           <span className="events-kpi-label">Advance Paid</span>
           <strong>{formatMoney(totals.totalAdvancePaid, active.currency)}</strong>
-          <em>{formatMoney(totals.totalBalanceDue, active.currency)} balance due</em>
+          <em>{formatMoney(totals.totalBalanceDue, active.currency)} balance due{totals.totalOverpaid > 0 ? ` · ${formatMoney(totals.totalOverpaid, active.currency)} overpaid` : ''}</em>
         </div>
         <div className="events-kpi">
           <span className="events-kpi-label">Vendors Agreed</span>
@@ -1492,7 +1493,7 @@ export default function EventsHub() {
                     ))}
                   {active.vendors.map((v) => {
                     const sub = active.subEvents.find((s) => s.id === v.subEventId);
-                    const bal = Math.max(0, v.agreedFee - v.advancePaid);
+                    const m = vendorMoney(v, active.currency);
                     const { waHref } = buildLocalizedVendorRecap(active, v);
                     return (
                       <tr key={v.id}>
@@ -1510,7 +1511,7 @@ export default function EventsHub() {
                           )}
                         </td>
                         <td>{sub ? sub.title : 'All sub-events'}</td>
-                        <td className="num">{formatMoney(bal, active.currency)}</td>
+                        <td className="num">{m.over > 0 ? `Overpaid by ${formatMoney(m.over, active.currency)}` : formatMoney(m.balance, active.currency)}</td>
                         <td>
                           <a className="help-link" href={waHref} target="_blank" rel="noreferrer">
                             WhatsApp confirm

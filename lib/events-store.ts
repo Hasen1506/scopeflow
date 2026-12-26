@@ -1,6 +1,6 @@
 import {db} from './server';
 import {lockKey} from '@/db/client';
-import {cleanLegacyPhantomGuests, type EventCollection} from './event-collections';
+import {cleanLegacyPhantomGuests, eventAmount, type EventCollection} from './event-collections';
 
 // Event collections and advisor history, on the same database layer as everything else (ARC): one
 // pool, one schema rule, one transaction helper.
@@ -19,7 +19,7 @@ export async function listCollections(owner: string): Promise<EventCollection[]>
   return cols.results.map(c => cleanLegacyPhantomGuests({
     ...text(c),
     subEvents: subs.results.filter(s => s.collectionId === c.id).map(text),
-    vendors: vendors.results.filter(v => v.collectionId === c.id).map(text),
+    vendors: vendors.results.filter(v => v.collectionId === c.id).map(v => ({...text(v), agreedFee: Number(v.agreedFee), advancePaid: Number(v.advancePaid)})),
   } as unknown as EventCollection));
 }
 
@@ -32,7 +32,7 @@ export async function saveCollection(owner: string, c: EventCollection): Promise
   const mine = 'EXISTS (SELECT 1 FROM scopeflow.event_collections WHERE id=? AND owner_uid=?)';
   const subIds = new Set(c.subEvents.map(s => s.id));
   const subs = c.subEvents.map((s, i) => ({...s, guestCount: whole(s.guestCount), sortOrder: i}));
-  const vendors = c.vendors.map(v => ({...v, agreedFee: whole(v.agreedFee), advancePaid: whole(v.advancePaid), subEventId: v.subEventId && subIds.has(v.subEventId) ? v.subEventId : null}));
+  const vendors = c.vendors.map(v => ({...v, agreedFee: eventAmount(v.agreedFee, c.currency), advancePaid: eventAmount(v.advancePaid, c.currency), subEventId: v.subEventId && subIds.has(v.subEventId) ? v.subEventId : null}));
   let result;
   try {
     result = await db().batch<{id: string}>([
@@ -50,7 +50,7 @@ export async function saveCollection(owner: string, c: EventCollection): Promise
         .bind(c.id, owner, JSON.stringify(subs), c.id, owner),
       db().prepare(`INSERT INTO scopeflow.event_vendors (id,collection_id,owner_uid,sub_event_id,category,vendor_name,contact_person,contact_phone,contact_email,whatsapp_number,agreed_fee,advance_paid,payment_due_date,utr_reference,agreement_status,clause_summary,deliverables)
         SELECT r.id,?,?,r."subEventId",r.category,r."vendorName",r."contactPerson",r."contactPhone",r."contactEmail",r."whatsappNumber",r."agreedFee",r."advancePaid",r."paymentDueDate",r."utrReference",r."agreementStatus",r."clauseSummary",r.deliverables
-        FROM jsonb_to_recordset(?::jsonb) AS r(id text,"subEventId" text,category text,"vendorName" text,"contactPerson" text,"contactPhone" text,"contactEmail" text,"whatsappNumber" text,"agreedFee" int,"advancePaid" int,"paymentDueDate" text,"utrReference" text,"agreementStatus" text,"clauseSummary" text,deliverables text) WHERE ${mine}`)
+        FROM jsonb_to_recordset(?::jsonb) AS r(id text,"subEventId" text,category text,"vendorName" text,"contactPerson" text,"contactPhone" text,"contactEmail" text,"whatsappNumber" text,"agreedFee" numeric,"advancePaid" numeric,"paymentDueDate" text,"utrReference" text,"agreementStatus" text,"clauseSummary" text,deliverables text) WHERE ${mine}`)
         .bind(c.id, owner, JSON.stringify(vendors), c.id, owner),
     ], {lock: lockKey('owner', owner)});
   } catch (e) {

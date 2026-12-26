@@ -22,11 +22,11 @@ export function ScopeDiff({previous, current, title, t = tEn}: {previous: Scope;
       {changes.length === 0 ? <p className="quiet section-gap">{t('diff.none')}</p> : (
         <ul className="diff-list">
           {changes.map((c, i) => {
-            const longText = c.kind === 'field' && (c.field === 'exclusions' || c.field === 'notes');
+            const longText = (c.kind === 'field' && (c.field === 'exclusions' || c.field === 'notes')) || (c.kind === 'term' && (c.key === 'payment_terms' || c.key === 'milestones'));
             return (
               <li key={i}>
                 {badge(c, t)}
-                {longText && c.kind === 'field' ? (
+                {longText && (c.kind === 'field' || c.kind === 'term') ? (
                   <div><strong>{c.label}</strong><p className="line-list"><span className="quiet">{t('diff.before')}</span>{c.before || t('diff.notSpecified')}</p><p className="line-list"><span className="quiet">{t('diff.now')}</span>{c.after || t('diff.notSpecified')}</p></div>
                 ) : <span>{describeChange(c, current.currency)}</span>}
               </li>

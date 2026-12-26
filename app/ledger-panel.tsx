@@ -1,7 +1,7 @@
 'use client';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {FilePlus2, Gift, Inbox, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert} from 'lucide-react';
-import {coSummary, describeEntry, type Agreement, type ChangeOrder, type LedgerEntry} from '@/lib/ledger';
+import {FilePlus2, Gift, Inbox, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, PackageCheck} from 'lucide-react';
+import {coSummary, deliveriesOf, describeEntry, type Agreement, type ChangeOrder, type LedgerEntry} from '@/lib/ledger';
 import {formatMoney, label, type Item, type Scope} from '@/lib/scope';
 import {itemsTotal} from '@/lib/money';
 import {formatInZone, formatDay} from '@/lib/time';
@@ -14,7 +14,7 @@ import {RetainerPanel} from './retainer-panel';
 import {focusFirstField, restoreFocus, useConfirm} from './a11y';
 
 export type LedgerView = {
-  open: boolean; reason: string | null;
+  open: boolean; reason: string | null; superseding: {version: number; status: string} | null; change_orders_wait: string | null;
   baseline: {version: number; signer: string | null; decided: string | null; content: Scope} | null;
   agreement: Agreement | null; entries: LedgerEntry[];
   chain: {intact: true; head: string; count: number} | {intact: false; at: number; reason: string};
@@ -68,7 +68,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
   // A "Record change order" press elsewhere on the page (or on a Projects card) opens the form once per press,
   // unless another form with typed input is open.
   useEffect(() => {
-    if (!openChangeOrder || handledSignal.current === openChangeOrder || !view?.baseline || !view.agreement || dirty.current) return;
+    if (!openChangeOrder || handledSignal.current === openChangeOrder || !view?.baseline || !view.agreement || view.change_orders_wait || dirty.current) return;
     handledSignal.current = openChangeOrder;
     queueMicrotask(() => { opener.current = document.activeElement as HTMLElement | null; setCoSeed({}); setForm('change_order'); setError(''); setNotice(''); requestAnimationFrame(() => formArea.current?.scrollIntoView?.({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})); focusFirstField(formArea.current); });
   }, [openChangeOrder, view]);
@@ -89,6 +89,18 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
     } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
 
+  // AGR-05: the delivery goes through the acceptance route, which writes the signed entry and the dates invoicing reads.
+  async function deliver(p: {delivered_on: string; milestone_id: string | null; evidence: string}) {
+    if (busy) return false;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await api(`/api/scopes/${projectId}/acceptance`, post(p));
+      dirty.current = false; setForm(null); restoreFocus(opener.current, toolbar.current?.querySelector('button'));
+      await load(); setNotice('Delivery recorded. Your client can accept it, or say what is missing, on their review link.');
+      return true;
+    } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
+  }
+
   // LT-08: one fast, idempotent request; the UI updates before the server answers and rolls back on failure.
   async function withdraw(seq: number) {
     if (withdrawInflight.current.has(seq) || !view?.baseline) return;
@@ -104,6 +116,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
   const a = view.agreement, base = view.baseline?.content;
   const cur = a?.currency ?? 'USD';
   const items = base ? [...(a?.items ?? []), ...(a?.removed ?? [])] : [];
+  const deliveries = view.baseline ? deliveriesOf(view.entries.filter(e => e.baseline_version === view.baseline!.version)) : [];
   // Toolbar buttons only open or switch forms; they never close one or discard typed input (see lib/ledger-form.ts).
   const discard = () => confirm({title: 'Discard the form you started?', body: 'Nothing from it has been recorded.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true});
   const openForm = async (f: Exclude<Form, null>, seed: CoPrefill = {}) => {
@@ -159,16 +172,23 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
           {a.pending > 0 && <p className="fine">{a.pending} change order{a.pending > 1 ? 's' : ''} awaiting the client{reviewUrl ? ' on ' : '.'}{reviewUrl && <a className="help-link" href={reviewUrl} target="_blank" rel="noreferrer">their review link</a>}</p>}
           {base.engagement === 'retainer' && base.retainer && <RetainerPanel projectId={projectId} items={a.items} onChanged={load} />}
           <ScopeCheck projectId={projectId} busy={busy} onDraft={co => openForm('change_order', co)} onLogRound={note => { /* U1: a revision round is a permanent signed entry: always open the form to review it first */ setRoundNote(note); void openForm('revision_round'); }} />
+          {view.superseding && <p className="muted-box" role="note" data-testid="ledger-superseding">{view.change_orders_wait ? `Version ${view.baseline!.version} still applies. ${view.change_orders_wait}` : `Your client did not approve version ${view.superseding.version}, so version ${view.baseline!.version} still applies.`}</p>}
+          {deliveries.length > 0 && <ul className="receipt-list section-gap" aria-label="Deliveries" data-testid="owner-deliveries">{deliveries.map(d => <li key={d.seq}>
+            <span><strong>{base.milestones?.find(m => m.id === d.milestone_id)?.title ?? 'Delivery'}</strong> · {formatDay(d.delivered)}{d.state === 'objected' && <span className="quiet"> · “{d.reason}”</span>}</span>
+            <span className={d.state === 'accepted' ? 'ok-text' : d.state === 'objected' ? 'warn-text' : 'quiet'}>{d.state === 'accepted' ? `Accepted by ${d.by}, ${formatDay(d.on)}` : d.state === 'objected' ? `Not accepted by ${d.by}, ${formatDay(d.on)}` : d.state === 'recorded' ? `You recorded acceptance on ${formatDay(d.on)}; your client can still answer` : 'Waiting for your client'}</span>
+          </li>)}</ul>}
           <div className="actions section-gap" ref={toolbar}>
-            <button type="button" className={toggle('change_order')} aria-pressed={form === 'change_order'} disabled={busy} onClick={() => openForm('change_order')}><FilePlus2 size={16} />Change order</button>
+            <button type="button" className={toggle('change_order')} aria-pressed={form === 'change_order'} disabled={busy || !!view.change_orders_wait} onClick={() => openForm('change_order')}><FilePlus2 size={16} />Change order</button>
             <button type="button" className={toggle('revision_round')} aria-pressed={form === 'revision_round'} disabled={busy} onClick={() => openForm('revision_round')}><RotateCcw size={16} />Revision round</button>
             {!!base.client_inputs?.length && <button type="button" className={toggle('client_input')} aria-pressed={form === 'client_input'} disabled={busy} onClick={() => openForm('client_input')}><Inbox size={16} />Client input received</button>}
+            <button type="button" className={toggle('delivery')} aria-pressed={form === 'delivery'} disabled={busy} onClick={() => openForm('delivery')}><PackageCheck size={16} />Delivery</button>
             <button type="button" className={toggle('goodwill')} aria-pressed={form === 'goodwill'} disabled={busy} onClick={() => openForm('goodwill')}><Gift size={16} />Goodwill</button>
           </div>
           <div ref={formArea}>
             {form === 'change_order' && <ChangeOrderForm key={JSON.stringify(coSeed)} seed={coSeed} agreement={a} scope={base} projectId={projectId} busy={busy} error={error} onInvalid={setError} onDirty={setDirty} onSubmit={(p, id) => submit('change_order', p, id)} onCancel={closeForm} />}
             {form === 'revision_round' && <RoundForm key={roundNote} busy={busy} error={error} used={a.revisions_used} allowed={a.revisions_allowed} bank={a.bank} currency={cur} seedNote={roundNote} onDirty={setDirty} onSubmit={p => submit('revision_round', p)} onCancel={closeForm} />}
             {form === 'client_input' && <InputForm busy={busy} error={error} inputs={(base.client_inputs ?? []).filter(i => !a.delays.some(d => d.input_id === i.id))} onDirty={setDirty} onSubmit={p => submit('client_input', p)} onCancel={closeForm} />}
+            {form === 'delivery' && <DeliveryForm busy={busy} error={error} milestones={base.milestones ?? []} onDirty={setDirty} onSubmit={deliver} onCancel={closeForm} />}
             {form === 'goodwill' && <GoodwillForm busy={busy} error={error} currency={cur} onDirty={setDirty} onSubmit={p => submit('goodwill', p)} onCancel={closeForm} />}
           </div>
         </>
@@ -312,6 +332,27 @@ function InputForm({busy, error, inputs, onDirty, onSubmit, onCancel}: {busy: bo
       <label>Note <span className="quiet">· optional</span><input maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></label>
       <InlineError error={error} />
       <div className="actions"><button type="submit" className="primary" disabled={busy}>Record</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button></div>
+    </form>
+  );
+}
+
+function DeliveryForm({busy, error, milestones, onDirty, onSubmit, onCancel}: {busy: boolean; error: string; milestones: {id: string; title: string}[]; onDirty: (dirty: boolean) => void; onSubmit: (p: {delivered_on: string; milestone_id: string | null; evidence: string}) => Promise<boolean>; onCancel: () => void}) {
+  const [initialDate] = useState(today);
+  const [date, setDate] = useState(initialDate);
+  const [milestone, setMilestone] = useState('');
+  const [note, setNote] = useState('');
+  const typed = date !== initialDate || !!milestone || !!note;
+  useEffect(() => { onDirty(typed); }, [typed, onDirty]);
+  return (
+    <form className="ledger-form" aria-label="Record a delivery" onSubmit={e => { e.preventDefault(); void onSubmit({delivered_on: date, milestone_id: milestone || null, evidence: note}); }}>
+      <p className="fine">This records that you handed the work over. Your client then accepts it, or says what is missing, on their review link.</p>
+      <div className="two-col">
+        <label>Delivered on<input type="date" required max={initialDate} value={date} onChange={e => setDate(e.target.value)} /></label>
+        {milestones.length > 0 && <label>What was delivered<select value={milestone} onChange={e => setMilestone(e.target.value)}><option value="">The whole project</option>{milestones.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>}
+      </div>
+      <label>Note for the client <span className="quiet">· optional</span><input maxLength={1000} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Final files in the shared folder" /></label>
+      <InlineError error={error} />
+      <div className="actions"><button type="submit" className="primary" disabled={busy}>Record delivery</button><button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button></div>
     </form>
   );
 }

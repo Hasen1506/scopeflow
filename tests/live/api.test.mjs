@@ -81,7 +81,7 @@ test('a review-link token can only settle change orders: client-side entries are
     const res = await call(`/api/review/${approved.token}/change-order`, {method: 'POST', body: {kind, seq: 999, decision: outcome, signer: 'Fictional Client', comment: 'x', payload: junk}});
     assert.ok(res.status < 500 && res.status !== 200 && res.status !== 201, `${res.status}`);
   }), {numRuns: 40});
-  const rows = await db.query(`SELECT kind FROM scopeflow.ledger_entries WHERE actor='client'`);
+  const rows = await db.query(`SELECT kind FROM scopeflow.ledger_entries WHERE actor='client' AND project_id=$1`, [approved.project_id]);
   assert.ok(rows.rows.every(r => r.kind === 'settle'));
   // A token for one project never settles another project's change order.
   const other = await project(A, 'Other approved', {approve: true});

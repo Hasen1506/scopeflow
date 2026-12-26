@@ -6,6 +6,7 @@ import {allocate, type Allocation, type InvoiceAlloc, type InvoiceAllocStatus} f
 import {coDisplay, fromMinorOf, invoiceGross, isAdvanceOf, toMinorOf, taxPlacement, type InvoiceContent, type Invoiceable} from './invoice';
 import {gstFromExclusive, type HeadKind} from './invoice-gst';
 import {agreementTotals} from './agreement-totals';
+import {balanceOpen, moneyState} from './money-ledger';
 import {schedule, totals} from './money';
 import {gstinState} from './gst';
 import {profileFromRow, type Profile, type ProfileRow} from './profile';
@@ -30,6 +31,8 @@ export type InvoiceView = {
   covered: number;
   /** What the client still has to pay in cash (the TDS part they deduct is excluded). */
   open: number;
+  /** MON-07: on the client's page, what the document itself still asks for when that is more than the agreement does. */
+  billed_open?: number;
   status: InvoiceAllocStatus; overdue: boolean; days_overdue: number;
   // WS-03
   change_order: number | null; credited: number; cancelled_by: string[];
@@ -90,13 +93,16 @@ export type ProjectBilling = {client_gstin: string | null; client_state: string 
 export type AgreementMoney = {currency: string; fee: number; rate: number; label: string; kind: HeadKind; total: number; taxable: number};
 export const gstContext = (profile: Profile, project: ProjectBilling) => ({seller_state: profile.gst_state || gstinState(profile.tax_id), sac: profile.sac_code, lut_arn: profile.lut_arn, client_gstin: project.client_gstin ?? '', client_state: project.client_state ?? '', client_address: project.client_address ?? ''});
 
-/** The agreement in minor units with the project's head logic (single head, or CGST+SGST / IGST), plan §9.3. */
+/**
+ * The agreement in minor units. MON-06: the total is the one the client signed (tax on the whole fee);
+ * where CGST and SGST round separately to a paisa more or less, the last invoice and the statement carry
+ * the difference as a round-off, so the client never sees two totals.
+ */
 export function agreementMoney(content: Scope, entries: LedgerEntry[], version: number, profile: Profile, project: ProjectBilling): AgreementMoney {
   const t = agreementTotals(content, entries.filter(e => e.baseline_version === version));
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
   const {kind} = taxPlacement({gst: gstContext(profile, project), currency: content.currency, tax_label: label, tax_pct: rate});
-  const b = gstFromExclusive(t.fee, rate, kind);
-  return {currency: content.currency, fee: t.fee, rate, label, kind, total: b.total, taxable: t.fee};
+  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee};
 }
 
 /** What the project's ledger says was received or refunded, across every baseline (plan §6.4). */
@@ -134,11 +140,31 @@ export function invoiceViews(rows: InvoiceRow[], entries: LedgerEntry[], today: 
   return viewsOf(docs, allocationOf(docs, entries, rows[0].currency, today));
 }
 
+/**
+ * MON-07: what the client is asked for never adds up to more than the agreement's open balance. When a
+ * change order lowered the price after invoicing (or an older invoice was a paisa above the signed
+ * total), the newest invoices ask for less until the credit note is issued; `billed_open` keeps what the
+ * document itself still says.
+ */
+export function capToBalance(views: InvoiceView[], balance: number, currency: string): InvoiceView[] {
+  let left = Math.max(0, balance);
+  return views.map(v => {
+    const open = toMinorOf(v.open, currency), ask = Math.min(open, left);
+    left -= ask;
+    return ask === open ? v : {...v, open: fromMinorOf(ask, currency), billed_open: v.open, ...(ask === 0 ? {overdue: false, days_overdue: 0, ...(v.covered > 0 ? {status: 'paid' as const} : {})} : {})};
+  });
+}
+
 /** The invoices a client can see through a review link: those for that link's approved version, allocated project-wide. */
-export async function clientInvoices(projectId: string, version: number, entries: LedgerEntry[], timezone: string | null) {
+export async function clientInvoices(projectId: string, version: number, entries: LedgerEntry[], timezone: string | null, content: Scope) {
   const docs = await loadDocs(readSql(), projectId);
   if (!docs.invoices.length) return [];
-  return viewsOf(docs, allocationOf(docs, entries, docs.invoices[0].row.currency, todayIn(timezone))).filter(v => v.version === version);
+  const currency = docs.invoices[0].row.currency;
+  const views = viewsOf(docs, allocationOf(docs, entries, currency, todayIn(timezone)));
+  if (currency !== content.currency) return views.filter(v => v.version === version);
+  const t = agreementTotals(content, entries.filter(e => e.baseline_version === version));
+  const balance = balanceOpen(moneyState(entries, {baseline_version: version, currency, total: t.total, deposit: t.deposit}), t.total);
+  return capToBalance(views, balance, currency).filter(v => v.version === version);
 }
 
 // ---- Profile and project ------------------------------------------------------------------------

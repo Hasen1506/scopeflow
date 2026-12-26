@@ -2,8 +2,9 @@
 import {useEffect, useState} from 'react';
 import {ShieldAlert, ShieldCheck} from 'lucide-react';
 import {coSha256, coSummary, computeAgreement, describeEntry, paymentsOf, type Agreement, type CoView, type LedgerEntry} from '@/lib/ledger';
+import {MONEY_KINDS} from '@/lib/money-ledger';
 import {checkClientRecord, type RecordCheck, type SealState} from '@/lib/record-check';
-import {formatMoney, type Version} from '@/lib/scope';
+import {formatMoney, senderPays, type Version} from '@/lib/scope';
 import {fromMinor} from '@/lib/minor';
 import type {InvoiceView} from '@/lib/invoice-server';
 import {formatInZone, formatDay} from '@/lib/time';
@@ -19,7 +20,7 @@ import {lastSeen, rememberHead, stillContains} from './last-seen';
 import {agreementNow, coImpact, type AgreementNow, type CoImpact} from './money-view';
 import styles from './client.module.css';
 
-export type ClientLedger = {entries: LedgerEntry[]; agreement: Agreement; anchors: Record<number, string>; head: string; seal?: {state: SealState}; invoices?: InvoiceView[]; online_payments?: boolean; retainer?: RetainerView | null}; // integration: was `unknown` against the Phase 0 placeholder
+export type ClientLedger = {entries: LedgerEntry[]; agreement: Agreement; anchors: Record<number, string>; head: string; /** AGR-03: a newer version still waiting for the client's answer. */ waiting_version?: number | null; seal?: {state: SealState}; invoices?: InvoiceView[]; online_payments?: boolean; retainer?: RetainerView | null}; // integration: was `unknown` against the Phase 0 placeholder
 /** WS-05 may attach a preformatted one-line summary to a change order; shown when present. */
 type CoShown = CoView & {display?: string};
 type Check = {state: 'checking'} | RecordCheck;
@@ -44,7 +45,7 @@ function useVerification(scope: Version, ledger: ClientLedger, timeZone: string,
 const fmt = (minor: number, currency: string) => formatMoney(fromMinor(minor, currency), currency);
 
 /** LT-01: the agreement as it stands, from agreementTotals() (WS-01): fee after approved change orders, each tax head, total, paid, balance. */
-export function AgreementNowCard({now, t}: {now: AgreementNow; t: Translate}) {
+export function AgreementNowCard({now, t, toYou = false}: {now: AgreementNow; t: Translate; toYou?: boolean}) {
   const cur = now.currency;
   return (
     <section className={styles.now} aria-labelledby="agreement-now-title" data-testid="agreement-now">
@@ -54,8 +55,8 @@ export function AgreementNowCard({now, t}: {now: AgreementNow; t: Translate}) {
         <dt>{now.approved_cos === 0 ? t('now.fee') : now.approved_cos === 1 ? t('now.feeCo') : t('now.feeCos', {count: now.approved_cos})}</dt><dd data-row="fee">{fmt(now.fee, cur)}</dd>
         {now.heads.map((h, i) => <FragmentRow key={h.label + i} label={t('now.tax', {label: h.label, rate: h.rate})} value={fmt(h.amount, cur)} row={'tax-' + h.label.toLowerCase()} />)}
         <dt className={styles.total}>{now.heads.length ? t('now.total') : t('now.totalNoTax')}</dt><dd className={styles.total} data-row="total">{fmt(now.total, cur)}</dd>
-        <dt>{t('now.paid')}</dt><dd data-row="paid">{fmt(now.paid, cur)}</dd>
-        <dt className={styles.balance}>{t('now.balance')}</dt><dd className={styles.balance} data-row="balance">{now.balance > 0 ? fmt(now.balance, cur) : t('now.paidInFull')}</dd>
+        <dt>{t(toYou ? 'now.paidToYou' : 'now.paid')}</dt><dd data-row="paid">{fmt(now.paid, cur)}</dd>
+        <dt className={styles.balance}>{t(toYou ? 'now.dueToYou' : 'now.balance')}</dt><dd className={styles.balance} data-row="balance">{now.balance > 0 ? fmt(now.balance, cur) : t('now.paidInFull')}</dd>
       </dl>
     </section>
   );
@@ -89,7 +90,9 @@ export function AgreementView({token, scope, ledger, timeZone = 'UTC', onChanged
   const pending = a.change_orders.filter(c => c.status === 'proposed');
   const decided = a.change_orders.filter(c => c.status !== 'proposed');
   const allItems = [...a.items, ...a.removed];
-  const {paid} = paymentsOf(visible);
+  // AGR-01: money belongs to the project, so what was paid under an earlier version still counts here (as on the statement).
+  const {paid} = paymentsOf(ledger.entries);
+  const record = ledger.entries.filter(e => e.baseline_version === scope.version || (e.payload && (MONEY_KINDS as readonly string[]).includes(e.kind)));
   const now = agreementNow(scope.content, visible, paid, a.change_orders.filter(c => c.status === 'approved').length);
   return (
     <section className="editor agreement-view" data-gap="top">
@@ -103,7 +106,7 @@ export function AgreementView({token, scope, ledger, timeZone = 'UTC', onChanged
       {/* UX-C66: the chips explain themselves here (the same glossary text as the decision card's). */}
       {(check.state === 'ok' || check.state === 'failed') && <details className="chip-help"><summary>{t('glossary.title')}</summary><ul><li>{t('glossary.recordCheck')}</li><li>{t('glossary.seal')}</li></ul></details>}
       <p className="quiet section-gap">{t('agreement.intro', {version: scope.version})}</p>
-      <AgreementNowCard now={now} t={t} />
+      <AgreementNowCard now={now} t={t} toYou={senderPays(scope.content)} />
       <div className="agreement-grid">
         <div><span>{t('agreement.fee')}</span><strong className="money-fig">{formatMoney(a.fee, cur)}</strong>{a.fee !== a.fee_base && <em>{t('agreement.approvedAt', {amount: formatMoney(a.fee_base, cur)})}</em>}</div>
         <div><span>{t('agreement.delivery')}</span><strong>{formatDay(a.due) || t('agreement.notSet')}</strong>{a.days_shift !== 0 && <em>{t('agreement.days', {days: (a.days_shift > 0 ? '+' : '') + a.days_shift})}</em>}</div>
@@ -112,12 +115,12 @@ export function AgreementView({token, scope, ledger, timeZone = 'UTC', onChanged
         <div><span>{t('agreement.goodwill')}</span><strong className="money-fig">{formatMoney(a.goodwill_value, cur)}</strong></div>
       </div>
       {ledger.retainer !== undefined && ledger.retainer !== null && <SlotOr name="retainer-counter"><RetainerCounter retainer={ledger.retainer} /></SlotOr>}
-      {!readonly && pending.length > 0 && identity && onOtpVerified && <OtpGate token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={onOtpVerified} purpose={t(pending.length > 1 ? 'co.otpMany' : 'co.otpOne')} />}
+      {!readonly && ledger.waiting_version == null && pending.length > 0 && identity && onOtpVerified && <OtpGate token={token} to={identity.to} channel={identity.channel} session={otpSession} onVerified={onOtpVerified} purpose={t(pending.length > 1 ? 'co.otpMany' : 'co.otpOne')} />}
       {/* integration: WS-05 ships CoCard, but its English-only card lacks this page's translated copy, the
           M7 impact lines (co-impact) and the #co-N.change-order anchors; mounted through SlotOr it also
           replaced the fallback a tick after first paint, detaching the form under the reader. The client
           page keeps its own translated card and sends WS-05's H17 proof (acknowledged + co_sha256). */}
-      {pending.map(co => <PendingChangeOrder key={co.seq} token={token} co={co} agreement={a} scope={scope.content} impact={coImpact(scope.content, visible, co)} verified={check.state === 'ok'} onChanged={onChanged} otpSession={identity ? otpSession : ''} needsOtp={!!identity} t={t} readonly={readonly} />)}
+      {pending.map(co => <PendingChangeOrder key={co.seq} token={token} co={co} agreement={a} scope={scope.content} impact={coImpact(scope.content, visible, co)} verified={check.state === 'ok'} onChanged={onChanged} otpSession={identity ? otpSession : ''} needsOtp={!!identity} waiting={ledger.waiting_version ?? null} t={t} readonly={readonly} />)}
       {decided.length > 0 && <>
         <h3 className="section-gap">{t('co.history')}</h3>
         <ul className={styles.coList}>
@@ -136,11 +139,11 @@ export function AgreementView({token, scope, ledger, timeZone = 'UTC', onChanged
         {a.items.map(i => <li key={i.id}>{i.source !== 'baseline' ? <span className="diff-badge diff-add">CO-{i.source}</span> : <span className="diff-badge diff-change">{t('agreement.base')}</span>}<span>{i.title}{(i.qty > 1 || i.unit) && <span className="item-qty">× {i.qty}{i.unit ? ' ' + i.unit : ''}</span>}</span></li>)}
         {a.removed.map(i => <li key={'x' + i.id}><span className="diff-badge diff-remove">{t('diff.removed')}</span><s>{i.title}</s></li>)}
       </ul>
-      {visible.length > 0 && (
+      {record.length > 0 && (
         <>
           <h3 className="section-gap">{t('agreement.record')}</h3>
           <ol className="timeline">
-            {[...visible].reverse().map(e => <li key={e.seq} className={'kind-' + e.kind}>{describeEntry(e, cur, allItems, scope.content.client_inputs ?? [])}<span className="fine">{t('agreement.entry', {seq: e.seq, date: formatInZone(e.created, timeZone)})}</span></li>)}
+            {[...record].reverse().map(e => <li key={e.seq} className={'kind-' + e.kind}>{describeEntry(e, cur, allItems, scope.content.client_inputs ?? [])}<span className="fine">{t(e.baseline_version === scope.version ? 'agreement.entry' : 'agreement.entryEarlier', {seq: e.seq, date: formatInZone(e.created, timeZone), version: e.baseline_version})}</span></li>)}
           </ol>
         </>
       )}
@@ -162,7 +165,7 @@ function DecidedChangeOrder({co, impact, t}: {co: CoView; impact: CoImpact; t: T
   );
 }
 
-function PendingChangeOrder({token, co, agreement, scope, impact, verified, onChanged, otpSession, needsOtp, t, readonly}: {token: string; co: CoView; agreement: Agreement; scope: Version['content']; impact: CoImpact; verified: boolean; onChanged: () => Promise<void>; otpSession: string; needsOtp: boolean; t: Translate; readonly: boolean}) {
+function PendingChangeOrder({token, co, agreement, scope, impact, verified, onChanged, otpSession, needsOtp, waiting, t, readonly}: {waiting: number | null; token: string; co: CoView; agreement: Agreement; scope: Version['content']; impact: CoImpact; verified: boolean; onChanged: () => Promise<void>; otpSession: string; needsOtp: boolean; t: Translate; readonly: boolean}) {
   const [name, setName] = useState('');
   const [comment, setComment] = useState('');
   const [checked, setChecked] = useState(false);
@@ -199,7 +202,8 @@ function PendingChangeOrder({token, co, agreement, scope, impact, verified, onCh
       <p className="section-gap"><strong>{coSummary(co, cur, agreement.items)}</strong></p>
       <ImpactLines impact={impact} t={t} />
       <p className="fine">{effect}</p>
-      {!readonly && <div className="no-print"><label>{t('co.name')}<input maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
+      {!readonly && waiting !== null && <p className="muted-box" role="note">{t('co.waiting', {version: waiting})}</p>}
+      {!readonly && waiting === null && <div className="no-print"><label>{t('co.name')}<input maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
       <label>{t('co.comment')} <span className="quiet">{t('co.commentHint')}</span><textarea rows={2} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} /></label>
       <label className="consent"><Checkbox checked={checked} onCheckedChange={v => { setChecked(v === true); setError(e => afterConsent(e, t('co.errConsent'), v === true)); }} />{t('co.consent', {seq: co.seq})}</label>
       {error && <p className="error" role="alert">{error}</p>}

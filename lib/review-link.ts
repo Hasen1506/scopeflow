@@ -2,6 +2,7 @@ import {db, secret} from './server';
 import {parseCosigners, type Cosigner} from './cosign';
 import {diffBaseVersion, type VersionHistory} from './diff';
 import {readonlyReason, type ReadonlyReason} from './identity';
+import {IN_FORCE} from './ledger-server';
 import {notify} from './notify';
 import {publicOrigin} from './origin';
 
@@ -10,7 +11,7 @@ import {publicOrigin} from './origin';
 // countersigning roles frozen into the version at first send (M17, H1). Server-only.
 
 export type ReviewLink = {
-  id: string; project_id: string; version: number; latest: number; owner: string; status: string; content: string;
+  id: string; project_id: string; version: number; latest: number; /** The newest approved version: the agreement that applies now. */ in_force: number | null; owner: string; status: string; content: string;
   token: string; created: string; signer: string | null; comment: string | null; decided: string | null;
   signature: string | null; decision_context: string | null; revoked: number;
   timezone: string | null; require_otp: boolean; client_email: string | null; client_phone: string | null; otp_channel: string | null;
@@ -22,7 +23,7 @@ export type ReviewLink = {
 };
 
 const COLUMNS = `v.id,v.project_id,v.version,v.status,v.content,v.token,v.created,v.signer,v.comment,v.decided,v.signature,v.decision_context,v.revoked,
- p.latest,p.owner,p.timezone,p.require_otp,p.client_email,p.client_phone,p.otp_channel,p.cosigners AS project_cosigners,p.link_expiry_days,p.contact_since,p.owner_deleted,p.retain_until,
+ p.latest,${IN_FORCE} AS in_force,p.owner,p.timezone,p.require_otp,p.client_email,p.client_phone,p.otp_channel,p.cosigners AS project_cosigners,p.link_expiry_days,p.contact_since,p.owner_deleted,p.retain_until,
  l.link_issued,l.first_sent,l.cosigners AS version_cosigners`;
 const JOINS = 'JOIN projects p ON p.id=v.project_id LEFT JOIN scopeflow.version_links l ON l.project_id=v.project_id AND l.version=v.version';
 

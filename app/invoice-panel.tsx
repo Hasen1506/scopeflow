@@ -21,7 +21,7 @@ type CoView = {seq: number; title: string; fee_delta: number; display: string; t
 type Voucher = {seq: number; number: string; kind: string; amount: number; received: string; adjusted: boolean};
 type Credit = {seq: number; number: string; invoice_number: string; amount: number; full: boolean; reason: string};
 type Billing = {client_gstin: string; client_state: string; client_address: string};
-type Invoicing = {invoices: InvoiceView[]; schedule: ScheduleView[]; change_orders: CoView[]; net_days: number | null; invoiceable: {total: number; gross_total: number; advances: number; agreement_total: number} | null; receipt_vouchers: Voucher[]; credit_notes: Credit[]; tds: {terms: TdsValue}; msmed: {invoices: {seq: number; text: string}[]}; tax?: {rate: number; label: string; kind?: string} | null};
+type Invoicing = {invoices: InvoiceView[]; schedule: ScheduleView[]; change_orders: CoView[]; net_days: number | null; invoiceable: {total: number; gross_total: number; advances: number; agreement_total: number; over: number} | null; receipt_vouchers: Voucher[]; credit_notes: Credit[]; tds: {terms: TdsValue}; msmed: {invoices: {seq: number; text: string}[]}; tax?: {rate: number; label: string; kind?: string} | null};
 
 const statusText = (i: InvoiceView) => i.status === 'cancelled' ? `Cancelled by ${i.cancelled_by.join(', ')}` : i.status === 'paid' ? 'Paid' : i.status === 'paid_net_of_tds' ? 'Paid net of TDS (certificate pending)' : i.status === 'tds_credited' ? 'Paid (TDS credited)' : i.overdue ? `Overdue ${i.days_overdue} day${i.days_overdue === 1 ? '' : 's'}` : i.status === 'part' ? `${formatMoney(i.open, i.currency)} open` : 'Open';
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -55,6 +55,10 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
   // C2: what is still uninvoiced on the agreement (falls back to the balance before the API answers).
   const left = data?.invoiceable ? data.invoiceable.total : balance;
   const leftGross = data?.invoiceable ? data.invoiceable.gross_total : balance;
+  // A paisa per invoice is rounding, not a lower price.
+  const over = data?.invoiceable && data.invoiceable.over > 0.01 * (data.invoices.length + 1) ? data.invoiceable.over : 0;
+  const overTarget = over > 0 ? [...(data?.invoices ?? [])].reverse().find(i => i.status !== 'cancelled' && i.amount - i.credited > 0) ?? null : null;
+  const overPart = overTarget ? Math.min(over, r2(overTarget.amount - overTarget.credited)) : 0;
   // U7: the browser stops an amount above what is left to invoice before it reaches the server.
   const overCap = leftGross > 0 && Number(amount) > leftGross + 0.004;
   const openOf = (m: {amount?: number; total?: number; invoiced: number}) => Math.max(0, r2((m.amount ?? m.total ?? 0) - m.invoiced));
@@ -83,10 +87,10 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
   }
   // UX-C41: the credit-note reason is asked in an in-app dialog (required, 3–300 characters), not window.prompt,
   // so an empty reason and a cancel are no longer the same thing and the reason can be checked before it is printed.
-  const [crediting, setCrediting] = useState<InvoiceView | null>(null);
+  const [crediting, setCrediting] = useState<InvoiceView | null>(null), [creditPart, setCreditPart] = useState<number | null>(null);
   async function cancelInvoice(i: InvoiceView, reason: string) {
     setBusy(true);
-    try { const r = await api(`/api/scopes/${projectId}/credit-notes`, post({invoice_seq: i.seq, reason: reason.trim(), request_id: crypto.randomUUID()})); toast.success(`Credit note ${r.credit_note.number} issued.`); setCrediting(null); await load(); return null; }
+    try { const r = await api(`/api/scopes/${projectId}/credit-notes`, post({invoice_seq: i.seq, reason: reason.trim(), request_id: crypto.randomUUID(), ...(creditPart !== null ? {amount: creditPart} : {})})); toast.success(`Credit note ${r.credit_note.number} issued.`); setCrediting(null); await load(); return null; }
     catch (err) { return (err as Error).message; } finally { setBusy(false); }
   }
   // UX-C46: the invoice form takes focus when it opens and gives it back to "Create invoice" when it closes.
@@ -113,7 +117,9 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
       {loadError
         ? <p className="error" role="alert">Couldn’t load invoices ({loadError}). <button type="button" className="help-link" onClick={() => void load()}>Retry</button></p>
         : !data && <Skeleton lines={2} label="Loading invoices…" />}
-      {data?.invoiceable && <p className="fine" data-testid="invoiceable">Up to {formatMoney(left, currency)} still to invoice{data.invoiceable.advances > 0 ? `, plus ${formatMoney(data.invoiceable.advances, currency)} received as an advance that the final invoice adjusts` : ''} (agreed total {formatMoney(data.invoiceable.agreement_total, currency)}).</p>}
+      {data?.invoiceable && <p className="fine" data-testid="invoiceable">{left > 0 ? `Up to ${formatMoney(left, currency)} still to invoice` : 'Everything agreed is invoiced'}{data.invoiceable.advances > 0 ? `, plus ${formatMoney(data.invoiceable.advances, currency)} received as an advance that the final invoice adjusts` : ''} (agreed total {formatMoney(data.invoiceable.agreement_total, currency)}).</p>}
+      {/* MON-07: a change order lowered the price after invoicing. The client is only asked for the agreed amount; the credit note puts the papers right. */}
+      {data?.invoiceable && over > 0 && overTarget && <div className="muted-box" role="note" data-testid="over-invoiced"><p>Your invoices ask for <strong>{formatMoney(over, currency)}</strong> more than the agreed total of {formatMoney(data.invoiceable.agreement_total, currency)}. Your client is only asked for the agreed amount.{!archived && ' Issue a credit note so the invoice says the same.'}</p>{!archived && <button type="button" className="secondary" onClick={() => { setCreditPart(overPart); setCrediting(overTarget); }}>Credit {formatMoney(overPart, currency)} on {overTarget.number}</button>}</div>}
       {plan.length > 0 && <ul className="receipt-list payment-list" aria-label="Payment schedule">{plan.map(m => <li key={m.id}><span><strong>{m.title}</strong> · {m.pct}% · {formatMoney(m.amount, currency)}{m.due ? ` · due ${formatDay(m.due)}` : ''}</span><span className="fine">{m.invoiced >= m.amount - 0.005 ? 'Invoiced' : m.invoiced > 0 ? `${formatMoney(m.invoiced, currency)} invoiced` : 'Not invoiced'}</span></li>)}</ul>}
       {cos.length > 0 && <ul className="receipt-list payment-list" aria-label="Approved change orders">{cos.map(c => <li key={c.seq}><span><strong>CO {c.title}</strong> · <span data-testid="co-display">{c.display}</span></span><span className="fine">{c.invoiced >= c.total - 0.005 ? 'Invoiced' : c.invoiced > 0 ? `${formatMoney(c.invoiced, currency)} invoiced` : 'Not invoiced'}</span></li>)}</ul>}
       {open && (
@@ -130,7 +136,7 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
         </form>
       )}
       {invoices && invoices.length > 0
-        ? <ul className="receipt-list payment-list">{invoices.map(i => <li key={i.seq}><span><strong>{i.number}</strong>{i.tax_invoice ? ' (tax invoice)' : ''} · {formatMoney(i.amount, i.currency)} · issued {formatDay(i.issued)}, due {formatDay(i.due)} · <span className={i.overdue ? 'warn-text' : i.status === 'paid' || i.status === 'tds_credited' ? 'ok-text' : ''}>{statusText(i)}</span>{i.tds && <span className="fine block" data-testid="tds-line">TDS expected {formatMoney(i.tds.amount, i.currency)} ({i.tds.label}); net receivable {formatMoney(i.tds.net_receivable, i.currency)}</span>}{i.advance_adjusted.length > 0 && <span className="fine block">Adjusts advance {i.advance_adjusted.join(', ')}</span>}{interest.get(i.seq) && <span className="fine block warn-text" data-testid="msmed-interest">{interest.get(i.seq)}</span>}</span><span className="pay-actions">{!archived && i.status !== 'cancelled' && <button className="help-link" onClick={() => setCrediting(i)}>Credit note<span className="sr-only"> for {i.number}</span></button>}<a className="help-link" href={`/api/scopes/${projectId}/invoices/${i.seq}`} download>PDF<span className="sr-only"> of {i.number}</span></a></span></li>)}</ul>
+        ? <ul className="receipt-list payment-list">{invoices.map(i => <li key={i.seq}><span><strong>{i.number}</strong>{i.tax_invoice ? ' (tax invoice)' : ''} · {formatMoney(i.amount, i.currency)} · issued {formatDay(i.issued)}, due {formatDay(i.due)} · <span className={i.overdue ? 'warn-text' : i.status === 'paid' || i.status === 'tds_credited' ? 'ok-text' : ''}>{statusText(i)}</span>{i.tds && <span className="fine block" data-testid="tds-line">TDS expected {formatMoney(i.tds.amount, i.currency)} ({i.tds.label}); net receivable {formatMoney(i.tds.net_receivable, i.currency)}</span>}{i.advance_adjusted.length > 0 && <span className="fine block">Adjusts advance {i.advance_adjusted.join(', ')}</span>}{interest.get(i.seq) && <span className="fine block warn-text" data-testid="msmed-interest">{interest.get(i.seq)}</span>}</span><span className="pay-actions">{!archived && i.status !== 'cancelled' && <button className="help-link" onClick={() => { setCreditPart(null); setCrediting(i); }}>Credit note<span className="sr-only"> for {i.number}</span></button>}<a className="help-link" href={`/api/scopes/${projectId}/invoices/${i.seq}`} download>PDF<span className="sr-only"> of {i.number}</span></a></span></li>)}</ul>
         : invoices && !open && <p className="fine">{leftGross > 0 ? 'Create a numbered invoice for what is left to invoice, or part of it. Record the payment above when the money arrives.' : 'Everything agreed has been invoiced.'}</p>}
       {data && data.receipt_vouchers.length > 0 && <ul className="receipt-list payment-list" aria-label="Receipt vouchers">{data.receipt_vouchers.map(v => <li key={v.seq}><span><strong>{v.number}</strong> · {v.kind === 'receipt_voucher' ? 'receipt voucher' : 'payment receipt'} for an advance of {formatMoney(v.amount, currency)} received {formatDay(v.received)}{v.adjusted ? ' · adjusted' : ''}</span><a className="help-link" href={`/api/scopes/${projectId}/invoices/receipt-vouchers/${v.seq}`} download>PDF<span className="sr-only"> of {v.number}</span></a></li>)}</ul>}
       {data && data.credit_notes.length > 0 && <ul className="receipt-list payment-list" aria-label="Credit notes">{data.credit_notes.map(c => <li key={c.seq}><span><strong>{c.number}</strong> · against {c.invoice_number} · {formatMoney(c.amount, currency)}{c.full ? ' (full)' : ''} · {c.reason}</span><a className="help-link" href={`/api/scopes/${projectId}/credit-notes/${c.seq}`} download>PDF<span className="sr-only"> of {c.number}</span></a></li>)}</ul>}
@@ -150,13 +156,13 @@ export function InvoicePanel({projectId, currency, balance, archived}: {projectI
           </form>
         </details>
       )}
-      <CreditNoteDialog invoice={crediting} busy={busy} onCancel={() => { if (!busy) setCrediting(null); }} onIssue={cancelInvoice} />
+      <CreditNoteDialog invoice={crediting} part={creditPart} busy={busy} onCancel={() => { if (!busy) setCrediting(null); }} onIssue={cancelInvoice} />
     </div>
   );
 }
 
 /** UX-C41: why the invoice is being cancelled, printed on the credit note. Required, with the consequence spelled out. */
-function CreditNoteDialog({invoice, busy, onCancel, onIssue}: {invoice: InvoiceView | null; busy: boolean; onCancel: () => void; onIssue: (i: InvoiceView, reason: string) => Promise<string | null>}) {
+function CreditNoteDialog({invoice, part, busy, onCancel, onIssue}: {invoice: InvoiceView | null; /** An amount below the invoice's: a partial credit, the invoice stays. */ part: number | null; busy: boolean; onCancel: () => void; onIssue: (i: InvoiceView, reason: string) => Promise<string | null>}) {
   const [shown, setShown] = useState<InvoiceView | null>(invoice);
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
@@ -166,7 +172,7 @@ function CreditNoteDialog({invoice, busy, onCancel, onIssue}: {invoice: InvoiceV
   if (!!invoice !== wasOpen) setWasOpen(!!invoice);
   if (invoice && (invoice !== shown || !wasOpen)) { setShown(invoice); setReason(''); setTouched(false); setError(''); }
   const i = invoice ?? shown;
-  const problem = creditReasonProblem(reason);
+  const problem = creditReasonProblem(reason), partial = !!i && part !== null && part < r2(i.amount - i.credited);
   const showProblem = touched && problem;
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setTouched(true);
@@ -179,14 +185,14 @@ function CreditNoteDialog({invoice, busy, onCancel, onIssue}: {invoice: InvoiceV
       {/* N7: while the credit note is being issued, Esc and outside clicks do not close the dialog. */}
       <DialogContent onEscapeKeyDown={e => { if (busy) e.preventDefault(); }} onInteractOutside={e => { if (busy) e.preventDefault(); }}>
         {i && <form onSubmit={submit} noValidate>
-          <DialogTitle>Cancel {i.number} with a credit note?</DialogTitle>
-          <DialogDescription>A credit note for {formatMoney(Math.max(0, r2(i.amount - i.credited)), i.currency)} is issued against {i.number} and takes the next number in your credit-note series (CN-…). The amount can then be invoiced again.</DialogDescription>
+          <DialogTitle>{partial ? `Credit ${formatMoney(part ?? 0, i.currency)} on ${i.number}?` : `Cancel ${i.number} with a credit note?`}</DialogTitle>
+          <DialogDescription>A credit note for {formatMoney(partial ? part ?? 0 : Math.max(0, r2(i.amount - i.credited)), i.currency)} is issued against {i.number} and takes the next number in your credit-note series (CN-…).{partial ? ' The rest of the invoice stays.' : ' The amount can then be invoiced again.'}</DialogDescription>
           <p className="consequence">Credit notes are permanent: once issued it cannot be edited or deleted.</p>
           <label>Reason <span className="quiet">· printed on the credit note</span>
             <textarea rows={3} required minLength={3} maxLength={CREDIT_REASON_MAX} value={reason} autoFocus
               aria-invalid={!!showProblem} aria-describedby={describedBy(showProblem && 'credit-reason-err', error && 'credit-issue-err')}
               onChange={e => { setReason(e.target.value); setError(''); }} onBlur={() => setTouched(true)}
-              placeholder="e.g. Invoice raised on the wrong milestone" />
+              placeholder={partial ? 'e.g. Change order lowered the agreed price' : 'e.g. Invoice raised on the wrong milestone'} />
             {showProblem && <span id="credit-reason-err" className="error-text">{problem}</span>}
           </label>
           {error && <p id="credit-issue-err" className="error" role="alert">{error}</p>}

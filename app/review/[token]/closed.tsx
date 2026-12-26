@@ -23,6 +23,17 @@ export function ClosedBanner({info, t, timeZone}: {info: ReadonlyInfo; t: Transl
   );
 }
 
+/** AGR-03: this version is still the agreement while a newer one waits for the client's answer. */
+export function WaitingBanner({version, url, t}: {version: number; url: string | null; t: Translate}) {
+  return (
+    <section className={styles.banner + ' no-print'} role="status" aria-labelledby="waiting-title" data-testid="waiting-banner">
+      <h2 id="waiting-title">{t('inforce.title', {version})}</h2>
+      <p>{t('inforce.body', {version})}</p>
+      <p>{url ? <a className="primary" href={url}>{t('newer.open', {version})}</a> : t('newer.ask')}</p>
+    </section>
+  );
+}
+
 /** L12: a newer version was shared after this one; the typed comment is kept on the device. */
 export function NewerBanner({version, url, t, hasDraft}: {version: number; url: string | null; t: Translate; hasDraft: boolean}) {
   return (

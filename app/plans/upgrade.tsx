@@ -2,9 +2,11 @@
 import Link from 'next/link';
 import {useEffect, useState} from 'react';
 import {api} from '../ui';
+import {formatDay} from '@/lib/time';
+import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {useAuth} from '@/lib/auth/client';
 import {PLANS, type PlanCard, type PlanId} from '@/lib/plans';
-type Billing = {plan: {id: string; name: string; status: string | null; until: string | null; cap: string; source: string}; checkout_pending: boolean; invoices: {id: string; number: string; amount_minor: number; currency: string; issued: string}[]};
+type Billing = {plan: {id: string; name: string; status: string | null; until: string | null; cap: string; source: string}; subscription: {status: string; provider: string | null; period_end: string | null} | null; checkout_pending: boolean; invoices: {id: string; number: string; amount_minor: number; currency: string; issued: string}[]};
 const RECOMMENDED: PlanId = 'pro';
 // M13: the signed-in account's plan badge, one action on every plan card, and ContractLock's invoices to the account.
 // Signed out, each card leads to sign-up with the plan carried along; signed in, paid cards start checkout
@@ -33,6 +35,18 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
     try { const r = await api('/api/billing/checkout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({plan, interval, currency})}); location.assign(r.url); }
     catch (e) { setError((e as Error).message); setBusy(false); }
   }
+  // MON-01: the provider ends the renewal; the plan stays until the paid period is over.
+  const [cancelling, setCancelling] = useState(false), [note, setNote] = useState('');
+  async function cancelPlan() {
+    setBusy(true); setError('');
+    try {
+      const r = await api('/api/billing/cancel', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      setNote(r.until ? `Cancelled. You keep the plan until ${formatDay(r.until.slice(0, 10))}, and you will not be charged again.` : 'Cancelled. You will not be charged again.');
+      setB(await api('/api/billing'));
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); setCancelling(false); }
+  }
+  const paying = !!b?.subscription && (b.subscription.status === 'active' || b.subscription.status === 'halted') && b.plan.source === 'subscription';
   const signUpHref = (id: PlanId) => `/auth/sign-up?plan=${id}&return_to=${encodeURIComponent(`/plans?plan=${id}${currency === 'USD' ? '&currency=USD' : ''}`)}`;
   function action(c: PlanCard) {
     const primary = c.id === RECOMMENDED ? 'primary' : 'secondary';
@@ -44,12 +58,20 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
     if (!enabled) return <><button type="button" className={primary} disabled aria-describedby={'soon-' + c.id}>Upgrade to {c.name}</button><span id={'soon-' + c.id} className="fine block">Free during early access</span></>;
     return <button type="button" className={primary} disabled={busy} onClick={() => void buy(c.id)}>Upgrade to {PLANS[c.id].name}</button>;
   }
-  const until = b?.plan.until ? ` until ${b.plan.until.slice(0, 10)}` : '';
+  const until = b?.plan.until ? ` until ${formatDay(b.plan.until.slice(0, 10))}` : '';
   return <>
     {signedIn === false && !authLoading && !fbUser && <p className="fine section-gap">Already have an account? <Link className="help-link" href="/auth/sign-in?return_to=%2Fplans">Sign in</Link> to see your plan or upgrade.</p>}
     {b && <section className="section-gap" aria-labelledby="h-your-plan">
       <h2 id="h-your-plan">Your plan: <span className="stage-chip" data-testid="plan-badge">{b.plan.name}</span></h2>
       <p className="fine">{b.plan.cap}.{b.plan.status === 'halted' ? ` Your last payment failed; you keep ${b.plan.name}${until} while the payment is retried.` : b.plan.status === 'cancelled' ? ` Cancelled: you keep ${b.plan.name}${until}.` : b.plan.source === 'lapsed' ? ' Your subscription ended, so the account is on Free.' : betaName && b.plan.source === 'server_default' && b.plan.name === betaName ? ' Free during early access, as described above.' : ''}</p>
+      {note && <p className="muted-box" role="status">{note}</p>}
+      {paying && <p className="fine">Another plan replaces this one as soon as it is paid. {b.subscription!.provider === 'stripe' ? 'The days left on this one are credited to the new one.' : 'The days left on this one are not carried over.'}</p>}
+      {paying && <p><button type="button" className="secondary" onClick={() => setCancelling(true)}>Cancel {b.plan.name}</button></p>}
+      <Dialog open={cancelling} onOpenChange={o => { if (!busy) setCancelling(o); }}><DialogContent>
+        <DialogTitle>Cancel {b.plan.name}?</DialogTitle>
+        <DialogDescription>{b.plan.status === 'halted' ? 'Your last payment failed, so the plan ends now.' : `You keep ${b.plan.name}${until} and are not charged again.`} Your projects, records and client links stay. On the Free plan you can’t start a new project while you have more than {PLANS.free.limits.projects} active.</DialogDescription>
+        <div className="actions"><button type="button" className="secondary" disabled={busy} onClick={() => setCancelling(false)}>Keep {b.plan.name}</button><button type="button" className="primary danger" disabled={busy} onClick={() => void cancelPlan()}>{busy ? 'Cancelling…' : 'Cancel the plan'}</button></div>
+      </DialogContent></Dialog>
       {localDouble && <p className="fine">Test checkout: no real payment is taken here.</p>}
     </section>}
     <div className="actions section-gap" role="group" aria-label="Billing interval">

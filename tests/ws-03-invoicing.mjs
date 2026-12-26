@@ -211,10 +211,12 @@ async function changeOrder(x, fee_delta, title = 'Extra pack size') {
   eq((await call(`${x.P}/acceptance`, {method: 'POST', cookie: x.cookie, body: {delivered_on: '2099-01-01'}})).data.code, 'future_date');
   // Regression (audit): a recorded acceptance is mirrored to the signed ledger as a delivery_accepted entry in the
   // ledger's own shape (it used to go through the money-only writer and always failed, so none ever landed).
+  const deliveries = async () => (await call(`${x.P}/ledger`, {cookie: x.cookie})).data.entries.filter(e => e.kind === 'delivery').map(e => e.seq);
   const accepted = async () => (await call(`${x.P}/ledger`, {cookie: x.cookie})).data.entries.filter(e => e.kind === 'delivery_accepted').map(e => ({actor: e.actor, payload: e.payload}));
-  eq(await accepted(), [{actor: 'owner', payload: {accepted: daysAgo(60), deemed: false, item_ids: [], evidence: 'Email from the client accepting the final files', note: `Delivered on ${daysAgo(62)}.`}}]);
+  // AGR-05: each names the signed `delivery` entry it is about.
+  eq(await accepted(), [{actor: 'owner', payload: {accepted: daysAgo(60), deemed: false, item_ids: [], evidence: 'Email from the client accepting the final files', note: `Delivered on ${daysAgo(62)}.`, delivery_seq: (await deliveries())[0]}}]);
   eq((await call(`${x.P}/acceptance`, {method: 'POST', cookie: x.cookie, body: {delivered_on: daysAgo(3), objection_on: daysAgo(2), objection_removed_on: daysAgo(1), milestone_id: 'm1'}})).status, 201);
-  eq((await accepted())[1], {actor: 'owner', payload: {accepted: daysAgo(1), deemed: false, item_ids: [], evidence: '', note: `Delivered on ${daysAgo(3)}; milestone m1; objection on ${daysAgo(2)}, removed on ${daysAgo(1)}.`}});
+  eq((await accepted())[1], {actor: 'owner', payload: {accepted: daysAgo(1), deemed: false, item_ids: [], evidence: '', note: `Delivered on ${daysAgo(3)}; milestone m1; objection on ${daysAgo(2)}, removed on ${daysAgo(1)}.`, delivery_seq: (await deliveries())[1]}});
   // Delivered but not yet accepted (inside the objection window): nothing new on the ledger.
   eq((await call(`${x.P}/acceptance`, {method: 'POST', cookie: x.cookie, body: {delivered_on: today()}})).status, 201);
   eq((await accepted()).length, 2);

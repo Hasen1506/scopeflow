@@ -37,7 +37,7 @@ export async function GET(request: Request, ctx: Ctx) {
     const dest = roleDestination(r);
     return json({
       role: {id: r.cosigner_id, role: r.role, name: r.name},
-      scope: {project_id: r.project_id, version: r.version, latest: r.latest, content: JSON.parse(r.content), status: r.status, signer: r.signer, decided: r.decided},
+      scope: {project_id: r.project_id, version: r.version, latest: r.latest, in_force: r.in_force, content: JSON.parse(r.content), status: r.status, signer: r.signer, decided: r.decided},
       cosign: signed ? {signer: signed.signer, signed: signed.signed, signature: signed.signature, seal: signed.seal, verified_to: signed.verified_to} : null, unverified: !!stored && !signed,
       identity_check: !stored && !r.readonly && dest ? {method: dest.channel + '_otp', channel: dest.channel, to: maskAddress(dest.channel, dest.to), action: 'cosign'} : null,
       readonly: r.readonly, readonly_reason: r.readonly_reason,
@@ -55,7 +55,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (!r) return notFound();
     if (r.readonly) return json({error: 'This countersigning link is closed for new signatures.', code: 'link_readonly', readonly_reason: r.readonly_reason}, 403);
     if (signingBlocked()) return signingUnavailable();
-    if (r.status !== 'approved' || r.version !== r.latest) return json({error: 'Only the current approved version can be countersigned.', code: 'not_approved'}, 409);
+    if (r.status !== 'approved' || r.version !== r.in_force) return json({error: 'Only the current approved version can be countersigned.', code: 'not_approved'}, 409);
     if (!await allowWrite('cosign:' + r.invite_id, 10)) return json({error: 'Too many attempts. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }

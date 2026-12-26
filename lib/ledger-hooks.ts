@@ -1,5 +1,5 @@
 import {db} from './server';
-import {appendEntry, LedgerConflict, type AppendAnchor, type SignedEntry} from './ledger-server';
+import {appendEntry, LedgerConflict, type SignedEntry} from './ledger-server';
 import {isMoneyKind, payloadSchemas, type Actor, type EntryKind, type LedgerEntry} from './ledger';
 import {toMinor} from './minor';
 
@@ -62,8 +62,7 @@ export async function appendMoneyEntry(opts: AppendEntryOptions, {attempts = 5}:
     const parsed = payloadSchemas[opts.kind as keyof typeof payloadSchemas].safeParse(payload);
     if (!parsed.success) throw new MoneyEntryError(parsed.error.issues.map(i => `${i.path.join('.') || opts.kind}: ${i.message}`).join('; '), 'invalid_payload');
     try {
-      const anchor: AppendAnchor = 'latest_approved';
-      const entry = await appendEntry({baseline: current, expectedHead: await head(projectId), kind: opts.kind, payload: parsed.data, actor: opts.actor, ref: opts.ref, context: opts.context, anchor});
+      const entry = await appendEntry({baseline: current, expectedHead: await head(projectId), kind: opts.kind, payload: parsed.data, actor: opts.actor, ref: opts.ref, context: opts.context});
       return {...entry, ...(payload.order_baseline !== undefined ? {order_baseline: payload.order_baseline as number} : {})};
     } catch (e) {
       if (!(e instanceof LedgerConflict)) throw e;

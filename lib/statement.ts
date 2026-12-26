@@ -2,7 +2,7 @@ import {PdfDocument, hasUnprintable, textWidth, UNPRINTABLE_NOTE, wrap, type Fon
 import {drawPdfBrand, type PdfBrand} from './brand';
 import {paymentsOf, type Agreement, type LedgerEntry, type PaymentLine} from './ledger';
 import {fxLine, schedule, totals, type ScheduleLine} from './money';
-import {formatMoney, type Scope} from './scope';
+import {formatMoney, senderPays, type Scope} from './scope';
 import {formatDay, stamp} from './time';
 import {recordWarning} from './receipt';
 import {gstFromExclusive, type HeadKind} from './invoice-gst';
@@ -19,6 +19,8 @@ export type StatementModel = {
   fee_base: number; fee: number; tax_label: string; tax_pct: number; tax: number; total: number;
   deposit_pct: number; deposit: number;
   payment_terms: string | null; pending_change_orders: number;
+  /** The person who sent the scope is the one paying (MON-14). */
+  sender_pays?: boolean;
   /** Payment milestones with what the payments received cover, oldest first. */
   schedule: (ScheduleLine & {covered: number; status: 'paid' | 'part' | 'open'})[];
   fx: string; bank: Agreement['bank'];
@@ -29,6 +31,8 @@ export type StatementModel = {
   time_zone: string; generated: string;
   /** WS-03: the tax heads (CGST + SGST, IGST or one head), the same head logic as the project's invoices (§9.3). */
   heads?: {name: string; rate: number; amount: number}[];
+  /** MON-06: the paisa between separately rounded heads and the signed total, when there is one. */
+  round_off?: number;
   /** WS-03 (M10): invoices and advance vouchers with what the one allocation says the payments cover. */
   billing?: StatementBilling;
 };
@@ -45,18 +49,21 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export function statementModel({project_id, version, content, agreement, entries, time_zone = 'UTC', generated, kind, billing, integrity}: {integrity?: {state: string; reason: string | null}; project_id: string; version: number; content: Scope; agreement: Agreement; entries: LedgerEntry[]; time_zone?: string; generated: string; kind?: HeadKind; billing?: StatementBilling}): StatementModel {
   const own = entries.filter(e => e.baseline_version === version);
   const t = totals(content, agreement.fee), signed = totals(content);
-  let heads: StatementModel['heads'];
+  let heads: StatementModel['heads'], round_off = 0;
   if (kind && t.tax_pct > 0) {
-    // Per head, in minor units: the statement agrees with the invoices to the paisa (plan §9.3).
+    // Per head, in minor units. The total stays the one the client signed (MON-06); heads that round
+    // separately leave a round-off line, as on the last invoice.
     const e = 10 ** exponentOf(agreement.currency), b = gstFromExclusive(Math.round(agreement.fee * e), t.tax_pct, kind);
     heads = b.heads.map(h => ({name: h.name === 'GST' ? t.tax_label : h.name, rate: h.rate, amount: h.amount / e}));
-    t.tax = round2(b.heads.reduce((a, h) => a + h.amount, 0) / e); t.total = round2(b.total / e);
+    round_off = round2(t.total - b.total / e);
   }
   // C4: money belongs to the project, not to one baseline. Payments and refunds recorded against an
   // earlier (superseded) baseline still count toward the current agreement, as in lib/money-ledger.ts.
   const {lines, paid} = paymentsOf(entries);
   const extra: Partial<StatementModel> = {};
+  if (senderPays(content)) extra.sender_pays = true;
   if (heads) extra.heads = heads;
+  if (round_off) extra.round_off = round_off;
   if (billing) extra.billing = billing;
   if (integrity && integrity.state !== 'valid' && (entries.length || integrity.state !== 'unsigned')) extra.warning = recordWarning(integrity);
   return {...extra,
@@ -117,20 +124,22 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   amount('Agreed fee', money(m.fee), {note: m.fee !== m.fee_base ? `Approved at ${money(m.fee_base)}; changed by approved change orders.` : ''});
   if (m.heads) for (const h of m.heads) amount(`${h.name} (${Math.round(h.rate * 1000) / 1000}%)`, money(h.amount));
   else if (m.tax_pct > 0) amount(`${m.tax_label} (${m.tax_pct}%)`, money(m.tax));
+  if (m.round_off) amount('Round-off', money(m.round_off));
   amount(m.tax_pct > 0 ? `Total with ${m.tax_label}` : 'Total', money(m.total), {font: 'bold'});
   if (m.deposit_pct > 0) amount(`Deposit on signature (${m.deposit_pct}%)`, money(m.deposit), {note: m.paid >= m.deposit ? 'Covered by the payments below.' : 'Part of the total above, due on signature.'});
   if (m.fx) para(m.fx, {size: 8.5, gray: 0.4});
   if (m.pending_change_orders > 0) para(`${m.pending_change_orders} change order${m.pending_change_orders > 1 ? 's are' : ' is'} awaiting the client's approval and not included above.`, {size: 8.5, gray: 0.4});
 
-  heading('Payments received');
+  if (m.sender_pays) para(`Under this agreement the person who sent the scope pays ${m.client}.`, {size: 9.5, gray: 0.25});
+  heading(m.sender_pays ? 'Payments made' : 'Payments received');
   if (!m.lines.length) para('No payments are on the record yet.', {size: 9.5, gray: 0.35});
   for (const l of m.lines) {
     const detail = [l.method, l.reference ? `ref. ${l.reference}` : '', l.source === 'owner' || l.source === 'refund' ? l.note : `Confirmed by ${l.method}`].filter(Boolean).join(' · ');
     amount(`${formatDay(l.received)} · ${detail}`, money(l.amount), {note: `Record entry ${l.seq}${l.source === 'owner' || (l.source === 'refund' && !l.provider_refund_id) ? ', recorded by the creator' : ''}`});
   }
   y -= 2; doc.line(MARGIN, y, MARGIN + W, y); y -= 6;
-  amount('Total received', money(m.paid));
-  amount(m.overpaid > 0 ? 'Received above the total' : 'Balance due', money(m.overpaid > 0 ? m.overpaid : m.balance), {font: 'bold', note: m.balance === 0 && m.overpaid === 0 ? 'Paid in full.' : ''});
+  amount(m.sender_pays ? 'Total paid' : 'Total received', money(m.paid));
+  amount(m.overpaid > 0 ? (m.sender_pays ? 'Paid above the total' : 'Received above the total') : 'Balance due', money(m.overpaid > 0 ? m.overpaid : m.balance), {font: 'bold', note: m.balance === 0 && m.overpaid === 0 ? 'Paid in full.' : ''});
 
   if (m.billing && (m.billing.invoices.length || m.billing.vouchers.length)) {
     heading('Invoices and advances');

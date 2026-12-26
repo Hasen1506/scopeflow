@@ -30,7 +30,7 @@ export function invoicingJson(s: InvoicingState, entries: Parameters<typeof tdsC
     schedule: s.schedule.map(m => ({id: m.id, title: m.title, pct: m.pct, due: m.due, amount: M(s, m.amount), invoiced: M(s, m.invoiced)})),
     change_orders: s.change_orders.map(c => ({...c, total: M(s, c.total), invoiced: M(s, c.invoiced)})),
     net_days: netDays(paymentTerms) ?? null,
-    invoiceable: s.cap ? {total: M(s, s.cap.total), gross_total: M(s, s.cap.gross_total), advances: M(s, s.cap.advances), agreement_total: M(s, s.cap.agreement_total), committed: M(s, s.cap.committed)} : null,
+    invoiceable: s.cap ? {total: M(s, s.cap.total), gross_total: M(s, s.cap.gross_total), advances: M(s, s.cap.advances), agreement_total: M(s, s.cap.agreement_total), committed: M(s, s.cap.committed), over: M(s, s.cap.over ?? 0)} : null,
     tax: s.agreement ? {rate: s.agreement.rate, label: s.agreement.label, kind: s.agreement.kind} : null,
     receipt_vouchers: s.docs.vouchers.map(v => ({seq: v.seq, number: v.number, kind: v.content.kind, amount: M(s, v.amount), received: v.content.received, issued: v.issued.slice(0, 10), ledger_seq: v.ledger_seq, adjusted: !unadjustedAdvances(s.docs).some(a => a.seq === v.seq)})),
     credit_notes: s.docs.credits.map(c => ({seq: c.seq, number: c.number, invoice_seq: c.invoice_seq, invoice_number: c.content.invoice.number, amount: M(s, c.amount), full: c.content.full, reason: c.content.reason, issued: c.issued.slice(0, 10)})),

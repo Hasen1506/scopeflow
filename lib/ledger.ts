@@ -165,6 +165,22 @@ export const deliveryAcceptedSchema = z.object({
   item_ids: z.array(z.string().min(1).max(40)).max(80).default([]),
   evidence: z.string().trim().max(500).default(''),
   note: z.string().trim().max(1000).default(''),
+  // AGR-05: which recorded delivery this answers, and who accepted it on the client's link. Optional, so older entries keep their exact payload.
+  delivery_seq: z.number().int().min(1).optional(),
+  signer: z.string().trim().min(2).max(120).optional(),
+}).strict();
+/** AGR-05: the creator says the work (or one milestone of it) was handed over. A statement, not an acceptance. */
+export const deliverySchema = z.object({
+  delivered: dateString.refine(Boolean, 'Enter the date of delivery'),
+  milestone_id: z.string().min(1).max(40).optional(),
+  note: z.string().trim().max(1000).default(''),
+}).strict();
+/** AGR-05: the client, on their own link, says what is wrong with a delivery. */
+export const deliveryObjectedSchema = z.object({
+  delivery_seq: z.number().int().min(1),
+  objected: dateString.refine(Boolean, 'Enter the date'),
+  reason: z.string().trim().min(3, 'Say what is missing or wrong').max(3000),
+  signer: z.string().trim().min(2).max(120),
 }).strict();
 /** The creator confirms a payment the client said they made (WS-04 UPI direct). */
 export const paymentClaimConfirmedSchema = z.object({
@@ -216,6 +232,8 @@ export const payloadSchemas = {
   period_open: periodOpenSchema,
   usage: usageSchema,
   period_close: periodCloseSchema,
+  delivery: deliverySchema,
+  delivery_objected: deliveryObjectedSchema,
 } as const;
 /** Kinds the ledger accepts today. */
 export type ActiveEntryKind = keyof typeof payloadSchemas;
@@ -251,6 +269,8 @@ export type BaselineSuperseded = z.infer<typeof baselineSupersededSchema>;
 export type TdsCredit = z.infer<typeof tdsCreditSchema>;
 export type ExcessPayment = z.infer<typeof excessPaymentSchema>;
 export type DeliveryAccepted = z.infer<typeof deliveryAcceptedSchema>;
+export type Delivery = z.infer<typeof deliverySchema>;
+export type DeliveryObjected = z.infer<typeof deliveryObjectedSchema>;
 export type PaymentClaimConfirmed = z.infer<typeof paymentClaimConfirmedSchema>;
 export type PeriodOpen = z.infer<typeof periodOpenSchema>;
 export type Usage = z.infer<typeof usageSchema>;
@@ -440,10 +460,19 @@ export function paymentsOf(entries: LedgerEntry[]): {lines: PaymentLine[]; paid:
   for (const e of entries) {
     if (!e.payload) continue;
     if (e.kind === 'payment') { const p = e.payload as Payment; lines.push({seq: e.seq, created: e.created, source: p.provider, amount: Number(p.amount) || 0, method: PROVIDER_LABEL[p.provider] ?? p.provider, received: e.created.slice(0, 10), reference: p.payment_id, note: p.purpose === 'invoice' ? `Invoice ${p.invoice_number ?? ''}`.trim() : p.purpose === 'balance' ? 'Balance payment' : 'Deposit'}); }
+    // MON-15: a confirmed claim is money the creator recorded, held in minor units.
+    else if (e.kind === 'payment_claim_confirmed') { const p = e.payload as PaymentClaimConfirmed; lines.push({seq: e.seq, created: e.created, source: 'owner', amount: fromMinor(p.amount_minor, p.currency), method: PAYMENT_METHOD_LABEL[p.method], received: p.received, reference: p.reference, note: p.note}); }
     else if (e.kind === 'refund') { const r = e.payload as Refund; lines.push({seq: e.seq, created: e.created, source: 'refund', amount: -r.amount, method: `Refund · ${methodLabel(r.method)}`, received: r.refunded, reference: r.reference || (r.provider_refund_id ?? ''), note: r.note, ...(r.provider_refund_id ? {provider_refund_id: r.provider_refund_id} : {}), ...(r.refund_of ? {refund_of: r.refund_of} : {})}); }
     else if (e.kind === 'payment_received') { const p = e.payload as PaymentReceived; lines.push({seq: e.seq, created: e.created, source: 'owner', amount: p.amount, method: PAYMENT_METHOD_LABEL[p.method], received: p.received, reference: p.reference, note: p.note}); }
   }
   return {lines, paid: Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100};
+}
+/** A bank reference with its spacing and punctuation removed, or '' when it is not one (a UTR, cheque or payment id has a digit and six characters). */
+const bankRef = (reference: string) => { const r = reference.replace(/[^a-z0-9]/gi, '').toUpperCase(); return r.length >= 6 && /\d/.test(r) ? r : ''; };
+/** MON-03: money already on the record under the same bank reference: the same transfer, unless the creator says otherwise. */
+export function samePayment(entries: LedgerEntry[], reference: string): PaymentLine | null {
+  const ref = bankRef(reference);
+  return ref ? paymentsOf(entries).lines.find(l => l.source !== 'refund' && bankRef(l.reference) === ref) ?? null : null;
 }
 /** How much of an online payment can still be refunded (its amount less refunds that name it). */
 export function refundableOf(line: PaymentLine, lines: PaymentLine[]) {
@@ -456,7 +485,27 @@ export function refundableOf(line: PaymentLine, lines: PaymentLine[]) {
  * project's time zone; `approved_on` the date (same zone) the baseline was approved. Omitted by
  * pure callers that only fold, in which case dates are not bounded.
  */
-export type EntryContext = {today?: string; approved_on?: string};
+export type EntryContext = {today?: string; approved_on?: string; /** Recorded deliveries of this agreement (AGR-05). */ deliveries?: readonly DeliveryView[]};
+export type DeliveryView = Delivery & {seq: number; state: 'open' | 'recorded' | 'accepted' | 'objected'; by: string; on: string; reason: string; answer_seq: number | null};
+/**
+ * AGR-05: every recorded delivery with its latest answer. `accepted` and `objected` come only from the
+ * client's own link; `recorded` is the creator saying the client accepted, which the client can still answer.
+ */
+export function deliveriesOf(entries: readonly Pick<LedgerEntry, 'seq' | 'kind' | 'actor' | 'payload'>[]): DeliveryView[] {
+  const out: DeliveryView[] = [];
+  for (const e of entries) {
+    if (!e.payload) continue;
+    if (e.kind === 'delivery') out.push({...(e.payload as Delivery), seq: e.seq, state: 'open', by: '', on: '', reason: '', answer_seq: null});
+    else if (e.kind === 'delivery_accepted' || e.kind === 'delivery_objected') {
+      const p = e.payload as Partial<DeliveryAccepted & DeliveryObjected>, d = out.find(x => x.seq === p.delivery_seq);
+      if (!d || (d.state === 'accepted' && e.actor !== 'client')) continue;
+      Object.assign(d, e.kind === 'delivery_objected' ? {state: 'objected', on: p.objected, reason: p.reason} : {state: e.actor === 'client' ? 'accepted' : 'recorded', on: p.accepted, reason: ''}, {by: p.signer ?? '', answer_seq: e.seq});
+    }
+  }
+  return out;
+}
+
+const nextMonth = (day: string) => { const [y, m] = day.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
 function dateBounds(date: string, ctx: EntryContext, what: string): string | null {
   if (ctx.today && date > addDays(ctx.today, 1)) return `The date ${what} cannot be in the future.`;
   if (ctx.approved_on && date < ctx.approved_on) return `The date ${what} cannot be before the scope was approved (${ctx.approved_on}).`;
@@ -558,7 +607,8 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     const c = payload as ClientInputReceived;
     if (!(baseline.client_inputs ?? []).some(i => i.id === c.input_id)) return 'Unknown client input. Use one listed in the approved scope.';
     if (agreement.delays.some(d => d.input_id === c.input_id)) return 'This input has already been recorded as received.';
-    return dateBounds(c.received, ctx, 'it arrived');
+    // AGR-07: material often arrives before the scope is signed, so only the future is refused.
+    return dateBounds(c.received, {today: ctx.today}, 'it arrived');
   }
   if (kind === 'baseline_superseded') {
     if (actor !== 'system') return 'Only Scopeflow records a superseded baseline.';
@@ -581,10 +631,30 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
   }
   if (kind === 'delivery_accepted') {
     const d = payload as DeliveryAccepted;
+    const answered = d.delivery_seq === undefined ? null : ctx.deliveries?.find(x => x.seq === d.delivery_seq);
+    if (d.delivery_seq !== undefined && ctx.deliveries && !answered) return 'That delivery was not found.';
+    if (answered?.state === 'accepted') return 'Your client has already accepted this delivery.';
+    if (actor === 'client' && (!d.signer || d.delivery_seq === undefined)) return 'Enter your name.';
+    if (actor === 'owner' && d.signer !== undefined) return 'Only the client signs an acceptance, on their own link.';
     if (d.deemed && actor !== 'system') return 'Deemed acceptance is recorded by Scopeflow only.';
     const unknown = d.item_ids.filter(id => !agreement.items.some(i => i.id === id));
     if (unknown.length) return `Unknown deliverable: ${unknown.join(', ')}.`;
     return dateBounds(d.accepted, ctx, 'of acceptance');
+  }
+  if (kind === 'delivery') {
+    const d = payload as Delivery;
+    if (actor === 'client') return 'Only the creator records a delivery.';
+    if (d.milestone_id && !baseline.milestones?.some(m => m.id === d.milestone_id)) return 'That milestone is not in the agreement.';
+    if (ctx.deliveries?.some(x => x.delivered === d.delivered && x.milestone_id === d.milestone_id && (x.state === 'open' || x.state === 'accepted'))) return 'This delivery is already on the record.';
+    return dateBounds(d.delivered, ctx, 'of delivery');
+  }
+  if (kind === 'delivery_objected') {
+    const d = payload as DeliveryObjected;
+    if (actor !== 'client') return 'Only the client can object to a delivery.';
+    const answered = ctx.deliveries?.find(x => x.seq === d.delivery_seq);
+    if (ctx.deliveries && !answered) return 'That delivery was not found.';
+    if (answered?.state === 'accepted') return 'This delivery has already been accepted.';
+    return dateBounds(d.objected, ctx, 'of the objection');
   }
   if (kind === 'period_open' || kind === 'usage' || kind === 'period_close') {
     if (actor === 'client') return 'Only the creator records retainer periods and usage.';
@@ -595,6 +665,8 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
       const p = payload as PeriodOpen;
       if (r.periods.some(x => x.period === p.period)) return `Period ${p.period} is already open.`;
       if (r.periods.some(x => x.period > p.period)) return 'A later period is already open.';
+      // AGR-06: a period far ahead would close every month before it (periods only move forward).
+      if (ctx.today && p.period > nextMonth(ctx.today)) return `Open ${nextMonth(ctx.today)} at the latest: periods cannot be opened further ahead than next month.`;
       if (p.ends < p.starts) return 'A period cannot end before it starts.';
       if (p.quotas.some(q => !quotaIds.has(q.item_id))) return 'A quota names an item that is not in the retainer.';
       return null;
@@ -642,7 +714,9 @@ export function describeEntry(e: LedgerEntry, currency: string, items: Item[] = 
     case 'baseline_superseded': { const b = e.payload as BaselineSuperseded; return `Version ${b.to} replaced version ${b.from}: ${formatMoney(fromMinor(b.paid_minor, b.currency), b.currency)} paid${b.tds_minor ? ` and ${formatMoney(fromMinor(b.tds_minor, b.currency), b.currency)} TDS` : ''} carried forward`; }
     case 'tds_credit': { const t = e.payload as TdsCredit; return `TDS credited: ${formatMoney(fromMinor(t.amount_minor, t.currency), t.currency)} on ${formatDay(t.credited)}${t.section ? ` (${t.section})` : ''}${t.invoice_number ? ` for invoice ${t.invoice_number}` : ''}`; }
     case 'excess_payment': { const x = e.payload as ExcessPayment; return `Excess payment recorded: ${formatMoney(fromMinor(x.amount_minor, x.currency), x.currency)} (${x.reason.replaceAll('_', ' ')})${x.payment_id ? ` · payment ${x.payment_id}` : ''}`; }
-    case 'delivery_accepted': { const d = e.payload as DeliveryAccepted; return `${d.deemed ? 'Delivery deemed accepted' : 'Delivery accepted'} on ${formatDay(d.accepted)}${d.item_ids.length ? `: ${d.item_ids.map(id => items.find(i => i.id === id)?.title ?? id).join(', ')}` : ''}`; }
+    case 'delivery_accepted': { const d = e.payload as DeliveryAccepted; const how = d.deemed ? 'Delivery deemed accepted' : e.actor === 'client' ? `Delivery accepted by ${d.signer ?? 'the client'}` : 'The creator recorded that the client accepted the delivery'; return `${how} on ${formatDay(d.accepted)}${d.item_ids.length ? `: ${d.item_ids.map(id => items.find(i => i.id === id)?.title ?? id).join(', ')}` : ''}`; }
+    case 'delivery': { const d = e.payload as Delivery; return `Delivered on ${formatDay(d.delivered)}${d.note ? `: ${d.note}` : ''} (recorded by the creator)`; }
+    case 'delivery_objected': { const d = e.payload as DeliveryObjected; return `Delivery not accepted by ${d.signer} on ${formatDay(d.objected)}: ${d.reason}`; }
     case 'payment_claim_confirmed': { const p = e.payload as PaymentClaimConfirmed; return `Payment confirmed: ${formatMoney(fromMinor(p.amount_minor, p.currency), p.currency)} ${PAYMENT_METHOD_PHRASE[p.method]} on ${formatDay(p.received)}${p.reference ? ` (ref. ${p.reference})` : ''}`; }
     case 'period_open': { const p = e.payload as PeriodOpen; return `Retainer period ${p.period} opened (${formatDay(p.starts)} to ${formatDay(p.ends)})`; }
     case 'usage': { const u = e.payload as Usage; return `Used ${u.qty} × ${items.find(i => i.id === u.item_id)?.title ?? u.item_id} in ${u.period}${u.note ? ': ' + u.note : ''}`; }

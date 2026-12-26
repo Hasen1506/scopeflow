@@ -10,6 +10,8 @@ export type ScopeChange =
   | {kind: 'input_added'; input: ClientInput}
   | {kind: 'input_removed'; input: ClientInput}
   | {kind: 'input_changed'; before: ClientInput; after: ClientInput}
+  /** AGR-09: every other term that is part of what gets signed: tax, deposit, schedule, payment terms, who pays, … */
+  | {kind: 'term'; key: string; label: string; before: string; after: string}
   | {kind: 'field'; field: ScalarField; label: string; before: string; after: string};
 
 type ScalarField = 'title' | 'client' | 'fee' | 'currency' | 'revisions' | 'due' | 'exclusions' | 'notes';
@@ -37,6 +39,49 @@ function pair<T extends {id: string; title: string}>(before: T[], after: T[]) {
   return {pairs, added, removed: [...unmatched.values()]};
 }
 
+const pctText = (n: number) => `${Number(n.toFixed(3))}%`;
+/** How each remaining term reads. A key without a reader here is still compared, and shown as its raw value: a change is never silent. */
+const termText: Partial<Record<keyof Scope, [string, (s: Scope) => string]>> = {
+  payer: ['Who pays', s => (s.payer === 'sender' ? 'the person who sent this pays the other side' : 'the client pays')],
+  tax_pct: ['Tax', s => (s.tax_pct ? `${s.tax_label ?? 'Tax'} ${pctText(s.tax_pct)}` : '')],
+  tax_label: ['Tax', s => (s.tax_pct ? `${s.tax_label ?? 'Tax'} ${pctText(s.tax_pct)}` : '')],
+  deposit_pct: ['Deposit on signature', s => (s.deposit_pct ? `${pctText(s.deposit_pct)} of the total` : '')],
+  payment_terms: ['Payment terms', s => s.payment_terms ?? ''],
+  milestones: ['Payment schedule', s => (s.milestones ?? []).map(m => `${m.title} ${pctText(m.pct)}${m.due ? ` due ${formatDay(m.due)}` : ''}`).join('; ')],
+  fx: ['Second currency', s => (s.fx ? `1 ${s.currency} = ${s.fx.rate} ${s.fx.currency} (${s.fx.source}, ${formatDay(s.fx.as_of)})` : '')],
+  revision_bank: ['Revision bank', s => { const b = s.revision_bank; return !b ? '' : `${b.unit === 'hours' ? `${b.amount} hours` : formatMoney(b.amount, s.currency)}${b.overage_rate != null ? `, then ${formatMoney(b.overage_rate, s.currency)} an hour` : ''}`; }],
+  engagement: ['Engagement', s => s.engagement ?? ''],
+  retainer: ['Retainer', s => (s.retainer ? `${s.retainer.period}; ${s.retainer.quotas.map(q => `${itemsOf(s).find(i => i.id === q.item_id)?.title ?? q.item_id} × ${q.qty}`).join(', ') || 'no quotas'}; ${s.retainer.carry_over === 'cap' ? 'unused quota carries over up to a cap' : 'unused quota does not carry over'}${s.retainer.renewal ? `; ${s.retainer.renewal} renewal` : ''}` : '')],
+  tds: ['TDS the client deducts', s => (s.tds ? `${pctText(s.tds.rate_pct)} (${s.tds.section_2025})` : '')],
+  msmed: ['MSMED payment days', s => (s.msmed ? `${s.msmed.agreed_days ? `${s.msmed.agreed_days} days after acceptance` : 'MSMED Act terms apply'}` : '')],
+  client_country: ['Client country', s => s.client_country ?? ''],
+  language: ['Language', s => s.language ?? ''],
+};
+/** Compared above: items and inputs line by line, and the plain fields. `deliverables` is derived from the items. */
+const covered = new Set<string>(['items', 'client_inputs', 'deliverables', ...Object.keys(scalarLabels)]);
+const stable = (v: unknown): string => v === undefined ? '' : JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
+function termChanges(prev: Scope, next: Scope): ScopeChange[] {
+  const out: ScopeChange[] = [], seen = new Set<string>();
+  for (const key of new Set([...Object.keys(termText), ...Object.keys(prev), ...Object.keys(next)])) {
+    if (covered.has(key)) continue;
+    const a = (prev as Record<string, unknown>)[key], b = (next as Record<string, unknown>)[key];
+    if (stable(a) === stable(b)) continue;
+    const reader = termText[key as keyof Scope], label = reader?.[0] ?? key.replaceAll('_', ' ');
+    if (seen.has(label)) continue; // the tax name and rate are one line
+    const before = reader ? reader[1](prev) : stable(a);
+    let after = reader ? reader[1](next) : stable(b);
+    if (before === after) {
+      // Same words, different stored value (0% and no tax, or a detail the sentence leaves out): only the second kind is news.
+      if (!before) continue;
+      after += ' (details changed)';
+    }
+    seen.add(label);
+    out.push({kind: 'term', key, label, before, after});
+  }
+  return out;
+}
+
 export function semanticDiff(prev: Scope, next: Scope): ScopeChange[] {
   const changes: ScopeChange[] = [];
   const items = pair(itemsOf(prev), itemsOf(next));
@@ -58,7 +103,7 @@ export function semanticDiff(prev: Scope, next: Scope): ScopeChange[] {
     const show = (s: Scope) => field === 'fee' ? formatMoney(s.fee, s.currency) : String(s[field] ?? '');
     changes.push({kind: 'field', field, label: scalarLabels[field], before: show(prev), after: show(next)});
   }
-  return changes;
+  return [...changes, ...termChanges(prev, next)];
 }
 
 const safeLine = (i: Item, currency: string) => { try { return lineTotal(i, currency); } catch { return null; } };
@@ -83,6 +128,7 @@ export function describeChange(c: ScopeChange, currency: string): string {
     case 'input_added': return `Client now provides: ${c.input.title}${c.input.due ? ' by ' + formatDay(c.input.due) : ''}`;
     case 'input_removed': return `No longer needed from client: ${c.input.title}`;
     case 'input_changed': return `Client input updated: ${c.after.title}${c.after.due ? ' by ' + formatDay(c.after.due) : ''}`;
+    case 'term':
     case 'field': return `${c.label}: ${c.before || 'not specified'} → ${c.after || 'not specified'}`;
   }
 }

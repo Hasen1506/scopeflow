@@ -9,7 +9,7 @@ import {maskRef, upiNote, upiRef, upiUri} from './upi';
 import {fromMinor, toMinor} from './minor';
 import type {Payment} from './ledger';
 import {depositCoveredBy, depositPaidWhen} from './deposit-paid';
-import type {Scope} from './scope';
+import {senderPays, type Scope} from './scope';
 
 export type DepositRow = {id: string; order_id: string; amount_minor: number | string; currency: string; status: string; payment_id: string | null; paid_at: string | null};
 
@@ -29,6 +29,7 @@ async function money(projectId: string, version: number, content: Scope) {
  */
 export async function depositView(projectId: string, version: number, content: Scope) {
   const owner = (await db().prepare('SELECT owner FROM projects WHERE id=?').bind(projectId).first<{owner: string}>())?.owner ?? '';
+  if (senderPays(content)) return null; // MON-14: the reader of this link is owed the money
   const {ledger, totals, state} = await money(projectId, version, content);
   if (!(totals.deposit > 0)) return null;
   const route = await routeForOwner(owner, content.currency), status = routeStatus(route);
@@ -66,16 +67,17 @@ export async function paymentOptions(projectId: string, version: number, content
   const uri = (purpose: PayTarget['purpose'], seq: number | null, label: string, open: number) => route.upi
     ? upiUri({vpa: route.upi.vpa, payee, amount_minor: open, currency: content.currency, note: upiNote(content.title, label), ref: upiRef(projectId, purpose, seq)}) : null;
   const targets: PayTarget[] = [];
-  if (totals.deposit > 0) {
+  const owes = !senderPays(content); // MON-14
+  if (owes && totals.deposit > 0) {
     const open = depositOpen(state);
     targets.push({purpose: 'deposit', seq: null, label: 'Deposit', due_minor: totals.deposit, open_minor: open, upi_uri: open > 0 ? uri('deposit', null, 'Deposit', open) : null, ref: upiRef(projectId, 'deposit')});
   }
-  for (const i of await clientInvoices(projectId, version, ledger.entries, project?.timezone ?? null)) {
+  if (owes) for (const i of await clientInvoices(projectId, version, ledger.entries, project?.timezone ?? null, content)) {
     const open = toMinor(i.open, content.currency);
     if (open > 0) targets.push({purpose: 'invoice', seq: i.seq, label: `Invoice ${i.number}`, due_minor: toMinor(i.amount, content.currency), open_minor: open, upi_uri: uri('invoice', i.seq, `Invoice ${i.number}`, open), ref: upiRef(projectId, 'invoice', i.seq)});
   }
   const balance = balanceOpen(state, totals.total);
-  if (balance > 0) targets.push({purpose: 'balance', seq: null, label: 'Balance', due_minor: totals.total, open_minor: balance, upi_uri: uri('balance', null, 'Balance', balance), ref: upiRef(projectId, 'balance')});
+  if (owes && balance > 0) targets.push({purpose: 'balance', seq: null, label: 'Balance', due_minor: totals.total, open_minor: balance, upi_uri: uri('balance', null, 'Balance', balance), ref: upiRef(projectId, 'balance')});
   const claims = await db().prepare('SELECT id,purpose,invoice_seq,amount_minor,currency,method,utr,status,created FROM scopeflow.payment_claims WHERE project_id=? ORDER BY created DESC LIMIT 20').bind(projectId).all<{id: string; purpose: string; invoice_seq: number | null; amount_minor: number | string; currency: string; method: string; utr: string; status: string; created: string}>();
   return {
     project_id: projectId, version, title: content.title, currency: content.currency, payee,

@@ -1,8 +1,9 @@
 import {randomUUID} from 'node:crypto';
 import {db, json, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {loadLedger} from '@/lib/ledger-server';
-import {amountProblem, fromMinorOf, grossBreakdown, invoiceContent, invoiceNumber, invoiceNumberProblem, invoiceProblem, invoiceRequestSchema, netDays, type InvoiceContent} from '@/lib/invoice';
-import {gstContext, invoicingState, unadjustedAdvances, viewsOf, allocationOf, loadDocs, withProjectLock, lockOwnerSeries} from '@/lib/invoice-server';
+import {amountProblem, fromMinorOf, grossBreakdown, invoiceContent, invoiceNumber, invoiceNumberProblem, planInvoice, taxPlacement, invoiceRequestSchema, netDays, toMinorOf, type InvoiceContent} from '@/lib/invoice';
+import {senderPays} from '@/lib/scope';
+import {cancelled, gstContext, invoicingState, unadjustedAdvances, viewsOf, allocationOf, loadDocs, withProjectLock, lockOwnerSeries} from '@/lib/invoice-server';
 import {invoicingJson, projectFor} from '@/lib/invoice-api';
 import {normalizeTds} from '@/lib/tds';
 import {zoneOrUtc} from '@/lib/time';
@@ -51,6 +52,7 @@ export async function POST(request: Request, ctx: Ctx) {
       const s = await invoicingState(row, l, {tx, issueVouchers: !!l.baseline});
       if (!s.profile.business_name) return json({error: 'Add your business name in Settings (Business details) first: it is printed on the invoice.', code: 'profile_required'}, 409);
       if (!l.baseline || !l.content || !l.agreement || !s.agreement || !s.cap) return json({error: 'Invoices are issued once the client approves the scope.', code: 'not_approved'}, 409);
+      if (senderPays(l.content)) return json({error: 'Under this agreement you pay the other side, so they invoice you. Record what you paid instead.', code: 'sender_pays'}, 409);
       const content = l.content, a = s.agreement, cap = s.cap, currency = a.currency;
       // M9: a milestone invoice: its frozen share, less what earlier live invoices for it asked for (min with C2).
       let milestone: InvoiceContent['milestone'], change_order: InvoiceContent['change_order'];
@@ -78,14 +80,14 @@ export async function POST(request: Request, ctx: Ctx) {
       const decimals = amountProblem(amount, currency);
       if (decimals) return json({error: decimals, code: 'invalid_amount'}, 400);
       const gst = gstContext(s.profile, row);
-      const gross = grossBreakdown({amount, includes_tax, currency, tax_pct: a.rate, tax_label: a.label, gst});
-      if (ceiling !== null && gross.total > ceiling) return json({error: `Only ${fromMinorOf(ceiling, currency).toFixed(2)} is left to invoice on this ${milestone ? 'milestone' : 'change order'}.`, code: 'exceeds_uninvoiced', invoiceable: fromMinorOf(Math.min(ceiling, cap.total), currency)}, 409);
-      // H11: the invoice that completes the agreement adjusts the advances (or any invoice, when asked).
-      const final = cap.advances > 0 && req.adjust_advances !== false && (req.adjust_advances === true || gross.taxable >= cap.gross_taxable);
-      const problem = invoiceProblem(gross, cap, currency, final);
+      const kind = taxPlacement({currency, tax_pct: a.rate, tax_label: a.label, gst}).kind;
+      const pieces = s.docs.invoices.filter(i => !cancelled(i)).length + s.docs.vouchers.length + s.docs.credits.length;
+      const {gross, final, problem, over_ceiling} = planInvoice(grossBreakdown({amount, includes_tax, currency, tax_pct: a.rate, tax_label: a.label, gst}), cap,
+        {currency, rate: a.rate, kind, pieces, adjust: req.adjust_advances, typed: req.amount !== undefined && includes_tax && toMinorOf(amount, currency) !== ceiling, ceiling});
+      if (over_ceiling) return json({error: `Only ${fromMinorOf(ceiling!, currency).toFixed(2)} is left to invoice on this ${milestone ? 'milestone' : 'change order'}.`, code: 'exceeds_uninvoiced', invoiceable: fromMinorOf(Math.min(ceiling!, cap.total), currency)}, 409);
       if (problem) return json({error: problem.error, code: problem.code, invoiceable: problem.invoiceable}, problem.status);
       const advances = final ? unadjustedAdvances(s.docs) : [];
-      if (advances.reduce((t, v) => t + v.taxable, 0) > gross.taxable) return json({error: 'This invoice is smaller than the advances it would adjust. Invoice the whole balance.', code: 'advance_exceeds_invoice'}, 409);
+      if (advances.reduce((t, v) => t + v.taxable, 0) > gross.taxable + advances.length) return json({error: 'This invoice is smaller than the advances it would adjust. Invoice the whole balance.', code: 'advance_exceeds_invoice'}, 409);
       const tds = req.tds === null ? null : req.tds ? normalizeTds(req.tds) : s.terms.tds;
       await lockOwnerSeries(tx, auth.user, 'inv');
       const [next] = await tx.unsafe('SELECT next_invoice,invoice_prefix FROM scopeflow.business_profiles WHERE owner=$1', [auth.user]);
@@ -98,7 +100,7 @@ export async function POST(request: Request, ctx: Ctx) {
         seller: {name: s.profile.business_name, address: s.profile.business_address, tax_id: s.profile.tax_id, payment_details: s.profile.payment_details},
         client: {name: content.client, email: row.client_email ?? ''}, project: {id, title: content.title, version: l.baseline.version},
         currency, tax_label: a.label, tax_pct: a.rate, agreed_total: fromMinorOf(a.total, currency), paid: fromMinorOf(s.alloc.received - s.alloc.refunded, currency), payment_terms: content.payment_terms ?? s.profile.default_payment_terms,
-        gst, milestone, change_order, fx: content.fx, advances, tds, cap,
+        gst, milestone, change_order, fx: content.fx, advances, tds, cap, gross,
       });
       await tx.unsafe('UPDATE scopeflow.business_profiles SET next_invoice=next_invoice+1 WHERE owner=$1', [auth.user]);
       const gross_minor = (doc.breakdown?.total ?? 0) + (doc.advance?.total ?? 0);

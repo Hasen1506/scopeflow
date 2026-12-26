@@ -1,3 +1,4 @@
+import {IN_FORCE} from '@/lib/ledger-server';
 import {z} from 'zod';
 import {db, json, ownerAuth, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {publicUrl} from '@/lib/origin';
@@ -21,7 +22,7 @@ export async function GET(request: Request, ctx: Ctx) {
     if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
     if (!await allowRead('owner:' + auth.user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const {id} = await ctx.params;
-    const project = await db().prepare('SELECT p.notify_client,p.client_email,p.client_phone,v.token,v.content FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=p.latest WHERE p.id=? AND p.owner=?').bind(id, auth.user).first<{notify_client: boolean; client_email: string | null; client_phone: string | null; token: string; content: string}>();
+    const project = await db().prepare(`SELECT p.notify_client,p.client_email,p.client_phone,v.token,v.content FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=COALESCE(${IN_FORCE},p.latest) WHERE p.id=? AND p.owner=?`).bind(id, auth.user).first<{notify_client: boolean; client_email: string | null; client_phone: string | null; token: string; content: string}>();
     if (!project) return json({error: 'Project not found.'}, 404);
     await drainNotifyEvents({projectId: id});
     const [ledger, rows, invoices, pending] = await Promise.all([

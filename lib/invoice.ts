@@ -116,6 +116,8 @@ export type Invoiceable = {
   gross_total: Minor; gross_taxable: Minor;
   /** Receipt-voucher amounts not yet adjusted on an invoice. */
   advances: Minor; advances_taxable: Minor;
+  /** MON-07: what live invoices ask for beyond the agreed total (a change order lowered the price after invoicing). */
+  over?: Minor;
 };
 export type InvoiceCapProblem = {status: 400 | 409; code: string; error: string; invoiceable?: number};
 /**
@@ -139,6 +141,29 @@ export function invoiceProblem(gross: GstBreakdown, cap: Invoiceable, currency: 
     return {status: 409, code: 'exceeds_uninvoiced', error, invoiceable: fromMinorOf(Math.max(0, cap.total), currency)};
   }
   return null;
+}
+/**
+ * MON-02: the amounts an invoice is issued for. Every invoice rounds its own taxable value and heads, so
+ * the last one of an agreement can land a few paise beside what is left. When it does, it takes exactly
+ * what is left (value and total) and the difference is an explicit round-off, so the invoices add up to
+ * the signed total. `pieces` is the number of live documents already issued (one rounding each).
+ * An amount the owner typed with tax included is never raised or lowered: too much is refused. `ceiling` is what is left on the
+ * milestone or change order being invoiced.
+ */
+export function planInvoice(gross: GstBreakdown, cap: Invoiceable, p: {currency: string; rate: number; kind: HeadKind; pieces: number; adjust?: boolean; typed?: boolean; ceiling?: Minor | null}):
+  {gross: GstBreakdown; final: boolean; problem: InvoiceCapProblem | null; over_ceiling: boolean} {
+  const heads = Math.max(1, gross.heads.length), drift = p.pieces + heads;
+  if (p.ceiling != null) gross = capTotal(gross, p.ceiling);
+  const over_ceiling = p.ceiling != null && gross.total > p.ceiling;
+  // H11: the invoice that completes the agreement adjusts the advances (or any invoice, when asked).
+  const final = cap.advances > 0 && p.adjust !== false && (p.adjust === true || gross.taxable >= cap.gross_taxable - drift);
+  const limit = final ? cap.gross_total : cap.total, limitTaxable = final ? cap.gross_taxable : cap.taxable;
+  if (limit > 0 && !(p.typed && gross.total > limit) && Math.abs(gross.total - limit) <= drift && Math.abs(gross.taxable - limitTaxable) <= drift && (p.ceiling == null || limit <= p.ceiling + drift)) {
+    const short = p.typed && gross.total < limit;
+    const total = short ? gross.total : limit, b = gstFromExclusive(short ? Math.min(gross.taxable, limitTaxable) : limitTaxable, p.rate, p.kind);
+    gross = {...b, round_off: total - b.total, total};
+  }
+  return {gross, final, problem: invoiceProblem(gross, cap, p.currency, final), over_ceiling};
 }
 /** Decimal amount check (two decimals at most, or none for zero-decimal currencies). */
 export function amountProblem(amount: number, currency: string): string | null {
@@ -174,6 +199,8 @@ export type InvoiceInput = {
   /** WS-03: receipt vouchers to adjust on this invoice (the final one, or when asked), oldest first. */
   advances?: AdvanceAdjusted[];
   tds?: Tds | null;
+  /** The amounts already settled by planInvoice (MON-02); recomputed from `amount` when absent. */
+  gross?: GstBreakdown;
   /** WS-03 (C2): the cap position before this invoice; the last invoice's total is capped to it. */
   cap?: Invoiceable;
 };
@@ -198,17 +225,18 @@ export function grossBreakdown(input: Pick<InvoiceInput, 'amount' | 'includes_ta
 export function invoiceContent(input: InvoiceInput): InvoiceContent {
   const cur = input.currency, M = (v: number) => fromMinorOf(v, cur);
   const placement = taxPlacement(input);
-  let gross = grossBreakdown(input);
+  let gross = input.gross ?? grossBreakdown(input);
   if (input.cap) gross = capTotal(gross, input.advances?.length ? input.cap.gross_total : input.cap.total);
   // H11: advances adjusted on this invoice (receipt vouchers, whole). The amount asked for is the value of
   // the supply; tax is charged only on what is left after the advances' taxable value, and the payable
   // total is the gross less what the advances already paid (any paisa difference is an explicit round-off).
   const vouchers: AdvanceAdjusted[] = [...(input.advances ?? [])];
   const adv = {taxable: vouchers.reduce((s, v) => s + v.taxable, 0), tax: vouchers.reduce((s, v) => s + v.tax, 0), total: vouchers.reduce((s, v) => s + v.total, 0)};
-  if (adv.taxable > gross.taxable) throw new Error('An invoice cannot adjust more advance than its own value.');
+  // Each voucher rounded its own value: a paisa per voucher beyond the invoice's is rounding, not extra money.
+  if (adv.taxable > gross.taxable + vouchers.length) throw new Error('An invoice cannot adjust more advance than its own value.');
   let breakdown: GstBreakdown = gross;
   if (adv.total > 0) {
-    const rest = gstFromExclusive(gross.taxable - adv.taxable, input.tax_pct, placement.kind);
+    const rest = gstFromExclusive(Math.max(0, gross.taxable - adv.taxable), input.tax_pct, placement.kind);
     const target = Math.max(0, gross.total - adv.total);
     breakdown = {...rest, round_off: target - rest.taxable - taxOf(rest), total: target};
   }

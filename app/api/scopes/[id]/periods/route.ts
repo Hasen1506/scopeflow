@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {db, json, owner, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {checkEntry, computeAgreement, payloadSchemas, type ChangeOrder, type EntryKind, type LedgerEntry, type Actor} from '@/lib/ledger';
-import {loadLedger, appendEntries, LedgerConflict} from '@/lib/ledger-server';
+import {changeBlocked, loadLedger, appendEntries, LedgerConflict} from '@/lib/ledger-server';
 import {closingLines, openingQuotas, overageOf, periodBounds, periodOf, retainerStatement} from '@/lib/retainer';
 import {rateCardFor, rateItemFor, priceLine} from '@/lib/rate-card';
 import {entryContext} from '@/lib/ledger-math';
@@ -142,6 +142,8 @@ export async function POST(request: Request, ctx: Ctx) {
         overage = {qty: over, priced};
       }
     }
+    const wait = planned.some(p => p.kind === 'change_order') ? changeBlocked(ledger.superseding, 'owner') : null;
+    if (wait) return json({error: `This usage goes over the quota, which needs a change order. ${wait}`, code: 'newer_version_pending'}, 409);
     // Validate each planned entry against the agreement as it will be when that entry lands.
     for (const [n, p] of planned.entries()) {
       const a = computeAgreement(content, baseline.version, simulated(current, planned.slice(0, n), baseline.version));

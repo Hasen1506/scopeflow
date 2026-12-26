@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { formatMoney } from './currency';
 import { jurisdictionById, type JurisdictionId, type ShieldCurrency } from './legal-shield';
+import { fromMinor, roundMajor, toMinor } from './minor';
 import { blank, itemLine, type Item, type Scope } from './scope';
 
 export type CollectionKind =
@@ -618,7 +619,9 @@ export function cleanLegacyPhantomGuests<
 export interface CollectionTotals {
   totalBudget: number;
   totalAdvancePaid: number;
+  /** What is still owed, vendor by vendor: paying one too much doesn't settle another (MON-12). */
   totalBalanceDue: number;
+  totalOverpaid: number;
   vendorCount: number;
   confirmedCount: number;
   unprotectedCount: number;
@@ -626,16 +629,34 @@ export interface CollectionTotals {
   totalGuestsPeak: number;
 }
 
+/** A typed amount as it is kept: never negative, rounded to the currency's own smallest unit (MON-04). */
+export function eventAmount(value: unknown, currency: string): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? roundMajor(Math.min(n, 100000000), currency) : 0;
+}
+
+/** Fee, advance, what is left and what was paid beyond the fee, worked out in minor units. */
+export function vendorMoney(v: Pick<EventVendor, 'agreedFee' | 'advancePaid'>, currency: string) {
+  const fee = eventAmount(v.agreedFee, currency), paid = eventAmount(v.advancePaid, currency);
+  const left = toMinor(fee, currency) - toMinor(paid, currency);
+  return {
+    fee, paid,
+    balance: fromMinor(Math.max(0, left), currency),
+    over: fromMinor(Math.max(0, -left), currency),
+    paidPct: fee > 0 ? Math.min(100, Math.round((paid / fee) * 100)) : 0,
+  };
+}
+
 export function computeCollectionTotals(col: EventCollection): CollectionTotals {
-  let totalBudget = 0;
-  let totalAdvancePaid = 0;
+  let budget = 0, paid = 0, due = 0, over = 0;
   let confirmedCount = 0;
 
   for (const v of col.vendors) {
-    const fee = Math.max(0, Number(v.agreedFee) || 0);
-    const adv = Math.max(0, Number(v.advancePaid) || 0);
-    totalBudget += fee;
-    totalAdvancePaid += adv;
+    const m = vendorMoney(v, col.currency);
+    budget += toMinor(m.fee, col.currency);
+    paid += toMinor(m.paid, col.currency);
+    due += toMinor(m.balance, col.currency);
+    over += toMinor(m.over, col.currency);
     if (v.agreementStatus === 'confirmed') confirmedCount += 1;
   }
 
@@ -645,9 +666,10 @@ export function computeCollectionTotals(col: EventCollection): CollectionTotals 
   );
 
   return {
-    totalBudget,
-    totalAdvancePaid,
-    totalBalanceDue: Math.max(0, totalBudget - totalAdvancePaid),
+    totalBudget: fromMinor(budget, col.currency),
+    totalAdvancePaid: fromMinor(paid, col.currency),
+    totalBalanceDue: fromMinor(due, col.currency),
+    totalOverpaid: fromMinor(over, col.currency),
     vendorCount: col.vendors.length,
     confirmedCount,
     unprotectedCount: col.vendors.length - confirmedCount,
@@ -665,7 +687,7 @@ export function buildVendorWhatsAppConfirm(col: EventCollection, vendor: EventVe
   waHref: string;
 } {
   const sub = col.subEvents.find((s) => s.id === vendor.subEventId);
-  const balance = Math.max(0, (Number(vendor.agreedFee) || 0) - (Number(vendor.advancePaid) || 0));
+  const {balance, over} = vendorMoney(vendor, col.currency);
   const greetingName = vendor.contactPerson.trim() || vendor.vendorName.trim();
   const lines = [
     `Hi ${greetingName}, sharing a quick written recap for *${col.title}*${sub ? ` — ${sub.title}` : ''} so we are 100% aligned:`,
@@ -677,7 +699,7 @@ export function buildVendorWhatsAppConfirm(col: EventCollection, vendor: EventVe
       ? [`• Venue: ${[sub.venueName, sub.venueAddress].filter(Boolean).join(', ')}`]
       : []),
     ...(sub?.guestCount ? [`• Expected guests: ${sub.guestCount}`] : []),
-    `• Agreed total: ${formatMoney(vendor.agreedFee, col.currency)} | Advance paid: ${formatMoney(vendor.advancePaid, col.currency)}${vendor.utrReference ? ` (Ref: ${vendor.utrReference})` : ''} | Balance: ${formatMoney(balance, col.currency)}`,
+    `• Agreed total: ${formatMoney(vendor.agreedFee, col.currency)} | Advance paid: ${formatMoney(vendor.advancePaid, col.currency)}${vendor.utrReference ? ` (Ref: ${vendor.utrReference})` : ''} | ${over > 0 ? `Overpaid by: ${formatMoney(over, col.currency)}` : `Balance: ${formatMoney(balance, col.currency)}`}`,
     ...(vendor.deliverables ? [`• Scope included: ${vendor.deliverables}`] : []),
     ...(vendor.clauseSummary ? [`• Key terms: ${vendor.clauseSummary}`] : []),
     ...(sub?.coordinatorName || col.primaryContactName
@@ -702,9 +724,7 @@ export function buildVendorWhatsAppConfirm(col: EventCollection, vendor: EventVe
 
 export function buildScopeFromEventVendor(col: EventCollection, vendor: EventVendor): Scope {
   const sub = col.subEvents.find((s) => s.id === vendor.subEventId);
-  const fee = Math.max(0, Math.min(10000000, Number(vendor.agreedFee) || 0));
-  const adv = Math.max(0, Math.min(fee, Number(vendor.advancePaid) || 0));
-  const advPct = fee > 0 && adv > 0 ? Math.min(100, Math.max(1, Math.round((adv / fee) * 100))) : 0;
+  const {fee, paid: adv, balance, over} = vendorMoney(vendor, col.currency);
 
   const delivLines = (vendor.deliverables || '')
     .split(/[\n,;]+/)
@@ -759,10 +779,12 @@ export function buildScopeFromEventVendor(col: EventCollection, vendor: EventVen
     due: /^\d{4}-\d{2}-\d{2}$/.test(sub?.eventDate || vendor.paymentDueDate)
       ? sub?.eventDate || vendor.paymentDueDate
       : '',
-    ...(advPct > 0 ? { deposit_pct: advPct } : {}),
+    // MON-05: the host pays the vendor. An advance already paid is stated as paid; it is never turned
+    // into a deposit, which would ask for the same money again (and ask the vendor for it).
+    payer: 'sender' as const,
     payment_terms:
       adv > 0
-        ? `Advance paid: ${formatMoney(adv, col.currency)}${vendor.utrReference ? ` (${vendor.utrReference})` : ''}. Balance ${formatMoney(Math.max(0, fee - adv), col.currency)} payable upon satisfactory completion.`
+        ? `Advance paid: ${formatMoney(adv, col.currency)}${vendor.utrReference ? ` (${vendor.utrReference})` : ''}. ${over > 0 ? `This is ${formatMoney(over, col.currency)} more than the agreed fee, to be returned or set against extras agreed in writing.` : balance > 0 ? `Balance ${formatMoney(balance, col.currency)} payable upon satisfactory completion.` : 'Nothing more is payable.'}`
         : 'Payment released in agreed milestones upon written confirmation.',
     exclusions:
       'Any extra hours, additional guests beyond agreed buffer, or out-of-scope add-ons require prior written host approval via change order.',
@@ -834,8 +856,8 @@ export const eventVendorPayloadSchema = z.object({
   contactPhone: z.string().max(40).optional().default(''),
   contactEmail: z.string().max(160).optional().default(''),
   whatsappNumber: z.string().max(40).optional().default(''),
-  agreedFee: z.number().int().min(0).max(100000000).optional().default(0),
-  advancePaid: z.number().int().min(0).max(100000000).optional().default(0),
+  agreedFee: z.number().min(0).max(100000000).optional().default(0),
+  advancePaid: z.number().min(0).max(100000000).optional().default(0),
   paymentDueDate: z.string().max(40).optional().default(''),
   utrReference: z.string().max(80).optional().default(''),
   agreementStatus: z.enum(['draft', 'whatsapp-sent', 'confirmed', 'disputed']).optional().default('draft'),

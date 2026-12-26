@@ -41,6 +41,7 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
   const {user: fbUser, loading: authLoading} = useAuth();
   const [data, setData] = useState<Accounts | null>(null);
   const [claims, setClaims] = useState<Claim[]>([]);
+  const [sameAs, setSameAs] = useState<Record<string, {seq: number; text: string}>>({});
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [note, setNote] = useState(''), [error, setError] = useState('');
   const [vpa, setVpa] = useState(''), [payee, setPayee] = useState('');
@@ -60,6 +61,12 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
     return () => clearTimeout(t);
   }, [load, authLoading, fbUser?.uid]);
   const act = async (fn: () => Promise<unknown>, done: string) => { setNote(''); try { await fn(); setNote(done); await load(); } catch (e) { setNote((e as Error).message); } };
+
+  // MON-03: a reference already on the record is asked about, so one transfer is never counted twice.
+  const confirmClaim = (id: string, extra: object = {}) => act(async () => {
+    try { await call('/api/payments/claims/' + id, send('POST', {action: 'confirm', ...extra})); }
+    catch (e) { const x = e as Error & {code?: string; data?: {seq?: number}}; if (x.code !== 'duplicate_reference' || !x.data?.seq) throw e; setSameAs(s => ({...s, [id]: {seq: x.data!.seq!, text: x.message}})); throw new Error('Not recorded yet: this reference is already on the record.'); }
+  }, 'same_as' in extra ? 'Matched to the payment already on the record.' : 'Payment confirmed and recorded.');
 
   if (authLoading) return <p role="status">Loading payment settings…</p>;
   if (error) return <p role="alert">{error}</p>;
@@ -117,7 +124,8 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
       <h3 id="claims-h">Payments clients reported</h3>
       {claims.length ? <ul className={styles.list}>{claims.map(c => <li key={c.id} className={styles.item} data-testid="claim">
         <span><strong>{fmt(c.amount_minor, c.currency)}</strong> · {c.title} ({c.client}) · {c.purpose === 'invoice' ? `invoice #${c.invoice_seq}` : c.purpose} · {c.method === 'upi' ? 'UPI' : 'bank transfer'} ref <span className={styles.mono}>{c.utr}</span>{c.payer_name ? ` · from ${c.payer_name}` : ''}</span>
-        <span><button type="button" className="primary" onClick={() => void act(() => call('/api/payments/claims/' + c.id, send('POST', {action: 'confirm'})), 'Payment confirmed and recorded.')} data-testid="claim-confirm">Confirm received</button> <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/claims/' + c.id, send('POST', {action: 'reject'})), 'Claim rejected.')}>Not received</button></span>
+        {sameAs[c.id] ? <span role="group" aria-label="Already on the record" data-testid="claim-duplicate"><span className={styles.warn}>{sameAs[c.id].text}</span> <button type="button" className="primary" onClick={() => void confirmClaim(c.id, {same_as: sameAs[c.id].seq})}>Same payment</button> <button type="button" className="secondary" onClick={() => void confirmClaim(c.id, {confirm_duplicate: true})}>Another payment: record it</button></span>
+        : <span><button type="button" className="primary" onClick={() => void confirmClaim(c.id)} data-testid="claim-confirm">Confirm received</button> <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/claims/' + c.id, send('POST', {action: 'reject'})), 'Claim rejected.')}>Not received</button></span>}
       </li>)}</ul> : <p className={styles.fine}>No payments waiting for your confirmation.</p>}
     </section>}
     {showInbox && alerts.length > 0 && <section className={styles.card} aria-labelledby="alerts-h">

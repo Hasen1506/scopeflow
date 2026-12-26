@@ -4,6 +4,7 @@
 // versions of the same scenarios are in tests/ws-03-invoicing.mjs (run by test:local in CI).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import fc from 'fast-check';
 import {freezeClock} from '../support/property.mjs';
 
 freezeClock();
@@ -29,16 +30,15 @@ function project({fee, rate = 18, gst} = {}) {
 }
 const docOf = (content, seq) => { const g = I.invoiceGross(content); return {row: {id: 'i' + seq, seq, number: content.number, version: 1, amount: content.total, currency: 'INR', issued: content.issued, content: JSON.stringify(content)}, content, total: content.breakdown.total, gross: g.total, gross_taxable: g.taxable, credited: 0, credited_taxable: 0, cancelled_by: [], legacy: false}; };
 /** The invoice route's decision for one request (pure mirror of POST /api/scopes/[id]/invoices). */
-function issue(p, {amount, includes_tax = false, tds = null}) {
+function issue(p, {amount, includes_tax = false, tds = null, ceiling = null}) {
   const cap = C.computeInvoiceable(p.agreement, p.docs);
   const input = {...base, amount, includes_tax, tax_pct: p.rate, gst: p.gst, agreed_total: p.agreement.total / 100};
-  const gross = I.grossBreakdown(input);
-  const final = cap.advances > 0 && gross.taxable >= cap.gross_taxable;
-  const problem = I.invoiceProblem(gross, cap, 'INR', final);
+  const pieces = p.docs.invoices.filter(i => !C.cancelled(i)).length + p.docs.vouchers.length + p.docs.credits.length;
+  const {gross, final, problem} = I.planInvoice(I.grossBreakdown(input), cap, {currency: 'INR', rate: p.rate, kind: p.kind, pieces, typed: includes_tax && ceiling === null, ceiling});
   if (problem) return {status: problem.status, ...problem};
   const advances = final ? C.unadjustedAdvances(p.docs) : [];
   const seq = ++p.seq;
-  const content = I.invoiceContent({...input, number: I.invoiceNumber('INV-', seq), advances, cap, tds});
+  const content = I.invoiceContent({...input, number: I.invoiceNumber('INV-', seq), advances, cap, tds, gross});
   p.docs.invoices.push(docOf(content, seq));
   return {status: 201, content, cap: C.computeInvoiceable(p.agreement, p.docs)};
 }
@@ -54,6 +54,24 @@ function credit(p, seq, amount = null) {
   if (content.full) inv.cancelled_by.push(content.number);
   return content;
 }
+
+test('MON-02: milestone invoices add up to the signed total for any fee, rate, split and place of supply', () => {
+  fc.assert(fc.property(fc.integer({min: 10_000, max: 90_000_000}), fc.constantFrom(0, 5, 12, 18, 28), fc.constantFrom(undefined, intra, {...intra, client_state: '29'}),
+    fc.array(fc.integer({min: 1, max: 40}), {minLength: 1, maxLength: 11}), (fee, rate, gst, weights) => {
+      const p = project({fee, rate, gst}), whole = weights.reduce((a, b) => a + b, 0);
+      // Shares of the total, the last taking the remainder, as lib/minor.ts allocatePct does.
+      const shares = weights.map(w => Math.floor(p.agreement.total * w / whole)); shares[shares.length - 1] += p.agreement.total - shares.reduce((a, b) => a + b, 0);
+      for (const share of shares) {
+        if (share <= 0) return;
+        const r = issue(p, {amount: share / 100, includes_tax: true, ceiling: share});
+        assert.equal(r.status, 201, JSON.stringify({share, left: C.computeInvoiceable(p.agreement, p.docs), r}));
+      }
+      assert.equal(p.docs.invoices.reduce((t, i) => t + i.total, 0), p.agreement.total, 'the invoices add up to what was signed');
+      assert.equal(p.docs.invoices.reduce((t, i) => t + i.gross_taxable, 0), fee, 'and their value to the fee');
+      const left = C.computeInvoiceable(p.agreement, p.docs);
+      assert.deepEqual([left.total, left.taxable, left.over], [0, 0, 0]);
+    }), {numRuns: 400});
+});
 
 test('C2: three ₹1,000 invoices on a ₹1,000 fee (no tax): only the first is issued', () => {
   // @covers C2
