@@ -475,6 +475,8 @@
   "side.saidWrong": "{signer} said on {date} that this is not right: {reason}",
   "side.change": "Change my answer",
   "side.kept": "Kept on {date}",
+  "side.before": "Before",
+  "side.after": "After",
   "side.happened": "happened on {date}",
   "side.open": "Open {name}",
   "side.gone": "copy removed, fingerprint kept",

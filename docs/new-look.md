@@ -15,7 +15,7 @@ the rest of the money before the work is done.
 | NL-03 | Asha | Today was only drawn full. A first day has nothing; a busy month has forty things | An empty Today that starts something; the five most urgent, then "Show all" |
 | NL-04 | Priya | Had to say yes or no to the whole thing; one question about the handles held up everything | Questions and offers, one at a time, before and after the yes |
 | NL-05 | Dev, Ravi | "New agreement" assumed you do the work. They are the ones paying | It asks first: "I do the work" or "I'm paying" |
-| NL-06 | Meera | "Ask everyone" with 240 guests needs a price back, not only yes or no | A question can ask for a price; the vendor answers with one |
+| NL-06 | Meera | "Ask everyone" with 240 guests needs a price back, not only yes or no | A question can ask for a price; the vendor answers with one, and the event adds them up |
 | NL-07 | Dev | The landlord holds the power. A link to sign, first, can lose the flat | The check gives a polite message to send first, and the link second |
 | NL-08 | Dev | Twenty photos on moving-in day. They lived in one browser, and went with the phone | Many at once; a copy is stored, and the original's fingerprint and an outside time stamp are on the record |
 | NL-09 | everyone | Old links in messages and emails must open in either look | The same addresses in both looks |
@@ -29,16 +29,33 @@ the rest of the money before the work is done.
 | NL-17 | Priya | The ready-made answers stood above the main one | The main answer first |
 | NL-18 | Asha | A line of help ran out of its box on a laptop | Fixed in both looks |
 | NL-19 | Dev | Moving notes to an agreement listed the agreements without their names | Named, with the other person |
-
 | NL-20 | Asha | "New agreement" first asked what to do with an unfinished draft, before anything was chosen | The page opens; the draft is still under "Not sent yet" |
 | NL-21 | Asha | A design job that excludes photography called the client "Vendor / Host" | The other side is a vendor, contractor or landlord only when you are the one paying |
 | NL-22 | Asha, in Tamil | The next step and the record were in English on an otherwise Tamil page | Said in Hindi and Tamil, in both looks |
 | NL-23 | Asha | The draft page offered the ways to start again, right after choosing one | Only on the start page |
+| NL-24 | Meera | The wedding was nowhere on Today; it had to be found through You | One line on Today, "What you are planning" |
+| NL-25 | Meera | An event vendor and the agreement with them did not know of each other: the plan said "Not sent yet" beside a link already sent, and offered to make another | "Get a yes" joins them when the agreement is written; an older agreement can be picked by hand; one vendor, one agreement |
+| NL-26 | Dev | "Full deposit is lost" and "if I am satisfied", as landlords write it, were not noticed | Found, in both looks |
+| NL-27 | Dev | Text in Hindi or Tamil was read by rules that know only English, and came out clean | It says it was not read |
+| NL-28 | Dev | A page that did not know the title yet opened the editor on the example job | The editor opens what was handed over and asks for the rest |
+| NL-29 | Dev, Ravi | The payer's own record said "Payment received" for money they had sent | "Paid ₹1,50,000 on 26 Dec" |
 
-NL-16 to NL-23 were found by using the built version in a browser, not on the canvas.
+NL-16 to NL-29 were found by using the built version in a browser, not on the canvas. All 29 are built.
 
-Built so far: NL-01 to NL-05, NL-09 to NL-11 and NL-13 to NL-23. NL-06, NL-07, NL-08 and NL-12 are finished with
-the screens for the person who pays.
+Not built, though it was on the canvas: sharing an event's cost with family. It needs other people to see the
+event, which is a decision about privacy, not a screen.
+
+## For the person who pays
+
+- **Check** (`/check`): their words with the risky parts marked, what to ask for, a polite message first and the
+  link second (`lib/check-text.ts`, `app/look/check-page.tsx`).
+- **Event** (`/events`): one question to every vendor at once, answered by each on their own page; money out with
+  nothing agreed comes first (`app/look/event-page.tsx`). Dates, places and people are the page of the old look.
+- **Paid ahead** (both looks): before a payment is recorded, what will have been paid beside what the signed
+  schedule asks for by today (`lib/paid-ahead.ts`). It states facts and leaves the choice.
+- **The first and the last day** (both looks): "Take it again" puts two photos of the same thing side by side for
+  both sides. "What you can show today" says how strong the record is, and that silence is not a yes.
+- **If the money does not come back**: three letters, from friendly to formal, that say only what is on the record.
 
 ## Two looks
 
@@ -54,7 +71,7 @@ The old look stays, for good, and is what a new visitor gets. The switch is in t
 - One state, two arrangements: `app/workspace/state.tsx` holds what is happening, and `app/look/` or
   `app/workspace/shell.tsx` shows it. The forms are the same components, so a fix in one is a fix in both.
 
-`tests/e2e/new-look.spec.ts` walks the switch, both sides and every page in light and dark.
+`tests/e2e/new-look.spec.ts` walks the switch, both sides and every page in light and dark; `tests/e2e/payer-side.spec.ts` walks the payer's.
 
 ## The record behind it
 

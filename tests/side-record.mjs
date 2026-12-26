@@ -86,6 +86,15 @@ ok(await call(p.side, 'POST', {kind: 'point_reply', payload: {ref_seq: point.seq
 point = ok(await call(p.side, 'POST', {kind: 'point_reply', payload: {ref_seq: point.seq, to_seq: point.last.seq, reply: 'agree'}}), 201).side.points[0];
 eq(point.state, 'settled'); assert.match(point.outcome.text, /days$/); passed++;
 
+// ---- The same thing photographed again stands beside the first photo, on both pages ------------------------
+{
+  const o = await project(), one = ok(await upload(o, jpeg(21)), 201).file, two = ok(await upload(o, jpeg(22)), 201).file;
+  ok(await call(o.side, 'POST', {kind: 'kept', payload: {title: 'Hall', what: 'photo', files: [file(one, original)]}}), 201);
+  ok(await call(o.side, 'POST', {kind: 'kept', payload: {title: 'Hall, again', what: 'photo', files: [file(two, original)], again_of: 7}}), 409);
+  ok(await call(o.side, 'POST', {kind: 'kept', payload: {title: 'Hall, again', what: 'photo', files: [file(two, original)], again_of: 1}}), 201);
+  eq(ok(await call(o.link, 'GET', undefined, client), 200).side.items.map(i => i.again_of ?? null), [null, 1]);
+}
+
 // ---- Different things said at the same moment are all kept, in one unbroken chain --------------------------
 const many = await Promise.all(Array.from({length: 4}, (_, i) => call(p.side, 'POST', {kind: 'kept', payload: {title: 'Note ' + i, what: 'note', note: 'Said at the same time'}})));
 eq(many.map(x => x.status), [201, 201, 201, 201]);

@@ -29,3 +29,13 @@
 .name{font-family:var(--font-ui);font-size:var(--fs-3);font-weight:var(--fw-3);line-height:var(--lh-3)}
 .panel>button,.items>li>button,.points>li>button{justify-self:start}
 .panel>p{margin:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair figure{display:grid;gap:6px;align-content:start;margin:0}
+.pair figcaption{font-weight:var(--fw-3)}
+.pair .files{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.proof{display:grid;gap:10px}
+.proof ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.proof li{display:grid;gap:4px;align-content:start;padding:14px 16px;border:2px dashed var(--rule-strong);border-radius:var(--r-sm)}
+.proof li[data-on=true]{border-style:solid;border-color:var(--accent)}
+.proof strong{display:flex;align-items:center;gap:8px;font-weight:var(--fw-3)}
+.proof svg{flex:none}

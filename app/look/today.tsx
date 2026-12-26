@@ -6,6 +6,7 @@ import type {Ws} from '../workspace/state';
 import type {Card} from '../workspace/home-cards';
 import {waiting} from '../workspace/home-cards';
 import {ClaimAnswer, claimAmount, type Claim} from './claims';
+import {Plans} from './plans';
 import {MoneyBar, moneyParts, Sheets, TwoSlips, type YesState} from './mark';
 import {useWords} from './words';
 import {sayNext} from '@/lib/i18n/next-strings';
@@ -72,6 +73,7 @@ export function Today({w, claims, onClaim, open, start, error}: {w: Ws; claims: 
     <main className={s.page} id="content" tabIndex={-1}>
       {error && <p className="error" role="alert">{error}</p>}
       <div className={s.first}><TwoSlips state="none" big /><h1>{t.firstTitle}</h1><p>{t.firstBody}</p><button type="button" className={s.fill} onClick={start}>{t.add}</button></div>
+      <Plans />
     </main>
   );
   const many = w.cards.length + drafts.length > 4;
@@ -82,6 +84,7 @@ export function Today({w, claims, onClaim, open, start, error}: {w: Ws; claims: 
       <Sheets
         you={<section aria-labelledby="turn-you"><h2 id="turn-you">{t.yourTurn}</h2>{n ? list(shown) : <p className={s.calm}>{t.nothingYours}</p>}{n > FIRST && <button type="button" className={s.line} aria-expanded={all} onClick={() => setAll(a => !a)}>{all ? t.showFewer : fill(t.showAll, {n})}</button>}</section>}
         them={<section aria-labelledby="turn-them"><h2 id="turn-them">{t.theirTurn}</h2>{theirs.length ? list(theirs) : <p className={s.calm}>{t.nothingTheirs}</p>}</section>} />
+      <Plans />
       {many && <label className={s.find}>{t.find}<input ref={searchRef} type="search" value={query} placeholder={t.findPh} aria-keyshortcuts="/" onChange={e => setQuery(e.target.value)} /></label>}
       {running.length > 0 && <section className={s.block} aria-labelledby="running"><h2 id="running">{t.running}</h2><ul className={s.rows}>{running.map(row)}</ul></section>}
       {drafts.length > 0 && <section className={s.block} aria-labelledby="drafts"><h2 id="drafts">{t.drafts}</h2><ul className={s.rows}>{drafts.map(d => <li key={d.key} className={s.draft}><TwoSlips state="none" label={t.nobody} /><div><h3><button type="button" className={s.name} onClick={d.open}>{d.title.trim() || t.untitled}</button></h3><p>{d.note}</p></div><div className={s.acts}>{d.drop && <button type="button" className="help-link" onClick={d.drop}>{t.discard}</button>}<button type="button" className="secondary" onClick={d.open}>{t.goOn}</button></div></li>)}</ul></section>}

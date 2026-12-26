@@ -1040,6 +1040,8 @@ html[data-theme="e"]{--font-display:var(--font-anek-latin),var(--font-anek-devan
 html[data-theme="e"] .topbar:has(.navlinks){visibility:hidden}
 html[data-theme="e"] .topbar{border-bottom:0}
 html[data-theme="e"] .topbar::after,html[data-theme="e"] .step-num,html[data-theme="e"] .paper::before,html[data-theme="e"] .paper::after,html[data-theme="e"] .footer-art{display:none}
+/* The server sends the old look; whoever uses the new one never sees it, or types into it, before the change. */
+html[data-theme="e"] .old-look{visibility:hidden}
 html[data-theme="e"] :is(h1,h2,h3,.h-sub,.lp-ask dt){font-stretch:88%;letter-spacing:-.01em}
 html[data-theme="e"] :is(h1,h2) em,html[data-theme="e"] :is(.tagline,.quote,.wordmark em,.footer-col p,.paper .quiet,.paper-footer span){font-style:normal}
 html[data-theme="e"] :is(.eyebrow,.action-label,.scope-stats span,.pay-grid :is(dt,span),.agreement-grid span,.shield-facts dt,.msme-table thead th,.events-kpi-label,.events-vendor-kicker,.events-vendor-money span,.diff-badge,.plan-flag,.advisor-msg-role,.item-mobile-label){text-transform:none;letter-spacing:0}

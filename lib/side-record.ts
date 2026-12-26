@@ -52,6 +52,8 @@ export const keptSchema = z.object({
   /** False keeps it to yourself: the other side sees that a private entry exists, never what it says. */
   visible: z.boolean().default(true),
   salt: z.string().max(80).optional(),
+  /** The same thing photographed again (the day you leave, after the work): both pages show the two side by side. */
+  again_of: z.number().int().min(1).optional(),
 }).strict().refine(k => k.files.length > 0 || k.note.length >= 2, 'Add a photo, a file or a note.');
 export const keptAnswerSchema = z.object({
   ref_seq: z.number().int().min(1),
@@ -137,6 +139,8 @@ export function keptItems(entries: SideEntry[], lastOpened: string | null = null
   for (const i of items) i.strength = i.answer ? (i.answer.answer === 'right' ? 'agreed' : 'disputed') : i.shown && lastOpened && lastOpened > i.shown ? 'seen' : 'kept';
   return items;
 }
+/** The earlier photo of the same thing, when the reader may see it. */
+export const earlierOf = (item: KeptView, items: KeptView[]) => item.again_of ? items.find(i => i.seq === item.again_of) ?? null : null;
 /** Private entries are chained by fingerprint; the other side is told how many there are. */
 export const hiddenCount = (entries: SideEntry[]) => entries.filter(e => e.payload === null && e.kind === 'kept').length;
 
@@ -195,7 +199,10 @@ export function checkSide(kind: SideKind, payload: unknown, actor: SideActor, en
     if (p.last.reply === 'no' && r.reply === 'agree') return 'There is nothing to agree to: the last answer was no. Suggest something else.';
     return null;
   }
-  if (kind === 'kept') return null;
+  if (kind === 'kept') {
+    const again = (payload as Kept).again_of;
+    return again === undefined || keptItems(entries).some(i => i.seq === again && i.by === actor && i.files.length) ? null : 'The earlier photo was not found on this record.';
+  }
   const ref = (payload as {ref_seq: number}).ref_seq, item = keptItems(entries).find(i => i.seq === ref);
   if (!item) return 'That was not found on this record.';
   if (kind === 'shown') return item.shown ? 'They can already see this.' : null;

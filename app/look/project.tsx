@@ -24,7 +24,8 @@ import {settingsStep} from '../workspace/settings';
 import type {Ws} from '../workspace/state';
 import {ClaimAnswer, claimAmount, type Claim} from './claims';
 import {MoneyBar, moneyParts, Sheets, TwoSlips, type Part} from './mark';
-import {useWords} from './words';
+import {Letters} from './letters';
+import {usePayerWords, useWords} from './words';
 import {sayNext} from '@/lib/i18n/next-strings';
 import s from './look.module.css';
 
@@ -149,7 +150,7 @@ function Agreement({w, tab, setTab, claims, onClaim, error}: Props) {
         <div className={s.forms}>{paymentStep(w)}</div>
       </div>
 
-      <div {...panel('record')}><Record w={w} side={side} who={who} /></div>
+      <div {...panel('record')}><Record w={w} side={side} who={who} yesOn={inForce?.decided ?? null} /></div>
     </main>
   );
 }
@@ -169,15 +170,15 @@ export function Money({parts, currency, balance, youPay}: {parts: Part[]; curren
 type Line = {key: string; by: 'you' | 'them' | 'service'; name?: string; what: string; at: string};
 const SHOWN = 12;
 /** Everything either side did, newest first, from every part of the record. */
-function Record({w, side, who}: {w: Ws; side: Side; who: string}) {
-  const {t, fill, lang} = useWords(), active = w.active!, lv = w.ledgerView, zone = w.timeZone, [all, setAll] = useState(false);
+function Record({w, side, who, yesOn}: {w: Ws; side: Side; who: string; yesOn: string | null}) {
+  const {t, p: pay, fill, day, lang} = usePayerWords(), active = w.active!, lv = w.ledgerView, zone = w.timeZone, youPay = senderPays(active.content), [all, setAll] = useState(false);
   // The entries use the same translations as the client's page; English shows until they have loaded.
   const [, loaded] = useState('');
   useEffect(() => { void loadCatalog(lang).then(() => loaded(lang), () => {}); }, [lang]);
   const base = lv?.baseline?.content, items = base ? [...(lv?.agreement?.items ?? []), ...(lv?.agreement?.removed ?? [])] : [];
   const lines: Line[] = [
     ...w.history.flatMap((v): Line[] => [{key: 'v' + v.version, by: 'you', what: fill(t.sentV, {n: v.version}), at: v.created}, ...(v.decided ? [{key: 'd' + v.version, by: 'them' as const, name: v.signer ?? undefined, what: fill(v.status === 'approved' ? t.yesV : t.noV, {n: v.version}), at: v.decided}] : [])]),
-    ...(lv?.entries ?? []).map((e): Line => ({key: 'l' + e.seq, by: e.actor === 'client' ? 'them' : e.actor === 'system' ? 'service' : 'you', what: sayEntry(e, active.content.currency, items, base?.client_inputs ?? [], translator(lang)), at: e.created})),
+    ...(lv?.entries ?? []).map((e): Line => ({key: 'l' + e.seq, by: e.actor === 'client' ? 'them' : e.actor === 'system' ? 'service' : 'you', what: youPay && e.kind === 'payment_received' && e.payload ? fill(pay.didPay, {amount: formatMoney(Number((e.payload as {amount: number}).amount), active.content.currency), date: day((e.payload as {received: string}).received)}) : sayEntry(e, active.content.currency, items, base?.client_inputs ?? [], translator(lang)), at: e.created})),
     ...(side.view?.items ?? []).flatMap((i): Line[] => [{key: 'k' + i.seq, by: i.by === 'owner' ? 'you' : 'them', what: fill(t.photo, {title: i.title}), at: i.created}, ...(i.shown && i.shown !== i.created ? [{key: 's' + i.seq, by: i.by === 'owner' ? 'you' as const : 'them' as const, what: fill(t.shownOn, {title: i.title}), at: i.shown}] : []), ...(i.answer ? [{key: 'a' + i.answer.seq, by: i.by === 'owner' ? 'them' as const : 'you' as const, name: i.answer.signer, what: fill(i.answer.answer === 'right' ? t.yesOn : t.noOn, {title: i.title}), at: i.answer.on}] : [])]),
     ...(side.view?.points ?? []).flatMap(p => p.said.map((x, i): Line => ({key: 'p' + x.seq, by: x.by === 'owner' ? 'you' : 'them', name: x.by === 'client' ? x.name : undefined, what: i === 0 ? fill(t.asked, {title: p.topic}) : fill(t.answered, {title: p.topic, text: x.reply === 'agree' ? t.settled : x.reply === 'no' ? t.refused : x.text || (x.amount !== null ? formatMoney(x.amount, active.content.currency) : '')}), at: x.on}))),
   ].sort((a, b) => b.at.localeCompare(a.at));
@@ -204,6 +205,7 @@ function Record({w, side, who}: {w: Ws; side: Side; who: string}) {
     </div>
     <div className={s.forms}>
       <section className="editor flow-step" aria-labelledby="kept-h"><div className="step-head"><h3 id="kept-h">{t.keep}</h3></div><KeptPanel side={side} projectId={active.project_id} who={who} readonly={!!w.archived} /></section>
+      {youPay && w.activeOv && w.activeOv.paid > 0 && <Letters who={who} title={active.content.title} currency={active.content.currency} paid={w.activeOv.paid} yesOn={yesOn?.slice(0, 10) ?? null} kept={side.view?.items.filter(i => i.by === 'owner' && i.shown).length ?? 0} phone={w.trust?.client_phone ?? ''} />}
       {settingsStep(w)}
     </div>
   </>;

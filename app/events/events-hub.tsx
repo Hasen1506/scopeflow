@@ -29,6 +29,7 @@ import { privateStore, readPrivate, writePrivate } from '@/lib/private-storage';
 import { formatMoney } from '@/lib/currency';
 import { JURISDICTIONS, type JurisdictionId } from '@/lib/legal-shield';
 import { handToEditor } from '@/lib/deal-draft';
+import { rememberVendor } from '@/lib/event-link';
 import {
   buildScopeFromEventVendor,
   cleanLegacyPhantomGuests,
@@ -444,6 +445,7 @@ export default function EventsHub() {
       const current = activeRef.current;
       if (!current) return;
       const scope = buildScopeFromEventVendor(current, vendor);
+      rememberVendor(current.id, vendor.id);
       handToEditor(scope, '/events');
       router.push('/?guided=1');
     },

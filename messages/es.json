@@ -475,6 +475,8 @@
   "side.saidWrong": "{signer} dijo el {date} que no es correcto: {reason}",
   "side.change": "Cambiar mi respuesta",
   "side.kept": "Guardado el {date}",
+  "side.before": "Antes",
+  "side.after": "Después",
   "side.happened": "ocurrió el {date}",
   "side.open": "Abrir {name}",
   "side.gone": "copia retirada, huella conservada",

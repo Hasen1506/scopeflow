@@ -6,8 +6,10 @@ import {useConfirm} from '../a11y';
 import {fill, SIDE_STRINGS} from '@/lib/i18n/side-strings';
 import {formatDay} from '@/lib/time';
 import type {Ready} from '@/lib/shrink-image';
-import {KEPT_KINDS, SIDE_FILES_PER_ENTRY, type KeptKind, type KeptView} from '@/lib/side-record';
-import {Files} from './files';
+import {earlierOf, KEPT_KINDS, SIDE_FILES_PER_ENTRY, type KeptKind, type KeptView} from '@/lib/side-record';
+import {PAYER_STRINGS} from '@/lib/i18n/payer-strings';
+import {Proof} from './proof';
+import {Pair} from './files';
 import {readyFiles, type Side} from './use-side';
 import s from './side.module.css';
 
@@ -15,8 +17,8 @@ const localToday = () => { const d = new Date(); return new Date(d.getTime() - d
 
 /** What is kept around this agreement, and a way to keep more. The same panel in both looks. */
 export function KeptPanel({side, projectId, who, readonly = false, start = 0, files: given = null}: {side: Side; projectId: string; who: string; readonly?: boolean; /** Raised to open the form from elsewhere on the page. */ start?: number; /** Files that came from somewhere else (shared from the phone). */ files?: File[] | null}) {
-  const {lang} = useAppLang(), t = SIDE_STRINGS[lang], v = {who}, day = (iso: string) => formatDay(iso.slice(0, 10), lang);
-  const [form, setForm] = useState<'photo' | 'message' | null>(null), [picked, setPicked] = useState<Ready[]>([]), [left, setLeft] = useState<string[]>([]), [reading, setReading] = useState(false);
+  const {lang} = useAppLang(), t = SIDE_STRINGS[lang], p = PAYER_STRINGS[lang], v = {who}, day = (iso: string) => formatDay(iso.slice(0, 10), lang);
+  const [form, setForm] = useState<'photo' | 'message' | null>(null), [again, setAgain] = useState<KeptView | null>(null), [picked, setPicked] = useState<Ready[]>([]), [left, setLeft] = useState<string[]>([]), [reading, setReading] = useState(false);
   const input = useRef<HTMLInputElement>(null), handled = useRef(0), [confirm, dialog] = useConfirm();
   async function take(list: File[]) {
     if (!list.length) return;
@@ -27,23 +29,26 @@ export function KeptPanel({side, projectId, who, readonly = false, start = 0, fi
   const taken = useRef<File[] | null>(null);
   useEffect(() => { if (given?.length && taken.current !== given) { taken.current = given; queueMicrotask(() => void take(given)); } });
   useEffect(() => { if (start && handled.current !== start) { handled.current = start; input.current?.click(); } }, [start]);
-  const close = () => { setForm(null); setPicked([]); setLeft([]); };
-  const items = [...(side.view?.items ?? [])].reverse();
+  const close = () => { setForm(null); setAgain(null); setPicked([]); setLeft([]); };
+  const items = [...(side.view?.items ?? [])].reverse(), base = `/api/scopes/${projectId}/side/files/`;
+  const repeat = (i: KeptView) => { setAgain(i); input.current?.click(); };
   return (
     <div className={s.panel} data-testid="kept">
       <p className="quiet">{fill(t.keepBody, v)}</p>
       <input ref={input} type="file" multiple accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={e => { const list = [...e.target.files ?? []]; e.target.value = ''; void take(list); }} />
-      {!readonly && !form && <div className="actions"><button type="button" className="primary" onClick={() => input.current?.click()}><Camera size={16} aria-hidden="true" />{t.addPhotos}</button><button type="button" className="secondary" onClick={() => setForm('message')}><NotebookPen size={15} aria-hidden="true" />{t.addNote}</button></div>}
-      {form && <KeepForm key={form} start={form} who={who} side={side} picked={picked} left={left} reading={reading} onMore={() => input.current?.click()} onDrop={f => setPicked(p => p.filter(x => x !== f))} onDone={close} />}
+      {side.view && items.length > 0 && <Proof view={side.view} />}
+      {!readonly && !form && <div className="actions"><button type="button" className="primary" onClick={() => { setAgain(null); input.current?.click(); }}><Camera size={16} aria-hidden="true" />{t.addPhotos}</button><button type="button" className="secondary" onClick={() => setForm('message')}><NotebookPen size={15} aria-hidden="true" />{t.addNote}</button></div>}
+      {form && <KeepForm key={form + (again?.seq ?? '')} start={form} again={again} who={who} side={side} picked={picked} left={left} reading={reading} onMore={() => input.current?.click()} onDrop={f => setPicked(p => p.filter(x => x !== f))} onDone={close} />}
       {side.error && <p className="error" role="alert">{side.error}</p>}
       {side.view?.state === 'invalid' && <p className="error" role="alert">{fill(t.broken, {reason: side.view.reason ?? ''})}</p>}
       {side.view && !items.length && !form && <p className="muted-box">{t.empty}</p>}
       {items.length > 0 && <ol className={s.items}>{items.map(i => <li key={i.seq} id={'kept-' + i.seq}>
         <div className={s.itemHead}><strong>{i.title}</strong><Strength i={i} t={t} day={day} /></div>
-        <Files item={i} base={`/api/scopes/${projectId}/side/files/`} open={t.open} gone={t.gone} />
+        <Pair item={i} earlier={earlierOf(i, items)} words={[p.before, p.after]} base={base} open={t.open} gone={t.gone} />
         {i.note && <p className={i.what === 'message' ? s.quote : undefined}>{i.said_by && <b>{i.said_by}: </b>}{i.note}</p>}
         {i.answer?.note && <p className={s.quote}>{i.answer.note}</p>}
-        <p className="fine flush">{fill(t.kept, {date: day(i.created)})}{i.happened && i.happened !== i.created.slice(0, 10) ? ` · ${day(i.happened)}` : ''}{side.view!.dated.includes(i.seq) ? ` · ${t.dated}` : ''}</p>
+        <p className="fine flush">{fill(t.kept, {date: day(i.created)})}{i.happened && i.happened !== i.created.slice(0, 10) ? ` · ${fill(p.happened, {date: day(i.happened)})}` : ''}{side.view!.dated.includes(i.seq) ? ` · ${t.dated}` : ''}</p>
+        {!readonly && !form && i.by === 'owner' && i.what === 'photo' && i.files.length > 0 && !items.some(x => x.again_of === i.seq) && <button type="button" className="link-button" onClick={() => repeat(i)}>{p.takeAgain}<span className="sr-only">: {i.title}</span></button>}
         {!i.shown && !readonly && <button type="button" className="link-button" disabled={side.busy} onClick={async () => { if (await confirm({title: fill(t.showNow, v), body: t.showNowBody, confirmLabel: fill(t.showNow, v), cancelLabel: t.cancel})) await side.add('shown', {ref_seq: i.seq}, crypto.randomUUID()); }}>{fill(t.showNow, v)}</button>}
       </li>)}</ol>}
       {items.length > 0 && <p className="fine">{t.onRecord} {t.theyKeep}</p>}
@@ -59,9 +64,9 @@ function Strength({i, t, day}: {i: KeptView; t: typeof SIDE_STRINGS.en; day: (is
   return i.strength === 'seen' ? <span className="tag status-pending">{t.seen}</span> : null;
 }
 
-function KeepForm({start, who, side, picked, left, reading, onMore, onDrop, onDone}: {start: 'photo' | 'message'; who: string; side: Side; picked: Ready[]; left: string[]; reading: boolean; onMore: () => void; onDrop: (f: Ready) => void; onDone: () => void}) {
-  const {lang} = useAppLang(), t = SIDE_STRINGS[lang], [today] = useState(localToday), id = useId();
-  const [what, setWhat] = useState<KeptKind>(start), [title, setTitle] = useState(start === 'photo' ? fill(t.photosOn, {date: formatDay(today, lang)}) : ''), [note, setNote] = useState(''), [saidBy, setSaidBy] = useState(''), [happened, setHappened] = useState(today), [visible, setVisible] = useState(true);
+function KeepForm({start, again, who, side, picked, left, reading, onMore, onDrop, onDone}: {start: 'photo' | 'message'; again: KeptView | null; who: string; side: Side; picked: Ready[]; left: string[]; reading: boolean; onMore: () => void; onDrop: (f: Ready) => void; onDone: () => void}) {
+  const {lang} = useAppLang(), t = SIDE_STRINGS[lang], p = PAYER_STRINGS[lang], [today] = useState(localToday), id = useId();
+  const [what, setWhat] = useState<KeptKind>(start), [title, setTitle] = useState(again ? fill(p.againTitle, {title: again.title}).slice(0, 160) : start === 'photo' ? fill(t.photosOn, {date: formatDay(today, lang)}) : ''), [note, setNote] = useState(''), [saidBy, setSaidBy] = useState(''), [happened, setHappened] = useState(today), [visible, setVisible] = useState(true);
   const [sending, setSending] = useState(0), [requestId] = useState(() => crypto.randomUUID()), first = useRef<HTMLInputElement>(null);
   useEffect(() => { first.current?.focus({preventScroll: true}); }, []);
   const thumbs = useMemo(() => picked.map(f => ({f, url: f.blob.type.startsWith('image/') ? URL.createObjectURL(f.blob) : ''})), [picked]);
@@ -70,11 +75,12 @@ function KeepForm({start, who, side, picked, left, reading, onMore, onDrop, onDo
     e.preventDefault();
     const files = picked.length ? await side.upload(picked, setSending) : [];
     if (!files) { setSending(0); return; }
-    const ok = await side.add('kept', {title, what: files.length || what !== 'photo' ? what : 'note', note, said_by: what === 'message' ? saidBy : '', happened, files, visible}, requestId);
+    const ok = await side.add('kept', {title, what: files.length || what !== 'photo' ? what : 'note', note, said_by: what === 'message' ? saidBy : '', happened, files, visible, ...(again && files.length ? {again_of: again.seq} : {})}, requestId);
     setSending(0); if (ok) onDone();
   }
   return (
     <form className={s.form} onSubmit={save} data-testid="keep-form">
+      {again && <p className="quiet">{fill(p.againOf, {title: again.title})}</p>}
       {reading && <p className="quiet" role="status">{t.reading}</p>}
       {left.map(l => <p key={l} className="error" role="alert">{l}</p>)}
       {thumbs.length > 0 && <ul className={s.files}>{thumbs.map(({f, url}) => <li key={f.sha256 + f.name} className={url ? undefined : s.paper}>

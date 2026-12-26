@@ -2,12 +2,12 @@
 import {useState} from 'react';
 import {Check} from 'lucide-react';
 import {api, post} from '@/app/ui-core';
-import {Files} from '@/app/side/files';
+import {Pair} from '@/app/side/files';
 import {sayError, type Translate} from '@/lib/i18n';
 import {formatMoney} from '@/lib/scope';
 import {exponentOf} from '@/lib/minor';
 import {formatDay} from '@/lib/time';
-import type {KeptView, PointView, Said} from '@/lib/side-record';
+import {earlierOf, type KeptView, type PointView, type Said} from '@/lib/side-record';
 import type {SideView} from '@/lib/side-record-server';
 import {CodeNote, OtpGate, type CodeCheck} from './otp-gate';
 import s from '@/app/side/side.module.css';
@@ -24,13 +24,13 @@ export function KeptHere({side, check, ...x}: Shared & {side: SideView; check: C
   return (
     <section className={'editor ' + s.panel + ' ' + s.card} aria-labelledby="h-kept" id="kept" data-testid="kept-here">
       <h2 id="h-kept">{t('side.title')}</h2>
-      {side.items.length > 0 && <><p className="quiet">{t('side.intro')}</p><ol className={s.items}>{[...side.items].reverse().map(i => <KeptCard key={i.seq + '-' + (i.answer?.seq ?? 0)} i={i} check={check} {...x} />)}</ol></>}
+      {side.items.length > 0 && <><p className="quiet">{t('side.intro')}</p><ol className={s.items}>{[...side.items].reverse().map(i => <KeptCard key={i.seq + '-' + (i.answer?.seq ?? 0)} i={i} earlier={earlierOf(i, side.items)} check={check} {...x} />)}</ol></>}
       {side.private_entries > 0 && <p className="fine">{t('side.private', {count: side.private_entries})}</p>}
     </section>
   );
 }
 
-function KeptCard({i, check, token, signer, name, setName, readonly, t, onChanged}: Shared & {i: KeptView; check: CodeCheck}) {
+function KeptCard({i, earlier, check, token, signer, name, setName, readonly, t, onChanged}: Shared & {i: KeptView; earlier: KeptView | null; check: CodeCheck}) {
   const [why, setWhy] = useState<string | null>(null), [again, setAgain] = useState(false);
   const [asking, setAsking] = useState<'right' | 'wrong' | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [requestId] = useState(() => crypto.randomUUID());
   async function answer(value: 'right' | 'wrong', session = '') {
@@ -48,7 +48,7 @@ function KeptCard({i, check, token, signer, name, setName, readonly, t, onChange
   return (
     <li id={'kept-' + i.seq}>
       <h3 className={s.name}>{i.title}</h3>
-      <Files item={i} base={`/api/review/${token}/side/files/`} open={t('side.open', {name: '{name}'})} gone={t('side.gone')} />
+      <Pair item={i} earlier={earlier} words={[t('side.before'), t('side.after')]} base={`/api/review/${token}/side/files/`} open={t('side.open', {name: '{name}'})} gone={t('side.gone')} />
       {i.note && <p className={i.what === 'message' ? s.quote : undefined}>{i.said_by && <b>{i.said_by}: </b>}{i.note}</p>}
       <p className="fine flush">{t('side.kept', {date: formatDay(i.created.slice(0, 10), t.lang)})}{i.happened && i.happened !== i.created.slice(0, 10) ? ' · ' + t('side.happened', {date: formatDay(i.happened, t.lang)}) : ''}</p>
       {a && <p className={a.answer === 'right' ? 'chain ok' : undefined} role="status">{a.answer === 'right' ? t('side.saidRight', {signer: a.signer, date: formatDay(a.on.slice(0, 10), t.lang)}) : <strong>{t('side.saidWrong', {signer: a.signer, date: formatDay(a.on.slice(0, 10), t.lang), reason: a.note})}</strong>}</p>}

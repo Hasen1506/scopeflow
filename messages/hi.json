@@ -475,6 +475,8 @@
   "side.saidWrong": "{signer} ने {date} को कहा कि यह सही नहीं है: {reason}",
   "side.change": "मेरा जवाब बदलें",
   "side.kept": "{date} को रखा गया",
+  "side.before": "पहले",
+  "side.after": "बाद में",
   "side.happened": "{date} की बात",
   "side.open": "{name} खोलें",
   "side.gone": "कॉपी हटाई गई, फ़िंगरप्रिंट रखा है",
