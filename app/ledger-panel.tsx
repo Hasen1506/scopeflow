@@ -1,12 +1,14 @@
 'use client';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {FilePlus2, Gift, Inbox, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, PackageCheck} from 'lucide-react';
-import {coSummary, deliveriesOf, describeEntry, type Agreement, type ChangeOrder, type LedgerEntry} from '@/lib/ledger';
+import {coSummary, deliveriesOf, requestsOf, describeEntry, type Agreement, type ChangeOrder, type LedgerEntry} from '@/lib/ledger';
 import {formatMoney, label, type Item, type Scope} from '@/lib/scope';
 import {itemsTotal} from '@/lib/money';
 import {formatInZone, formatDay} from '@/lib/time';
 import {ItemsEditor} from './items-editor';
-import {ScopeCheck} from './scope-check';
+import {useChangeNotice} from './workspace/client-notices';
+import {ChangeDesk} from './change-desk';
+import type {AiStatus} from './scope-check';
 import {api, post, Skeleton} from './ui';
 import {changeOrderProblems, changeOrderNudges, nextForm, type LedgerForm} from '@/lib/ledger-form';
 import RateCardPicker from './components/slots/rate-card-picker';
@@ -19,12 +21,17 @@ export type LedgerView = {
   agreement: Agreement | null; entries: LedgerEntry[];
   chain: {intact: true; head: string; count: number} | {intact: false; at: number; reason: string};
 };
-type CoPrefill = Partial<Pick<ChangeOrder, 'title' | 'reason' | 'request_quote' | 'add_items' | 'remove_item_ids' | 'fee_delta' | 'days_delta' | 'revisions_delta' | 'bank_delta' | 'revises' | 'rate_card'>>;
+type CoPrefill = Partial<Pick<ChangeOrder, 'title' | 'reason' | 'request_quote' | 'add_items' | 'remove_item_ids' | 'fee_delta' | 'days_delta' | 'revisions_delta' | 'bank_delta' | 'revises' | 'rate_card' | 'request_seq'>>;
 type Form = LedgerForm;
 // The viewer's own calendar date, not UTC's (feedback that arrived this morning in Chennai is dated today).
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLoadError, openChangeOrder = 0, reload = 0}: {projectId: string; reviewUrl: string | null; timeZone?: string | null; onView?: (view: LedgerView) => void; onLoadError?: (message: string) => void; openChangeOrder?: number; reload?: number}) {
+/** The record starts with its latest entries; the rest is one press away. */
+const SHOWN_ENTRIES = 4;
+
+export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '', ai = null, onView, onLoadError, openChangeOrder = 0, reload = 0}: {projectId: string; client?: string; ai?: AiStatus | null; reviewUrl: string | null; timeZone?: string | null; onView?: (view: LedgerView) => void; onLoadError?: (message: string) => void; openChangeOrder?: number; reload?: number}) {
+  const [noticesAt, setNoticesAt] = useState(0), clientNotice = useChangeNotice(projectId, noticesAt + reload);
+  const who = client.trim() || 'your client';
   const [view, setView] = useState<LedgerView | null>(null);
   const [form, setForm] = useState<Form>(null);
   const [coSeed, setCoSeed] = useState<CoPrefill>({});
@@ -34,6 +41,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
   // P4: the refresh button shows that it is working.
   const [refreshing, setRefreshing] = useState(false);
   const [roundNote, setRoundNote] = useState('');
+  const [allEntries, setAllEntries] = useState(false);
   const pendingWrite = useRef<{signature:string;id:string}|null>(null);
   // LT-08: withdrawals in flight (optimistic: the CO shows as withdrawn at once; a second click is ignored).
   const [withdrawing, setWithdrawing] = useState<number[]>([]);
@@ -84,7 +92,8 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
       pendingWrite.current=null;
       dirty.current = false;
       setView(result); setForm(null); restoreFocus(opener.current, toolbar.current?.querySelector('button'));
-      setNotice(kind === 'change_order' ? `CO-${result.seq} recorded${result.withdrawn ? `, replacing CO-${result.withdrawn} (withdrawn)` : ''}. The client can approve it on their review link.` : 'Recorded on the ledger.');
+      if (kind === 'change_order') setNoticesAt(n => n + 1);
+      setNotice(kind === 'change_order' ? `${(payload as ChangeOrder).title} is on ${who}’s link to approve${result.withdrawn ? `. It replaces CO-${result.withdrawn}` : ''}.` : kind === 'request_answer' ? `Answered. ${who} sees it on their link.` : 'Recorded on the ledger.');
       return true;
     } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
@@ -112,11 +121,14 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
     } catch (e) { setError((e as Error).message); } finally { withdrawInflight.current.delete(seq); setWithdrawing(w => w.filter(x => x !== seq)); }
   }
 
+  const fullOrder = (seed: CoPrefill): ChangeOrder => ({title: '', reason: '', request_quote: '', add_items: [], remove_item_ids: [], fee_delta: 0, days_delta: 0, revisions_delta: 0, ...seed});
   if (!view) return <section className="ledger section-gap"><h4 className="h-sub">Agreement ledger</h4>{error ? <p className="error" role="alert">{error}</p> : <Skeleton lines={3} cards={1} label="Loading ledger…" />}</section>;
   const a = view.agreement, base = view.baseline?.content;
   const cur = a?.currency ?? 'USD';
+  const own = view.baseline ? view.entries.filter(e => e.baseline_version === view.baseline!.version) : [];
+  const waitingCos = a?.change_orders.filter(c => c.status === 'proposed') ?? [];
   const items = base ? [...(a?.items ?? []), ...(a?.removed ?? [])] : [];
-  const deliveries = view.baseline ? deliveriesOf(view.entries.filter(e => e.baseline_version === view.baseline!.version)) : [];
+  const deliveries = deliveriesOf(own);
   // Toolbar buttons only open or switch forms; they never close one or discard typed input (see lib/ledger-form.ts).
   const discard = () => confirm({title: 'Discard the form you started?', body: 'Nothing from it has been recorded.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true});
   const openForm = async (f: Exclude<Form, null>, seed: CoPrefill = {}) => {
@@ -138,24 +150,26 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
 
   return (
     <section className="ledger section-gap">
-      <div className="small-title">
-        <h4 className="h-sub">Agreement ledger</h4>
-        {(view.open || !view.chain.intact || view.chain.count > 0) && <span className="actions">
-          {view.chain.intact
-            ? <span className="chain ok" title={`Chain head ${view.chain.head}`}><ShieldCheck size={14} />{view.chain.count} {view.chain.count === 1 ? 'entry' : 'entries'} · {view.chain.head.slice(0, 8)}</span>
-            : <span className="chain bad"><ShieldAlert size={14} />Record check failed at entry {view.chain.at}</span>}
-          <button className="icon" aria-label="Refresh ledger" disabled={refreshing} aria-busy={refreshing || undefined} onClick={async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } }}><RefreshCw size={14} className={refreshing ? 'spin' : undefined} /></button>
-        </span>}
-      </div>
       {!view.open && <p className="muted-box">{view.reason}</p>}
       {a && base && (
         <>
+          <ChangeDesk projectId={projectId} scope={base} agreement={a} requests={requestsOf(own)} who={who} busy={busy} ai={ai} wait={view.change_orders_wait}
+            onPropose={co => submit('change_order', fullOrder(co as CoPrefill))} onAnswer={(seq, answer, note) => submit('request_answer', {request_seq: seq, answer, note})}
+            onMore={co => void openForm('change_order', co as CoPrefill)} onLogRound={note => { /* U1: a revision round is a permanent signed entry: always open the form to review it first */ setRoundNote(note); void openForm('revision_round'); }} />
+          {waitingCos.length > 0 && <ul className="receipt-list waiting-cos" aria-label={`Waiting for ${who}`} data-testid="waiting-cos">{waitingCos.map(co => <li key={co.seq}>
+            <span><strong>{co.title}</strong> · {coSummary({...co, add_items: []}, cur, a.items) || coSummary(co, cur, a.items)}<span className="fine block">Waiting for {who}{reviewUrl && <> on <a className="help-link" href={reviewUrl} target="_blank" rel="noreferrer">their link</a></>} · CO-{co.seq}</span>{!withdrawing.includes(co.seq) && clientNotice(co.seq)}</span>
+            {withdrawing.includes(co.seq) ? <span className="quiet">Withdrawing…</span> : <span className="actions">
+              <button className="link-button" disabled={busy} onClick={() => openForm('change_order', {title: co.title, reason: co.reason, request_quote: co.request_quote, add_items: co.add_items, remove_item_ids: co.remove_item_ids, fee_delta: co.fee_delta, days_delta: co.days_delta, revisions_delta: co.revisions_delta, ...(co.bank_delta ? {bank_delta: co.bank_delta} : {}), ...(co.request_seq ? {request_seq: co.request_seq} : {}), revises: co.seq})}>Revise<span className="sr-only"> CO-{co.seq}</span></button>
+              <button className="link-button" onClick={async () => { if (await confirm({title: `Withdraw CO-${co.seq}?`, body: co.title, consequence: 'The client will no longer be able to approve it. The withdrawal stays on the signed record.', confirmLabel: `Withdraw CO-${co.seq}`, cancelLabel: 'Keep it', danger: true})) void withdraw(co.seq); }}>Withdraw<span className="sr-only"> CO-{co.seq}</span></button>
+            </span>}
+          </li>)}</ul>}
+          <h4 className="h-sub section-gap">The agreement now</h4>
           <div className="agreement-grid">
             <div><span>Current fee</span><strong className="money-fig">{formatMoney(a.fee, cur)}</strong>{a.fee !== a.fee_base && <em>was {formatMoney(a.fee_base, cur)}</em>}</div>
             <div><span>Delivery</span><strong>{formatDay(a.due) || 'Not set'}</strong>{a.days_shift !== 0 && <em>{a.days_shift > 0 ? '+' : ''}{a.days_shift} days{a.due_base ? ` from ${formatDay(a.due_base)}` : ''}</em>}</div>
             <div><span>Revision rounds</span><strong className={a.rounds_over ? 'over' : ''}>{a.revisions_used} / {a.revisions_allowed}</strong><meter aria-label="Revision rounds used" aria-valuetext={`${a.revisions_used} of ${a.revisions_allowed}`} min={0} max={Math.max(1, a.revisions_allowed)} className={a.rounds_over || a.revisions_used >= a.revisions_allowed ? 'over' : undefined} value={Math.min(a.revisions_used, Math.max(1, a.revisions_allowed))} /></div>
             {a.bank && <div><span>Revision {a.bank.unit === 'hours' ? 'hours' : 'budget'}</span><strong className={(a.bank.over ? 'over ' : '') + (a.bank.unit === 'hours' ? '' : 'money-fig money-pair')}>{a.bank.unit === 'hours' ? `${a.bank.used}h / ${a.bank.allowed}h` : `${formatMoney(a.bank.used, cur)} / ${formatMoney(a.bank.allowed, cur)}`}</strong><meter aria-label={`Revision ${a.bank.unit === 'hours' ? 'hours' : 'budget'} used`} aria-valuetext={a.bank.unit === 'hours' ? `${a.bank.used} of ${a.bank.allowed} hours` : `${formatMoney(a.bank.used, cur)} of ${formatMoney(a.bank.allowed, cur)}`} min={0} max={Math.max(1, a.bank.allowed)} className={a.bank.over || a.bank.left === 0 ? 'over' : undefined} value={Math.min(a.bank.used, Math.max(1, a.bank.allowed))} />{a.bank.over > 0 && <em>{a.bank.unit === 'hours' ? `${a.bank.over}h over` : `${formatMoney(a.bank.over, cur)} over`}{a.bank.overage_value > 0 ? ` · ${formatMoney(a.bank.overage_value, cur)} billable` : ''}</em>}</div>}
-            <div><span>Goodwill absorbed</span><strong className="money-fig">{formatMoney(a.goodwill_value, cur)}</strong>{a.goodwill_hours > 0 && <em>{a.goodwill_hours}h unbilled</em>}</div>
+            {a.goodwill.length > 0 && <div><span>Goodwill absorbed</span><strong className="money-fig">{formatMoney(a.goodwill_value, cur)}</strong>{a.goodwill_hours > 0 && <em>{a.goodwill_hours}h unbilled</em>}</div>}
           </div>
           {a.bank && a.bank.left === 0 && (
             <div className="muted-box warn-box">
@@ -169,21 +183,24 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
               <div className="actions gap-top"><button className="secondary" onClick={() => openForm('change_order', {title: 'Additional revision round', reason: 'All included revision rounds have been used.', revisions_delta: 1})}>Draft a change order for an extra round</button></div>
             </div>
           )}
-          {a.pending > 0 && <p className="fine">{a.pending} change order{a.pending > 1 ? 's' : ''} awaiting the client{reviewUrl ? ' on ' : '.'}{reviewUrl && <a className="help-link" href={reviewUrl} target="_blank" rel="noreferrer">their review link</a>}</p>}
           {base.engagement === 'retainer' && base.retainer && <RetainerPanel projectId={projectId} items={a.items} onChanged={load} />}
-          <ScopeCheck projectId={projectId} busy={busy} onDraft={co => openForm('change_order', co)} onLogRound={note => { /* U1: a revision round is a permanent signed entry: always open the form to review it first */ setRoundNote(note); void openForm('revision_round'); }} />
           {view.superseding && <p className="muted-box" role="note" data-testid="ledger-superseding">{view.change_orders_wait ? `Version ${view.baseline!.version} still applies. ${view.change_orders_wait}` : `Your client did not approve version ${view.superseding.version}, so version ${view.baseline!.version} still applies.`}</p>}
           {deliveries.length > 0 && <ul className="receipt-list section-gap" aria-label="Deliveries" data-testid="owner-deliveries">{deliveries.map(d => <li key={d.seq}>
             <span><strong>{base.milestones?.find(m => m.id === d.milestone_id)?.title ?? 'Delivery'}</strong> · {formatDay(d.delivered)}{d.state === 'objected' && <span className="quiet"> · “{d.reason}”</span>}</span>
             <span className={d.state === 'accepted' ? 'ok-text' : d.state === 'objected' ? 'warn-text' : 'quiet'}>{d.state === 'accepted' ? `Accepted by ${d.by}, ${formatDay(d.on)}` : d.state === 'objected' ? `Not accepted by ${d.by}, ${formatDay(d.on)}` : d.state === 'recorded' ? `You recorded acceptance on ${formatDay(d.on)}; your client can still answer` : 'Waiting for your client'}</span>
           </li>)}</ul>}
           <div className="actions section-gap" ref={toolbar}>
-            <button type="button" className={toggle('change_order')} aria-pressed={form === 'change_order'} disabled={busy || !!view.change_orders_wait} onClick={() => openForm('change_order')}><FilePlus2 size={16} />Change order</button>
-            <button type="button" className={toggle('revision_round')} aria-pressed={form === 'revision_round'} disabled={busy} onClick={() => openForm('revision_round')}><RotateCcw size={16} />Revision round</button>
-            {!!base.client_inputs?.length && <button type="button" className={toggle('client_input')} aria-pressed={form === 'client_input'} disabled={busy} onClick={() => openForm('client_input')}><Inbox size={16} />Client input received</button>}
-            <button type="button" className={toggle('delivery')} aria-pressed={form === 'delivery'} disabled={busy} onClick={() => openForm('delivery')}><PackageCheck size={16} />Delivery</button>
-            <button type="button" className={toggle('goodwill')} aria-pressed={form === 'goodwill'} disabled={busy} onClick={() => openForm('goodwill')}><Gift size={16} />Goodwill</button>
+            <button type="button" className={toggle('delivery')} aria-pressed={form === 'delivery'} disabled={busy} onClick={() => openForm('delivery')}><PackageCheck size={16} />Record a delivery</button>
           </div>
+          <details className="disclosure more-to-record">
+            <summary>Record something else <span className="quiet">· a round of changes, something they sent, work you did for free</span></summary>
+            <div className="actions">
+              <button type="button" className={toggle('revision_round')} aria-pressed={form === 'revision_round'} disabled={busy} onClick={() => openForm('revision_round')}><RotateCcw size={16} />Revision round</button>
+              {!!base.client_inputs?.length && <button type="button" className={toggle('client_input')} aria-pressed={form === 'client_input'} disabled={busy} onClick={() => openForm('client_input')}><Inbox size={16} />Client input received</button>}
+              <button type="button" className={toggle('goodwill')} aria-pressed={form === 'goodwill'} disabled={busy} onClick={() => openForm('goodwill')}><Gift size={16} />Goodwill</button>
+              <button type="button" className={toggle('change_order')} aria-pressed={form === 'change_order'} disabled={busy || !!view.change_orders_wait} onClick={() => openForm('change_order')}><FilePlus2 size={16} />Change order</button>
+            </div>
+          </details>
           <div ref={formArea}>
             {form === 'change_order' && <ChangeOrderForm key={JSON.stringify(coSeed)} seed={coSeed} agreement={a} scope={base} projectId={projectId} busy={busy} error={error} onInvalid={setError} onDirty={setDirty} onSubmit={(p, id) => submit('change_order', p, id)} onCancel={closeForm} />}
             {form === 'revision_round' && <RoundForm key={roundNote} busy={busy} error={error} used={a.revisions_used} allowed={a.revisions_allowed} bank={a.bank} currency={cur} seedNote={roundNote} onDirty={setDirty} onSubmit={p => submit('revision_round', p)} onCancel={closeForm} />}
@@ -195,10 +212,19 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
       )}
       {error && !form && <p className="error" role="alert">{error}</p>}
       {notice && <p className="muted-box" role="status">{notice}</p>}
-      {view.entries.length === 0 && view.open && <p className="fine empty-ledger">Nothing recorded yet. Change orders, revision rounds, late client inputs and goodwill appear here as a signed timeline.</p>}
-      {view.entries.length > 0 && (
-        <ol className="timeline">
-          {[...view.entries].reverse().map(e => {
+      {(view.open || !view.chain.intact || view.chain.count > 0) && <>
+      <div className="small-title section-gap">
+        <h4 className="h-sub">Signed record</h4>
+        <span className="actions">
+          {view.chain.intact
+            ? <span className="chain ok" title={`Chain head ${view.chain.head}`}><ShieldCheck size={14} />{view.chain.count} {view.chain.count === 1 ? 'entry' : 'entries'} · {view.chain.head.slice(0, 8)}</span>
+            : <span className="chain bad"><ShieldAlert size={14} />Record check failed at entry {view.chain.at}</span>}
+          <button className="icon" aria-label="Refresh the record" disabled={refreshing} aria-busy={refreshing || undefined} onClick={async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } }}><RefreshCw size={14} className={refreshing ? 'spin' : undefined} /></button>
+        </span>
+      </div>
+        {view.entries.length === 0 && view.open && <p className="fine empty-ledger">Nothing after the approval yet. Changes, deliveries and payments appear here, each one signed.</p>}
+        {view.entries.length > 0 && <ol className="timeline">
+          {[...view.entries].reverse().slice(0, allEntries ? undefined : SHOWN_ENTRIES).map(e => {
             const found = a?.change_orders.find(c => c.seq === e.seq);
             const co = found && withdrawing.includes(found.seq) ? {...found, status: 'withdrawn' as const} : found;
             const stale = view.baseline && e.baseline_version !== view.baseline.version;
@@ -209,15 +235,12 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, onView, onLo
                   {co && <span className={'tag status-' + (co.status === 'proposed' ? 'pending' : co.status === 'approved' ? 'approved' : 'changes_requested')}>{label(co.status)}</span>}
                 </div>
                 <span className="fine">Entry {e.seq} · {formatInZone(e.created, timeZone)} · {e.actor === 'client' ? 'client' : e.actor === 'system' ? 'ContractLock (Razorpay)' : 'you'}{stale || !view.baseline ? ` · on version ${e.baseline_version}` : ''}</span>
-                {co?.status === 'proposed' && <span className="actions">
-                  <button className="link-button" disabled={busy} onClick={() => openForm('change_order', {title: co.title, reason: co.reason, request_quote: co.request_quote, add_items: co.add_items, remove_item_ids: co.remove_item_ids, fee_delta: co.fee_delta, days_delta: co.days_delta, revisions_delta: co.revisions_delta, ...(co.bank_delta ? {bank_delta: co.bank_delta} : {}), revises: co.seq})}>Revise<span className="sr-only"> CO-{co.seq}</span></button>
-                  <button className="link-button" disabled={withdrawing.includes(co.seq)} onClick={async () => { if (await confirm({title: `Withdraw CO-${co.seq}?`, body: co.title, consequence: 'The client will no longer be able to approve it. The withdrawal stays on the signed record.', confirmLabel: `Withdraw CO-${co.seq}`, cancelLabel: 'Keep it', danger: true})) void withdraw(co.seq); }}>Withdraw<span className="sr-only"> CO-{co.seq}</span></button>
-                </span>}
               </li>
             );
           })}
-        </ol>
-      )}
+        </ol>}
+        {view.entries.length > SHOWN_ENTRIES && <button type="button" className="link-button" aria-expanded={allEntries} onClick={() => setAllEntries(v => !v)}>{allEntries ? 'Show the latest only' : `Show all ${view.entries.length} entries`}</button>}
+      </>}
       {confirmDialog}
     </section>
   );
@@ -246,7 +269,7 @@ function ChangeOrderForm({seed, agreement, scope, projectId, busy, error, onInva
   // One id per drafted change order, so a retried submit cannot record it twice.
   const [requestId] = useState(() => crypto.randomUUID());
   const cur = agreement.currency;
-  const payload: ChangeOrder = {title, reason, request_quote: quote, add_items: add, remove_item_ids: remove, fee_delta: Number(fee) || 0, days_delta: Math.round(Number(days) || 0), revisions_delta: Math.round(Number(rounds) || 0), ...(agreement.bank && Number(bankDelta) ? {bank_delta: Number(bankDelta)} : {}), ...(seed.revises ? {revises: seed.revises} : {}), ...(rateCard ? {rate_card: rateCard} : {})};
+  const payload: ChangeOrder = {title, reason, request_quote: quote, add_items: add, remove_item_ids: remove, fee_delta: Number(fee) || 0, days_delta: Math.round(Number(days) || 0), revisions_delta: Math.round(Number(rounds) || 0), ...(agreement.bank && Number(bankDelta) ? {bank_delta: Number(bankDelta)} : {}), ...(seed.revises ? {revises: seed.revises} : {}), ...(seed.request_seq ? {request_seq: seed.request_seq} : {}), ...(rateCard ? {rate_card: rateCard} : {})};
   const nudges = changeOrderNudges(payload);
   const itemTotal = itemsTotal(add, cur).total; // R4-02: qty × unit_price lines count like on the client page
   const fingerprint = JSON.stringify(payload);

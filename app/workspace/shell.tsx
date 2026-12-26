@@ -44,6 +44,7 @@ export default function Workspace(){
   const hasSessionUser=signedIn||Boolean(fbUser);
   const authPending=authLoading||(Boolean(fbUser)&&loading);
   const holdForSignedIn=loading&&(authHint||hasSessionUser||!trying);
+  const agreed=active?.status==='approved';
   const wideShell=!showLanding&&(hasSessionUser||trying)&&tab==='project'&&layoutMode==='edit';
   // Visual re-audit #6: once the deposit/schedule conflict is fixed (Clear deposit), the banner stops naming it.
   const shownError=bannerAfterFix(error,DEPOSIT_SCHEDULE_CONFLICT,hasDepositScheduleConflict(draft));
@@ -70,7 +71,7 @@ export default function Workspace(){
      {cameFrom&&!active&&<Link className="back-link" href={cameFrom} onClick={leaveGuided}><ArrowLeft size={15} aria-hidden="true"/>{BACK_LABELS[cameFrom]}</Link>}
      <div className="ph-title"><div><h1>{(active?active.content.title:draft.title.trim())||(isSample?'Example scope':E.newScopeBtn)}</h1>{active&&<p className="quiet">{active.content.client} · Version {active.version}</p>}</div>{active&&<StageChip stage={stage}/>}</div>
      {opening?<Skeleton lines={2} label="Opening project…"/>:<StageTracker steps={steps}/>}
-     {active&&<NextStep tone={stage==='changes_requested'||stage==='change_pending'||stage==='archived'?'attention':stage==='approved'?'ok':'info'} title={next.title} actions={nextActions}>{next.kind==='send'&&activeOv?.last_sent?<>{/* X7: a status line, then the fine print */}<span className="block">Emailed {daysAgo(activeOv.last_sent).text}{activeOv.reminders?` (${activeOv.reminders} reminder${activeOv.reminders>1?'s':''} so far)`:''}. The decision appears here as soon as it is made.</span><span className="block fine flush">{activeOv.reminders>=3?'That is the most reminders ContractLock sends for one version, so contact your client directly.':'A reminder resends the same link with a short note, at most once a day.'}</span></>:next.detail}{stage==='approved'&&activeOv&&(activeOv.balance??0)>0&&<> <strong>{formatMoney(activeOv.balance??0,activeOv.currency)} is still to collect</strong>: record payments in step 4 as they arrive.</>}</NextStep>}
+     {active&&<NextStep tone={stage==='changes_requested'||stage==='change_pending'||stage==='archived'?'attention':stage==='approved'?'ok':'info'} title={next.title} actions={nextActions}>{next.kind==='send'&&activeOv?.last_sent?<>{/* X7: a status line, then the fine print */}<span className="block">Emailed {daysAgo(activeOv.last_sent).text}{activeOv.reminders?` (${activeOv.reminders} reminder${activeOv.reminders>1?'s':''} so far)`:''}. The decision appears here as soon as it is made.</span><span className="block fine flush">{activeOv.reminders>=3?'That is the most reminders ContractLock sends for one version, so contact your client directly.':'A reminder resends the same link with a short note, at most once a day.'}</span></>:next.detail}{stage==='approved'&&activeOv&&(activeOv.balance??0)>0&&<> <strong>{formatMoney(activeOv.balance??0,activeOv.currency)} is still to collect</strong>: record payments under Payment as they arrive.</>}</NextStep>}
     </div>
     <div className="ws-layout-bar no-print">
       <div className="ws-layout-tabs" role="group" aria-label="Workspace layout">
@@ -80,11 +81,9 @@ export default function Workspace(){
       </div>
       {layoutMode==='edit'&&<div className="actions"><button type="button" className="secondary events-compact-btn" title="See the exact zero-signup page your vendor or client opens" onClick={()=>setPreviewModalOpen(true)}><Eye size={14} aria-hidden="true"/><span>{E.testReviewLink}</span></button><button type="button" className="secondary events-compact-btn" onClick={()=>window.print()}><Printer size={14} aria-hidden="true"/><span>{E.printPdf}</span></button></div>}
     </div>
-    <div className={'work-grid is-'+layoutMode}><div className={'flow-col'+(!active?' editing':'')}>
-     {scopeStep(w)}
-     {approvalStep(w)}
-     {changesStep(w)}
-     {paymentStep(w)}
+    <div className={'work-grid is-'+layoutMode}><div className={'flow-col'+(!active?' editing':'')+(agreed?' is-agreed':'')}>
+     {/* Once it is agreed, what happens next is changes and money; the text and its approval are the reference below. */}
+     {agreed?<>{changesStep(w)}{paymentStep(w)}{scopeStep(w)}{approvalStep(w)}</>:<>{scopeStep(w)}{approvalStep(w)}{changesStep(w)}{paymentStep(w)}</>}
      {settingsStep(w)}
      <div className="notice-dock" ref={dock}>{shownError&&<p className="error" role="alert">{shownError}</p>}{notice&&<p className="muted-box" role="status"><span>{notice}</span><button type="button" className="dismiss" aria-label="Dismiss message" onClick={()=>setNotice('')}><X size={14}/></button></p>}{undo&&<p className="muted-box" role="status"><span>Your previous draft was replaced. <button className="help-link" onClick={undoReplace}>Undo</button> <button className="help-link" onClick={()=>setUndo(null)}>Dismiss</button></span></p>}</div>
     </div>

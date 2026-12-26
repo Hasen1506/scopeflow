@@ -59,15 +59,18 @@ for (const [name, device] of Object.entries(PHONES)) {
       await expect(page.getByText('Verified · sealed by ContractLock')).toBeVisible();
       await noHorizontalScroll(page);
       // CO card inputs and actions are inside the screen and work by touch.
-      for (const field of [card.getByLabel('Your name'), card.getByLabel(/Comment/)]) {
+      // Somebody else answers: the name can be changed; saying no asks for the reason.
+      await card.getByRole('button', {name: 'Not you?'}).tap();
+      await card.getByRole('button', {name: 'Decline'}).tap();
+      for (const field of [card.getByLabel('Your name'), card.getByLabel(/What is the reason/)]) {
         const box = (await field.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
       }
       await card.getByLabel('Your name').tap();
       await card.getByLabel('Your name').fill('TEST Client');
-      await card.getByRole('checkbox').tap();
-      const approve = card.getByRole('button', {name: 'Approve change'});
+      await card.getByRole('button', {name: 'Go back'}).tap();
+      const approve = card.getByRole('button', {name: /^Approve for/});
       await approve.scrollIntoViewIfNeeded();
       await expect(approve).toBeInViewport();
       await expect(card.getByRole('button', {name: 'Decline'})).toBeInViewport();

@@ -3,8 +3,6 @@ import {useEffect, useId, useRef, useState} from 'react';
 import {Copy, Search} from 'lucide-react';
 import type {RadarResult} from '@/lib/radar';
 import {providerName} from '@/lib/llm-names';
-import type {Agreement, ChangeOrder} from '@/lib/ledger';
-import type {Scope} from '@/lib/scope';
 import {api, post} from './ui';
 
 export type AiStatus = {enabled: boolean; provider: string | null; model?: string | null; careful_model?: string | null; warning?: string | null; reason?: string};
@@ -25,23 +23,16 @@ export function AiQuality({ai, value, onChange}: {ai: AiStatus; value: 'fast' | 
 const verdicts: Record<RadarResult['verdict'], {text: string; tone: string}> = {
   in_scope: {text: 'Covered by the agreement', tone: 'approved'},
   revision: {text: 'Revision round', tone: 'pending'},
-  out_of_scope: {text: 'Not covered: scope creep', tone: 'changes_requested'},
+  out_of_scope: {text: 'Not covered', tone: 'changes_requested'},
   ambiguous: {text: 'Unclear', tone: 'pending'},
 };
 
 /**
- * PR E: scope-creep radar. Paste a client message and get a verdict that cites the clause of the
- * agreement it rests on (keyword check, or an AI check when the server has a key), with a one-click
- * change order draft. Nothing is sent or recorded until you choose to.
+ * Before approval: paste what the client asked for and see whether the version they have covers it, with
+ * the clause it rests on. Once the scope is agreed the change desk (app/change-desk.tsx) does this and prices it.
+ * Nothing is sent or recorded.
  */
-export function ScopeCheck({projectId, busy, onDraft, onLogRound, onRevise, ai: given}: {
-  projectId: string; ai?: AiStatus; scope?: Scope; agreement?: Agreement; busy: boolean;
-  /** After approval: turn a not-covered request into a change order. */
-  onDraft?: (co: Partial<ChangeOrder>) => void;
-  onLogRound?: (note: string) => void;
-  /** Before approval: there is no agreement to amend yet, so offer to revise the scope instead. */
-  onRevise?: () => void;
-}) {
+export function ScopeCheck({projectId, busy, onRevise, ai: given}: {projectId: string; ai?: AiStatus; busy: boolean; onRevise: () => void}) {
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<RadarResult | null>(null);
   const [used, setUsed] = useState<{enabled: boolean; provider: string | null; model?: string | null} | null>(null);
@@ -65,11 +56,11 @@ export function ScopeCheck({projectId, busy, onDraft, onLogRound, onRevise, ai: 
   }
   return (
     <details className="scope-check section-gap">
-      <summary><Search size={15} /> Scope-creep radar: is this request covered?{onRevise && <span className="quiet"> · before approval</span>}</summary>
-      {onRevise && <p className="fine">Nothing is approved yet, so this checks the version you sent. If a request is not covered, revise the scope before the client signs rather than agreeing to it informally.</p>}
+      <summary><Search size={15} /> Did they ask for something more? See if it is covered</summary>
+      <p className="fine">Nothing is approved yet, so this checks the version you sent. If a request is not covered, revise the scope before the client signs rather than agreeing to it informally.</p>
       <label>Client’s request<textarea rows={3} maxLength={4000} value={message} placeholder="Paste the email or chat message" onChange={e => { setMessage(e.target.value); setResult(null); }} /></label>
       {ai?.enabled && <AiQuality ai={ai} value={quality} onChange={setQuality} />}
-      <button type="button" className="secondary" disabled={checking || message.trim().length < 5} onClick={check}>{checking ? 'Checking…' : onRevise ? 'Check against this version' : 'Check against the agreement'}</button>
+      <button type="button" className="secondary" disabled={checking || message.trim().length < 5} onClick={check}>{checking ? 'Checking…' : 'Check against this version'}</button>
       {error && <p className="error" role="alert">{error}</p>}
       {result && v && (
         <div className="check-result" role="status">
@@ -81,9 +72,7 @@ export function ScopeCheck({projectId, busy, onDraft, onLogRound, onRevise, ai: 
           <label>Suggested reply<textarea rows={3} readOnly value={result.reply} onFocus={e => e.target.select()} /></label>
           <div className="actions">
             <button type="button" className="secondary" onClick={async () => { try { await navigator.clipboard.writeText(result.reply); flagCopy('ok'); } catch { flagCopy('fail'); } }}><Copy size={15} />{copied === 'ok' ? 'Copied' : 'Copy reply'}</button>{copied === 'fail' && <span className="error-text" role="status">Copy failed. Select the reply and copy it.</span>}
-            {onDraft && result.change_order && <button type="button" className="primary" disabled={busy} onClick={() => onDraft(result.change_order!)}>Draft change order</button>}
-            {onLogRound && result.verdict === 'revision' && result.rounds_left > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => onLogRound(message.trim().slice(0, 300))}>Log as revision round</button>}
-            {onRevise && (result.verdict === 'out_of_scope' || result.verdict === 'ambiguous') && <button type="button" className="primary" disabled={busy} onClick={onRevise}>Revise the scope</button>}
+            {(result.verdict === 'out_of_scope' || result.verdict === 'ambiguous') && <button type="button" className="primary" disabled={busy} onClick={onRevise}>Revise the scope</button>}
           </div>
         </div>
       )}

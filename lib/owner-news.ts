@@ -13,7 +13,7 @@ const text = (v: unknown, max = 600) => typeof v === 'string' ? v.trim().slice(0
 const amount = (d: Data) => typeof d.amount_minor === 'number' && typeof d.currency === 'string' ? formatMoney(fromMinor(d.amount_minor, d.currency), d.currency) : '';
 const METHOD: Record<string, string> = {upi: 'UPI', bank_transfer: 'bank transfer', other: 'another way'};
 
-export const CLIENT_ANSWERS = ['approved', 'changes_requested', 'co_approved', 'co_declined', 'delivery_accepted', 'delivery_objected'] as const;
+export const CLIENT_ANSWERS = ['approved', 'changes_requested', 'co_approved', 'co_declined', 'delivery_accepted', 'delivery_objected', 'change_request'] as const;
 export type ClientAnswer = typeof CLIENT_ANSWERS[number];
 const ANSWER: Record<ClientAnswer, {head: (t: string, what: string) => string; action: string}> = {
   approved: {head: t => `${t} was approved`, action: 'Open the project:'},
@@ -22,6 +22,7 @@ const ANSWER: Record<ClientAnswer, {head: (t: string, what: string) => string; a
   co_declined: {head: (t, what) => `${what} on ${t} was declined`, action: 'Open the project:'},
   delivery_accepted: {head: t => `A delivery on ${t} was accepted`, action: 'Open the project to invoice it:'},
   delivery_objected: {head: t => `Something is wrong with a delivery on ${t}`, action: 'Open the project to put it right:'},
+  change_request: {head: t => `Your client asked for something more on ${t}`, action: 'See whether it is covered, then price it or say it is included:'},
 };
 const ALERT: Record<string, string> = {
   payment_unrecorded: 'The provider took the payment, but it could not be added to the record.',

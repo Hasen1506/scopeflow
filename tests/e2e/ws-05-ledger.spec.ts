@@ -56,10 +56,9 @@ test('ws-05: CO-1 +₹7,500.50 approved on the client page; the receipt carries 
   const pending = cpage.locator('.change-order');
   await expect(pending).toContainText('CO-1');
   await expect(cpage.getByText('Verified · sealed by ContractLock')).toBeVisible(); // integration: WS-07 §6.1 chip wording (was "Verified in your browser")
-  await pending.getByLabel('Your name').fill('TEST Client');
-  await pending.getByRole('checkbox').check();
+  await expect(pending).toContainText('Answering as TEST Client.'); // the name on the approval; one press answers
   const settle = cpage.waitForResponse(r => r.url().includes('/change-order') && r.request().method() === 'POST');
-  await pending.getByRole('button', {name: 'Approve change'}).click();
+  await pending.getByRole('button', {name: 'Approve for ₹8,850.59'}).click();
   const res = await settle;
   expect(res.status()).toBe(200);
   const body = await res.json();
@@ -80,7 +79,7 @@ test('ws-05: withdrawing a change order answers in under 2 s and a double click 
   await changeOrder(page, baseURL!, p.project_id, {title: 'TEST first change', fee_delta: 1000});
   const second = await changeOrder(page, baseURL!, p.project_id, {title: 'TEST second change', fee_delta: 2000});
   const ledger = await openProject(page, title);
-  const row = (t: string) => ledger.locator('ol.timeline > li').filter({hasText: t}).filter({has: page.getByRole('button', {name: 'Withdraw'})});
+  const row = (t: string) => ledger.getByTestId('waiting-cos').locator('li').filter({hasText: t});
 
   const posted = page.waitForResponse(r => r.url().endsWith(`/api/scopes/${p.project_id}/ledger`) && r.request().method() === 'POST');
   // UX-C41: withdrawal is confirmed in an in-app dialog (no native confirm); the timing starts at the confirm.

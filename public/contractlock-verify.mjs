@@ -145,4 +145,9 @@ async function main(args) {
   console.log(`\n${{verified: 'VERIFIED: every part of this record holds.', incomplete: 'NOT FULLY VERIFIED: nothing is broken, but see the notes above.', failed: 'FAILED: do not rely on this record.'}[verdict]}`);
   return verdict === 'verified' ? 0 : verdict === 'incomplete' ? 2 : 1;
 }
-if (typeof process !== 'undefined' && process.versions?.node && process.argv[1] && /contractlock-verify\.mjs$/.test(process.argv[1])) main(process.argv.slice(2)).then(code => { process.exitCode = code; }, e => { console.error(e.message); process.exitCode = 2; });
+// Run as a program, whatever the file is called: a second download is saved as "contractlock-verify (1).mjs", and a
+// checker that quietly did nothing would look like a record that passed.
+const lastPart = p => String(p).split(/[\\/]/).pop();
+const isProgram = () => typeof process !== 'undefined' && !!process.versions?.node && !!process.argv?.[1]
+  && (import.meta.main ?? (/contractlock-verify/.test(process.argv[1]) || decodeURIComponent(lastPart(import.meta.url)) === lastPart(process.argv[1])));
+if (isProgram()) main(process.argv.slice(2)).then(code => { process.exitCode = code; }, e => { console.error(e.message); process.exitCode = 2; });

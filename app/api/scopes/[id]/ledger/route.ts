@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {db, json, owner, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
-import {payloadSchemas, checkEntry, deliveriesOf, verifyChain, paymentsOf, samePayment, type PaymentReceived, type Refund, type Settle, type ChangeOrder} from '@/lib/ledger';
+import {payloadSchemas, checkEntry, deliveriesOf, requestsOf, verifyChain, paymentsOf, samePayment, type PaymentReceived, type Refund, type Settle, type ChangeOrder} from '@/lib/ledger';
 import {changeBlocked, changesText, loadLedger, appendEntry, appendEntries, LedgerConflict} from '@/lib/ledger-server';
 import {formatMoney} from '@/lib/scope';
 import {formatDay} from '@/lib/time';
@@ -9,7 +9,7 @@ type Ctx = {params: Promise<{id: string}>};
 
 // WS-05: tds_credit and delivery_accepted are owner-recordable too; retainer usage goes through
 // /api/scopes/[id]/periods (it proposes overage change orders).
-const ownerKinds = ['change_order', 'goodwill', 'revision_round', 'client_input', 'payment_received', 'refund', 'settle', 'tds_credit', 'delivery', 'delivery_accepted'] as const;
+const ownerKinds = ['change_order', 'goodwill', 'revision_round', 'client_input', 'payment_received', 'refund', 'settle', 'tds_credit', 'delivery', 'delivery_accepted', 'request_answer'] as const;
 const requestSchema = z.object({
   kind: z.enum(ownerKinds),
   baseline_version: z.number().int().min(1),
@@ -99,7 +99,7 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     const wait = changesText(kind, parsed.data) ? changeBlocked(ledger.superseding, 'owner') : null;
     if (wait) return json({error: wait, code: 'newer_version_pending'}, 409);
-    const context = {...entryContext(access.timezone, ledger.baseline.decided), deliveries: deliveriesOf(ledger.entries.filter(e => e.baseline_version === baseline_version))};
+    const context = {...entryContext(access.timezone, ledger.baseline.decided), deliveries: deliveriesOf(ledger.entries.filter(e => e.baseline_version === baseline_version)), requests: requestsOf(ledger.entries.filter(e => e.baseline_version === baseline_version))};
     const revises = kind === 'change_order' ? (parsed.data as ChangeOrder).revises : undefined;
     let problem: string | null;
     if (revises !== undefined) {
@@ -113,7 +113,7 @@ export async function POST(request: Request, ctx: Ctx) {
     // SF-11: hidden goodwill exposes only its payload hash to the client; a random salt
     // stops anyone confirming a guessed value or title against that hash.
     const stored = kind === 'goodwill' && (parsed.data as {visible: boolean}).visible === false ? {...(parsed.data as object), salt: crypto.randomUUID()} : parsed.data;
-    if (problem) return json({error: problem}, kind === 'settle' && /already/.test(problem) ? 409 : 400);
+    if (problem) return json({error: problem}, (kind === 'settle' || kind === 'request_answer') && /already/.test(problem) ? 409 : 400);
     if (kind === 'payment_received' && !input.data.confirm_duplicate) {
       const p = parsed.data as PaymentReceived, same = samePayment(ledger.entries, p.reference);
       if (same) return json({error: `Reference ${p.reference} is already on the record: ${formatMoney(same.amount, ledger.content.currency)} received ${formatDay(same.received)} (entry ${same.seq}). Record it again only if this is another payment.`, code: 'duplicate_reference', seq: same.seq}, 409);

@@ -125,7 +125,7 @@ test('small UX items: CSS guards (C12 consequence, C17 archived, C48 targets, C5
 
 test('small UX items: source guards (C25, C29, C32, C33, C47, C63, C65)', () => {
   const ledger = src('app/ledger-panel.tsx'), shell = src('app/workspace/shell.tsx'), editor = src('app/workspace/editor.tsx');
-  assert.ok(ledger.includes('Nothing recorded yet.'), 'C25 empty ledger');
+  assert.ok(ledger.includes('Nothing after the approval yet.'), 'C25 empty ledger');
   assert.ok(/<meter aria-label="Revision rounds used"/.test(ledger), 'C47 meter name');
   assert.ok(src('app/scope-check.tsx').includes("setTimeout(() => setCopied('idle')"), 'C29 copy resets');
   assert.ok(!editor.includes('Import Muse draft'), 'C32 no Muse jargon in the save bar');

@@ -1,6 +1,6 @@
 import {IN_FORCE} from '@/lib/ledger-server';
 import {db, json, owner, failure} from '@/lib/server';
-import {computeAgreement, deliveriesOf, paymentsOf, refusedDelivery, type LedgerEntry} from '@/lib/ledger';
+import {computeAgreement, deliveriesOf, openRequests, paymentsOf, refusedDelivery, type LedgerEntry} from '@/lib/ledger';
 import {computeInsights} from '@/lib/insights';
 import {totals} from '@/lib/money';
 import {fromMinor} from '@/lib/minor';
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
         // When the client (anyone but the owner) opened this version's review link.
         viewed: row.views ? {first: row.first_viewed, last: row.last_viewed, count: row.views} : null};
       // AGR-03: what is agreed comes from the version in force, also while a newer one is out or was sent back.
-      if (row.in_force === null || !row.in_force_content) return {project_id: row.project_id, version: row.version, in_force: null, currency: content.currency, quoted_fee: content.fee, quoted_total: quoted.total, agreed_fee: null, agreed_total: null, pending_changes: 0, pending_value: 0, approved_changes: 0, deposit_due: null, claims: null, delivery_objected: false, paid: 0, balance: null, ...sent};
+      if (row.in_force === null || !row.in_force_content) return {project_id: row.project_id, version: row.version, in_force: null, currency: content.currency, quoted_fee: content.fee, quoted_total: quoted.total, agreed_fee: null, agreed_total: null, pending_changes: 0, pending_value: 0, approved_changes: 0, deposit_due: null, claims: null, delivery_objected: false, open_requests: 0, paid: 0, balance: null, ...sent};
       const entries = (byProject.get(row.project_id) ?? []).filter(e => e.baseline_version === row.in_force);
       const signed = row.in_force === row.version ? content : JSON.parse(row.in_force_content) as Scope;
       const agreement = computeAgreement(signed, row.in_force, entries);
@@ -65,6 +65,7 @@ export async function GET(request: Request) {
         deposit_due: atSignature.deposit_pct > 0 ? atSignature.deposit : null,
         claims: claims.get(row.project_id) ?? null,
         delivery_objected: refusedDelivery(deliveriesOf(entries)),
+        open_requests: openRequests(entries),
         paid, balance: round2(Math.max(0, agreed.total - paid)), ...sent,
       };
     });

@@ -36,6 +36,8 @@ export const changeOrderSchema = z.object({
   overage: z.object({period: z.string().regex(/^\d{4}-\d{2}$/), item_id: z.string().min(1).max(40), qty: z.number().finite().positive().max(100000), usage_seq: z.number().int().min(1)}).strict().optional(),
   // WS-05 (SF-06): priced from the account rate card (provenance only; fee_delta is what applies).
   rate_card: z.object({item_id: z.string().min(1).max(40), qty: z.number().finite().positive().max(100000), unit_price_minor: z.number().int().min(0), multipliers: z.array(z.string().min(1).max(40)).max(10).default([])}).strict().optional(),
+  // The client's own request (a `change_request` entry) this change order puts a price on. Optional, so older entries keep their exact payload.
+  request_seq: z.number().int().min(1).optional(),
 }).strict().refine(
   c => c.add_items.length || c.remove_item_ids.length || c.fee_delta || c.days_delta || c.revisions_delta || c.bank_delta,
   'A change order must change deliverables, fee, timeline, revision rounds or the revision bank.',
@@ -182,6 +184,17 @@ export const deliveryObjectedSchema = z.object({
   reason: z.string().trim().min(3, 'Say what is missing or wrong').max(3000),
   signer: z.string().trim().min(2).max(120),
 }).strict();
+/** The client asks for something more, in their own words, on their own link. It asks; it changes nothing. */
+export const changeRequestSchema = z.object({
+  text: z.string().trim().min(3, 'Say what you need').max(2000),
+  name: z.string().trim().min(2, 'Enter your name').max(120),
+}).strict();
+/** The creator's answer to a request that needs no change order: it is already included, or it is a no. */
+export const requestAnswerSchema = z.object({
+  request_seq: z.number().int().min(1),
+  answer: z.enum(['included', 'declined']),
+  note: z.string().trim().max(1000).default(''),
+}).strict();
 /** The creator confirms a payment the client said they made (WS-04 UPI direct). */
 export const paymentClaimConfirmedSchema = z.object({
   claim_id: z.string().min(1).max(80),
@@ -234,6 +247,8 @@ export const payloadSchemas = {
   period_close: periodCloseSchema,
   delivery: deliverySchema,
   delivery_objected: deliveryObjectedSchema,
+  change_request: changeRequestSchema,
+  request_answer: requestAnswerSchema,
 } as const;
 /** Kinds the ledger accepts today. */
 export type ActiveEntryKind = keyof typeof payloadSchemas;
@@ -271,6 +286,8 @@ export type ExcessPayment = z.infer<typeof excessPaymentSchema>;
 export type DeliveryAccepted = z.infer<typeof deliveryAcceptedSchema>;
 export type Delivery = z.infer<typeof deliverySchema>;
 export type DeliveryObjected = z.infer<typeof deliveryObjectedSchema>;
+export type ChangeRequest = z.infer<typeof changeRequestSchema>;
+export type RequestAnswer = z.infer<typeof requestAnswerSchema>;
 export type PaymentClaimConfirmed = z.infer<typeof paymentClaimConfirmedSchema>;
 export type PeriodOpen = z.infer<typeof periodOpenSchema>;
 export type Usage = z.infer<typeof usageSchema>;
@@ -485,7 +502,7 @@ export function refundableOf(line: PaymentLine, lines: PaymentLine[]) {
  * project's time zone; `approved_on` the date (same zone) the baseline was approved. Omitted by
  * pure callers that only fold, in which case dates are not bounded.
  */
-export type EntryContext = {today?: string; approved_on?: string; /** Recorded deliveries of this agreement (AGR-05). */ deliveries?: readonly DeliveryView[]};
+export type EntryContext = {today?: string; approved_on?: string; /** Recorded deliveries of this agreement (AGR-05). */ deliveries?: readonly DeliveryView[]; /** What the client asked for (requestsOf). */ requests?: readonly RequestView[]};
 export type DeliveryView = Delivery & {seq: number; state: 'open' | 'recorded' | 'accepted' | 'objected'; by: string; on: string; reason: string; answer_seq: number | null};
 /**
  * AGR-05: every recorded delivery with its latest answer. `accepted` and `objected` come only from the
@@ -504,6 +521,34 @@ export function deliveriesOf(entries: readonly Pick<LedgerEntry, 'seq' | 'kind' 
   }
   return out;
 }
+
+export type RequestState = 'open' | 'priced' | 'approved' | 'refused' | 'included' | 'declined';
+export type RequestView = ChangeRequest & {seq: number; created: string; state: RequestState; /** The change order that prices it, when there is one. */ co: number | null; note: string};
+/** How many unanswered requests one agreement can hold, so a link cannot be used to flood the record. */
+export const OPEN_REQUESTS_MAX = 10;
+/**
+ * Every request the client made, with what became of it. A priced request follows its change order: the
+ * client's own yes (`approved`) or no (`refused`); a withdrawn change order leaves it open again.
+ */
+export function requestsOf(entries: readonly Pick<LedgerEntry, 'seq' | 'kind' | 'actor' | 'payload' | 'created'>[]): RequestView[] {
+  const out: RequestView[] = [];
+  for (const e of entries) {
+    if (!e.payload) continue;
+    if (e.kind === 'change_request' && e.actor === 'client') out.push({...(e.payload as ChangeRequest), seq: e.seq, created: e.created, state: 'open', co: null, note: ''});
+    else if (e.kind === 'request_answer' && e.actor === 'owner') {
+      const a = e.payload as RequestAnswer, q = out.find(x => x.seq === a.request_seq);
+      if (q?.state === 'open') Object.assign(q, {state: a.answer, note: a.note});
+    } else if (e.kind === 'change_order') {
+      const q = out.find(x => x.seq === (e.payload as ChangeOrder).request_seq);
+      if (q?.state === 'open') Object.assign(q, {state: 'priced', co: e.seq});
+    } else if (e.kind === 'settle') {
+      const s = e.payload as Settle, q = out.find(x => x.co === s.ref_seq);
+      if (q?.state === 'priced') Object.assign(q, s.outcome === 'withdrawn' ? {state: 'open', co: null} : {state: s.outcome === 'approved' ? 'approved' : 'refused'});
+    }
+  }
+  return out;
+}
+export const openRequests = (entries: Parameters<typeof requestsOf>[0]) => requestsOf(entries).filter(q => q.state === 'open').length;
 
 /** A refused delivery the creator still has to put right: nothing for the same milestone (or for the whole project) was delivered after it. */
 export const refusedDelivery = (deliveries: readonly DeliveryView[]): boolean =>
@@ -554,6 +599,11 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     const money = changeOrderMoneyProblems(co, baseline.currency);
     if (money.length) return money.map(([path, message]) => `${coFieldLabel(path)}: ${message}`).join('; ');
     if (co.revises !== undefined && !agreement.change_orders.some(c => c.seq === co.revises)) return `CO-${co.revises} does not exist, so it cannot be revised.`;
+    if (co.request_seq !== undefined && ctx.requests) {
+      const q = ctx.requests.find(x => x.seq === co.request_seq);
+      if (!q) return 'That request was not found.';
+      if (q.state !== 'open' && !(q.state === 'priced' && q.co === co.revises)) return 'That request has already been answered.';
+    }
     const current = new Set(agreement.items.map(i => i.id));
     const everUsed = new Set([...current, ...agreement.removed.map(i => i.id), ...agreement.change_orders.flatMap(c => c.add_items.map(i => i.id))]);
     const missing = co.remove_item_ids.filter(id => !current.has(id));
@@ -660,6 +710,18 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     if (answered?.state === 'accepted') return 'This delivery has already been accepted.';
     return dateBounds(d.objected, ctx, 'of the objection');
   }
+  if (kind === 'change_request') {
+    if (actor !== 'client') return 'Only the client asks for something, on their own link.';
+    if ((ctx.requests ?? []).filter(q => q.state === 'open').length >= OPEN_REQUESTS_MAX) return `There are already ${OPEN_REQUESTS_MAX} requests waiting for an answer. Wait for those first.`;
+    return null;
+  }
+  if (kind === 'request_answer') {
+    if (actor !== 'owner') return 'Only the creator answers a request.';
+    const q = ctx.requests?.find(x => x.seq === (payload as RequestAnswer).request_seq);
+    if (ctx.requests && !q) return 'That request was not found.';
+    if (q && q.state !== 'open') return 'That request has already been answered.';
+    return null;
+  }
   if (kind === 'period_open' || kind === 'usage' || kind === 'period_close') {
     if (actor === 'client') return 'Only the creator records retainer periods and usage.';
     const r = agreement.retainer;
@@ -707,7 +769,9 @@ export function coSummary(co: ChangeOrder, currency: string, items: Item[] = [])
 export function describeEntry(e: LedgerEntry, currency: string, items: Item[] = [], inputs: {id: string; title: string}[] = []): string {
   if (!e.payload) return e.kind === 'goodwill' ? 'Private note (hidden from client)' : 'Hidden entry';
   switch (e.kind) {
-    case 'change_order': { const co = e.payload as ChangeOrder; return `Change order CO-${e.seq} proposed: ${co.title} (${coSummary(co, currency, items)})${co.revises ? ` · revises CO-${co.revises}` : ''}`; }
+    case 'change_order': { const co = e.payload as ChangeOrder; return `Change order CO-${e.seq} proposed: ${co.title} (${coSummary(co, currency, items)})${co.revises ? ` · revises CO-${co.revises}` : ''}${co.request_seq ? ` · answers request ${co.request_seq}` : ''}`; }
+    case 'change_request': { const q = e.payload as ChangeRequest; return `${q.name} asked: “${q.text}”`; }
+    case 'request_answer': { const a = e.payload as RequestAnswer; return `Request ${a.request_seq} answered: ${a.answer === 'included' ? 'already included, no extra charge' : 'not agreed'}${a.note ? `. ${a.note}` : ''}`; }
     case 'settle': { const s = e.payload as Settle; return `CO-${s.ref_seq} ${s.outcome}${s.signer ? ' by ' + s.signer : ''}${s.comment ? ': “' + s.comment + '”' : ''}${s.co_sha256 ? ` · content ${s.co_sha256.slice(0, 12)}` : ''}`; }
     case 'goodwill': { const g = e.payload as Goodwill; return `Goodwill: ${g.title} (${formatMoney(g.value, currency)}${g.hours ? `, ${g.hours}h` : ''} not billed)`; }
     case 'revision_round': { const r = e.payload as RevisionRound; return `Revision round received ${formatDay(r.feedback_date)}${r.used !== undefined ? ` (${r.used} used from the revision bank)` : ''}${r.note ? ': ' + r.note : ''}`; }

@@ -14,4 +14,7 @@ approval, and records nothing.
 - **One-click change order**: the result carries a change-order draft (extra quantity of an existing deliverable,
   a new item, or an extra revision round) that the ledger accepts as-is; the workspace button opens it in the
   change-order form for review before anything reaches the client.
+- **In the workspace** the check lives in the Changes step (`app/change-desk.tsx`): it runs as the owner types or
+  when the client asks on their link, and one press sends the price. `quality: "words"` skips the AI and returns
+  the owner's own price for something similar.
 - MCP `check_request` now returns the same clause citations.

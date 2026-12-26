@@ -126,14 +126,13 @@ test('2: CO-1 +₹7,500.50 approved, CO-2 +₹1,000 declined → ₹38,350.59; C
   const {context, page} = await clientPage(browser);
   await page.goto('/review/' + v.token);
   const co1 = page.locator('#co-1');
-  await co1.getByLabel('Your name').fill('TEST Client');
-  await co1.getByRole('checkbox').check();
-  await co1.getByRole('button', {name: 'Approve change'}).click();
+  await expect(co1).toContainText('Answering as'); // one press: the name is the one on the approval
+  await co1.getByRole('button', {name: 'Approve for ₹8,850.59'}).click();
   await expect(page.getByTestId('co-decided-1')).toContainText('Approved');
   const co2 = page.locator('#co-2.change-order');
-  await co2.getByLabel('Your name').fill('TEST Client');
-  await co2.getByLabel(/Comment/).fill('Not this month'); // integration: a decline needs a reason (WS-05 CoCard and WS-07 card alike); this suite first ran with all WSs merged
   await co2.getByRole('button', {name: 'Decline'}).click();
+  await co2.getByLabel(/What is the reason/).fill('Not this month');
+  await co2.getByRole('button', {name: 'Send my no'}).click();
   await expect(page.getByTestId('co-decided-2')).toContainText('Declined');
   await expect(agreementNow(page, 'fee')).toHaveText('₹32,500.50');
   await expect(agreementNow(page, 'tax-gst')).toHaveText('₹5,850.09');

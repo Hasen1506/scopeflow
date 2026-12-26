@@ -15,7 +15,7 @@ export function UnsavedCard({title,sync,onOpen}:{title:string;sync:'saving'|'sav
 const GROUPS=[{id:'you',title:'Needs you'},{id:'drafts',title:'Not sent yet'},{id:'client',title:'Waiting for the client'},{id:'agreed',title:'Agreed'},{id:'archived',title:'Archived'}] as const;
 export function groupOf(c:Pick<Card,'stage'|'next'>):typeof GROUPS[number]['id']{
   if(c.stage==='archived')return 'archived';
-  if(c.next.kind==='confirm_payment'||c.next.kind==='fix_delivery'||c.stage==='changes_requested')return 'you';
+  if(c.next.kind==='confirm_payment'||c.next.kind==='fix_delivery'||c.next.kind==='answer_request'||c.stage==='changes_requested')return 'you';
   return c.stage==='draft'?'drafts':c.stage==='approved'?'agreed':'client';
 }
 

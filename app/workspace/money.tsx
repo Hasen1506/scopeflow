@@ -47,7 +47,7 @@ export function PaymentPanel({version,agreement,entries,onlineDeposits,receiptUr
   </div>
   {!youPay&&<InvoicePanel projectId={version.project_id} currency={cur} balance={balance} archived={archived}/>}
   {/* WS-09 mount (WS-06): invoice email status and WhatsApp share; nothing until WS-06 lands. */}
-  {!youPay&&<ClientNotices projectId={version.project_id} list="invoices" reload={entries.length}/>}
+  {!youPay&&<ClientNotices projectId={version.project_id} reload={entries.length}/>}
   <ReceiptList decided={decided} receiptUrl={receiptUrl}/>
  </>;
 }
