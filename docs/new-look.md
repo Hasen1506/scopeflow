@@ -39,8 +39,9 @@ the rest of the money before the work is done.
 | NL-27 | Dev | Text in Hindi or Tamil was read by rules that know only English, and came out clean | It says it was not read |
 | NL-28 | Dev | A page that did not know the title yet opened the editor on the example job | The editor opens what was handed over and asks for the rest |
 | NL-29 | Dev, Ravi | The payer's own record said "Payment received" for money they had sent | "Paid ₹1,50,000 on 26 Dec" |
+| NL-30 | Everyone | A new form had no line to write the work on; a person could fill it all in and be stopped at Save | It starts with one empty line, in both looks |
 
-NL-16 to NL-29 were found by using the built version in a browser, not on the canvas. All 29 are built.
+NL-16 to NL-30 were found by using the built version in a browser, not on the canvas. All 30 are built.
 
 Not built, though it was on the canvas: sharing an event's cost with family. It needs other people to see the
 event, which is a decision about privacy, not a screen.
