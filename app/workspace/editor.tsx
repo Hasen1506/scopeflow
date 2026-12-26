@@ -40,7 +40,7 @@ const QUICK_UNIVERSAL_STARTERS: {id: VerticalId; label: WorkKey}[] = [
 ];
 
 /** The field names and examples for this kind of deal, in the reader’s language. What goes into the agreement stays as it is. */
-function sayCopy(copy: ScopeFieldCopy, say: (x: string) => string): ScopeFieldCopy {
+export function sayCopy(copy: ScopeFieldCopy, say: (x: string) => string): ScopeFieldCopy {
   return Object.fromEntries(Object.entries(copy).map(([k, v]) => [k, k === 'kind' || k.startsWith('default') ? v : say(v)])) as ScopeFieldCopy;
 }
 

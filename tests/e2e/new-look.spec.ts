@@ -107,14 +107,17 @@ test('a new agreement starts with the side you are on, and never asks about a dr
   await expect(page.getByRole('heading', {level: 1, name: 'Before you pay'})).toBeVisible();
   for (const [name, href] of [['Check what they sent you', '/check'], ['Plan an event', '/events'], ['Keep photos and messages', '/vault']]) await expect(page.getByRole('link', {name: new RegExp(name)})).toHaveAttribute('href', href);
   await page.getByRole('button', {name: 'Write it yourself'}).click();
-  // NL-30: there is a line to write the work on, and an untouched one is not something to keep or be asked about.
-  await expect(page.getByLabel('Deliverable 1', {exact: true})).toBeVisible();
+  // NL-30: there is somewhere to write straight away, and an untouched page is not something to keep or be asked about.
+  await expect(page.getByRole('textbox', {name: 'What is this about?'})).toBeFocused();
   await page.goto('/?new=1'); await page.getByRole('radio', {name: 'I am paying'}).check();
   await page.getByRole('button', {name: 'Write it yourself'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByLabel(/^Project name|agreement$/).first().fill('TEST Kitchen paint');
+  await page.getByRole('textbox', {name: 'What is this about?'}).fill('TEST Kitchen paint');
   await expect.poll(async () => (await (await page.request.get('/api/unsaved-draft')).json()).draft).toMatchObject({title: 'TEST Kitchen paint', payer: 'sender'});
-  await page.getByLabel('Deliverable 1', {exact: true}).pressSequentially('Two coats, kitchen walls');
+  await page.getByRole('button', {name: 'Next', exact: true}).click();
+  await page.getByRole('textbox', {name: 'Who are you paying?'}).fill('TEST Painter');
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', {name: 'What will they do for you?'}).pressSequentially('Two coats, kitchen walls');
   await expect.poll(async () => (await (await page.request.get('/api/unsaved-draft')).json()).draft.items?.map((i: {title: string}) => i.title)).toEqual(['Two coats, kitchen walls']);
   await page.goto('/?new=1');
   await expect(page.getByRole('heading', {level: 1, name: 'What did you agree?'})).toBeVisible();

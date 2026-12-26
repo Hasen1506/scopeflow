@@ -24,6 +24,10 @@ test('a new draft starts in the currency of the reader’s country, and that alo
   const blank = {title: '', currency: 'USD'}, here = {...blank, currency: 'INR'}, sample = {title: 'Example', currency: 'USD'};
   assert.equal(meaningfulDraft(here, sample, blank, here), false);
   assert.equal(meaningfulDraft({...here, title: 'Logo'}, sample, blank, here), true);
+  // The new look starts an empty page with the side you are on and no rounds of changes. Neither is something typed.
+  assert.equal(meaningfulDraft({...here, payer: 'sender', revisions: 0}, sample, blank, here), false);
+  assert.equal(meaningfulDraft({...here, revisions: 5}, sample, blank, here), true);
+  assert.equal(meaningfulDraft({...here, payer: 'sender', revisions: 0, title: 'Logo'}, sample, blank, here), true);
 });
 
 test('Tamil and Hindi are never letter-spaced: tracking pulls joined letters apart', () => {

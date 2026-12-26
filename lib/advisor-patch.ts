@@ -191,7 +191,7 @@ function appendText(base: string, addition: string): string {
   if (!a) return base;
   if (!b) return a.slice(0, 3000);
   if (b.toLowerCase().includes(a.toLowerCase())) return base;
-  const sep = /[.!?]$/.test(b) ? '\n' : '.\n';
+  const sep = /[.!?।]$/.test(b) ? '\n' : '.\n';
   return `${b}${sep}${a}`.slice(0, 3000);
 }
 

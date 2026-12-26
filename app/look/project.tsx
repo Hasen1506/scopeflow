@@ -1,5 +1,5 @@
 'use client';
-import {useEffect, useRef, useState, type KeyboardEvent} from 'react';
+import {useEffect, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
 import {flushSync} from 'react-dom';
 import {ArrowUpRight, Copy, Eye, ShieldAlert, ShieldCheck, X} from 'lucide-react';
 import {Paper} from '../ui';
@@ -18,7 +18,6 @@ import {formatMoney, senderPays} from '@/lib/scope';
 import {formatInZone} from '@/lib/time';
 import {approvalStep} from '../workspace/approval';
 import {changesStep} from '../workspace/changes';
-import {scopeStep} from '../workspace/editor';
 import {paymentStep} from '../workspace/money';
 import {settingsStep} from '../workspace/settings';
 import type {Ws} from '../workspace/state';
@@ -26,6 +25,7 @@ import {ClaimAnswer, claimAmount, type Claim} from './claims';
 import {MoneyBar, moneyParts, Sheets, TwoSlips, type Part} from './mark';
 import {Letters} from './letters';
 import {usePayerWords, useWords} from './words';
+import {WritePage} from './write-page';
 import {useWork} from '../use-work';
 import {sayNext} from '@/lib/i18n/next-strings';
 import s from './look.module.css';
@@ -56,20 +56,30 @@ function Dock({w, error}: {w: Ws; error: string}) {
   );
 }
 
-/** Not saved yet: the form, and beside it the page they will get. */
+/** Not saved yet: it is written on the page they will get. */
 function Draft({w, error}: Props) {
-  const {t} = useWords(), doc = useWork();
+  const {t} = useWords();
   return (
     <main className={s.page} id="content" tabIndex={-1}>
       <button type="button" className={s.back} onClick={w.goHome}>{t.today}</button>
       <div className={s.titleRow} id="project-top"><h1>{w.draft.title.trim() || t.add}</h1><div className={s.acts}><button type="button" className="secondary" onClick={() => w.setPreviewModalOpen(true)}><Eye size={16} aria-hidden="true" />{t.seeAs}</button></div></div>
       <p className={s.lead}>{t.draftNote}</p>
       <Dock w={w} error={error} />
-      <div className={s.write}>
-        <div className={s.forms}>{scopeStep(w)}</div>
-        <aside className={s.live} aria-label={t.theirsToo}><Paper scope={computable(w.preview)} version={1} status="draft" t={doc.t} /></aside>
-      </div>
+      <section id="step-scope" aria-label={t.agreement}><WritePage w={w} /></section>
     </main>
+  );
+}
+
+/** The agreement as it reads now; opened up, new words are written on that same sheet and go out as the next version. */
+function Sheet({w, children}: {w: Ws; children: ReactNode}) {
+  const {w: L} = useWork(), open = w.reviseOpen, name = w.changed ? L('Continue your revision') : L('Revise the scope'), hint = L('saves as version {n} with a new link', {n: w.active!.version + 1});
+  const show = (on: boolean) => { flushSync(() => w.setReviseOpen(on)); if (!on) document.getElementById('revise')?.focus(); };
+  return (
+    <section id="step-scope" className={s.forms} aria-label={L('Scope')}>
+      {open && <div className={s.titleRow}><div><h2>{name}</h2><p className="quiet">{hint}</p></div><button type="button" className="secondary" onClick={() => show(false)}>{L('Close')}</button></div>}
+      {open ? <WritePage w={w} /> : children}
+      {!open && <p><button type="button" id="revise" className="help-link" onClick={() => show(true)}>{name}</button> <span className="quiet">· {hint}</span></p>}
+    </section>
   );
 }
 
@@ -128,14 +138,13 @@ function Agreement({w, tab, setTab, claims, onClaim, error}: Props) {
       </div>
 
       <div {...panel('agreement')}>
-        <div className={s.read}>
-          <div>{sheet ? <Paper scope={sheet.scope} now={sheet.now} version={active.version} status={active.status} t={doc.t} /> : <Paper scope={computable(w.preview)} version={active.version + (w.changed ? 1 : 0)} status={w.changed ? 'draft' : active.status} t={doc.t} />}</div>
+        <div className={w.reviseOpen ? s.forms : s.read}>
+          <Sheet w={w}>{sheet ? <Paper scope={sheet.scope} now={sheet.now} version={active.version} status={active.status} t={doc.t} /> : <Paper scope={computable(w.preview)} version={active.version + (w.changed ? 1 : 0)} status={w.changed ? 'draft' : active.status} t={doc.t} />}</Sheet>
           <aside className={s.forms}>
             {inForce === active && !w.archived && <section className={s.aside}><h2>{t.otherWords}</h2><p>{t.otherWordsBody}</p><button type="button" className="secondary" onClick={() => setTab('changes')}>{t.change}</button></section>}
             {approvalStep(w)}
           </aside>
         </div>
-        <div className={s.forms}>{scopeStep(w)}</div>
       </div>
 
       <div {...panel('changes')}>

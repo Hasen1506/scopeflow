@@ -14,7 +14,8 @@ export function Start({w, close}: {w: Ws; close: () => void}) {
   const {t} = useWords(), [pay, setPay] = useState(false), [form, setForm] = useState(false);
   const sided = (scope: Scope): Scope => { const {payer: _p, ...rest} = scope; return pay ? {...rest, payer: 'sender'} : rest; };
   const go = (scope: Scope, message?: string) => { w.applyGuidedScope(sided(scope), message); close(); };
-  const blank = async () => { close(); await w.parkAndNewScope(); if (pay) w.setDraft(sided); };
+  // A blank page promises nothing yet: rounds of changes are asked about when the work is of a kind that has them.
+  const blank = async () => { close(); if (await w.parkAndNewScope()) w.setDraft(d => sided({...d, revisions: w.defaults.revisions ?? 0})); };
   const others = pay
     ? [['/check', t.checkWords, t.checkWordsBody], ['/events', t.event, t.eventBody], ['/vault', t.keep, t.keepBody]] as const
     : null;
@@ -30,7 +31,7 @@ export function Start({w, close}: {w: Ws; close: () => void}) {
         <section aria-labelledby="start-chat">
           <h2 id="start-chat">{form ? t.form : pay ? t.chatPay : t.chatTitle}</h2>
           {pay && !form && <p className="quiet">{t.chatPayBody}</p>}
-          {form ? <GuidedBuilder compact onBuild={go} /> : <FromChat currency={w.defaults.currency ?? localCurrency(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone)} defaults={w.defaults} ai={w.signedIn && w.ai.enabled ? w.ai : null} onStart={go} />}
+          {form ? <GuidedBuilder compact onBuild={go} /> : <FromChat currency={w.defaults.currency ?? localCurrency(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone)} defaults={{revisions: 0, ...w.defaults}} ai={w.signedIn && w.ai.enabled ? w.ai : null} onStart={go} />}
         </section>
         <section className={s.aside} aria-labelledby="start-other">
           <h2 id="start-other">{t.orWrite}</h2>
