@@ -18,7 +18,8 @@ const start1 = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** An agreement whose yes from both sides stands, a newer version waiting or not. */
 const agreed = (c: Card) => c.stage !== 'archived' && c.ov?.in_force != null;
-const finished = (c: Card) => c.stage === 'archived' || (agreed(c) && c.stage === 'approved' && c.ov?.balance === 0 && !c.ov.pending_changes && (!c.ov.due || c.ov.due < new Date().toISOString().slice(0, 10)));
+/** Paid in full is not the end: the work can still be owed. With a date it ends when that has passed, without one when something was handed over. */
+const finished = (c: Card) => c.stage === 'archived' || (agreed(c) && c.stage === 'approved' && c.ov?.balance === 0 && !c.ov.pending_changes && (c.ov.due ? c.ov.due < new Date().toISOString().slice(0, 10) : !!c.ov.delivered));
 const yes = (c: Card): YesState => c.ov?.in_force != null ? 'both' : c.stage === 'changes_requested' ? 'them' : c.stage === 'awaiting' ? 'you' : 'none';
 
 /** Whose turn it is: yours, theirs, and what is simply running. */

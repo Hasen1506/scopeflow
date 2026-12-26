@@ -486,6 +486,17 @@ const TRAP_RULES: TrapRule[] = [
       `Refund/payment will be settled via bank transfer within ${j.returnWindowDays} calendar days of handover or delivery, with any objection stated in writing within 5 working days.`,
   },
   {
+    id: 'pay-to-start',
+    scenarios: 'all',
+    severity: 'high',
+    // Job words must be near it: a stall, a course or a class may charge to register, and "pay 30% before the work starts" is an ordinary deal.
+    pattern: /\b(?:registration|joining|onboarding|training|id[\s-]?card|starter[\s-]?kit|interview|processing|verification)\s*(?:fees?|charges?|amount|money)\b[^\n]{0,80}\b(?:jobs?|salary|salaries|position|work\s*from\s*home|selected|shortlisted|first\s*(?:task|payout|project)|start\s*(?:work(?:ing)?|earning))\b|\b(?:selected|shortlisted|jobs?|salary|work\s*from\s*home)\b[^\n]{0,120}\b(?:registration|joining|onboarding|training|id[\s-]?card|starter[\s-]?kit|interview|processing|verification)\s*(?:fees?|charges?)\b|\bpay\b[^.\n]{0,40}\bto\s*(?:get|start|confirm|secure|activate)\s*(?:the\s*|your\s*|this\s*)?(?:job|position|joining)\b/i,
+    title: 'A fee you pay before you can start work',
+    whyItHurts: 'Work pays you. A fee to register, train or start, promised back later, is a common sign of a job or task fraud.',
+    legalNote: () => 'Do not pay to be given work. Check who they are through a phone number or address you found yourself, not one they sent.',
+    safeClause: () => 'There is no fee to register, train or start. Anything that costs money is taken from the first payment for the work, with a receipt.',
+  },
+  {
     id: 'uncapped-overage',
     scenarios: ['catering', 'event-vendor'],
     severity: 'high',

@@ -297,6 +297,7 @@
   "pay.thanks": "Merci. {payee} a été prévenu et confirmera à l’arrivée de l’argent.",
   "pay.reported": "Paiements que vous avez signalés",
   "pay.refLine": "réf. {ref}",
+  "pay.notFound": "{payee} n’a pas trouvé {amount} (référence {ref}) sur son compte. Vérifiez dans votre application de paiement que le virement est bien passé, puis renvoyez la référence.",
   "pay.waiting": "en attente de confirmation par {payee}",
   "pay.confirming": "Paiement envoyé. Confirmation en cours…",
   "pay.pending": "Paiement envoyé. Il apparaîtra ici dès que Razorpay l’aura confirmé.",

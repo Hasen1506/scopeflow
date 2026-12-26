@@ -81,7 +81,7 @@
 .rows>li.plan{grid-template-columns:minmax(0,1fr) auto}
 .rows.rows :is(h3,h4){font-weight:var(--fw-3);font-size:var(--fs-3);line-height:var(--lh-3);font-stretch:100%;letter-spacing:0}
 .rows p{color:var(--ink-2)}
-.name{padding:0;border:0;background:none;text-align:left;font-weight:var(--fw-3);font-size:var(--fs-3);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.name{padding:0;min-height:28px;border:0;background:none;text-align:left;font-weight:var(--fw-3);font-size:var(--fs-3);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .name:hover{text-decoration:underline;text-decoration-thickness:2px}
 .sum{display:grid;gap:8px}
 .find{display:flex;align-items:center;gap:12px;margin:0;max-width:420px}
@@ -142,10 +142,11 @@
 .startGrid .aside>*{width:100%}
 .ways{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 var(--s6)}
 .ways li{border-top:1px solid var(--rule)}
-.ways a{display:grid;gap:4px;align-content:start;height:100%;padding:20px 20px 18px 0;text-decoration:none}
-.ways a strong{font-weight:var(--fw-3);font-size:var(--fs-4);font-stretch:92%}
-.ways a span{color:var(--ink-2)}
-.ways a:hover strong{text-decoration:underline;text-decoration-thickness:2px}
+.ways a,.ways button{display:grid;gap:4px;align-content:start;height:100%;padding:20px 20px 18px 0;text-decoration:none}
+.ways button{width:100%;border:0;background:none;color:inherit;text-align:left;font:inherit;white-space:normal}
+.ways :is(a,button) strong{font-weight:var(--fw-3);font-size:var(--fs-4);font-stretch:92%}
+.ways :is(a,button) span{color:var(--ink-2)}
+.ways :is(a,button):hover strong{text-decoration:underline;text-decoration-thickness:2px}
 .settings{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--rule)}
 .settings>li{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:center;justify-content:space-between;padding:22px 0;border-top:1px solid var(--rule)}
 .settings>li>div:first-child{flex:1 1 420px;display:grid;gap:4px;color:var(--ink-2)}
@@ -255,4 +256,30 @@
   .rows.people>li>:nth-child(n+3){grid-column:2}
   .people :global(.secondary){justify-self:start}
   .people p:empty,.people .sum:empty{display:none}
+}
+
+/* ---- The plan: days, places and people ------------------------------------------------------ */
+.rows>li.dayRow{grid-template-columns:170px minmax(0,1.6fr) minmax(0,.7fr) auto}
+.rows>li.personRow{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto}
+.rows .date{font-weight:var(--fw-3);color:var(--ink)}
+.rows input.date{margin:0;width:100%;font-weight:var(--fw-1)}
+.rows .missing{color:var(--warn)}
+.personRow .acts{justify-content:flex-end}
+.rows>li.editing{display:block;padding:0}
+.planForm{display:grid;gap:18px;padding:24px;background:var(--surface);scroll-margin:90px}
+.planForm label{margin:0}
+.planForm h3{font-size:var(--fs-4);line-height:var(--lh-4)}
+.planForm details>:not(summary){margin-top:14px}
+.planForm summary{font-weight:var(--fw-3);cursor:pointer;min-height:44px;align-content:center}
+.add{justify-self:start}
+@media (max-width:760px){
+  .rows>li.personRow{grid-template-columns:minmax(0,1fr)}
+  .rows>li.dayRow{grid-template-columns:minmax(0,1fr) auto}
+  .rows>li:is(.dayRow,.personRow)>:nth-child(n){grid-column:1}
+  .rows>li.dayRow>:last-child{grid-area:1/2/3/3;align-self:start}
+  .rows input.date{width:auto;justify-self:start;order:1}
+  .dayRow .soft{display:none}
+  .personRow .acts{justify-content:flex-start}
+  .rows .price:empty{display:none}
+  .planForm{margin-inline:-20px;padding:20px}
 }

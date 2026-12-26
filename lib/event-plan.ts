@@ -1,0 +1,103 @@
+import {buildScopeFromEventVendor, COLLECTION_BLUEPRINTS, cleanLegacyPhantomGuests, vendorMoney, createCollectionFromBlueprint, LOCAL_EVENTS_STORAGE_KEY, type CollectionKind, type EventCollection, type EventVendor, type SubEvent, type VendorCategory} from './event-collections';
+import {PLAN_STRINGS, type PlanStrings} from './i18n/plan-strings';
+import {formatMoney} from './currency';
+import {fill} from './i18n/side-strings';
+import type {JurisdictionId} from './legal-shield';
+import {readPrivate, writePrivate} from './private-storage';
+import {itemLine, type Scope} from './scope';
+
+export const isDay = (v: string) => /^[12]\d{3}-\d\d-\d\d$/.test(v);
+/** Days as they happen: dated ones first and in order, the rest in the order they were written. */
+export const inOrder = (days: SubEvent[]) => [...days].sort((a, b) => (isDay(a.eventDate) ? a.eventDate : '9').localeCompare(isDay(b.eventDate) ? b.eventDate : '9') || a.sortOrder - b.sortOrder);
+
+const TO_BOOK = Object.values(PLAN_STRINGS).map(p => `(${p.toBook})`);
+/** "Caterer (to book)" is a role, not a person: there is nobody yet to ask for a yes. */
+export const notBooked = (v: Pick<EventVendor, 'vendorName'>) => TO_BOOK.some(x => v.vendorName.trim().endsWith(x));
+export const roleOf = (v: Pick<EventVendor, 'vendorName'>) => TO_BOOK.reduce((n, x) => n.endsWith(x) ? n.slice(0, -x.length).trim() : n, v.vendorName.trim());
+
+export function newPlan(kind: CollectionKind, o: {title: string; city: string; startDate: string; currency: string; rules: JurisdictionId}, p: PlanStrings): EventCollection {
+  const c = createCollectionFromBlueprint(kind, {title: o.title, city: o.city, jurisdiction: o.rules}), words = p.kinds[kind], roles = COLLECTION_BLUEPRINTS.find(b => b.kind === kind)!.vendors;
+  return {...c, currency: o.currency, startDate: o.startDate,
+    subEvents: c.subEvents.map((d, i) => ({...d, title: words.days[i] ?? d.title, eventDate: i === 0 ? o.startDate : ''})),
+    vendors: c.vendors.map((v, i) => ({...v, vendorName: `${words.people[i] ?? roles[i][2]} (${p.toBook})`}))};
+}
+
+/** The dates of the whole plan follow its days, so a moved day never leaves an old date at the top of the page. */
+export function spanned(c: EventCollection): EventCollection {
+  const dates = c.subEvents.map(d => d.eventDate).filter(isDay).sort();
+  return dates.length ? {...c, startDate: dates[0], endDate: dates.length > 1 ? dates.at(-1)! : ''} : c;
+}
+/** What someone types for money: "1,50,000", "₹25 000", "1.5 lakh", "1.500,50". Null when it is not a number. */
+export function typedAmount(text: string): number | null {
+  if (/[-–—]\s*[^\s\d]*\d/.test(text)) return null; // "12-15" is a range and "-500" is not a price; "500/-" is fine
+  let v = text.trim().toLowerCase().replace(/[^\d.,a-z\u0900-\u0bff]/g, '');
+  if (!v) return 0;
+  const many = /(lakhs?|lacs?|l|लाख|லட்சம்|crores?|cr|करोड़|கோடி|k|हज़ार|हजार|ஆயிரம்)$/.exec(v)?.[1] ?? '';
+  v = v.slice(0, v.length - many.length).replace(/^(rs\.?|inr|usd|eur|gbp)/, '');
+  if (/^[\d.]+,\d{1,2}$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(/,/g, '');
+  if (!/^\d+(\.\d*)?$/.test(v)) return null;
+  const by = !many ? 1 : /^(k|ह|ஆ)/.test(many) ? 1000 : /^(cr|क|கோ)/.test(many) ? 10_000_000 : 100_000;
+  return Math.round(Number(v) * by * 1000) / 1000;
+}
+
+export type DayChange = {what: 'date' | 'time' | 'place' | 'guests'; from: string; to: string};
+/** What the people paid for a day would need to hear. Filling in a blank is news too: they may not be free. */
+export function dayChanges(a: SubEvent, b: SubEvent): DayChange[] {
+  const n = (x: number) => x > 0 ? String(x) : '';
+  return ([['date', a.eventDate, b.eventDate], ['time', a.timeSlot, b.timeSlot], ['place', a.venueName, b.venueName], ['guests', n(a.guestCount), n(b.guestCount)]] as const)
+    .filter(([, from, to]) => from.trim() !== to.trim()).map(([what, from, to]) => ({what, from: from.trim(), to: to.trim()}));
+}
+/** The people a day touches: those booked for it, and those booked for all of it. */
+export const touched = (c: EventCollection, day: string) => c.vendors.filter(v => (v.subEventId === day || v.subEventId === null) && !notBooked(v));
+
+export const removeDay = (c: EventCollection, id: string): EventCollection => spanned({...c, subEvents: c.subEvents.filter(d => d.id !== id), vendors: c.vendors.map(v => v.subEventId === id ? {...v, subEventId: null} : v)});
+export const putDay = (c: EventCollection, d: SubEvent): EventCollection => spanned({...c, subEvents: c.subEvents.some(x => x.id === d.id) ? c.subEvents.map(x => x.id === d.id ? d : x) : [...c.subEvents, {...d, sortOrder: c.subEvents.length}]});
+/** The link to an agreement is the server's: a form opened before "Get a yes" must not undo it. */
+export const putPerson = (c: EventCollection, v: EventVendor): EventCollection => ({...c, vendors: c.vendors.some(x => x.id === v.id) ? c.vendors.map(x => x.id === v.id ? {...v, projectId: x.projectId, agreementStatus: x.agreementStatus} : x) : [...c.vendors, v]});
+
+// ---- Where a plan is kept: the account, or this browser before anyone signs in ----------------------
+type Api = (path: string, options?: RequestInit) => Promise<unknown>;
+const send = (method: string, body?: unknown): RequestInit => ({method, ...(body === undefined ? {} : {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
+export const guestPlans = () => readPrivate<EventCollection>(LOCAL_EVENTS_STORAGE_KEY, null) ?? [];
+export const keepGuestPlans = (all: EventCollection[]) => writePrivate(LOCAL_EVENTS_STORAGE_KEY, null, all);
+
+export class PlanProblem extends Error { code: 'gone' | 'full'; constructor(code: 'gone' | 'full') { super(code); this.code = code; } }
+export function planStore(account: string | null, api: Api) {
+  const load = async () => (account ? ((await api('/api/events')) as {collections: EventCollection[]}).collections : guestPlans()).map(c => cleanLegacyPhantomGuests(c));
+  const keep = (all: EventCollection[]) => { if (!keepGuestPlans(all)) throw new PlanProblem('full'); return all; };
+  return {
+    load,
+    async add(c: EventCollection) { if (account) { await api('/api/events', send('POST', c)); return load(); } return keep([c, ...guestPlans()]); },
+    /** Applied to the plan as it is now, not as this page last saw it: two people often plan one wedding on two phones. */
+    async change(id: string, fn: (c: EventCollection) => EventCollection) {
+      const all = await load(), now = all.find(c => c.id === id);
+      if (!now) throw new PlanProblem('gone');
+      const next = fn(now), out = all.map(c => c.id === id ? next : c);
+      if (!account) return keep(out);
+      await api('/api/events/' + encodeURIComponent(id), send('PUT', next));
+      return out;
+    },
+    async remove(id: string) { if (account) { await api('/api/events/' + encodeURIComponent(id), send('DELETE')); return load(); } return keep(guestPlans().filter(c => c.id !== id)); },
+  };
+}
+
+/** A question for everyone a changed day touches, carried from the plan to the event page. */
+const ASK_KEY = 'contractlock:plan-ask';
+export type PlanAsk = {plan: string; topic: string; text: string; people: string[]};
+export const carryAsk = (a: PlanAsk) => { try { sessionStorage.setItem(ASK_KEY, JSON.stringify(a)); } catch { /* the page opens with an empty question */ } };
+export function takeAsk(): PlanAsk | null {
+  try { const a = JSON.parse(sessionStorage.getItem(ASK_KEY) ?? 'null'); sessionStorage.removeItem(ASK_KEY); return a && typeof a.topic === 'string' && Array.isArray(a.people) ? a : null; } catch { return null; }
+}
+
+/** The first draft of an agreement with someone in the plan, in the words of the person writing it (their own answers are kept as typed). */
+export function planScope(c: EventCollection, v: EventVendor, p: PlanStrings, trades: Record<VendorCategory, string>, day: (iso: string) => string): Scope {
+  const d = c.subEvents.find(x => x.id === v.subEventId), m = vendorMoney(v, c.currency), money = (n: number) => formatMoney(n, c.currency), did = !!v.deliverables.trim();
+  const base = buildScopeFromEventVendor(c, v), by = isDay(v.paymentDueDate) ? fill(p.dealBy, {date: day(v.paymentDueDate)}) : p.dealAfter;
+  const words = {paid: money(m.paid), left: money(m.over || m.balance), ref: v.utrReference ? ` (${v.utrReference})` : '', by};
+  const about = [d && isDay(d.eventDate) ? `${d.title}: ${day(d.eventDate)}${d.timeSlot ? ', ' + d.timeSlot : ''}` : '', d?.venueName ? `${p.place}: ${[d.venueName, d.venueAddress].filter(Boolean).join(', ')}` : '', d?.guestCount ? fill(p.guestsN, {n: d.guestCount}) : '',
+    v.contactPerson ? `${p.contact}: ${v.contactPerson}` : '', v.contactPhone ? `${p.phone}: ${v.contactPhone}` : '', d?.coordinatorName ? `${p.coord} ${d.coordinatorName}${d.coordinatorPhone ? ` (${d.coordinatorPhone})` : ''}` : ''];
+  const title = [trades[v.category === 'other' ? 'other' : v.category], c.title, c.subEvents.length > 1 ? d?.title : ''].filter((x, i) => x && !(i === 0 && v.category === 'other')).join(', ').slice(0, 160);
+  const items = did ? base.items : base.items?.map(i => ({...i, title: `${v.category === 'other' ? v.vendorName : trades[v.category]}: ${d?.title ?? c.title}`.slice(0, 140), unit: ''}));
+  return {...base, title, items, ...(items ? {deliverables: items.map(itemLine).join('\n')} : {}), exclusions: p.dealExtra,
+    payment_terms: fill(m.paid ? m.over ? p.dealOver : m.balance ? p.dealPaid : p.dealAll : p.dealNone, words), notes: [v.clauseSummary, ...about].filter(Boolean).join('\n')};
+}

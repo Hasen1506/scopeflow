@@ -40,8 +40,46 @@ the rest of the money before the work is done.
 | NL-28 | Dev | A page that did not know the title yet opened the editor on the example job | The editor opens what was handed over and asks for the rest |
 | NL-29 | Dev, Ravi | The payer's own record said "Payment received" for money they had sent | "Paid ₹1,50,000 on 26 Dec" |
 | NL-30 | Everyone | A new form had no line to write the work on; a person could fill it all in and be stopped at Save | It starts with one empty line, in both looks |
+| NL-31 | Everyone | "New" pressed while the app was still loading opened for a moment and closed again | It opens, however early it is pressed |
+| NL-32 | Meera | The event's dates, places and people opened the old page, in English, with rupees or dollars only. A reload lost the place; "Remove" could not be undone; "Caterer (to book)" counted as a person | A page of the new look in English, Hindi and Tamil, in any currency. Saved as a whole, undone with one press, and safe with two phones on one plan |
+| NL-33 | Meera | "Get a yes" from the plan wrote the first draft in English | In the language of the person writing it |
+| NL-34 | Asha | "Can you add a fourth poster?" was "already in the agreement", because three posters were | New work |
+| NL-35 | Asha, in Hindi | A request in Hindi or Tamil was titled "Additional request", on the client's page too | Its own words |
+| NL-36 | A job seeker | "Pay a registration fee to start the job" came out clean | Found. "Pay 30% before the work starts" is not marked |
+| NL-37 | Dev | An agreement started from the check had an empty first line, though the message began with what was being sold | The line is filled from the message, never with money or a greeting |
+| NL-38 | Ravi | A job was "finished" the moment it was paid, with nothing handed over | Finished when the date has passed, or something was handed over and not refused |
+| NL-39 | Asha, in Tamil | How you are paid (`/payments`) was all English | English, Hindi and Tamil |
+| NL-40 | Asha | A client who refused a price wrote why. The owner saw it only by unfolding the record | Shown under Changes, with "Change and send again" |
+| NL-41 | Priya | "It has not arrived" was never told to the person who had paid, and the same reference could not be sent again when the money came a day later | Their page says so, and takes the reference again. The first answer stays on file; one transfer can still count only once |
+| NL-42 | Meera | A price typed as "12-15" would have become 1215 | It asks for a number |
+| NL-43 | Everyone | Three small buttons were under 24 px high | 28 to 44 px |
 
-NL-16 to NL-30 were found by using the built version in a browser, not on the canvas. All 30 are built.
+NL-16 to NL-30 were found by using the built version in a browser, not on the canvas; NL-31 to NL-43 by the journeys
+below. All 43 are built.
+
+## 139 journeys
+
+Each is one person with one thing to do, from the first page to the last, in a real Chromium: it clicks, types and
+reads what is on the screen, as the owner, the client or both in two separate browsers. Phones, a tablet and a
+desktop; English, Hindi and Tamil; both looks; light and dark; India, Britain, Germany,
+the Emirates, Japan, Kenya, the United States and Brazil.
+
+| Family | Journeys | What they do |
+|---|---|---|
+| A | 18 | Twelve people in eight countries write an agreement, send it and get a yes; six of them in both looks |
+| B | 13 | Changes: priced, haggled over, refused with a reason, a second version |
+| C | 12 | Money: half then the rest, UPI, a wrong reference, money that did not arrive, an extra zero, yen and shillings |
+| D | 12 | The payer: messages to check, photos kept, a deposit to get back |
+| E | 26 | Events: six-day weddings, two phones, a hall that moves, plans made before signing in |
+| F | 15 | Trouble: reloads, two tabs, no connection, signed out half way, a link cut in half, someone else’s address |
+| G | 15 | First visits and sign-up, a wrong password, the pages anyone can read |
+| H | 10 | Keyboard only, text at 200%, dark in all five looks |
+| I | 18 | Every main page in Hindi and Tamil, the switch of looks, signing out |
+
+![The plan of a wedding on a phone, in English and Tamil](audit-2026-12/img/plan-phone.jpg)
+
+What this is not: the people are scripts, not people, and most accounts were made without the sign-up form (six
+journeys use it). It shows where a path breaks. It cannot show what a first-time user finds confusing.
 
 Not built, though it was on the canvas: sharing an event's cost with family. It needs other people to see the
 event, which is a decision about privacy, not a screen.
@@ -51,7 +89,8 @@ event, which is a decision about privacy, not a screen.
 - **Check** (`/check`): their words with the risky parts marked, what to ask for, a polite message first and the
   link second (`lib/check-text.ts`, `app/look/check-page.tsx`).
 - **Event** (`/events`): one question to every vendor at once, answered by each on their own page; money out with
-  nothing agreed comes first (`app/look/event-page.tsx`). Dates, places and people are the page of the old look.
+  nothing agreed comes first (`app/look/event-page.tsx`). Dates, places and
+  people are a page of their own (`app/look/plan-page.tsx`, `lib/event-plan.ts`); the old look keeps its own.
 - **Paid ahead** (both looks): before a payment is recorded, what will have been paid beside what the signed
   schedule asks for by today (`lib/paid-ahead.ts`). It states facts and leaves the choice.
 - **The first and the last day** (both looks): "Take it again" puts two photos of the same thing side by side for
@@ -72,7 +111,8 @@ The old look stays, for good, and is what a new visitor gets. The switch is in t
 - One state, two arrangements: `app/workspace/state.tsx` holds what is happening, and `app/look/` or
   `app/workspace/shell.tsx` shows it. The forms are the same components, so a fix in one is a fix in both.
 
-`tests/e2e/new-look.spec.ts` walks the switch, both sides and every page in light and dark; `tests/e2e/payer-side.spec.ts` walks the payer's.
+`tests/e2e/new-look.spec.ts` walks the switch, both sides and every page in light and dark; `tests/e2e/payer-side.spec.ts` walks the payer's, and
+`tests/e2e/plan-page.spec.ts` the plan and the findings from NL-31 on.
 
 ## The record behind it
 

@@ -82,6 +82,8 @@ export async function GET(request: Request) {
         deposit_due: atSignature.deposit_pct > 0 ? atSignature.deposit : null,
         claims: claims.get(row.project_id) ?? null,
         delivery_objected: refusedDelivery(deliveriesOf(entries)),
+        // Something was handed over on the record: with the money in, that ends a job that has no date.
+        ...(deliveriesOf(entries).some(d => d.state !== 'objected') ? {delivered: true} : {}),
         open_requests: openRequests(entries),
         ...(!senderPays(signed) && agreed.total > paid && !canPay(agreement.currency) ? {no_pay_details: true} : {}),
         paid, balance, due: agreement.due || null, ...sent,

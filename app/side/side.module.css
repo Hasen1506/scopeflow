@@ -25,6 +25,7 @@
 .before .said{margin-top:10px;padding-left:12px;border-left:2px solid var(--rule)}
 .outcome{overflow-wrap:anywhere}
 .tell{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:var(--fs-2)}
+.tell a,.tell button{display:inline-flex;align-items:center;min-height:28px}
 .answers{display:grid;gap:8px}
 .name{font-family:var(--font-ui);font-size:var(--fs-3);font-weight:var(--fw-3);line-height:var(--lh-3)}
 .panel>button,.items>li>button,.points>li>button{justify-self:start}

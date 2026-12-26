@@ -4,7 +4,7 @@ import {useRouter} from 'next/navigation';
 import {toast} from 'sonner';
 import {Header} from '../ui';
 import {usePlace} from '../use-place';
-import {guessScenario, marked, mostlyOtherScript, numbered, placeRules, trapsOf} from '@/lib/check-text';
+import {firstWork, guessScenario, marked, mostlyOtherScript, numbered, placeRules, trapsOf} from '@/lib/check-text';
 import {analyzeAgreementText, jurisdictionById, JURISDICTIONS, SCENARIOS, scenarioById, type JurisdictionId, type ScenarioId} from '@/lib/legal-shield';
 import {CHECK_FORM_KEY, handToEditor} from '@/lib/deal-draft';
 import {draftFromChat} from '@/lib/from-chat';
@@ -40,7 +40,8 @@ export default function CheckPage() {
   /** Their words, read as a chat, with what was asked for beneath; the reader looks it over before anyone else sees it. */
   const write = () => {
     const read = draftFromChat(text, {client: who.trim(), currency: place.currency})?.scope ?? {...blank, currency: place.currency as typeof blank.currency};
-    const scope = {...read, title: read.title || p.titles[scenario], client: who.trim(), payer: 'sender' as const, /* "Refund in 60 days" is not the day you move in. */ due: scenario === 'rental' ? '' : read.due, notes: [read.notes, asks.length ? `${p.agreedAsk}:\n${numbered(asks)}` : ''].filter(Boolean).join('\n\n')};
+    const told = firstWork(text), items = read.items?.some(i => i.title.trim()) ? read.items : told ? [{id: 'i_check1', title: told, qty: 1, unit: '', price: null, acceptance: ''}] : read.items;
+    const scope = {...read, items, title: read.title || p.titles[scenario], client: who.trim(), payer: 'sender' as const, /* "Refund in 60 days" is not the day you move in. */ due: scenario === 'rental' ? '' : read.due, notes: [read.notes, asks.length ? `${p.agreedAsk}:\n${numbered(asks)}` : ''].filter(Boolean).join('\n\n')};
     try { sessionStorage.setItem(CHECK_FORM_KEY, JSON.stringify({clauseText: text, scenario, jurisdiction: rules, partyName: who, off})); } catch { /* storage unavailable */ }
     if (handToEditor(scope, '/check')) router.push('/?guided=1'); else toast.error(p.noStash);
   };

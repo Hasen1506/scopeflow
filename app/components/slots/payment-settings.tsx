@@ -8,11 +8,16 @@
 import {usePlace} from '@/app/use-place';
 import {payPlaceholder} from '@/lib/places';
 import {leaveTo} from '@/lib/navigate';
+import Link from 'next/link';
+import {ArrowLeft} from 'lucide-react';
 import {useCallback, useEffect, useState} from 'react';
 import {api} from '@/app/ui';
 import {useAuth} from '@/lib/auth/client';
 import {formatMoney} from '@/lib/currency';
 import {fromMinor} from '@/lib/minor';
+import {useAppLang} from '@/app/components/app-lang-provider';
+import {PAY_STRINGS} from '@/lib/i18n/pay-strings';
+import {fill} from '@/lib/i18n/side-strings';
 import styles from './payment-settings.module.css';
 
 export type PaymentSettingsProps = {showInbox?: boolean};
@@ -22,7 +27,6 @@ type Claim = {id: string; project_id: string; title: string; client: string; pur
 type Alert = {id: string; project_id: string | null; kind: string; detail: Record<string, unknown> & {refund?: {path: string; body: Record<string, unknown>}}; created: string};
 
 const LABEL: Record<string, string> = {upi: 'UPI ID', razorpay_keys: 'Razorpay (your API keys)', razorpay_oauth: 'Razorpay (connected)', razorpay_route: 'Razorpay Route linked account', stripe_keys: 'Stripe (your key)'};
-const ALERT: Record<string, string> = {excess_payment: 'A client paid more than was due', short_payment: 'A payment was less than its order', payment_unrecorded: 'A payment arrived but is not on the record yet', refund_unrecorded: 'A refund was issued but is not on the record yet', stale_order: 'An old unpaid order needs a check', currency_mismatch: 'A payment came in another currency'};
 // M4 (WS-01): minor units through lib/minor.ts (ISO exponents), never Intl.
 const fmt = (minor: number, currency: string) => formatMoney(fromMinor(minor, currency), currency);
 async function call(path: string, init?: RequestInit) {
@@ -39,7 +43,11 @@ const describe = (a: Account) => {
   return '';
 };
 
+/** The heading of the page, in the reader's language like the rest of it. */
+export function PaymentsTop() { const {lang} = useAppLang(), w = PAY_STRINGS[lang]; return <><Link className="back-link" href="/account"><ArrowLeft size={15} aria-hidden="true"/>{w.settings}</Link><h1>{w.title}</h1></>; }
+
 export default function PaymentSettings({showInbox = true}: PaymentSettingsProps) {
+  const {lang} = useAppLang(), w = PAY_STRINGS[lang];
   const {user: fbUser, loading: authLoading} = useAuth();
   const [data, setData] = useState<Accounts | null>(null);
   const [claims, setClaims] = useState<Claim[]>([]);
@@ -57,7 +65,7 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
       setBank(profile.payment_details ?? ''); setPayee(p => p || (profile.business_name || (fbUser?.displayName.includes('@') ? '' : fbUser?.displayName) || '').slice(0, 50));
       if (showInbox) { setClaims((await call('/api/payments/claims')).claims); setAlerts((await call('/api/payments/alerts')).alerts); }
       setError('');
-    } catch (e) { setError((e as Error & {status?: number}).status === 401 ? 'Sign in to manage payments.' : (e as Error).message); }
+    } catch (e) { setError((e as Error & {status?: number}).status === 401 ? 'signed-out' : (e as Error).message); }
   }, [showInbox, fbUser?.displayName]);
   useEffect(() => {
     if (authLoading) return;
@@ -69,85 +77,85 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
   // MON-03: a reference already on the record is asked about, so one transfer is never counted twice.
   const confirmClaim = (id: string, extra: object = {}) => act(async () => {
     try { await call('/api/payments/claims/' + id, send('POST', {action: 'confirm', ...extra})); }
-    catch (e) { const x = e as Error & {code?: string; data?: {seq?: number}}; if (x.code !== 'duplicate_reference' || !x.data?.seq) throw e; setSameAs(s => ({...s, [id]: {seq: x.data!.seq!, text: x.message}})); throw new Error('Not recorded yet: this reference is already on the record.'); }
-  }, 'same_as' in extra ? 'Matched to the payment already on the record.' : 'Payment confirmed and recorded.');
+    catch (e) { const x = e as Error & {code?: string; data?: {seq?: number}}; if (x.code !== 'duplicate_reference' || !x.data?.seq) throw e; setSameAs(s => ({...s, [id]: {seq: x.data!.seq!, text: x.message}})); throw new Error(w.notYet); }
+  }, 'same_as' in extra ? w.matched : w.confirmed);
 
   const place = usePlace(), {india} = place;
-  if (authLoading) return <p role="status">Loading payment settings…</p>;
-  if (error) return <p role="alert">{error}</p>;
-  if (!data) return <p role="status">Loading payment settings…</p>;
+  if (authLoading) return <p role="status">{w.loading}</p>;
+  if (error) return <p role="alert">{error === 'signed-out' ? w.signIn : error}</p>;
+  if (!data) return <p role="status">{w.loading}</p>;
   const active = data.accounts.filter(a => a.status === 'active');
   // UPI and Razorpay only take Indian accounts: offered in India, and to anyone who already connected one.
   const showIndia = india || active.some(a => a.kind !== 'stripe_keys');
   return <div className={styles.wrap} data-testid="payment-settings">
     {/* What a client is waiting on comes before anything to set up. */}
     {showInbox && claims.length > 0 && <section className={styles.card} aria-labelledby="claims-h">
-      <h3 id="claims-h">Payments clients reported</h3>
+      <h3 id="claims-h">{w.reported}</h3>
       <ul className={styles.list}>{claims.map(c => <li key={c.id} className={styles.item} data-testid="claim">
-        <span><strong>{fmt(c.amount_minor, c.currency)}</strong> · {c.title} ({c.client}) · {c.purpose === 'invoice' ? `invoice #${c.invoice_seq}` : c.purpose} · {c.method === 'upi' ? 'UPI' : 'bank transfer'} ref <span className={styles.mono}>{c.utr}</span>{c.payer_name ? ` · from ${c.payer_name}` : ''}</span>
-        {sameAs[c.id] ? <span role="group" aria-label="Already on the record" data-testid="claim-duplicate"><span className={styles.warn}>{sameAs[c.id].text}</span> <button type="button" className="primary" onClick={() => void confirmClaim(c.id, {same_as: sameAs[c.id].seq})}>Same payment</button> <button type="button" className="secondary" onClick={() => void confirmClaim(c.id, {confirm_duplicate: true})}>Another payment: record it</button></span>
-        : <span><button type="button" className="primary" onClick={() => void confirmClaim(c.id)} data-testid="claim-confirm">Confirm received</button> <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/claims/' + c.id, send('POST', {action: 'reject'})), 'Claim rejected.')}>Not received</button></span>}
+        <span><strong>{fmt(c.amount_minor, c.currency)}</strong> · {c.title} ({c.client}) · {c.purpose === 'invoice' ? fill(w.invoiceN, {n: c.invoice_seq ?? ''}) : c.purpose === 'deposit' ? w.deposit : c.purpose === 'balance' ? w.balance : c.purpose} · {c.method === 'upi' ? 'UPI' : w.byBank} {w.ref} <span className={styles.mono}>{c.utr}</span>{c.payer_name ? ' · ' + fill(w.from, {who: c.payer_name}) : ''}</span>
+        {sameAs[c.id] ? <span role="group" aria-label={w.onRecord} data-testid="claim-duplicate"><span className={styles.warn}>{sameAs[c.id].text}</span> <button type="button" className="primary" onClick={() => void confirmClaim(c.id, {same_as: sameAs[c.id].seq})}>{w.same}</button> <button type="button" className="secondary" onClick={() => void confirmClaim(c.id, {confirm_duplicate: true})}>{w.other}</button></span>
+        : <span><button type="button" className="primary" onClick={() => void confirmClaim(c.id)} data-testid="claim-confirm">{w.confirm}</button> <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/claims/' + c.id, send('POST', {action: 'reject'})), w.rejected)}>{w.notReceived}</button></span>}
       </li>)}</ul>
     </section>}
     {showInbox && alerts.length > 0 && <section className={styles.card} aria-labelledby="alerts-h">
-      <h3 id="alerts-h">Needs your attention</h3>
+      <h3 id="alerts-h">{w.attention}</h3>
       <ul className={styles.list}>{alerts.map(a => <li key={a.id} className={styles.item} data-testid="payment-alert">
-        <span><strong>{ALERT[a.kind] ?? a.kind}</strong>{typeof a.detail.excess_minor === 'number' && typeof a.detail.currency === 'string' ? ` · ${fmt(a.detail.excess_minor, a.detail.currency)} extra` : ''}{typeof a.detail.short_minor === 'number' && typeof a.detail.currency === 'string' ? ` · ${fmt(a.detail.short_minor, a.detail.currency)} short` : ''}</span>
-        <span>{a.detail.refund && <button type="button" className="secondary" onClick={() => void act(() => call(a.detail.refund!.path, send('POST', a.detail.refund!.body)), 'Refund issued.')}>Refund the extra</button>} <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/alerts/' + a.id, send('POST', {})), 'Marked as dealt with.')}>Dismiss</button></span>
+        <span><strong>{(w.alerts as Record<string, string>)[a.kind] ?? a.kind}</strong>{typeof a.detail.excess_minor === 'number' && typeof a.detail.currency === 'string' ? ' · ' + fill(w.extra, {amount: fmt(a.detail.excess_minor, a.detail.currency)}) : ''}{typeof a.detail.short_minor === 'number' && typeof a.detail.currency === 'string' ? ' · ' + fill(w.short, {amount: fmt(a.detail.short_minor, a.detail.currency)}) : ''}</span>
+        <span>{a.detail.refund && <button type="button" className="secondary" onClick={() => void act(() => call(a.detail.refund!.path, send('POST', a.detail.refund!.body)), w.refunded)}>{w.refund}</button>} <button type="button" className="secondary" onClick={() => void act(() => call('/api/payments/alerts/' + a.id, send('POST', {})), w.dealt)}>{w.dismiss}</button></span>
       </li>)}</ul>
     </section>}
     {note && <p role="status" className={styles.fine}>{note}</p>}
-    <p className={styles.fine}>{showIndia ? 'Clients pay you directly: to your UPI ID or bank, or through your own Razorpay or Stripe account.' : 'Clients pay you directly: with the bank details or payment link in your business details, or by card through your own Stripe account.'} ContractLock never holds the money.</p>
+    <p className={styles.fine}>{showIndia ? w.directIn : w.direct} {w.never}</p>
     {data.readiness.payments === 'misconfigured' && data.readiness.warnings.map(w => <p key={w} className={styles.warn} role="note">{w}</p>)}
-    {!data.readiness.encryption && <p className={styles.warn} role="note">This server cannot store payment keys yet (encryption key missing). {showIndia ? 'A UPI ID' : 'Your bank details and payment link'} still work{showIndia ? 's' : ''}.</p>}
+    {!data.readiness.encryption && <p className={styles.warn} role="note">{showIndia ? w.noKeyIn : w.noKey}</p>}
     {active.length > 0 && <section className={styles.card} aria-labelledby="pa-h">
-      <h3 id="pa-h">Connected</h3>
+      <h3 id="pa-h">{w.connected}</h3>
       <ul className={styles.list}>{active.map(a => <li key={a.id} className={styles.item} data-testid={'account-' + a.kind}>
         <span><strong>{LABEL[a.kind] ?? a.kind}</strong> · {describe(a)}{a.webhook_url && <><br/><span className={styles.fine}>Webhook URL: <span className={styles.mono}>{a.webhook_url}</span></span></>}</span>
-        <button type="button" className="secondary" onClick={() => void act(() => call('/api/payment-accounts/' + a.id, send('DELETE')), 'Disconnected.')}>Disconnect</button>
+        <button type="button" className="secondary" onClick={() => void act(() => call('/api/payment-accounts/' + a.id, send('DELETE')), w.gone)}>{w.disconnect}</button>
       </li>)}</ul>
     </section>}
     {showIndia && <><section className={styles.card} aria-labelledby="upi-h">
       <h3 id="upi-h">UPI ID</h3>
-      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'upi', vpa, payee_name: payee})), 'UPI ID saved.'); }}>
+      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'upi', vpa, payee_name: payee})), w.savedUpi); }}>
         <label>UPI ID<input name="vpa" value={vpa} onChange={e => setVpa(e.target.value)} placeholder="name@bank" autoComplete="off" required/></label>
-        <label>Name clients see<input name="payee_name" value={payee} onChange={e => setPayee(e.target.value)} maxLength={50} required/></label>
-        <button type="submit" className="primary">Save UPI ID</button>
+        <label>{w.upiName}<input name="payee_name" value={payee} onChange={e => setPayee(e.target.value)} maxLength={50} required/></label>
+        <button type="submit" className="primary">{w.saveUpi}</button>
       </form>
-      <p className={styles.fine}>A business (merchant) UPI ID is better for regular client payments. INR only.</p>
+      <p className={styles.fine}>{w.upiHint}</p>
     </section>
     </>}
     {bank !== null && <section className={styles.card} aria-labelledby="bank-h">
-      <h3 id="bank-h">Bank details or a payment link</h3>
-      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(async () => { const {profile} = await call('/api/profile'); await call('/api/profile', send('PUT', {...profile, payment_details: bank.trim()})); }, 'Bank details saved. Clients who owe you see them on their link.'); }}>
-        <label className={styles.wide}>What your clients see<textarea name="payment_details" rows={3} maxLength={500} value={bank} onChange={e => setBank(e.target.value)} placeholder={payPlaceholder(place.code)}/></label>
-        <button type="submit" className="primary">Save details</button>
+      <h3 id="bank-h">{w.bank}</h3>
+      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(async () => { const {profile} = await call('/api/profile'); await call('/api/profile', send('PUT', {...profile, payment_details: bank.trim()})); }, w.savedBank); }}>
+        <label className={styles.wide}>{w.bankSee}<textarea name="payment_details" rows={3} maxLength={500} value={bank} onChange={e => setBank(e.target.value)} placeholder={payPlaceholder(place.code)}/></label>
+        <button type="submit" className="primary">{w.saveBank}</button>
       </form>
-      <p className={styles.fine}>Shown to clients who owe you, and printed on invoices. A PayPal, Wise, Revolut or Stripe link becomes a pay button.</p>
+      <p className={styles.fine}>{w.bankHint}</p>
     </section>}
-    <details className="disclosure" open={active.some(a => a.kind !== 'upi') || undefined}><summary>Card payments <span className="quiet">· optional, through your own {showIndia ? 'Razorpay or Stripe' : 'Stripe'} account</span></summary><div className={styles.wrap}>
+    <details className="disclosure" open={active.some(a => a.kind !== 'upi') || undefined}><summary>{w.card} <span className="quiet">· {showIndia ? w.cardIn : w.cardOut}</span></summary><div className={styles.wrap}>
     {showIndia && <>
     <section className={styles.card} aria-labelledby="rz-h">
-      <h3 id="rz-h">Your Razorpay account</h3>
-      {data.razorpay_oauth && <p><button type="button" className="primary" onClick={() => leaveTo('/api/payment-accounts/razorpay/connect')}>Connect with Razorpay</button></p>}
-      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'razorpay_keys', key_id: rz.key_id, key_secret: rz.key_secret, ...(rz.webhook_secret ? {webhook_secret: rz.webhook_secret} : {})})), 'Razorpay connected. Add the webhook URL shown above in your Razorpay dashboard.'); }}>
+      <h3 id="rz-h">{w.rz}</h3>
+      {data.razorpay_oauth && <p><button type="button" className="primary" onClick={() => leaveTo('/api/payment-accounts/razorpay/connect')}>{w.rzGo}</button></p>}
+      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'razorpay_keys', key_id: rz.key_id, key_secret: rz.key_secret, ...(rz.webhook_secret ? {webhook_secret: rz.webhook_secret} : {})})), w.rzDone); }}>
         <label>Key ID<input name="key_id" value={rz.key_id} onChange={e => setRz({...rz, key_id: e.target.value})} placeholder="rzp_live_…" autoComplete="off" required/></label>
         <label>Key secret<input name="key_secret" type="password" value={rz.key_secret} onChange={e => setRz({...rz, key_secret: e.target.value})} autoComplete="off" required/></label>
         <label>Webhook secret<input name="webhook_secret" type="password" value={rz.webhook_secret} onChange={e => setRz({...rz, webhook_secret: e.target.value})} autoComplete="off"/></label>
-        <button type="submit" className="secondary">Connect keys</button>
+        <button type="submit" className="secondary">{w.rzKeys}</button>
       </form>
-      <p className={styles.fine}>Card and netbanking payments settle to your own Razorpay account. Keys are encrypted at rest. Online payment turns on once the webhook secret is set.</p>
+      <p className={styles.fine}>{w.rzHint}</p>
     </section>
     </>}
     <section className={styles.card} aria-labelledby="st-h">
-      <h3 id="st-h">Your Stripe account</h3>
-      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'stripe_keys', secret_key: st.secret_key, include_inr: st.include_inr, ...(st.webhook_secret ? {webhook_secret: st.webhook_secret} : {})})), 'Stripe connected. Add the webhook URL shown above in your Stripe dashboard.'); }}>
+      <h3 id="st-h">{w.st}</h3>
+      <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'stripe_keys', secret_key: st.secret_key, include_inr: st.include_inr, ...(st.webhook_secret ? {webhook_secret: st.webhook_secret} : {})})), w.stDone); }}>
         <label>Secret or restricted key<input name="secret_key" type="password" value={st.secret_key} onChange={e => setSt({...st, secret_key: e.target.value})} placeholder="rk_live_…" autoComplete="off" required/></label>
         <label>Webhook signing secret<input name="stripe_webhook_secret" type="password" value={st.webhook_secret} onChange={e => setSt({...st, webhook_secret: e.target.value})} placeholder="whsec_…" autoComplete="off"/></label>
-        {showIndia && <label className="check-row">{/* R5: box beside its text */}<input type="checkbox" checked={st.include_inr} onChange={e => setSt({...st, include_inr: e.target.checked})}/><span>Also take INR</span></label>}
-        <button type="submit" className="secondary">Connect Stripe</button>
+        {showIndia && <label className="check-row">{/* R5: box beside its text */}<input type="checkbox" checked={st.include_inr} onChange={e => setSt({...st, include_inr: e.target.checked})}/><span>{w.stInr}</span></label>}
+        <button type="submit" className="secondary">{w.stGo}</button>
       </form>
-      <p className={styles.fine}>{showIndia ? 'For clients paying in other currencies. Stripe is invite-only for new Indian accounts.' : 'Clients pay by card on Stripe’s own page, and the money goes to your Stripe account. Keys are encrypted at rest.'}</p>
+      <p className={styles.fine}>{showIndia ? w.stHintIn : w.stHint}</p>
     </section>
     {data.route_enabled && <section className={styles.card} aria-labelledby="route-h">
       <h3 id="route-h">Razorpay Route</h3>
