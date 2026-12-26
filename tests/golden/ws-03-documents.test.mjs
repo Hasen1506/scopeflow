@@ -101,7 +101,7 @@ test('golden: MSMED s.16 interest on ₹1,00,000 due 2026-08-01, paid 2026-12-01
 
 test('golden: consumer evidence pack manifest (Consumer Protection Act 2019, e-Daakhil)', () => {
   // @covers SF-24
-  const manifest = D.consumerPackManifest(['site-2026-09-01.jpg', 'site-2026-09-15.jpg']);
+  const manifest = D.consumerPackManifest(['kept/001-1.jpg', 'kept/002-1.jpg']);
   assert.deepEqual(manifest.slice(0, 3).map(m => m.name), ['summary.txt', 'scope.json', 'acceptance/']);
   const summary = D.consumerSummary({title: 'Kitchen renovation', vendor: 'Ada Interiors', homeowner: 'Meera Rao', agreed_on: '2026-08-01T10:00:00Z', currency_total: '₹4,72,000.00', paid: '₹2,36,000.00', balance: '₹2,36,000.00',
     change_orders: [{title: 'Granite upgrade', status: 'approved', amount: '+₹23,600.00'}], payments: [{date: '2026-08-01', amount: '₹1,18,000.00', method: 'UPI', reference: 'UTR111'}, {date: '2026-09-01', amount: '₹1,18,000.00', method: 'Bank transfer', reference: 'UTR222'}],

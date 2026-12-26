@@ -21,7 +21,7 @@ export async function applyRetention(sql: Sql) {
   const q = redactionQueries(null, serverDefault, at);
   const {versions, entries} = await sql.begin(async tx => {
     await tx.unsafe("SELECT set_config('scopeflow.redact', 'on', true)");
-    return {versions: (await run(tx, q.versions)).count, entries: (await run(tx, q.entries)).count};
+    return {versions: (await run(tx, q.versions)).count, entries: (await run(tx, q.entries)).count + (await run(tx, q.side)).count};
   });
   // Deletions run inside SECURITY DEFINER functions (migration 0022a); this job never sets the bypass.
   let drafts = 0;

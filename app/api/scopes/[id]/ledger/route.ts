@@ -2,6 +2,8 @@ import {z} from 'zod';
 import {db, json, owner, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {payloadSchemas, checkEntry, deliveriesOf, requestsOf, verifyChain, paymentsOf, samePayment, type PaymentReceived, type Refund, type Settle, type ChangeOrder} from '@/lib/ledger';
 import {changeBlocked, changesText, loadLedger, appendEntry, appendEntries, LedgerConflict} from '@/lib/ledger-server';
+import {loadSide} from '@/lib/side-record-server';
+import {pointsOf} from '@/lib/side-record';
 import {formatMoney} from '@/lib/scope';
 import {formatDay} from '@/lib/time';
 import {entryContext} from '@/lib/ledger-math';
@@ -99,7 +101,8 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     const wait = changesText(kind, parsed.data) ? changeBlocked(ledger.superseding, 'owner') : null;
     if (wait) return json({error: wait, code: 'newer_version_pending'}, 409);
-    const context = {...entryContext(access.timezone, ledger.baseline.decided), deliveries: deliveriesOf(ledger.entries.filter(e => e.baseline_version === baseline_version)), requests: requestsOf(ledger.entries.filter(e => e.baseline_version === baseline_version))};
+    const context = {...entryContext(access.timezone, ledger.baseline.decided), deliveries: deliveriesOf(ledger.entries.filter(e => e.baseline_version === baseline_version)), requests: requestsOf(ledger.entries.filter(e => e.baseline_version === baseline_version)),
+      ...(kind === 'change_order' && (parsed.data as ChangeOrder).point_seq !== undefined ? {points: pointsOf((await loadSide(id)).entries)} : {})};
     const revises = kind === 'change_order' ? (parsed.data as ChangeOrder).revises : undefined;
     let problem: string | null;
     if (revises !== undefined) {

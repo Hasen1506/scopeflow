@@ -21,6 +21,9 @@ import {AgreementView, ClientChanges, useVerification, type ClientLedger} from '
 import {Deliveries, PaymentsSent} from './deliveries';
 import {CodeNote, OtpGate} from './otp-gate';
 import {Countersign, type CosignState} from './countersign';
+import {KeptHere, Points, sideWaits} from './side';
+import type {CodeCheck} from './otp-gate';
+import type {SideView} from '@/lib/side-record-server';
 import {ClientHeader} from './client-header';
 import {ScopeDocument} from '@/app/scope-document';
 import {sheetNow} from '@/app/scope-sheet';
@@ -57,6 +60,8 @@ type ReviewData = {
   evidence?: RecordEvidence | null;
   /** The server cannot sign a record right now, so no decision could be saved. */
   paused?: boolean;
+  /** What was kept and asked around the agreement (lib/side-record.ts), and the code asked for before saying a kept item is right. */
+  side?: SideView | null; kept_check?: CodeCheck;
   /** WS-08: a server-written data notice line, when present. */
   data_notice?: string | null;
 };
@@ -277,6 +282,11 @@ export default function Review({token, first, early = null}: {token: string; fir
       {!ledger && <details className={styles.glossary}><summary>{t('glossary.title')}</summary><ul><li>{t('glossary.recordCheck')}</li><li>{t('glossary.seal')}</li><li>{t('glossary.co')}</li></ul></details>}
     </section>;
 
+  // What waits for the reader comes before the document; what is only for reading comes after it.
+  const side = replaced ? null : data?.side ?? null, sideFirst = !ro.readonly && sideWaits(side);
+  const sideParts = scope && side && <>
+    <Points token={token} side={side} currency={scope.content.currency} canAsk={scope.status === 'pending'} signer={scope.signer ?? ''} name={name || (scope.signer ?? '')} setName={setName} readonly={ro.readonly} t={t} onChanged={load} />
+    <KeptHere token={token} side={side} check={data?.kept_check ?? null} signer={scope.signer ?? ''} name={name || (scope.signer ?? '')} setName={setName} readonly={ro.readonly} t={t} onChanged={load} /></>;
   return <>
     <ClientHeader lang={lang} onLang={chooseLang} />
     <main id="content" tabIndex={-1} lang={lang} data-client-page="" className={'review-shell ' + styles.shell} aria-busy={!scope && !problem} style={brandInk.rule ? {['--brand-accent' as string]: brandInk.rule} : undefined}>
@@ -299,8 +309,10 @@ export default function Review({token, first, early = null}: {token: string; fir
         {sentToMe && <PaymentsSent token={token} scope={scope.content} entries={sentToMe} identity={data?.answer_check ?? null} signer={scope.signer ?? ''} readonly={ro.readonly} t={t} onChanged={load} />}
         {scope.status === 'pending' && <><p className="eyebrow no-print">{t('page.eyebrow', {version: scope.version})}</p>
         {!replaced && !ro.readonly && !data?.replaces && <p className="quiet asked no-print" data-testid="asked-to-agree">{data?.sender ? t('page.askedBy', {name: data.sender}) : t('page.asked')}</p>}</>}
+        {scope.status !== 'pending' && sideFirst && sideParts}
         <ScopeDocument scope={sheet?.scope ?? scope.content} now={sheet?.now} version={scope.version} status={scope.status} t={t} />
         {data?.previous && <ScopeDiff previous={data.previous} current={scope.content} title={t('page.changesFrom', {version: data.previous_version ?? scope.version - 1})} t={t} />}
+        {scope.status === 'pending' && sideParts}
         {(replaced || scope.status === 'pending') && decision}
         {/* P3: deposit and invoices side by side when both are shown (two-col stacks on phones). */}
         <div className={deposit && ledger?.invoices?.length ? 'two-col money-cols' : undefined}>
@@ -320,6 +332,7 @@ export default function Review({token, first, early = null}: {token: string; fir
         {!ro.readonly && inForce && !senderPays(scope.content) && <SlotOr name="pay-block" onFilled={setPayFilled}><PayBlock token={token} lang={lang} signer={scope.signer ?? ''} {...(depositDue ? {purpose: 'deposit' as const} : openInvoice ? {purpose: 'invoice' as const, seq: openInvoice.seq} : {})} onPaid={load} /></SlotOr>}
         {!ro.readonly && cosign && inForce && <Countersign t={t} state={cosign} timeZone={timeZone} />}
         {ledger && <Deliveries token={token} scope={scope.content} entries={ledger.entries.filter(e => e.baseline_version === scope.version)} identity={data?.answer_check ?? null} signer={scope.signer ?? ''} readonly={ro.readonly} t={t} onChanged={load} />}
+        {scope.status !== 'pending' && !sideFirst && sideParts}
         {ledger && <AgreementView token={token} scope={scope} ledger={ledger} check={check} timeZone={timeZone} t={t} />}
         {sheet && <details className="more no-print" data-testid="first-approved"><summary>{t('page.firstApproved', {version: scope.version})}</summary><ScopeDocument scope={scope.content} version={scope.version} status={scope.status} t={t} heading="h2" /></details>}
         {!replaced && scope.status !== 'pending' && decision}

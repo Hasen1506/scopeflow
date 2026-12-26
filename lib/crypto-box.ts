@@ -85,3 +85,20 @@ export function rewrap(box: string, aad: string, env: Env = process.env): string
   const next = gcmSeal(current.key, dek, 'sfbox1:dek:' + aad);
   return ['sfbox1', current.kid, b64(Buffer.concat([next.iv, next.out])), iv, sealed].join('.');
 }
+
+// Files (photos kept with an agreement). Same envelope, as bytes: 'sfb1' + kid (8) + wrapped data key (60) + iv (12) + data+tag.
+const FILE_MAGIC = Buffer.from('sfb1', 'ascii');
+export function sealBytes(plain: Uint8Array, aad: string, env: Env = process.env): Buffer {
+  const {current} = keyring(env);
+  if (!current) throw new CryptoBoxError('Set SCOPEFLOW_ENCRYPTION_KEY before storing secrets.');
+  const dek = randomBytes(32), wrapped = gcmSeal(current.key, dek, 'sfb1:dek:' + aad), value = gcmSeal(dek, Buffer.from(plain), 'sfb1:value:' + aad);
+  return Buffer.concat([FILE_MAGIC, Buffer.from(current.kid, 'ascii'), wrapped.iv, wrapped.out, value.iv, value.out]);
+}
+export function openBytes(box: Uint8Array, aad: string, env: Env = process.env): Buffer {
+  const b = Buffer.from(box);
+  if (b.length < 100 || !b.subarray(0, 4).equals(FILE_MAGIC)) throw new CryptoBoxError('Not an encrypted file.');
+  const kid = b.subarray(4, 12).toString('ascii'), kek = keyring(env).all.get(kid);
+  if (!kek) throw new CryptoBoxError(`This file was encrypted with key ${kid}, which is not configured (add it to SCOPEFLOW_ENCRYPTION_KEY_PREVIOUS).`);
+  const dek = gcmOpen(kek.key, b.subarray(12, 24), b.subarray(24, 72), 'sfb1:dek:' + aad);
+  return gcmOpen(dek, b.subarray(72, 84), b.subarray(84), 'sfb1:value:' + aad);
+}

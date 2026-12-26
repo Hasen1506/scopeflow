@@ -46,7 +46,7 @@ test('hi and ta are real translations in their own scripts (not English copies)'
 
 // @covers SF-09
 test('client-page sources use only keys that exist in the catalog', () => {
-  const files = ['app/review/[token]/review.tsx', 'app/review/[token]/agreement.tsx', 'app/review/[token]/closed.tsx', 'app/review/[token]/link-problem.tsx', 'app/scope-document.tsx', 'app/review/[token]/otp-gate.tsx', 'app/review/[token]/deliveries.tsx', 'app/review/[token]/countersign.tsx', 'app/cosign/[token]/cosign-page.tsx', 'app/scope-diff.tsx', 'app/components/slots/data-notice.tsx', 'app/components/slots/language-picker.tsx', 'app/components/slots/pay-block.tsx', 'app/pay/[token]/pay.tsx', 'app/review/[token]/deliveries.tsx', 'app/review/[token]/otp-gate.tsx', 'app/review/[token]/countersign.tsx', 'app/review/[token]/evidence.tsx'];
+  const files = ['app/review/[token]/review.tsx', 'app/review/[token]/agreement.tsx', 'app/review/[token]/closed.tsx', 'app/review/[token]/side.tsx', 'app/review/[token]/link-problem.tsx', 'app/scope-document.tsx', 'app/review/[token]/otp-gate.tsx', 'app/review/[token]/deliveries.tsx', 'app/review/[token]/countersign.tsx', 'app/cosign/[token]/cosign-page.tsx', 'app/scope-diff.tsx', 'app/components/slots/data-notice.tsx', 'app/components/slots/language-picker.tsx', 'app/components/slots/pay-block.tsx', 'app/pay/[token]/pay.tsx', 'app/review/[token]/deliveries.tsx', 'app/review/[token]/otp-gate.tsx', 'app/review/[token]/countersign.tsx', 'app/review/[token]/evidence.tsx'];
   const used = new Set();
   for (const f of files) {
     const src = readFileSync(new URL('../../' + f, import.meta.url), 'utf8');

@@ -728,7 +728,7 @@ label .fine{font-weight:var(--fw-1)}
 .next-step-body{flex:1 1 320px;min-width:0}
 .next-step-title{font-family:var(--font-display);font-size:var(--fs-4);line-height:var(--lh-4);color:var(--ink);margin-top:4px;overflow-wrap:anywhere}
 .next-step-detail{font-size:var(--fs-2);line-height:var(--lh-2);color:var(--ink-2);margin-top:4px;max-width:70ch}
-.next-step-actions{flex:0 0 auto}
+.next-step-actions{flex:0 1 auto;min-width:0;max-width:100%}
 
 /* Projects home */
 .pc-title{margin:0;font-family:var(--font-display);font-size:var(--fs-4);line-height:var(--lh-4);font-weight:var(--fw-display);color:var(--ink);min-width:0;overflow-wrap:anywhere}

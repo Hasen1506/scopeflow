@@ -1,0 +1,40 @@
+# The new look, used as five people
+
+The redesign was drawn on a canvas first. Before building it, each screen was walked through as someone with a
+real problem, looking for the place where they would get stuck. This is what came out, and what the build does
+about it. `Built` names where; anything not built says so.
+
+The five: **Asha**, a kitchen fitter who sends quotes; **Priya**, Asha's client, on a phone, with no account;
+**Meera**, planning a wedding with six vendors; **Dev**, about to pay a flat deposit; **Ravi**, whose painter wants
+the rest of the money before the work is done.
+
+| ID | Who | Where they get stuck | What the build does |
+|---|---|---|---|
+| NL-01 | Asha | The new-agreement form never asked for the client's email or phone, though the one-time code needs it | The form asks once, and says why |
+| NL-02 | Asha | "Yes, it arrived" and "Do it for free" were one tap on a record that cannot be undone | Each asks once more, in words that name the amount |
+| NL-03 | Asha | Today was only drawn full. A first day has nothing; a busy month has forty things | An empty Today that starts something; the five most urgent, then "Show all" |
+| NL-04 | Priya | Had to say yes or no to the whole thing; one question about the handles held up everything | Questions and offers, one at a time, before and after the yes |
+| NL-05 | Dev, Ravi | "New agreement" assumed you do the work. They are the ones paying | It asks first: "I do the work" or "I'm paying" |
+| NL-06 | Meera | "Ask everyone" with 240 guests needs a price back, not only yes or no | A question can ask for a price; the vendor answers with one |
+| NL-07 | Dev | The landlord holds the power. A link to sign, first, can lose the flat | The check gives a polite message to send first, and the link second |
+| NL-08 | Dev | Twenty photos on moving-in day. They lived in one browser, and went with the phone | Many at once; a copy is stored, and the original's fingerprint and an outside time stamp are on the record |
+| NL-09 | everyone | Old links in messages and emails must open in either look | The same addresses in both looks |
+| NL-10 | everyone | The new look was only drawn in daylight | Light and dark |
+| NL-11 | everyone | Colour alone told "you" from "them" | Always with a word or a shape |
+| NL-12 | Ravi | Nothing said that he had paid for more than was done | A line that says so, before the next payment |
+| NL-13 | Asha | A price split over items by itself can be wrong | The split can be seen and changed before it is sent |
+| NL-14 | Dev | Old drafts are cleaned up. A photo record with nobody on the other side is a draft | A project with something kept is never cleaned up as an old draft |
+| NL-15 | Meera | The caterer said yes to 1,400 more. Was that the deal now? | No. A settled question becomes a change the other side confirms with one press, and it says so |
+| NL-16 | Priya | Typed their name three times on one page | Once |
+| NL-17 | Priya | The ready-made answers stood above the main one | The main answer first |
+| NL-18 | Asha | A line of help ran out of its box on a laptop | Fixed in both looks |
+| NL-19 | Dev | Moving notes to an agreement listed the agreements without their names | Named, with the other person |
+
+NL-16 to NL-19 were found by using the built version in a browser, not on the canvas.
+
+## The record behind it
+
+Photos, screenshots, questions and answers are entries in a second signed chain of the same agreement
+(`docs/record-format.md`, "Kept, asked and answered"). It can start before there is a yes, which is when most of
+what people later argue about happens. How strong an entry is, is said in plain words: you kept it; they opened
+the link after you showed it; they said it is right; they said it is not.

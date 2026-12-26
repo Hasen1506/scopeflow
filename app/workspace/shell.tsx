@@ -22,6 +22,7 @@ import {approvalStep} from './approval';
 import {changesStep} from './changes';
 import {paymentStep} from './money';
 import {settingsStep} from './settings';
+import {SideStep} from '../side/side-record';
 import {Upkeep} from './upkeep';
 import ClientPreviewModal from '../components/client-preview-modal';
 import GuidedBuilder from '../components/guided-builder';
@@ -56,6 +57,7 @@ export default function Workspace(){
   // X2: a save error that lands outside the viewport is scrolled into view (the dock is sticky, but only inside its column).
   const dock=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(!shownError)return;const el=dock.current?.querySelector('.error');if(!el)return;const r=el.getBoundingClientRect();if(r.top<0||r.bottom>window.innerHeight)el.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});},[shownError]);
+ const sideStep=active&&<SideStep key={active.project_id} w={w}/>;
  return <><Header/><main className={'shell'+(wideShell?' shell-wide':'')} id="content" tabIndex={-1}>
   {showLanding||(!hasSessionUser&&!trying)?<>{!showLanding&&(loading||authLoading)&&authHint&&<div className="boot-skeleton" aria-hidden="true"><Skeleton cards={2} lines={2}/></div>}<div className={!showLanding&&(loading||authLoading)&&authHint?'boot-guard':undefined}><Landing signedIn={hasSessionUser} onTry={tryEditor} onStart={(scope,message)=>applyGuidedScope(scope,message??'Your draft is ready. Check each line, then save to get the link.')} onOpenWorkspace={openWorkspace}/></div></>:<>
   {!hasSessionUser&&(!authHint||(!loading&&!authPending))&&<div className="try-banner" role="note"><p><b>{E.tryBannerBold}</b> {E.tryBannerBody}</p><div className="actions"><button className="help-link" onClick={()=>{setTrying(false);window.scrollTo({top:0});}}>{E.backOverview}</button></div></div>}
@@ -88,7 +90,7 @@ export default function Workspace(){
     </div>
     <div className={'work-grid is-'+layoutMode}><div className={'flow-col'+(!active?' editing':'')+(agreed?' is-agreed':'')}>
      {/* Once it is agreed, what happens next is changes and money; the text and its approval are the reference below. */}
-     {agreed?<>{changesStep(w)}{paymentStep(w)}{scopeStep(w)}{approvalStep(w)}</>:<>{scopeStep(w)}{approvalStep(w)}{changesStep(w)}{paymentStep(w)}</>}
+     {agreed?<>{changesStep(w)}{paymentStep(w)}{sideStep}{scopeStep(w)}{approvalStep(w)}</>:<>{scopeStep(w)}{approvalStep(w)}{sideStep}{changesStep(w)}{paymentStep(w)}</>}
      {settingsStep(w)}
      <div className="notice-dock" ref={dock}>{shownError&&<p className="error" role="alert">{shownError}</p>}{notice&&<p className="muted-box" role="status"><span>{notice}</span><button type="button" className="dismiss" aria-label="Dismiss message" onClick={()=>setNotice('')}><X size={14}/></button></p>}{undo&&<p className="muted-box" role="status"><span>Your previous draft was replaced. <button className="help-link" onClick={undoReplace}>Undo</button> <button className="help-link" onClick={()=>setUndo(null)}>Dismiss</button></span></p>}</div>
     </div>

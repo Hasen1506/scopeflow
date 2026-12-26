@@ -13,8 +13,8 @@ import {deleteDraftQuery, expiredDraftsQuery, redactionQueries} from './retentio
 export async function redactExpired(owner: string, now = Date.now()) {
   const q = redactionQueries(owner, defaultRetentionDays(), new Date(now).toISOString());
   const database = db();
-  const [v, e] = await database.batch([database.prepare(q.versions[0]).bind(...q.versions[1]), database.prepare(q.entries[0]).bind(...q.entries[1])], {lock: 'scopeflow:owner:' + owner, redact: true});
-  return {versions: v.meta.changes, entries: e.meta.changes};
+  const [v, e, k] = await database.batch([database.prepare(q.versions[0]).bind(...q.versions[1]), database.prepare(q.entries[0]).bind(...q.entries[1]), database.prepare(q.side[0]).bind(...q.side[1])], {lock: 'scopeflow:owner:' + owner, redact: true});
+  return {versions: v.meta.changes, entries: e.meta.changes + k.meta.changes};
 }
 
 /** Deletes one draft project (no client decision, no ledger entry, not on legal hold). True when deleted. */

@@ -61,6 +61,8 @@ export interface EventVendor {
   agreementStatus: VendorAgreementStatus;
   clauseSummary: string;
   deliverables: string;
+  /** The agreement made with them, when there is one. Whether they said yes is then read from it. */
+  projectId?: string | null;
 }
 
 export interface EventCollection {
@@ -466,6 +468,7 @@ export const eventVendorPayloadSchema = z.object({
   agreementStatus: z.enum(['draft', 'whatsapp-sent', 'confirmed', 'disputed']).optional().default('draft'),
   clauseSummary: z.string().max(1200).optional().default(''),
   deliverables: z.string().max(2000).optional().default(''),
+  projectId: z.string().max(80).nullable().optional(),
 });
 
 export const eventCollectionPayloadSchema = z.object({

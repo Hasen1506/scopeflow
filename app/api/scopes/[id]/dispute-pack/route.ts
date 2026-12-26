@@ -11,7 +11,9 @@ import {renderReceiptVoucherPdf} from '@/lib/receipt-voucher';
 import {publicSigningKey} from '@/lib/signing';
 import {maybeSignPdf} from '@/lib/pades';
 import {timestampRecord, timestampsFor} from '@/lib/timestamps';
-import {recordFile} from '@/lib/record-file';
+import {recordFile, sideFilename, sideRecordFile} from '@/lib/record-file';
+import {describeSide, keptItems} from '@/lib/side-record';
+import {loadSide, readFile} from '@/lib/side-record-server';
 import {checkerSource} from '@/lib/record-checker-file';
 import {ledgerIntegrity} from '@/lib/ledger-integrity';
 import {decisionFacts} from '@/lib/decision-seal';
@@ -30,6 +32,8 @@ import type {Scope} from '@/lib/scope';
 type Ctx = {params: Promise<{id: string}>};
 
 const sha = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
+/** Photos and messages past this size stay out of the ZIP; kept/list.csv says which, and each can be opened from the project. */
+const KEPT_BYTES = 100_000_000;
 const VARIANTS: PackVariant[] = ['standard', 'msmed', 'consumer'];
 
 // Dispute pack: one ZIP with every receipt, the statement, issued invoices, the full ledger with a
@@ -66,6 +70,25 @@ export async function GET(request: Request, ctx: Ctx) {
       files.push({name: `${receiptDir}receipt-v${v.version}.pdf`, data: pdf, description: `Decision receipt, version ${v.version} (${v.status})`});
       // LED-06: the self-proving copy, checked by contractlock-verify.mjs without ContractLock.
       files.push({name: `records/record-v${v.version}.json`, data: JSON.stringify(await recordFile(v, publicUrl(request, '/').replace(/\/$/, ''), {forClient: false}), null, 2), description: `Self-proving record of version ${v.version}: text, decision, seals and ledger`});
+    }
+    // The side record: the stored copies of photos and messages, with a list anyone can read. The chain itself is in records/.
+    const side = await loadSide(id), origin = publicUrl(request, '/').replace(/\/$/, ''), photos: string[] = [];
+    if (side.entries.length) {
+      if (!versions.some(v => v.status !== 'pending' && v.decided)) files.push({name: 'records/' + sideFilename(id), data: JSON.stringify(await sideRecordFile(id, origin, {forClient: false}), null, 2), description: 'Self-proving record of what was kept, asked and answered'});
+      const list: (string | number)[][] = [['entry', 'kept_at', 'title', 'happened_on', 'other_side_says', 'original_name', 'file_in_this_pack', 'original_sha256', 'stored_copy_sha256']];
+      let room = KEPT_BYTES;
+      for (const k of keptItems(side.entries)) {
+        const says = k.answer ? `${k.answer.signer}: ${k.answer.answer === 'right' ? 'this is right' : 'this is not right'}${k.answer.note ? ` (${k.answer.note})` : ''}` : !k.shown ? 'not shown to them' : 'no answer';
+        if (!k.files.length) list.push([k.seq, k.created, k.title, k.happened ?? '', says, '', '', '', '']);
+        for (const [i, f] of k.files.entries()) {
+          const open = f.size <= room ? await readFile(id, f.id) : null;
+          const name = `kept/${String(k.seq).padStart(3, '0')}-${i + 1}.${f.mime === 'application/pdf' ? 'pdf' : f.mime.slice(6).replace('jpeg', 'jpg')}`;
+          if (open) { room -= open.bytes.length; if (f.mime !== 'application/pdf') photos.push(name); files.push({name, data: open.bytes, description: `“${k.title}”, kept ${k.created.slice(0, 10)}`}); }
+          list.push([k.seq, k.created, k.title, k.happened ?? '', says, f.name, open ? name : f.size > room ? 'too large for the pack: open it in the project' : 'the stored copy was removed', f.sha256, f.copy_sha256]);
+        }
+      }
+      if (list.length > 1) files.push({name: 'kept/list.csv', data: csv(list), description: 'What was kept, when, and what the other side says about it'});
+      files.push({name: 'kept/timeline.txt', data: side.entries.map(e => `${e.created.slice(0, 16)}  ${describeSide(e)}`).join('\n') + '\n', description: 'Everything kept, asked and answered, oldest first'});
     }
     const integrity = await ledgerIntegrity(id, ledger), checker = await checkerSource();
     if (checker) files.push({name: 'contractlock-verify.mjs', data: checker, description: 'Checker for records/*.json; needs only Node, no internet'});
@@ -110,15 +133,15 @@ export async function GET(request: Request, ctx: Ctx) {
       files.push({name: 'payments.csv', description: 'Stage payments and refunds with dates, methods and UTR / references', data: csv([['date', 'amount', 'method', 'utr_or_reference', 'note', 'record_entry'], ...lines.map(l => [l.received, l.amount, l.method, l.reference, l.note, l.seq])])});
       const inspections = ledger.entries.filter(e => e.kind === 'client_input' || e.kind === 'revision_round').map(e => ({date: e.created.slice(0, 10), what: describeEntry(e, content.currency)}));
       files.push({name: 'inspections.csv', description: 'Inspection sign-offs and inputs recorded on the agreement', data: csv([['date', 'what'], ...inspections.map(i => [i.date, i.what])])});
-      files.push({name: 'timeline.txt', description: 'Timeline of the record, oldest first', data: [...versions.map(v => `${(v.decided ?? v.created).slice(0, 16)}  Version ${v.version} ${v.status}${v.signer ? ` by ${v.signer}` : ''}`), ...ledger.entries.map(e => `${e.created.slice(0, 16)}  ${describeEntry(e, content.currency)}`)].sort().join('\n') + '\n'});
+      files.push({name: 'timeline.txt', description: 'Timeline of the record, oldest first', data: [...versions.map(v => `${(v.decided ?? v.created).slice(0, 16)}  Version ${v.version} ${v.status}${v.signer ? ` by ${v.signer}` : ''}`), ...ledger.entries.map(e => `${e.created.slice(0, 16)}  ${describeEntry(e, content.currency)}`), ...side.entries.map(e => `${e.created.slice(0, 16)}  ${describeSide(e)}`)].sort().join('\n') + '\n'});
       const total = s.cap ? fromMinorOf(s.cap.agreement_total, s.currency) : 0, paid = tidy(lines.reduce((t, l) => t + l.amount, 0));
       files.unshift({name: 'summary.txt', description: 'Plain-language summary of the dispute (what was agreed, paid and changed)', data: consumerSummary({
         title: content.title, vendor: s.profile.business_name || 'The vendor', homeowner: content.client, agreed_on: ledger.baseline?.decided ?? null, currency_total: money(total), paid: money(paid), balance: money(Math.max(0, total - paid)),
         change_orders: (a?.change_orders ?? []).map(c => ({title: c.title, status: c.status, amount: money(c.fee_delta)})),
-        payments: lines.map(l => ({date: l.received, amount: money(l.amount), method: l.method, reference: l.reference})), inspections, photos: 0, generated,
+        payments: lines.map(l => ({date: l.received, amount: money(l.amount), method: l.method, reference: l.reference})), inspections, photos: photos.length, generated,
       })});
     }
-    const exported = {exported_at: generated, format_version: 1, project_id: id, versions: versions.map(v => parseRow(v as unknown as Record<string, unknown>, {withToken: false})), ledger_entries: ledger.entries};
+    const exported = {exported_at: generated, format_version: 1, project_id: id, versions: versions.map(v => parseRow(v as unknown as Record<string, unknown>, {withToken: false})), ledger_entries: ledger.entries, side_entries: side.entries};
     files.push({name: 'records.json', data: JSON.stringify(exported, null, 2), description: 'Every version, decision and ledger entry (JSON)'});
     const anchors: Record<number, string> = {};
     for (const v of versions) if (v.status === 'approved') anchors[v.version] = await anchorOf(v);
@@ -130,13 +153,13 @@ export async function GET(request: Request, ctx: Ctx) {
       verification: chain, seal: ledger.seal.state, integrity, public_key: publicSigningKey(),
       formulas: {anchor: 'sha256("scopeflow-baseline-v1|" + project_id + "|" + version + "|" + JSON(content) + "|" + signer + "|" + decided)', entry: 'sha256("scopeflow-entry-v1|" + prev_hash + "|" + seq + "|" + kind + "|" + baseline_version + "|" + anchor + "|" + actor + "|" + created + "|" + payload_hash)', payload_hash: 'sha256(JSON.stringify(payload))', signatures: 'key_id + "." + base64url(Ed25519). Decisions: over "scopeflow-anchor-v2:" + anchor + ":" + sha256("scopeflow-decision-v2|" + JSON(decision)), or for older ones "scopeflow-anchor-v1:" + anchor. Entries: over "scopeflow-entry-v1:" + hash.'},
     }, null, 2), description: 'Fingerprints, signatures and the chain check'});
-    const stamps = (await Promise.all(versions.map(v => timestampsFor(id, v.version)))).flat();
+    const stamps = (await Promise.all([0, ...versions.map(v => v.version)].map(v => timestampsFor(id, v)))).flat();
     for (const t of stamps) files.push({name: `timestamps/${t.subject.replace(/[^A-Za-z0-9_-]/g, '-')}-${t.digest.slice(0, 12)}.tst`, data: Buffer.from(t.token, 'base64'), description: `RFC 3161 token by ${t.tsa} at ${t.gen_time} over ${t.digest.slice(0, 16)}…`});
     const listed: PackFile[] = files.map(f => ({name: f.name, sha256: sha(f.data), bytes: typeof f.data === 'string' ? Buffer.byteLength(f.data) : f.data.length, description: f.description}));
-    const model = {timezone: project.timezone, project_id: id, title: content.title, client: content.client, origin: publicUrl(request, '/').replace(/\/$/, ''), generated, versions: versions.length, decided: versions.filter(v => v.decided).length, entries: ledger.entries.length, ledger_head: ledger.entries.length ? ledger.head : null, files: listed};
+    const model = {timezone: project.timezone, project_id: id, title: content.title, client: content.client, origin, generated, versions: versions.length, decided: versions.filter(v => v.decided).length, entries: ledger.entries.length, ledger_head: ledger.entries.length ? ledger.head : null, files: listed};
     const certificate = await maybeSignPdf(renderSection63Pdf(model));
     const sums = [...listed, {name: 'section63-certificate.pdf', sha256: sha(certificate)}].map(f => `${f.sha256}  ${f.name}`).join('\n') + '\n';
-    const extra: ZipEntry[] = variant === 'consumer' ? [{name: 'MANIFEST.txt', data: consumerPackManifest().map(e => `${e.name.padEnd(28)} ${e.description}`).join('\n') + '\n'}] : [];
+    const extra: ZipEntry[] = variant === 'consumer' ? [{name: 'MANIFEST.txt', data: consumerPackManifest(photos).map(e => `${e.name.padEnd(28)} ${e.description}`).join('\n') + '\n'}] : [];
     const bytes = zip([{name: 'README.txt', data: packReadme(model)}, ...extra, ...files, {name: 'section63-certificate.pdf', data: certificate}, {name: 'SHA256SUMS.txt', data: sums}], new Date(generated));
     const suffix = variant === 'standard' ? '' : `-${variant}`;
     return new Response(Buffer.from(bytes), {status: 200, headers: {'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="contractlock-dispute-pack${suffix}-${id.slice(0, 12)}.zip"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
