@@ -7,7 +7,7 @@ import {appendEntry, loadLedger, LedgerConflict} from '@/lib/ledger-server';
 import {entryContext} from '@/lib/ledger-math';
 import {decisionContext} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
-import {checkDecisionProof} from '@/lib/identity';
+import {checkDecisionProof, releaseDecisionProof} from '@/lib/identity';
 import {resolveReviewToken, linkStateOf} from '@/lib/review-link';
 import {linkExpired} from '@/lib/link';
 import {formatMoney} from '@/lib/scope';
@@ -62,7 +62,7 @@ export async function POST(request: Request, ctx: Ctx) {
       after(() => notify('client_answered', {project_id: row.project_id, owner: row.owner, data: {answer: answer === 'arrived' ? 'payment_arrived' : 'payment_missing', what: formatMoney(line.amount, ledger.content!.currency), signer, comment: note, ref: `e${entry.seq}`}}));
       return json({answer, payment_seq, receipt: receipt(entry)}, 201);
     } catch (e) {
-      if (e instanceof LedgerConflict) return json({error: e.message}, 409);
+      if (e instanceof LedgerConflict) { await releaseDecisionProof(row.id, input.data.otp_session, otp); return json({error: e.message}, 409); }
       throw e;
     }
   } catch (e) { return failure(e); }

@@ -1,7 +1,7 @@
 import {db} from './server';
 import {postgresQuery} from '@/db/client';
 import type {Scope} from './scope';
-import {anchorHash, computeAgreement, countsTowardCap, entryHash, sha256, GENESIS, type Actor, type EntryKind, type LedgerEntry} from './ledger';
+import {anchorHash, computeAgreement, countsTowardCap, earlierRetainer, entryHash, sha256, GENESIS, type Actor, type EntryKind, type LedgerEntry} from './ledger';
 import {entryMessage, sealRecord, signingBlocked, SigningFailed, verifyRecordDetailed, publicSigningKey, type SignatureCheck} from './signing';
 import {checkDecision, unsealedIsForged} from './decision-seal';
 
@@ -96,12 +96,14 @@ export async function loadLedger(projectId: string, {forClient = false, tx}: {fo
   timeline.forEach((e, n) => { if (e.version !== undefined) anchorStates[e.version] = states[n]; else entryStates[e.index!] = states[n]; });
   const content = baseline ? JSON.parse(baseline.content) as Scope : null;
   const current = baseline ? entries.filter(e => e.baseline_version === baseline.version) : [];
+  // AGR-01: the months of the retainers this version replaced stay agreed.
+  const earlier = content?.engagement === 'retainer' ? earlierRetainer(versionRows.filter(v => v.status === 'approved').map(v => ({version: v.version, content: JSON.parse(v.content) as Scope})), entries, baseline!.version) : undefined;
   return {
-    baseline, superseding, content, anchors, entries,
+    baseline, superseding, content, anchors, entries, earlier,
     // SF-04: server-side verdict on the signatures; the chain alone can be recomputed by anyone with DB access.
     seal: {state: sealState(states), anchors: anchorStates, entries: entryStates},
     signatures: {anchors: anchorSignatures, key: publicSigningKey()},
-    agreement: baseline && content ? computeAgreement(content, baseline.version, current) : null,
+    agreement: baseline && content ? computeAgreement(content, baseline.version, current, earlier) : null,
     head: entryRows.at(-1)?.hash ?? GENESIS,
   };
 }
@@ -151,16 +153,17 @@ async function capCheck(projectId: string, kinds: {kind: EntryKind; actor: Actor
  * skips the advisory lock (LT-08 withdraw): the conditional INSERT and the unique (project, seq)
  * constraint keep the chain correct without waiting on other writers.
  */
-export async function appendEntry(opts: {baseline: VersionRow; expectedHead: string; kind: EntryKind; payload: unknown; actor: Actor; ref?: string | null; context?: unknown; lock?: boolean}) {
-  const [entry] = await appendEntries({baseline: opts.baseline, expectedHead: opts.expectedHead, lock: opts.lock, entries: [{kind: opts.kind, payload: opts.payload, actor: opts.actor, ref: opts.ref, context: opts.context}]});
+export async function appendEntry(opts: {baseline: VersionRow; expectedHead: string; kind: EntryKind; payload: unknown; actor: Actor; ref?: string | null; context?: unknown; lock?: boolean; also?: ReturnType<ReturnType<typeof db>['prepare']>[]}) {
+  const [entry] = await appendEntries({baseline: opts.baseline, expectedHead: opts.expectedHead, lock: opts.lock, also: opts.also, entries: [{kind: opts.kind, payload: opts.payload, actor: opts.actor, ref: opts.ref, context: opts.context}]});
   return entry;
 }
 
 /**
  * Appends several entries in one transaction (LT-08 revise = withdraw + new CO; SF-05 usage +
- * overage CO). Either every entry lands, chained in order, or none does.
+ * overage CO). Either every entry lands, chained in order, or none does. `also`: writes that belong to
+ * the entries (AGR-03, a copy in another table), made in the same transaction or not at all.
  */
-export async function appendEntries(opts: {baseline: VersionRow; expectedHead: string; entries: NewEntry[]; lock?: boolean}) {
+export async function appendEntries(opts: {baseline: VersionRow; expectedHead: string; entries: NewEntry[]; lock?: boolean; also?: ReturnType<ReturnType<typeof db>['prepare']>[]}) {
   const database = db();
   const {baseline} = opts;
   // REC-04: an entry that cannot be sealed would mark the whole record as altered for good. Every route answers
@@ -183,7 +186,7 @@ export async function appendEntries(opts: {baseline: VersionRow; expectedHead: s
   try {
     const key = 'scopeflow:project:' + baseline.project_id;
     let results: {meta: {changes: number}}[];
-    if (built.length === 1) {
+    if (built.length === 1 && !opts.also) {
       const statement = built[0].statement;
       results = [await (opts.lock !== false && 'lock' in statement && typeof statement.lock === 'function' ? statement.lock(key) : statement).run()];
     } else {
@@ -191,7 +194,7 @@ export async function appendEntries(opts: {baseline: VersionRow; expectedHead: s
       // The final guard divides by zero (aborting the whole transaction) unless every entry landed.
       const guard = database.prepare('SELECT 1/(CASE WHEN (SELECT COUNT(*) FROM ledger_entries WHERE project_id=? AND seq>?)=? THEN 1 ELSE 0 END) AS ok').bind(baseline.project_id, last?.seq ?? 0, built.length);
       try {
-        results = (await database.batch([...built.map(b => b.statement), guard], {lock: opts.lock === false ? null : key})).slice(0, built.length);
+        results = (await database.batch([...built.map(b => b.statement), guard, ...(opts.also ?? [])], {lock: opts.lock === false ? null : key})).slice(0, built.length);
       } catch (e) {
         if (e instanceof Error && 'code' in e && e.code === '22012') throw new LedgerConflict('The agreement changed. Reload before trying again.');
         throw e;

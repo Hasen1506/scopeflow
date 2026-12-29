@@ -1,6 +1,6 @@
 import {IN_FORCE} from '@/lib/ledger-server';
 import {db, json, owner, allowRead, failure} from '@/lib/server';
-import {computeAgreement, deliveriesOf, openRequests, paymentAnswers, paymentsOf, refusedDelivery, type LedgerEntry, feeToDate} from '@/lib/ledger';
+import {computeAgreement, earlierRetainer, deliveriesOf, openRequests, paymentAnswers, paymentsOf, refusedDelivery, type LedgerEntry, feeToDate} from '@/lib/ledger';
 import {computeInsights} from '@/lib/insights';
 import {totals} from '@/lib/money';
 import {fromMinor, tidy} from '@/lib/minor';
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     if (!user) return json({error: 'Sign in or provide a valid API token.'}, 401);
     if (!await allowRead('owner:' + user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const database = db();
-    const [latest, rows, claimed, asked, invoiced] = await Promise.all([
+    const [latest, rows, claimed, asked, invoiced, retainers] = await Promise.all([
       database.prepare(`SELECT v.project_id,v.version,v.status,v.content,f.version AS in_force,f.content AS in_force_content,p.last_sent,p.sent_version,p.reminders,p.timezone,rv.first_viewed,rv.last_viewed,rv.views FROM versions v JOIN projects p ON p.id=v.project_id AND p.latest=v.version LEFT JOIN versions f ON f.project_id=p.id AND f.version=${IN_FORCE} LEFT JOIN review_views rv ON rv.project_id=v.project_id AND rv.version=v.version WHERE p.owner=? AND p.owner_deleted IS NULL ORDER BY p.created DESC,p.id DESC LIMIT ${MAX_PROJECTS}`).bind(user).all<Row>(),
       database.prepare('SELECT e.project_id,e.seq,e.kind,e.baseline_version,e.actor,e.payload,e.created FROM ledger_entries e JOIN projects p ON p.id=e.project_id WHERE p.owner=? AND p.owner_deleted IS NULL ORDER BY e.project_id,e.seq').bind(user).all<EntryRow>(),
       // Money a client says they sent, waiting for the owner to confirm it arrived.
@@ -35,6 +35,8 @@ export async function GET(request: Request) {
       // Questions still being settled: whose turn each one is.
       database.prepare("SELECT s.project_id,s.seq,s.kind,s.actor,s.payload,s.created FROM scopeflow.side_entries s JOIN projects p ON p.id=s.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND s.kind IN ('point','point_reply') ORDER BY s.project_id,s.seq").bind(user).all<{project_id: string; seq: number; kind: 'point' | 'point_reply'; actor: 'owner' | 'client'; payload: string; created: string}>(),
       database.prepare('SELECT DISTINCT i.project_id FROM scopeflow.invoices i JOIN projects p ON p.id=i.project_id WHERE p.owner=? AND p.owner_deleted IS NULL').bind(user).all<{project_id: string}>(),
+      // AGR-01: the months under the retainers a newer version replaced are still agreed.
+      database.prepare("SELECT v.project_id,v.version,v.content FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND v.status='approved' AND v.content LIKE '%\"engagement\":\"retainer\"%'").bind(user).all<{project_id: string; version: number; content: string}>(),
     ]);
     const docs = invoiced.results.length ? await loadDocsOf(readSql(), invoiced.results.map(r => r.project_id)) : null;
     const questions = Map.groupBy(asked.results, a => a.project_id);
@@ -66,7 +68,8 @@ export async function GET(request: Request) {
       if (row.in_force === null || !row.in_force_content) return {project_id: row.project_id, version: row.version, in_force: null, currency: content.currency, quoted_fee: content.fee, quoted_total: quoted.total, agreed_fee: null, agreed_total: null, pending_changes: 0, pending_value: 0, approved_changes: 0, deposit_due: null, claims: null, delivery_objected: false, open_requests: 0, paid: 0, balance: null, ...sent};
       const entries = (byProject.get(row.project_id) ?? []).filter(e => e.baseline_version === row.in_force);
       const signed = row.in_force === row.version ? content : JSON.parse(row.in_force_content) as Scope;
-      const agreement = computeAgreement(signed, row.in_force, entries);
+      const replaced = signed.engagement === 'retainer' ? retainers.results.filter(v => v.project_id === row.project_id).map(v => ({version: v.version, content: JSON.parse(v.content) as Scope})) : [];
+      const agreement = computeAgreement(signed, row.in_force, entries, earlierRetainer(replaced, byProject.get(row.project_id) ?? [], row.in_force));
       if (!senderPays(signed)) agreements.push({project_id: row.project_id, title: signed.title, client: signed.client, agreement});
       const agreed = totals(signed, feeToDate(agreement)), atSignature = totals(signed);
       const proposed = agreement.change_orders.filter(c => c.status === 'proposed');

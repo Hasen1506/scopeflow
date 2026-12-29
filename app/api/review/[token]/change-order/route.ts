@@ -6,7 +6,7 @@ import {settleSchema, checkEntry, coSha256, coTotals} from '@/lib/ledger';
 import {changeBlocked, loadLedger, appendEntry, LedgerConflict} from '@/lib/ledger-server';
 import {decisionContext} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
-import {checkDecisionProof} from '@/lib/identity';
+import {checkDecisionProof, releaseDecisionProof} from '@/lib/identity';
 import {resolveReviewToken} from '@/lib/review-link';
 type Ctx = {params: Promise<{token: string}>};
 
@@ -81,7 +81,7 @@ export async function POST(request: Request, ctx: Ctx) {
       after(() => notify('client_answered', {project_id: row.project_id, owner: row.owner, data: {answer: input.data.decision === 'approved' ? 'co_approved' : 'co_declined', what: `Change order CO-${payload.ref_seq}${co ? ` “${co.title}”` : ''}`, signer: input.data.signer, comment: input.data.comment, ref: `e${entry.seq}`}}));
       return json({status: input.data.decision, seq: input.data.seq, receipt: {entry_seq: entry.seq, hash: entry.hash, signature: entry.signature, change_order: `CO-${payload.ref_seq}`, co_sha256: proof?.co_sha256, total_incl_tax_minor: proof?.total_incl_tax_minor, proof_recorded: proofSent, ...identity}});
     } catch (e) {
-      if (e instanceof LedgerConflict) return json({error: e.message}, 409);
+      if (e instanceof LedgerConflict) { await releaseDecisionProof(row.id, input.data.otp_session, otp); return json({error: e.message}, 409); }
       throw e;
     }
   } catch (e) { return failure(e); }

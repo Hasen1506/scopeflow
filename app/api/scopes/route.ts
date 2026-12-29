@@ -1,4 +1,4 @@
-import { scopeSchema } from '@/lib/scope';
+import { newScopeSchema } from '@/lib/scope';
 import {projectCapMessage} from '@/lib/plans';
 import {limitsFor} from '@/lib/billing';
 import {currentMode, modeDefaults} from '@/lib/mode';
@@ -29,7 +29,7 @@ export async function POST(request:Request){try{
  let requestedZone:unknown;
  if(raw&&typeof raw==='object'&&!Array.isArray(raw)&&Object.hasOwn(raw,'timezone')){const {timezone:tz,...rest}=raw as {timezone?:unknown};requestedZone=tz;raw=rest;if(tz!==undefined&&tz!==null&&tz!==''&&!validTimeZone(tz))return json({error:'timezone: use an IANA time zone such as Asia/Kolkata'},400);}
  if(raw&&typeof raw==='object'&&!Array.isArray(raw)&&((raw as {currency?:unknown}).currency===undefined||(raw as {currency?:unknown}).currency===''))raw={...raw,currency:own?.default_currency||'USD'};
- const input=scopeSchema.safeParse(raw);if(!input.success)return json({error:input.error.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join('; ')},400);
+ const input=newScopeSchema.safeParse(raw);if(!input.success)return json({error:input.error.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join('; ')},400);
  const requestKey=request.headers.get('idempotency-key');
  if(requestKey&&!/^[A-Za-z0-9_-]{8,120}$/.test(requestKey))return json({error:'Use an 8–120 character idempotency key.'},400);
  const id=requestKey?'idem_'+await hash(user+':'+requestKey):crypto.randomUUID();

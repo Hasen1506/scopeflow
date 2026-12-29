@@ -5,7 +5,7 @@ import {json, body, safeOrigin, allowWrite, CLIENT_WRITES, failure} from '@/lib/
 import {LedgerConflict} from '@/lib/ledger-server';
 import {decisionContext, isOwnerSession} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
-import {checkDecisionProof, signingBlocked, signingUnavailable} from '@/lib/identity';
+import {checkDecisionProof, releaseDecisionProof, signingBlocked, signingUnavailable} from '@/lib/identity';
 import {resolveReviewToken, linkStateOf} from '@/lib/review-link';
 import {linkExpired} from '@/lib/link';
 import {addSide, dateSide, loadSide, sideView} from '@/lib/side-record-server';
@@ -45,16 +45,18 @@ export async function POST(request: Request, ctx: Ctx) {
     if (kind !== 'kept_answer') { const n = name.safeParse((payload.data as Point | PointReply).name); if (!n.success) return json({error: 'Enter your name.'}, 400); }
 
     const {entries} = await loadSide(row.project_id, {forClient: true}), context: Record<string, unknown> = {};
+    let giveBack = async () => {};
     if (kind === 'kept_answer') {
       const a = payload.data as KeptAnswer, problem = checkSide(kind, a, 'client', entries);
       if (problem) return json({error: problem}, 409);
       const proof = await checkDecisionProof({versionId: row.id, requireOtp: !!row.require_otp, otpSession: 'otp_session' in parsed.data ? parsed.data.otp_session : undefined, action: 'kept', target: a.ref_seq});
       if (!proof.ok) return json({error: proof.error, code: proof.code}, proof.status);
+      giveBack = () => releaseDecisionProof(row.id, 'otp_session' in parsed.data ? parsed.data.otp_session : undefined, proof);
       const item = entries.find(e => e.seq === a.ref_seq)!;
       if (proof.evidence) Object.assign(context, {identity: proof.evidence, identity_signature: await signEvidence(`${item.hash}:kept:${a.ref_seq}`, proof.evidence)});
     }
-    const added = await addSide({projectId: row.project_id, kind, payload: payload.data, actor: 'client', ref: request_id ? 'client:' + request_id : null, context: await decisionContext(request, row.owner, context), client: {token: row.token}});
-    if ('problem' in added) return json({error: added.problem}, 409);
+    const added = await addSide({projectId: row.project_id, kind, payload: payload.data, actor: 'client', ref: request_id ? 'client:' + request_id : null, context: await decisionContext(request, row.owner, context), client: {token: row.token}}).catch(async e => { if (e instanceof LedgerConflict) await giveBack(); throw e; });
+    if ('problem' in added) { await giveBack(); return json({error: added.problem}, 409); }
     const e = added.entry;
     if (!added.replayed) after(() => Promise.all([dateSide(row.project_id, e), notify('client_answered', {project_id: row.project_id, owner: row.owner, data: news(kind, payload.data, entries, e.seq)})]));
     return json({seq: e.seq, receipt: {entry_seq: e.seq, hash: e.hash, signature: e.signature}, side: await sideView(row.project_id, {forClient: true}), ...(added.replayed ? {replayed: true} : {})}, added.replayed ? 200 : 201);

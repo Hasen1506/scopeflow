@@ -1,6 +1,6 @@
 import {currencyCodes} from './currency';
 import {z} from 'zod';
-import {scopeSchema} from './scope';
+import {newScopeSchema} from './scope';
 import {templates} from './templates';
 import {lintScope} from './lint';
 import {dealMcpTools,dealMcpValidators,dealPublicToolNames,runDealMcpTool,type DealMcpArgs} from './mcp-deals';
@@ -38,11 +38,11 @@ const validators={
  ...ledgerValidators,
  ...moneyValidators,
  list_scope_templates:z.object({}).strict(),
- lint_scope:z.object({content:scopeSchema}).strict(),
+ lint_scope:z.object({content:newScopeSchema}).strict(),
  list_scopes:z.object({}).strict(),
  get_scope_history:z.object({project_id:id}).strict(),
- create_scope:z.object({content:scopeSchema,request_id:z.string().regex(/^[A-Za-z0-9_-]{8,120}$/),user_confirmed:z.literal(true)}).strict(),
- revise_scope:z.object({project_id:id,expected_version:z.number().int().min(1).max(100),content:scopeSchema,supersede_agreement:z.boolean().optional(),user_confirmed:z.literal(true)}).strict(),
+ create_scope:z.object({content:newScopeSchema,request_id:z.string().regex(/^[A-Za-z0-9_-]{8,120}$/),user_confirmed:z.literal(true)}).strict(),
+ revise_scope:z.object({project_id:id,expected_version:z.number().int().min(1).max(100),content:newScopeSchema,supersede_agreement:z.boolean().optional(),user_confirmed:z.literal(true)}).strict(),
 };
 export const publicTools=new Set([...dealPublicToolNames,'list_scope_templates','lint_scope']);
 export const writeTools=new Set(['create_scope','revise_scope','propose_change_order',...moneyWriteTools]);

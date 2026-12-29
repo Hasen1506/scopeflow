@@ -84,6 +84,12 @@ export function shortTitle(message: string) {
   return (t.length > 70 ? t.slice(0, 67).trimEnd() + '…' : t) || 'Additional request';
 }
 
+/** What to answer to feedback: which round it is, or that the included ones are used. */
+export function roundReply(agreement: Pick<Agreement, 'revisions_allowed' | 'revisions_used'>): string {
+  return agreement.revisions_allowed > agreement.revisions_used
+    ? `Thanks for the feedback. I’ll treat this as revision round ${agreement.revisions_used + 1} of ${agreement.revisions_allowed}. Is there anything else you’d like included in this round? Then I’ll make all the changes together.`
+    : `Thanks for the feedback. We’ve used the ${agreement.revisions_allowed} revision round${agreement.revisions_allowed === 1 ? '' : 's'} included in our agreement. I can prepare a change order for an additional round so we can agree on the cost and timing before I start.`;
+}
 export function checkRequest(message: string, scope: Scope, agreement: Pick<Agreement, 'items' | 'revisions_allowed' | 'revisions_used' | 'currency'>): CheckResult {
   const words = tokens(message);
   const clauses = exclusionClauses(scope.exclusions);
@@ -141,9 +147,7 @@ export function checkRequest(message: string, scope: Scope, agreement: Pick<Agre
 
   const reply = {
     in_scope: `Thanks! That’s part of what we agreed${top ? ` (“${top.title}”)` : ''}, so I’ll take care of it.`,
-    revision: rounds_left
-      ? `Thanks for the feedback. I’ll treat this as revision round ${agreement.revisions_used + 1} of ${agreement.revisions_allowed}. Is there anything else you’d like included in this round? Then I’ll make all the changes together.`
-      : `Thanks for the feedback. We’ve used the ${agreement.revisions_allowed} revision round${agreement.revisions_allowed === 1 ? '' : 's'} included in our agreement. I can prepare a change order for an additional round so we can agree on the cost and timing before I start.`,
+    revision: roundReply(agreement),
     out_of_scope: `Happy to help with this! It’s outside what we agreed${exclusionHits[0] && verdict === 'out_of_scope' && reasons[0].startsWith('Matches') ? ` (our scope lists “${exclusionHits[0].c.text}” as excluded)` : ''}. I can prepare a change order so we can agree on the cost and timing before adding it to the plan.`,
     ambiguous: 'Thanks! Could you tell me a bit more about what you have in mind? Then I can confirm whether it’s covered by our current agreement.',
   }[verdict];

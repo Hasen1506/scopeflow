@@ -66,7 +66,7 @@ export type Step = {id: StepId; label: string; state: StepState; note: string};
 export function trackerSteps(i: StageInput): Step[] {
   const steps = stepsOf(i);
   // An earlier approved version is still the agreement: its changes and payments are open, not "after approval".
-  if (i.openRequests) return steps.map(s => s.id === 'changes' ? {...s, state: 'attention' as const, note: i.openRequests === 1 ? '1 request to answer' : `${i.openRequests} requests to answer`} : s.id === 'payment' && s.state === 'current' ? {...s, state: 'todo' as const} : s);
+  if (i.openRequests) return steps.map(s => s.id === 'changes' ? {...s, state: 'attention' as const, note: i.openRequests === 1 ? '1 request to answer' : `${i.openRequests} requests to answer`} : s.id === 'payment' ? {...s, state: s.state === 'current' ? 'todo' as const : s.state, note: i.inForce ? `Version ${i.inForce} applies` : s.note} : s);
   return i.inForce ? steps.map(s => s.id === 'changes' || s.id === 'payment' ? {...s, note: `Version ${i.inForce} applies`} : s) : steps;
 }
 function stepsOf(i: StageInput): Step[] {
@@ -110,7 +110,7 @@ function nextOf(i: StageInput & {client?: string}): Pick<Next, 'kind' | 'title' 
     case 'changes_requested': return {kind: 'revise', title: `${who} asked for changes`, detail: (i.said?.trim() ? `They wrote: “${short(i.said.trim())}” ` : '') + 'Edit the scope and save a new version, then send its link. Their old link leads to it.'};
     case 'change_pending': return {kind: 'copy_link', title: `Change order awaiting ${who}`, detail: 'Your client approves it on the same review link. The fee changes only once they approve.'};
     case 'approved': if (i.toSign?.length) return {kind: 'countersign', title: `${listOf(i.toSign)} still ${i.toSign.length === 1 ? 'has' : 'have'} to sign`, detail: `${who} approved it. ${i.toSign.length === 1 ? 'Send the signer their own link. They get' : 'Send each signer their own link. They get'} a code by email or phone and sign there, without an account.`};
-      if (i.noPayDetails) return {kind: 'pay_details', title: `${who} agreed. Say how to pay you`, detail: 'Their page shows the amount but no way to pay it. Add your bank or UPI details once, and every client link shows them.'};
+      if (i.noPayDetails && !i.paidInFull && !i.youPay) return {kind: 'pay_details', title: `${who} agreed. Say how to pay you`, detail: 'Their page shows the amount but no way to pay it. Add your bank or UPI details once, and every client link shows them.'};
       return i.paidInFull ? {kind: 'change_order', title: 'Paid in full', detail: 'Everything agreed so far has been paid. The signed record stays here, and on your client’s link.'} : i.youPay ? {kind: 'change_order', title: `${who} agreed: it is on record`, detail: 'Write down each payment you make under Payment; they can confirm it arrived. If the work or the price has to change, send a change and they say yes to it.'} : {kind: 'change_order', title: 'Approved: the agreement is on record', detail: 'Download the signed receipt for your invoice. If your client asks for more, put a price on it under Changes and they can say yes on their link.'};
   }
 }

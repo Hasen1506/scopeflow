@@ -19,7 +19,7 @@ import {zoneOrUtc} from '@/lib/time';
 import {linkExpired, linkExpires} from '@/lib/link';
 import {cosignStatus} from '@/lib/cosign';
 import {signEvidence, type OtpChannel} from '@/lib/otp';
-import {checkDecisionProof, maskAddress, signingBlocked, signingUnavailable} from '@/lib/identity';
+import {checkDecisionProof, releaseDecisionProof, maskAddress, signingBlocked, signingUnavailable} from '@/lib/identity';
 import {canonical, formatExpiry} from '@/lib/evidence';
 import {resolveReviewToken, linkStateOf, diffBaseFor, newerPointer, senderOf, markSent, rolesFor, inviteCosigners, type ReviewLink} from '@/lib/review-link';
 import {sideView} from '@/lib/side-record-server';
@@ -64,7 +64,7 @@ export async function GET(request: Request, ctx: Ctx) {
     let ledger = null;
     if (inForce) {
       const l = await loadLedger(row.project_id, {forClient: true});
-      if (l.baseline?.id === row.id) ledger = {entries: l.entries, agreement: l.agreement, anchors: l.anchors, head: l.head, seal: l.seal, signatures: l.signatures, waiting_version: l.superseding?.status === 'pending' ? l.superseding.version : null, invoices: await clientInvoices(row.project_id, row.version, l.entries, timezone, JSON.parse(row.content)), online_payments: !row.readonly && paymentsStatus(process.env, content.currency).enabled};
+      if (l.baseline?.id === row.id) ledger = {entries: l.entries, agreement: l.agreement, earlier: l.earlier, anchors: l.anchors, head: l.head, seal: l.seal, signatures: l.signatures, waiting_version: l.superseding?.status === 'pending' ? l.superseding.version : null, invoices: await clientInvoices(row.project_id, row.version, l.entries, timezone, JSON.parse(row.content)), online_payments: !row.readonly && paymentsStatus(process.env, content.currency).enabled};
     }
     // AGR-10: a client asked for a second answer sees which agreement it replaces and that their money carries over.
     let replaces: {version: number; paid: number; currency: string} | null = null;
@@ -176,9 +176,10 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
   // LED-02/04: the seal covers the answer, the comment and how it was given, not only the text and the name.
   const facts = decisionFacts({status: input.data.decision, comment: input.data.comment, decision_context: context});
   const signature = await sealDecision(anchor, facts);
-  if (!signature && signingBlocked()) return signingUnavailable();
+  if (!signature && signingBlocked()) { await releaseDecisionProof(row.id, input.data.otp_session, proof); return signingUnavailable(); }
   const before = await db().prepare("SELECT MAX(version) AS v FROM versions WHERE project_id=? AND status='approved'").bind(row.project_id).first<{v: number | null}>();
   const r = await db().prepare("UPDATE versions SET status=?,signer=?,comment=?,decided=?,signature=?,decision_context=? WHERE id=? AND token=? AND revoked=0 AND status='pending' AND version=(SELECT latest FROM projects WHERE id=versions.project_id)").bind(input.data.decision, input.data.signer, input.data.comment, decided, signature, JSON.stringify(context), row.id, token).lock('scopeflow:project:' + row.project_id).run();
+  if (!r.meta.changes) await releaseDecisionProof(row.id, input.data.otp_session, proof);
   if (!r.meta.changes) return json({error: 'This version already has a decision or has been replaced. Ask the creator for the latest link.', code: 'already_decided'}, 409);
   // A decided version was evidently sent: lock the contact (C5) and freeze its countersigning roles (M17).
   await markSent(row.project_id, row.version, 'decision', decided);

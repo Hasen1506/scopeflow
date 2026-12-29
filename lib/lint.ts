@@ -1,4 +1,5 @@
 import {formatMoney, itemLine, itemsOf, newId, type Scope} from './scope';
+import {toMinor} from './minor';
 import {itemsTotal} from './money';
 import {scopeFieldCopy} from './editor';
 import {taxNameFor} from './places';
@@ -154,9 +155,9 @@ export function lintScope(s: Scope, today = new Date().toISOString().slice(0, 10
 
   // R4-02: line totals as the client sees them (qty × unit_price when a unit price is set).
   const {total, priced} = itemsTotal(items, s.currency);
-  if (priced && priced === items.length && Math.abs(total - s.fee) > 0.005)
+  if (priced && priced === items.length && toMinor(total, s.currency) !== toMinor(s.fee, s.currency))
     add({rule: 'fee-mismatch', severity: 'warn', field: 'fee', message: `Item prices add up to ${formatMoney(total, s.currency)} but the fee is ${formatMoney(s.fee, s.currency)}.`, fix: s.fee < total ? 'If this is a discount, say so in the working terms.' : 'Price every deliverable or explain the difference.'});
-  else if (priced && total > s.fee + 0.005)
+  else if (priced && toMinor(total, s.currency) > toMinor(s.fee, s.currency))
     add({rule: 'fee-mismatch', severity: 'warn', field: 'fee', message: `Priced items already exceed the fee (${formatMoney(total, s.currency)} > ${formatMoney(s.fee, s.currency)}).`});
   // PR C: payment terms that need each other.
   if ((s.deposit_pct ?? 0) > 0 && !s.payment_terms) add({rule: 'deposit-no-terms', severity: 'info', field: 'payment_terms', message: `A ${s.deposit_pct}% deposit is set but no payment terms say when the balance is due.`, fix: 'Add payment terms, e.g. “Balance due within 15 days of delivery”.'});
@@ -259,14 +260,16 @@ export function applyRewrite(s: Scope, issue: LintIssue): Scope {
   return s;
 }
 
-function appendLine(existing: string, addition: string): string {
+/** The text with one more clause, or null when it no longer fits: half a clause can say the opposite. */
+function appendLine(existing: string, addition: string): string | null {
   const base = existing.trim();
   const add = addition.trim();
   if (!add) return existing;
   if (!base) return add;
   if (base.toLowerCase().includes(add.toLowerCase())) return existing;
   const sep = /[.!?।]$/.test(base) ? '\n' : '.\n';
-  return `${base}${sep}${add}`.slice(0, 3000);
+  const joined = `${base}${sep}${add}`;
+  return joined.length > 3000 ? null : joined;
 }
 
 /** Maps a lint issue to the editor's focusable field target key (`data-scope-field`). Pure. */
@@ -327,12 +330,10 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
 
   if (issue.rule === 'vertical-trap' && issue.meta?.safeguardClause) {
     const label = issue.meta.safeguardLabel || 'Add safeguard';
-    const line = `${label}: ${issue.meta.safeguardClause}`;
+    const notes = appendLine(s.notes, `${label}: ${issue.meta.safeguardClause}`);
+    if (notes === null) return null;
     return {
-      next: {
-        ...s,
-        notes: appendLine(s.notes, line),
-      },
+      next: {...s, notes},
       // The names of the safeguards already say what to do (“Lock …”, “Add …”).
       label,
       summary: `Added the safeguard to “${copy.notes}”.`,
@@ -347,19 +348,22 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
     if (!missing.length) return null;
     let nextExclusions = s.exclusions;
     let nextNotes = s.notes;
-    for (const m of missing) {
-      if (m.target === 'exclusions') nextExclusions = appendLine(nextExclusions, m.clause);
-      else nextNotes = appendLine(nextNotes, m.clause);
-    }
-    const targetName = missing.every(m => m.target === 'exclusions')
+    const added = missing.filter(m => {
+      const text = appendLine(m.target === 'exclusions' ? nextExclusions : nextNotes, m.clause);
+      if (text === null) return false;
+      if (m.target === 'exclusions') nextExclusions = text; else nextNotes = text;
+      return true;
+    });
+    if (!added.length) return null;
+    const targetName = added.every(m => m.target === 'exclusions')
       ? copy.exclusions
-      : missing.every(m => m.target === 'notes')
+      : added.every(m => m.target === 'notes')
         ? copy.notes
         : `${copy.exclusions} & ${copy.notes}`;
     return {
       next: {...s, exclusions: nextExclusions, notes: nextNotes},
       label: 'Add protections',
-      summary: `Added ${missing.length} protection clause${missing.length === 1 ? '' : 's'} to ${targetName}.`,
+      summary: `Added ${added.length} protection clause${added.length === 1 ? '' : 's'} to ${targetName}.`,
     };
   }
 
@@ -392,7 +396,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
         payment_terms: terms,
         notes: /pay|deposit|advance|balance|refund|invoice|milestone/i.test(s.notes)
           ? s.notes
-          : appendLine(s.notes, `Payment schedule: ${terms}.`),
+          : appendLine(s.notes, `Payment schedule: ${terms}.`) ?? s.notes,
       },
       label: 'Add payment terms',
       summary: 'Added clear payment terms.',
@@ -400,14 +404,13 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
   }
 
   if (issue.rule === 'round-definition') {
+    const notes = appendLine(
+      s.notes,
+      'One revision round equals one consolidated list of written feedback; additional changes require a written change order.',
+    );
+    if (notes === null) return null;
     return {
-      next: {
-        ...s,
-        notes: appendLine(
-          s.notes,
-          'One revision round equals one consolidated list of written feedback; additional changes require a written change order.',
-        ),
-      },
+      next: {...s, notes},
       label: 'Define 1 round',
       summary: `Added what one round is to “${copy.notes}”.`,
     };
@@ -446,14 +449,13 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
   }
 
   if (issue.rule === 'stamp-duty') {
+    const notes = appendLine(
+      s.notes,
+      'Stamp duty: If applicable in this state, parties will attach the SHCIL e-stamp certificate number before execution.',
+    );
+    if (notes === null) return null;
     return {
-      next: {
-        ...s,
-        notes: appendLine(
-          s.notes,
-          'Stamp duty: If applicable in this state, parties will attach the SHCIL e-stamp certificate number before execution.',
-        ),
-      },
+      next: {...s, notes},
       label: 'Add e-stamp note',
       summary: `Added a stamp-duty note to “${copy.notes}”.`,
     };

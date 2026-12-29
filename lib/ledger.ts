@@ -1,9 +1,9 @@
 import {z} from 'zod';
 import {changeOrderMoneyProblems, dateString, itemSchema, itemsOf, itemLine, formatMoney, senderPays, type Item, type Scope} from './scope';
 import {formatDay} from './time';
-import {toMinor, fromMinor, decimalsOf, exponentOf, fitsExponent, roundMajor, tidy, timesMinor} from './minor';
+import {toMinor, fromMinor, decimalsOf, exponentOf, fitsExponent, roundMajor, sumMinor, tidy, timesMinor} from './minor';
 import {pctOfMinor} from './ledger-math';
-import {retainerState, type RetainerView} from './retainer';
+import {earlierMoney, retainerState, type EarlierMoney, type EarlierMonth, type EarlierRetainer, type RetainerView} from './retainer';
 
 /** UX-C20: what the Payment step shows. The quote copy ("fixed when your client approves") is only for a version that
  *  is not approved; an approved one waits for the ledger (loading) or says the ledger failed (error) instead. */
@@ -358,6 +358,8 @@ export type CoView = ChangeOrder & {seq: number; created: string; status: CoStat
 export type Agreement = {
   /** MON-18, retainers only: months started so far (the first counts from the approval) and what is agreed for them, before tax. */
   months?: number; fee_to_date?: number;
+  /** AGR-01: the months started under the versions this one replaced; part of `fee_to_date`. Only when there are any. */
+  earlier?: EarlierMoney;
   baseline_version: number; currency: string;
   items: AgreementItem[]; removed: AgreementItem[];
   fee_base: number; fee: number;
@@ -390,8 +392,22 @@ function daysBetween(from: string, to: string) {
  */
 export const feeToDate = (a: Pick<Agreement, 'fee' | 'fee_to_date'>) => a.fee_to_date ?? a.fee;
 
-/** Entries must be those of one baseline, in sequence order. */
-export function computeAgreement(baseline: Scope, baselineVersion: number, entries: LedgerEntry[]): Agreement {
+/** AGR-01: the months and approved change orders of the retainer versions approved before `version`. `entries` are the project's. */
+export function earlierRetainer(versions: {version: number; content: Scope}[], entries: LedgerEntry[], version: number): EarlierRetainer {
+  const now = versions.find(v => v.version === version)?.content, months = new Map<string, EarlierMonth>(), changes: number[] = [];
+  if (now?.engagement !== 'retainer') return {months: [], changes_minor: 0};
+  for (const v of versions.filter(v => v.version < version).sort((a, b) => a.version - b.version)) {
+    const a = computeAgreement(v.content, v.version, entries.filter(e => e.baseline_version === v.version));
+    if (!a.retainer) continue;
+    const same = v.content.currency === now.currency;
+    for (const period of a.retainer.periods) months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : null, period});
+    if (same) changes.push(...a.change_orders.filter(c => c.status === 'approved').map(c => toMinor(c.fee_delta, now.currency)));
+  }
+  return {months: [...months.values()].sort((a, b) => a.period.period.localeCompare(b.period.period)), changes_minor: sumMinor(changes)};
+}
+
+/** Entries must be those of one baseline, in sequence order. `earlier`: what the retainers it replaced leave behind (earlierRetainer). */
+export function computeAgreement(baseline: Scope, baselineVersion: number, entries: LedgerEntry[], earlier?: EarlierRetainer): Agreement {
   const settled = new Map<number, {e: LedgerEntry; s: Settle}>();
   for (const e of entries) if (e.kind === 'settle' && e.payload) settled.set((e.payload as Settle).ref_seq, {e, s: e.payload as Settle});
 
@@ -454,7 +470,9 @@ export function computeAgreement(baseline: Scope, baselineVersion: number, entri
   if (baseline.engagement === 'retainer' && baseline.retainer) {
     agreement.retainer = retainerState(baseline, entries, change_orders);
     agreement.months = Math.max(1, agreement.retainer.periods.length);
-    agreement.fee_to_date = roundMajor(agreement.fee + baseline.fee * (agreement.months - 1), baseline.currency);
+    const before = earlier && earlierMoney(agreement.retainer, earlier);
+    if (before && (before.months || before.fee_minor)) agreement.earlier = before;
+    agreement.fee_to_date = roundMajor(agreement.fee + baseline.fee * (agreement.months - 1) + fromMinor(before?.fee_minor ?? 0, baseline.currency), baseline.currency);
   }
   return agreement;
 }
@@ -721,6 +739,8 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     const answered = d.delivery_seq === undefined ? null : ctx.deliveries?.find(x => x.seq === d.delivery_seq);
     if (d.delivery_seq !== undefined && ctx.deliveries && !answered) return 'That delivery was not found.';
     if (answered?.state === 'accepted') return 'Your client has already accepted this delivery.';
+    // AGR-03: the client signed that something is missing; only they can take that back, on their own link.
+    if (answered?.state === 'objected' && actor === 'owner') return 'Your client has already said something is missing in this delivery, so only they can accept it, on their own link. Once it is fixed, record the delivery again and ask them to answer.';
     if (actor === 'client' && (!d.signer || d.delivery_seq === undefined)) return 'Enter your name.';
     if (actor === 'owner' && d.signer !== undefined) return 'Only the client signs an acceptance, on their own link.';
     if (d.deemed && actor !== 'system') return 'Deemed acceptance is recorded by ContractLock only.';

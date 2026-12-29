@@ -16,7 +16,7 @@ import {fromMinor, tidy, toMinor} from './minor';
 export type StatementModel = {
   project_id: string; version: number;
   title: string; client: string; currency: string;
-  fee_base: number; fee: number; /** Retainers: months started so far. */ months?: number; tax_label: string; tax_pct: number; tax: number; total: number;
+  fee_base: number; fee: number; /** Retainers: months started so far. */ months?: number; earlier?: Agreement['earlier']; tax_label: string; tax_pct: number; tax: number; total: number;
   deposit_pct: number; deposit: number;
   payment_terms: string | null; pending_change_orders: number;
   /** The person who sent the scope is the one paying (MON-14). */
@@ -69,7 +69,7 @@ export function statementModel({project_id, version, content, agreement, entries
   if (integrity && integrity.state !== 'valid' && (entries.length || integrity.state !== 'unsigned')) extra.warning = recordWarning(integrity);
   return {...extra,
     project_id, version, title: content.title, client: content.client, currency: agreement.currency,
-    fee_base: agreement.fee_base, fee: agreedFee, ...(agreement.months ? {months: agreement.months} : {}), tax_label: t.tax_label, tax_pct: t.tax_pct, tax: t.tax, total: t.total,
+    fee_base: agreement.fee_base, fee: agreedFee, ...(agreement.months ? {months: agreement.months} : {}), ...(agreement.earlier ? {earlier: agreement.earlier} : {}), tax_label: t.tax_label, tax_pct: t.tax_pct, tax: t.tax, total: t.total,
     deposit_pct: signed.deposit_pct, deposit: signed.deposit,
     payment_terms: content.payment_terms ?? null, pending_change_orders: agreement.pending,
     schedule: coverSchedule(schedule(content, t.total), paid), fx: fxLine(content, t.total), bank: agreement.bank,
@@ -122,7 +122,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   if (m.warning) para(m.warning, {size: 10.5, font: 'bold', gap: 8});
 
   heading('What is owed');
-  amount(m.months ? 'Agreed fee so far' : 'Agreed fee', money(m.fee), {note: m.months ? `${m.months} month${m.months === 1 ? '' : 's'} at ${money(m.fee_base)}${tidy(m.fee - m.fee_base * m.months) ? ', and approved change orders' : ''}.` : m.fee !== m.fee_base ? `Approved at ${money(m.fee_base)}; changed by approved change orders.` : ''});
+  amount(m.months ? 'Agreed fee so far' : 'Agreed fee', money(m.fee), {note: m.months ? `${[...m.earlier?.at.map(x => ({months: x.months, fee: fromMinor(x.fee_minor, m.currency)})) ?? [], {months: m.months, fee: m.fee_base}].map(x => `${x.months} month${x.months === 1 ? '' : 's'} at ${money(x.fee)}`).join(' and ')}${tidy(m.fee - m.fee_base * m.months - (m.earlier?.at ?? []).reduce((s, x) => s + fromMinor(x.fee_minor * x.months, m.currency), 0)) ? ', and approved change orders' : ''}.` : m.fee !== m.fee_base ? `Approved at ${money(m.fee_base)}; changed by approved change orders.` : ''});
   if (m.heads) for (const h of m.heads) amount(`${h.name} (${Math.round(h.rate * 1000) / 1000}%)`, money(h.amount));
   else if (m.tax_pct > 0) amount(`${m.tax_label} (${m.tax_pct}%)`, money(m.tax));
   if (m.round_off) amount('Round-off', money(m.round_off));

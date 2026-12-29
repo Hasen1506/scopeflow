@@ -153,6 +153,26 @@ export const scopeSchema = z.object({
   });
 }).transform(s => (s.items?.length ? {...s, deliverables: s.items.map(itemLine).join('\n').slice(0, 5000)} : s));
 export type Scope = z.infer<typeof scopeSchema>;
+/**
+ * What a version saved from now on must also hold. Kept apart from scopeSchema, which reads every scope ever
+ * signed: text that was signed before these rules must still parse to the same bytes.
+ */
+export const newScopeSchema = scopeSchema.superRefine((s, ctx) => {
+  // A monthly quantity belongs to one deliverable of this scope, and is given once.
+  if (s.retainer) {
+    const ids = new Set(itemsOf(s).map(i => i.id)), quotas = s.retainer.quotas.map(q => q.item_id);
+    if (new Set(quotas).size !== quotas.length) ctx.addIssue({code: 'custom', path: ['retainer', 'quotas'], message: 'Give each deliverable one monthly quantity'});
+    if (quotas.some(id => !ids.has(id))) ctx.addIssue({code: 'custom', path: ['retainer', 'quotas'], message: 'A monthly quantity is for a deliverable that is not in the list'});
+  }
+  // The price each is the one that counts, so a line price beside it that says something else would mislead.
+  s.items?.forEach((i, n) => {
+    if (i.unit_price != null && i.price != null && Math.abs(i.unit_price * i.qty - i.price) > 0.0005) ctx.addIssue({code: 'custom', path: ['items', n, 'price'], message: 'Give a price for the line or a price each, not two that differ'});
+  });
+  const early = (date: string, path: (string | number)[]) => { if (date && date < '1900') ctx.addIssue({code: 'custom', path, message: 'Use a valid date'}); };
+  early(s.due, ['due']);
+  s.client_inputs?.forEach((i, n) => early(i.due, ['client_inputs', n, 'due']));
+  s.milestones?.forEach((m, n) => early(m.due, ['milestones', n, 'due']));
+});
 export type Version = {id: string; project_id: string; version: number; token: string; revoked?: number; content: Scope; status: string; signer: string | null; comment: string | null; created: string; decided: string | null; archived?: string | null; client_email?: string | null};
 
 /** A retainer: the fee and the quantities are for one month (MON-18). */

@@ -13,7 +13,7 @@ import {useConfirm} from './a11y';
 import {useWork} from './use-work';
 import styles from './components/ws-05/ws-05.module.css';
 
-type PeriodsView = {baseline_version: number; currency: string; retainer: RetainerView; terms: Retainer; statement?: RetainerStatement};
+type PeriodsView = {baseline_version: number; currency: string; retainer: RetainerView; terms: Retainer; earlier_periods?: {period: string; version: number}[]; statement?: RetainerStatement};
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export function RetainerPanel({projectId, items, onChanged}: {projectId: string; items: {id: string; title: string}[]; onChanged?: () => void}) {
@@ -47,6 +47,8 @@ export function RetainerPanel({projectId, items, onChanged}: {projectId: string;
   }
   // The next month nobody opened: this calendar month, once nothing before it is still open.
   const thisMonth = today().slice(0, 7), canStart = !view.retainer.periods.some(p => !p.closed_seq || p.period >= thisMonth);
+  // AGR-01: months under a version that was replaced keep their statement.
+  const months = [...(view.earlier_periods ?? []).filter(e => !view.retainer.periods.some(p => p.period === e.period)), ...view.retainer.periods];
   const m = (n: number) => formatMoney(fromMinor(n, view.currency), view.currency);
   return (
     <section className={styles.card + ' retainer-panel'} aria-label={w('Retainer')}>
@@ -67,7 +69,7 @@ export function RetainerPanel({projectId, items, onChanged}: {projectId: string;
       </form>
       {current && !current.closed_seq && <div className="actions"><button className="secondary" disabled={busy} onClick={async () => { if (await confirm({title: w('Close {month}?', {month: month(current.period)}), consequence: w('Usage can no longer be logged against it.') + (view.terms.renewal === 'auto' ? ' ' + w('The next month starts, and its fee is added to what your client owes.') : ''), confirmLabel: w('Close {month}', {month: month(current.period)}), cancelLabel: w('Keep it open')})) void act({action: 'close', period: current.period}, () => w('{month} closed.', {month: month(current.period)})); }}>{w('Close {month}', {month: month(current.period)})}</button></div>}
       {canStart && <div className="actions"><button className="secondary" disabled={busy} onClick={() => void act({action: 'open', period: thisMonth}, () => w('{month} started.', {month: month(thisMonth)}))}>{w('Start {month}', {month: month(thisMonth)})}</button></div>}
-      {view.retainer.periods.length > 0 && <div className="actions">{view.retainer.periods.map(p => <button key={p.period} className="link-button" onClick={() => api(`/api/scopes/${projectId}/periods?period=${p.period}`).then(r => setStatement(r.statement), e => setError((e as Error).message))}>{w('Statement for {month}', {month: month(p.period)})}</button>)}</div>}
+      {months.length > 0 && <div className="actions">{months.map(p => <button key={p.period} className="link-button" onClick={() => api(`/api/scopes/${projectId}/periods?period=${p.period}`).then(r => setStatement(r.statement), e => setError((e as Error).message))}>{w('Statement for {month}', {month: month(p.period)})}</button>)}</div>}
       {statement && (
         <table className={styles.table} aria-label={w('Statement for {month}', {month: month(statement.period)})}>
           <thead><tr><th>{w('Item')}</th><th className="num">{w('Included')}</th><th className="num">{w('Carried over')}</th><th className="num">{w('Used')}</th><th className="num">{w('Over')}</th></tr></thead>
