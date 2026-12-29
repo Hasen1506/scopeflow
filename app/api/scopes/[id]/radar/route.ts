@@ -17,7 +17,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const user = await owner(request);
     if (!user) return json({error: 'Sign in or provide a valid API token.'}, 401);
     const {id} = await ctx.params;
-    const project = await db().prepare('SELECT id FROM projects WHERE id=? AND owner=?').bind(id, user).first();
+    const project = await db().prepare('SELECT id FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user).first();
     if (!project) return json({error: 'Project not found.'}, 404);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }

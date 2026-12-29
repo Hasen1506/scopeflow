@@ -15,7 +15,8 @@ type Ctx = {params: Promise<{id: string}>};
 export async function POST(request: Request, ctx: Ctx) {
   try {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
-    const user = await getUser();
+    // Like every other browser-only route: a request that brings a token is not the website.
+    const user = request.headers.has('authorization') ? null : await getUser();
     if (!user) return json({error: 'Sign in to manage review links.'}, 401);
     const {id} = await ctx.params;
     const project = await db().prepare('SELECT id FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user.userId).first();

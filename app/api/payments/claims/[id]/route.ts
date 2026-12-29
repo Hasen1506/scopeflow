@@ -32,7 +32,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const parsed = input.safeParse(raw);
     if (!parsed.success) return json({error: 'Choose confirm or reject.'}, 400);
     const database = db();
-    const claim = await database.prepare('SELECT c.id,c.project_id,c.amount_minor,c.currency,c.method,c.utr,c.payer_name,c.status,c.created,c.ledger_seq,p.timezone,p.archived FROM scopeflow.payment_claims c JOIN projects p ON p.id=c.project_id WHERE c.id=? AND p.owner=?').bind(id, auth.user)
+    const claim = await database.prepare('SELECT c.id,c.project_id,c.amount_minor,c.currency,c.method,c.utr,c.payer_name,c.status,c.created,c.ledger_seq,p.timezone,p.archived FROM scopeflow.payment_claims c JOIN projects p ON p.id=c.project_id WHERE c.id=? AND p.owner=? AND p.owner_deleted IS NULL').bind(id, auth.user)
       .first<{id: string; project_id: string; amount_minor: number | string; currency: string; method: 'upi' | 'bank_transfer'; utr: string; payer_name: string; status: string; created: string; ledger_seq: number | null; timezone: string | null; archived: string | null}>();
     if (!claim) return json({error: 'Claim not found.'}, 404);
     if (claim.status === 'confirmed') return json({replayed: true, status: 'confirmed', seq: claim.ledger_seq});

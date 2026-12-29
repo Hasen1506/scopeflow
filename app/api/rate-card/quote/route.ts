@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (!item) return json({error: 'That item is not on your rate card.'}, 404);
     let taxPct: number | undefined, taxLabel = 'Tax';
     if (input.data.project_id) {
-      const project = await db().prepare('SELECT id FROM projects WHERE id=? AND owner=?').bind(input.data.project_id, user).first();
+      const project = await db().prepare('SELECT id FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(input.data.project_id, user).first();
       if (!project) return json({error: 'Project not found.'}, 404);
       const ledger = await loadLedger(input.data.project_id);
       const content = ledger.content;
