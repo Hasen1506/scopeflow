@@ -15,7 +15,7 @@ export async function GET(request: Request, ctx: Ctx) {
     if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
     if (!await allowRead('owner:' + auth.user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const {id} = await ctx.params;
-    const project = await db().prepare('SELECT inbound_token FROM projects WHERE id=? AND owner=?').bind(id, auth.user).first<{inbound_token: string | null}>();
+    const project = await db().prepare('SELECT inbound_token FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<{inbound_token: string | null}>();
     if (!project) return json({error: 'Project not found.'}, 404);
     // The owner's own sign-in address is on every project's allow-list (forwards come from it).
     if (auth.via === 'session') await recordOwnerContact(auth.user);
@@ -45,7 +45,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (!input.success) return json({error: 'Provide message_id and a status of new, dismissed or done, or quarantine_id and an action of release or dismiss.'}, 400);
     if ('quarantine_id' in input.data) {
       const q = input.data;
-      const held = await db().prepare("UPDATE scopeflow.inbound_quarantine SET status=? WHERE id=? AND status='held' AND project_id IN (SELECT id FROM projects WHERE id=? AND owner=?) RETURNING id,received,sender,subject,body,message_id")
+      const held = await db().prepare("UPDATE scopeflow.inbound_quarantine SET status=? WHERE id=? AND status='held' AND project_id IN (SELECT id FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL) RETURNING id,received,sender,subject,body,message_id")
         .bind(q.action === 'release' ? 'released' : 'dismissed', q.quarantine_id, id, auth.user).first<Held>();
       if (!held) return json({error: 'Message not found.'}, 404);
       if (q.action === 'dismiss') return json({id: held.id, status: 'dismissed'});
@@ -53,7 +53,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
       const messageId = await storeInboundMessage(id, {messageId: held.message_id, sender: held.sender, subject: held.subject, body: held.body, received: held.received});
       return json({id: held.id, status: 'released', message_id: messageId, sender_allowed: !!(q.allow_sender && held.sender)});
     }
-    const r = await db().prepare('UPDATE inbound_messages SET status=? WHERE id=? AND project_id IN (SELECT id FROM projects WHERE id=? AND owner=?)').bind(input.data.status, input.data.message_id, id, auth.user).run();
+    const r = await db().prepare('UPDATE inbound_messages SET status=? WHERE id=? AND project_id IN (SELECT id FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL)').bind(input.data.status, input.data.message_id, id, auth.user).run();
     if (!r.meta.changes) return json({error: 'Message not found.'}, 404);
     return json({id: input.data.message_id, status: input.data.status});
   } catch (e) { return failure(e); }

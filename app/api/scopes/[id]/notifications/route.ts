@@ -22,7 +22,7 @@ export async function GET(request: Request, ctx: Ctx) {
     if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
     if (!await allowRead('owner:' + auth.user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const {id} = await ctx.params;
-    const project = await db().prepare(`SELECT p.notify_client,p.client_email,p.client_phone,v.token,v.content FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=COALESCE(${IN_FORCE},p.latest) WHERE p.id=? AND p.owner=?`).bind(id, auth.user).first<{notify_client: boolean; client_email: string | null; client_phone: string | null; token: string; content: string}>();
+    const project = await db().prepare(`SELECT p.notify_client,p.client_email,p.client_phone,v.token,v.content FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=COALESCE(${IN_FORCE},p.latest) WHERE p.id=? AND p.owner=? AND p.owner_deleted IS NULL`).bind(id, auth.user).first<{notify_client: boolean; client_email: string | null; client_phone: string | null; token: string; content: string}>();
     if (!project) return json({error: 'Project not found.'}, 404);
     await drainNotifyEvents({projectId: id});
     const [ledger, rows, invoices, pending] = await Promise.all([
@@ -57,7 +57,7 @@ async function access(request: Request, ctx: Ctx) {
   if (!auth.scopes.includes('scopes:write')) return {error: json({error: 'This credential cannot change projects.'}, 403)};
   if (!await allowWrite('owner:' + auth.user)) return {error: json({error: 'Write limit reached. Try again in a minute.'}, 429)};
   const {id} = await ctx.params;
-  const project = await db().prepare('SELECT id FROM projects WHERE id=? AND owner=?').bind(id, auth.user).first();
+  const project = await db().prepare('SELECT id FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first();
   if (!project) return {error: json({error: 'Project not found.'}, 404)};
   let raw;
   try { raw = await body(request); } catch { return {error: json({error: 'Provide valid JSON under 24 KB.'}, 400)}; }

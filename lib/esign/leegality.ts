@@ -31,7 +31,7 @@ export function leegality(env: Env = process.env): EsignProvider {
       });
       const body = await res.json().catch(() => null) as {status?: number; data?: {documentId?: string; invitees?: {signUrl?: string}[]}} | null;
       const id = body?.data?.documentId, url = body?.data?.invitees?.[0]?.signUrl;
-      if (!res.ok || !id || !url) throw new EsignUnavailable('Leegality did not accept the document.');
+      if (!res.ok || !id || !url || !URL.canParse(url) || new URL(url).protocol !== 'https:') throw new EsignUnavailable('Leegality did not accept the document.');
       return {document_id: id, signing_url: url};
     },
     async parseCallback(raw: string, headers: Headers): Promise<EsignCompletion | null> {

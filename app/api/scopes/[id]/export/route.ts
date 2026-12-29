@@ -9,9 +9,9 @@ export async function GET(request:Request,ctx:Ctx){try{
  const {id}=await ctx.params;
  // Read authorization and all project records in one database snapshot.
  const [projects,versions,entries]=await db().batch<Record<string,unknown>>([
-  db().prepare('SELECT id FROM projects WHERE id=? AND owner=?').bind(id,user),
-  db().prepare('SELECT v.* FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.id=? AND p.owner=? ORDER BY v.version DESC').bind(id,user),
-  db().prepare('SELECT e.* FROM ledger_entries e JOIN projects p ON p.id=e.project_id WHERE p.id=? AND p.owner=? ORDER BY e.seq').bind(id,user),
+  db().prepare('SELECT id FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id,user),
+  db().prepare('SELECT v.* FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.id=? AND p.owner=? AND p.owner_deleted IS NULL ORDER BY v.version DESC').bind(id,user),
+  db().prepare('SELECT e.* FROM ledger_entries e JOIN projects p ON p.id=e.project_id WHERE p.id=? AND p.owner=? AND p.owner_deleted IS NULL ORDER BY e.seq').bind(id,user),
  ]);
  if(!projects.results.length)return json({error:'Project not found.'},404);
  // LED-06: the seals used to be left out, so an export could not be checked. `anchor` is what the seal covers.

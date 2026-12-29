@@ -1,7 +1,7 @@
 import {aiAllowance} from '@/lib/ai-gate';
 import {z} from 'zod';
 import {limits} from '@/lib/plans';
-import {json, ownerAuth, readText, safeOrigin, allowWrite, failure} from '@/lib/server';
+import {json, ownerAuth, parseJson, readText, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {llmConfig, llmStatus, LlmError} from '@/lib/llm';
 import {BRIEF_MAX, BRIEF_MIN, CHAT_BRIEF_MAX, draftFromBrief, modeDefaultCurrency, resolveDraftCurrency} from '@/lib/draft';
 import {currentMode} from '@/lib/mode';
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     if (!status.enabled) return json({error: 'AI drafting is turned off on this server. ' + status.reason + ' Start from a template instead.', code: 'ai_disabled'}, 503);
     let raw;
     // A long chat in Tamil or Hindi takes three bytes a letter.
-    try { raw = JSON.parse(await readText(request, 64_000)); } catch { return json({error: 'Provide valid JSON under 64 KB.'}, 400); }
+    try { raw = parseJson(await readText(request, 64_000)); } catch { return json({error: 'Provide valid JSON under 64 KB.'}, 400); }
     const parsed = input.safeParse(raw);
     if (!parsed.success) return json({error: (raw as {kind?: string} | null)?.kind === 'chat' ? `Paste ${BRIEF_MIN}–${CHAT_BRIEF_MAX} characters of the conversation.` : `Describe the project in ${BRIEF_MIN}–${BRIEF_MAX} characters.`}, 400);
     const careful = parsed.data.quality === 'careful';

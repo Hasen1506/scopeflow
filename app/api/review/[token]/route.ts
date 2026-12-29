@@ -105,7 +105,7 @@ export async function GET(request: Request, ctx: Ctx) {
     // Photos and messages kept with this agreement, and open questions: before there is a yes and after.
     const side = await sideView(row.project_id, {forClient: true});
     const kept_check = !row.readonly && row.require_otp && side.items.some(i => i.by === 'owner' && !i.answer) ? {method: channel + '_otp', channel, to: to ? maskAddress(channel, to) : null} : null;
-    const newer = row.version < row.latest ? await newerPointer(row.project_id, row.latest) : null;
+    const newer = row.version < row.latest ? await newerPointer(row.project_id, row.latest, {readonly: row.readonly}) : null;
     return json({
       scope, ...(brand ? {brand} : {}), sender: await senderName(row.owner), ...(own ? {own: true} : {}),
       previous: base.previous, previous_version: base.previous_version, compare_versions: base.compare_versions,

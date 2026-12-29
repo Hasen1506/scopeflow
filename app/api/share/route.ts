@@ -1,7 +1,7 @@
 import {IN_FORCE} from '@/lib/ledger-server';
 import {z} from 'zod';
 import {getUser} from '@/lib/auth/server';
-import {db, json, body, safeOrigin, allowWrite, failure, readFormData, BodyTooLarge, BODY_LIMITS} from '@/lib/server';
+import {db, json, body, safeOrigin, allowRead, allowWrite, failure, readFormData, BodyTooLarge, BODY_LIMITS} from '@/lib/server';
 import {publicUrl} from '@/lib/origin';
 import {assignCapture, createCapture, loadCapture, ownerProjects, pickProject} from '@/lib/capture';
 export const runtime = 'nodejs';
@@ -20,7 +20,7 @@ const see = (request: Request, path: string) => new Response(null, {status: 303,
 
 async function reviewLink(request: Request, owner: string, projectId: string | null) {
   if (!projectId) return null;
-  const v = await db().prepare(`SELECT v.token,p.client_phone FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=COALESCE(${IN_FORCE},p.latest) WHERE p.id=? AND p.owner=?`).bind(projectId, owner).first<{token: string; client_phone: string | null}>();
+  const v = await db().prepare(`SELECT v.token,p.client_phone FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=COALESCE(${IN_FORCE},p.latest) WHERE p.id=? AND p.owner=? AND p.owner_deleted IS NULL`).bind(projectId, owner).first<{token: string; client_phone: string | null}>();
   return v ? {link: publicUrl(request, '/review/' + v.token), phone: v.client_phone} : null;
 }
 
@@ -73,6 +73,7 @@ export async function GET(request: Request) {
   try {
     const user = await session(request);
     if (!user) return json({error: 'Sign in to check a shared message.'}, 401);
+    if (!await allowRead('owner:' + user.userId)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const id = new URL(request.url).searchParams.get('capture') ?? '';
     if (!/^[0-9a-f-]{36}$/.test(id)) return json({error: 'Capture not found.'}, 404);
     const capture = await loadCapture(user.userId, id);
@@ -87,6 +88,7 @@ export async function PATCH(request: Request) {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
     const user = await session(request);
     if (!user) return json({error: 'Sign in to check a shared message.'}, 401);
+    if (!await allowWrite('owner:' + user.userId)) return json({error: 'Write limit reached. Try again in a minute.'}, 429);
     let raw;
     try { raw = await body(request); } catch { return json({error: 'Provide valid JSON under 24 KB.'}, 400); }
     const input = z.object({capture_id: z.string().uuid(), project_id: z.string().min(1).max(80)}).strict().safeParse(raw);

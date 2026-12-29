@@ -1,6 +1,6 @@
 import {after} from 'next/server';
 import {z} from 'zod';
-import {db, json, owner, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
+import {db, json, ownerAuth, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {LedgerConflict} from '@/lib/ledger-server';
 import {signingBlocked, signingUnavailable} from '@/lib/identity';
 import {addSide, dateSide, filesProblem, sideView} from '@/lib/side-record-server';
@@ -11,16 +11,18 @@ type Ctx = {params: Promise<{id: string}>};
 // It opens with the project, before anyone has agreed to anything, and stays open afterwards.
 const input = z.object({kind: z.enum(['kept', 'shown', 'file_removed', 'point', 'point_reply']), payload: z.unknown(), request_id: z.string().regex(/^[A-Za-z0-9_-]{8,120}$/).optional()}).strict();
 
-async function owned(request: Request, id: string) {
-  const user = await owner(request);
-  if (!user) return {error: json({error: 'Sign in or provide a valid API token.'}, 401)};
+async function owned(request: Request, id: string, scope: 'scopes:read' | 'scopes:write') {
+  const auth = await ownerAuth(request);
+  if (!auth) return {error: json({error: 'Sign in or provide a valid API token.'}, 401)};
+  if (!auth.scopes.includes(scope)) return {error: json({error: scope === 'scopes:write' ? 'This credential cannot change projects.' : 'This credential cannot read projects.'}, 403)};
+  const user = auth.user;
   const project = await db().prepare('SELECT archived FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user).first<{archived: string | null}>();
   return project ? {user, archived: !!project.archived} : {error: json({error: 'Project not found.'}, 404)};
 }
 
 export async function GET(request: Request, ctx: Ctx) {
   try {
-    const {id} = await ctx.params, access = await owned(request, id);
+    const {id} = await ctx.params, access = await owned(request, id, 'scopes:read');
     if (access.error) return access.error;
     if (!await allowRead('owner:' + access.user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     return json(await sideView(id));
@@ -30,7 +32,7 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function POST(request: Request, ctx: Ctx) {
   try {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
-    const {id} = await ctx.params, access = await owned(request, id);
+    const {id} = await ctx.params, access = await owned(request, id, 'scopes:write');
     if (access.error) return access.error;
     if (access.archived) return json({error: 'This project is archived. Restore it before adding to it.', code: 'archived'}, 409);
     if (signingBlocked()) return signingUnavailable();

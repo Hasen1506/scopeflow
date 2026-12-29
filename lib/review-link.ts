@@ -132,12 +132,16 @@ export async function diffBaseFor(projectId: string, version: number, compare?: 
   return {previous: row ? JSON.parse(row.content) : null, previous_version: row ? base : null, compare_versions: options};
 }
 
-/** L12: the newer version a stale link should point to, and its link when that version was handed out. */
-export async function newerPointer(projectId: string, latest: number) {
-  const r = await db().prepare(`SELECT v.token,v.status,v.revoked,l.first_sent,(SELECT COUNT(*) FROM review_views r WHERE r.project_id=v.project_id AND r.version=v.version) AS opened
-    FROM versions v LEFT JOIN scopeflow.version_links l ON l.project_id=v.project_id AND l.version=v.version WHERE v.project_id=? AND v.version=?`).bind(projectId, latest).first<{token: string; status: string; revoked: number; first_sent: string | null; opened: number}>();
+/**
+ * L12: the newer version a stale link should point to, and its link when that version was handed out.
+ * SEC-13: a link that was replaced on purpose is not given to the holders of older links, and a link that is
+ * itself replaced or withdrawn (read-only) opens nothing newer. Only the version number is said then.
+ */
+export async function newerPointer(projectId: string, latest: number, {readonly = false} = {}) {
+  const r = await db().prepare(`SELECT v.token,v.status,v.revoked,l.first_sent,l.link_issued,(SELECT COUNT(*) FROM review_views r WHERE r.project_id=v.project_id AND r.version=v.version) AS opened
+    FROM versions v LEFT JOIN scopeflow.version_links l ON l.project_id=v.project_id AND l.version=v.version WHERE v.project_id=? AND v.version=?`).bind(projectId, latest).first<{token: string; status: string; revoked: number; first_sent: string | null; link_issued: string | null; opened: number}>();
   if (!r) return {newer_version: latest, newer_url: null};
-  const shared = !r.revoked && (!!r.first_sent || Number(r.opened) > 0 || r.status !== 'pending');
+  const shared = !readonly && !r.revoked && !r.link_issued && (!!r.first_sent || Number(r.opened) > 0 || r.status !== 'pending');
   return {newer_version: latest, newer_url: shared ? `/review/${r.token}` : null};
 }
 

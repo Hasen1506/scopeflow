@@ -129,7 +129,7 @@ export async function DELETE(request:Request,ctx:Ctx){try{
  let raw;try{raw=await body(request);}catch{return json({error:'Confirm deletion with JSON.'},400);}
  if(!z.object({confirmation:z.literal('DELETE')}).strict().safeParse(raw).success)return json({error:'Type DELETE to confirm permanent deletion.'},400);
  if(!await allowWrite('owner:'+user.userId))return json({error:'Write limit reached. Try again in a minute.'},429);
- const evidence=await db().prepare("SELECT p.legal_hold,(SELECT COUNT(*) FROM versions WHERE project_id=p.id AND status<>'pending') AS decided,(SELECT COUNT(*) FROM ledger_entries WHERE project_id=p.id) AS entries FROM projects p WHERE p.id=? AND p.owner=?").bind(id,user.userId).first<{legal_hold:boolean;decided:number;entries:number}>();
+ const evidence=await db().prepare("SELECT p.legal_hold,(SELECT COUNT(*) FROM versions WHERE project_id=p.id AND status<>'pending') AS decided,(SELECT COUNT(*) FROM ledger_entries WHERE project_id=p.id) AS entries FROM projects p WHERE p.id=? AND p.owner=? AND p.owner_deleted IS NULL").bind(id,user.userId).first<{legal_hold:boolean;decided:number;entries:number}>();
  if(!evidence)return json({error:'Project not found.'},404);
  if(evidence.legal_hold)return json({error:'This project is on legal hold. Lift the hold before deleting it.',code:'legal_hold'},409);
  const signed=()=>json({error:'This project has a client decision or ledger entry on record. Signed records cannot be deleted; archive the project instead.',code:'has_client_evidence'},409);

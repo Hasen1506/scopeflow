@@ -249,3 +249,12 @@ export function canonicalHostDecision(host: string | null, pathname: string, sea
   if (pathname.startsWith('/api/') || pathname === '/mcp' || pathname.startsWith('/mcp/') || pathname.startsWith('/oauth/token') || pathname.startsWith('/oauth/register') || pathname.startsWith('/oauth/revoke')) return {action: 'misdirected', canonical: location};
   return {action: 'redirect', location};
 }
+
+/** The refusal for an API call on another host, or null (VSYS-04: for a route that proxy.ts skips because of its body size). */
+export function misdirected(request: Request, env: Env = process.env): Response | null {
+  const {pathname, search} = new URL(request.url), decision = canonicalHostDecision(request.headers.get('host'), pathname, search, env);
+  return decision.action === 'misdirected' ? misdirectedResponse(decision.canonical) : null;
+}
+export function misdirectedResponse(canonical: string) {
+  return Response.json({error: 'This address is not ContractLock\'s canonical host. Use ' + new URL(canonical).origin + ' instead.', code: 'misdirected_request', canonical_url: canonical}, {status: 421, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Link: `<${canonical}>; rel="canonical"`}});
+}

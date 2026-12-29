@@ -1,5 +1,6 @@
-import {db, json, allowWrite, failure, readText} from '@/lib/server';
+import {db, json, allowWrite, failure, parseMessageJson, readText} from '@/lib/server';
 import {parseWebhook, validSignature, type InboundWa} from '@/lib/whatsapp';
+import {tokenValid} from '@/lib/mail-events';
 import {appSecret, sendWa} from '@/lib/wa-outbox';
 import {captureUrl, createCapture, ownerProjects, pickProject, type CaptureView} from '@/lib/capture';
 import {formatMoney} from '@/lib/scope';
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const token = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
   if (!token) return json({error: 'The WhatsApp bot is not configured on this server.'}, 503);
-  if (url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === token) {
+  if (url.searchParams.get('hub.mode') === 'subscribe' && tokenValid(url.searchParams.get('hub.verify_token'), token)) {
     return new Response(url.searchParams.get('hub.challenge') ?? '', {status: 200, headers: {'Content-Type': 'text/plain', 'Cache-Control': 'no-store'}});
   }
   return json({error: 'Verification failed.'}, 403);
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
     try { raw = await readText(request, MAX); } catch { return json({error: 'Payload too large.'}, 413); }
     if (!validSignature(raw, request.headers.get('x-hub-signature-256'), secret)) return json({error: 'Invalid signature.'}, 401);
     let payload: unknown;
-    try { payload = JSON.parse(raw); } catch { return json({error: 'Provide the webhook payload as JSON.'}, 400); }
+    try { payload = parseMessageJson(raw); } catch { return json({error: 'Provide the webhook payload as JSON.'}, 400); }
     const results = [];
     for (const m of parseWebhook(payload)) {
       if (!await allowWrite('wa:' + m.from, 20)) { results.push({kind: 'rate_limited', to: m.from}); continue; }

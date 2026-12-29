@@ -1,5 +1,5 @@
 import {getUser} from '@/lib/auth/server';
-import {db, json, safeOrigin, failure} from '@/lib/server';
+import {db, json, safeOrigin, allowRead, allowWrite, failure} from '@/lib/server';
 import {listGrants, revokeFamily} from '@/lib/oauth';
 export const dynamic = 'force-dynamic';
 // M24: connected apps, one entry per grant (each consent), with the domain the app returns to,
@@ -8,6 +8,7 @@ export async function GET(request: Request) {
   try {
     if (request.headers.has('authorization')) return json({error: 'Sign in on the ContractLock website.'}, 401);
     const user = await getUser(); if (!user) return json({error: 'Sign in to manage connected apps.'}, 401);
+    if (!await allowRead('owner:' + user.userId)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const grants = await listGrants(user.userId);
     // `apps` keeps the earlier shape (one name per entry) for older clients of this endpoint.
     return json({grants, apps: grants.map(g => ({name: g.name, tokens: 1}))});
@@ -19,6 +20,7 @@ export async function DELETE(request: Request) {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
     if (request.headers.has('authorization')) return json({error: 'Sign in on the ContractLock website.'}, 401);
     const user = await getUser(); if (!user) return json({error: 'Sign in to manage connected apps.'}, 401);
+    if (!await allowWrite('owner:' + user.userId)) return json({error: 'Write limit reached. Try again in a minute.'}, 429);
     const grant = new URL(request.url).searchParams.get('grant');
     if (grant !== null) {
       if (!/^[A-Za-z0-9_-]{1,80}$/.test(grant)) return json({error: 'Unknown connection.'}, 404);

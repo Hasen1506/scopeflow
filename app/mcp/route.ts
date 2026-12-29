@@ -1,4 +1,4 @@
-import {body,json,safeOrigin,ownerAuth} from '@/lib/server';
+import {body,json,safeOrigin,ownerAuth,allowRead,ipKey} from '@/lib/server';
 import {mcpTools,publicTools,writeTools,toolExists,validateTool,runTool} from '@/lib/mcp';
 import {challenge,corsHeaders} from '@/lib/oauth';
 import {VERSION} from '@/lib/version';
@@ -25,7 +25,8 @@ export async function POST(request:Request){
  const parsed=validateTool(name,msg.params?.arguments??{});if(!parsed?.success)return rpcError(msg.id,-32602,'Invalid tool arguments.');
  // SF-14: authentication runs inside the try so a database outage returns a JSON-RPC result.
  try{
-  if(publicTools.has(name))return reply(await runTool(name,parsed.data,request,{user:'',via:'session',scopes:[]}));
+  const busy=()=>reply({isError:true,content:[{type:'text',text:'Too many calls. Wait a minute, then try again.'}],structuredContent:{status:429}});
+  if(publicTools.has(name))return !await allowRead('mcp-ip:'+await ipKey(request),600)?busy(): reply(await runTool(name,parsed.data,request,{user:'',via:'session',scopes:[]}));
   const auth=await ownerAuth(request,{oauth:true});
   const needed=writeTools.has(name)?'scopes:write':'scopes:read';
   if(!auth||!auth.scopes.includes(needed)){
@@ -35,6 +36,7 @@ export async function POST(request:Request){
    const header=challenge(request,error);
    return reply({isError:true,content:[{type:'text',text:error.description}],_meta:{'mcp/www_authenticate':[header]}},auth?403:401,{'WWW-Authenticate':header});
   }
+  if(!await allowRead('mcp:'+auth.user))return busy();
   return reply(await runTool(name,parsed.data,request,auth));
  }catch(e){
   // M28: an unexpected failure is logged with an id and reported as such (not as an outage).

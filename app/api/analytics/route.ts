@@ -1,4 +1,4 @@
-import { db, json, body, safeOrigin, ownerAuth, failure } from '@/lib/server';
+import { db, json, body, safeOrigin, ownerAuth, allowRead, allowWrite, failure } from '@/lib/server';
 import { adminAuthorized } from '@/lib/readiness';
 import { analyticsEnabled, FUNNEL } from '@/lib/analytics';
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,7 @@ export async function GET(request: Request) {
     const days = Math.min(365, Math.max(1, Number(new URL(request.url).searchParams.get('days')) || 30));
     if (adminAuthorized(request)) return json({ enabled: analyticsEnabled(), days, funnel: analyticsEnabled() ? await counts(null, days) : [] });
     const auth = await ownerAuth(request); if (!auth || auth.via !== 'session') return json({ error: 'Sign in to see your analytics settings.' }, 401);
+    if (!await allowRead('owner:' + auth.user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const opted = await db().prepare('SELECT 1 AS x FROM scopeflow.analytics_opt_out WHERE owner=?').bind(auth.user).first();
     return json({ enabled: analyticsEnabled(), opted_out: !!opted, days, funnel: await counts(auth.user, days) });
   } catch (e) { return failure(e); }
@@ -26,6 +27,7 @@ export async function PATCH(request: Request) {
   try {
     if (!safeOrigin(request)) return json({ error: 'Origin not allowed.' }, 403);
     const auth = await ownerAuth(request); if (!auth || auth.via !== 'session') return json({ error: 'Sign in on the ContractLock website.' }, 401);
+    if (!await allowWrite('owner:' + auth.user)) return json({error: 'Write limit reached. Try again in a minute.'}, 429);
     let raw: unknown; try { raw = await body(request); } catch { return json({ error: 'Provide valid JSON.' }, 400); }
     const optOut = (raw as { opt_out?: unknown })?.opt_out;
     if (typeof optOut !== 'boolean') return json({ error: 'Send {"opt_out": true} or {"opt_out": false}.', code: 'invalid_input', fields: { opt_out: 'Choose on or off.' } }, 400);
