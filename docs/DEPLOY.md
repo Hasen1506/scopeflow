@@ -6,6 +6,9 @@ the service's environment variables, and `APP_URL` must be exactly that address.
 the app reads is listed, with comments, in [`.env.example`](../.env.example); `render.yaml` declares the ones that
 switch something on (the rest have a default). A test keeps the three lists together.
 
+A build can be started either way: `npm start`, or `node .next/standalone/server.js` (with `.next/static` copied
+beside it), which Cloud Run images use. Next prints a warning on the first; both serve the same app.
+
 Put the variables on the web service. None of them may be committed. Everything except
 the first table is optional: a feature without its variables is off, and the UI says so.
 

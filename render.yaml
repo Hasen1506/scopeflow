@@ -127,6 +127,8 @@ services:
         sync: false
       # C7: RFC 3161 timestamps for decision anchors and the daily ledger-head digest, on by default.
       # Replace with a commercial TSA if you have one; PAdES-signed PDFs need a certificate and key.
+      # FreeTSA is its own root: its stamps count only with its CA certificate in SCOPEFLOW_TSA_CA. Without that,
+      # name an authority with a public root instead (the app's own default is http://timestamp.digicert.com).
       - key: SCOPEFLOW_TSA_URL
         value: https://freetsa.org/tsr
       - key: SCOPEFLOW_PDF_SIGN_CERT
