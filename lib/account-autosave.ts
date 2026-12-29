@@ -42,3 +42,22 @@ export function createDebouncedSaver(
     },
   };
 }
+
+/**
+ * UX-05: one save at a time. A save asked for while one is on its way (Ctrl+S, or the timer of later typing)
+ * runs right after it, with what is on the page then; it used to be dropped. `auto` is only true when every
+ * waiting request was the timer's, so a save the owner pressed is confirmed as such.
+ */
+export function oneSaveAtATime() {
+  type Save = (auto: boolean) => Promise<void>;
+  let running: Promise<void> | null = null, waiting: {save: Save; auto: boolean} | null = null;
+  return (save: Save, auto: boolean): Promise<void> => {
+    if (running) { waiting = {save, auto: auto && (waiting?.auto ?? true)}; return running; }
+    running = (async () => {
+      try {
+        for (let next: typeof waiting = {save, auto}; next; next = waiting) { waiting = null; await next.save(next.auto); }
+      } finally { running = null; }
+    })();
+    return running;
+  };
+}

@@ -3,6 +3,8 @@ import {ClientFooter} from './client-footer';
 import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {brandNameInk, readableOn, serverThemeSnapshot, subscribeTheme, themeSnapshot} from '@/lib/theme';
+import {openCheckout} from '@/lib/razorpay-checkout';
+import {paymentReturned} from '@/lib/payment-return';
 import {sha256, paymentAnswers, paymentsOf, computeAgreement, deliveriesOf} from '@/lib/ledger';
 import {Scope, Version, formatMoney, senderPays} from '@/lib/scope';
 import {api, post, Skeleton, type ApiError} from '@/app/ui-core';
@@ -69,25 +71,6 @@ type Notice = {retention_days?: number | null; data_notice?: string | null};
 /** Where the reviewer's unsent name and comment are kept on this device (L12): never the full link token. */
 const draftKey = (token: string) => 'scopeflow:review-draft:' + token.slice(0, 16);
 
-/** Loads Razorpay Checkout once, on demand (CSP allows only checkout.razorpay.com). */
-const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
-let checkoutLoading: Promise<void> | null = null;
-/** U3: one script tag per page: a retry reuses the pending load (or the tag already on the page) instead of adding another. */
-function loadCheckout() {
-  if ((window as unknown as {Razorpay?: unknown}).Razorpay) return Promise.resolve();
-  if (checkoutLoading) return checkoutLoading;
-  checkoutLoading = new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${CHECKOUT_SRC}"]`);
-    const s = existing ?? document.createElement('script');
-    const fail = () => { checkoutLoading = null; s.remove(); reject(new Error('Razorpay Checkout could not be loaded.')); };
-    s.addEventListener('load', () => resolve(), {once: true});
-    s.addEventListener('error', fail, {once: true});
-    if (!existing) { s.src = CHECKOUT_SRC; s.async = true; document.head.appendChild(s); }
-  });
-  return checkoutLoading;
-}
-type RazorpayInstance = {open: () => void; on: (event: string, cb: (r: {error?: {description?: string}}) => void) => void};
-
 export default function Review({token, first, early = null}: {token: string; first: FirstLang; /** The sheet to read, sent with the page: shown until the full data arrives. */ early?: FirstSheet | null}) {
   const [data, setData] = useState<ReviewData | null>(null), [problem, setProblem] = useState<LinkProblemState | null>(null);
   const [busy, setBusy] = useState(false), [name, setName] = useState(''), [comment, setComment] = useState(''), [checked, setChecked] = useState(false);
@@ -153,6 +136,10 @@ export default function Review({token, first, early = null}: {token: string; fir
   const evidence = data?.evidence ?? null, linkExpiresText = data?.link_expires_text ?? null;
 
   /** Press first, code second: without a code yet, the pressed answer waits in `asking` until the code is typed. */
+  // UX-14: one listener however often it fails, and none once the page is left.
+  const online = useRef<(() => void) | null>(null);
+  useEffect(() => () => { if (online.current) removeEventListener('online', online.current); }, []);
+  const waitForLine = () => { if (online.current) return; const back = () => { online.current = null; load().catch(() => { /* the button is still there */ }); }; online.current = back; addEventListener('online', back, {once: true}); };
   async function decide(decision: string, otpSession = '') {
     if (cooldown > 0) return;
     setDecideError(''); setUnavailable(false);
@@ -175,7 +162,7 @@ export default function Review({token, first, early = null}: {token: string; fir
       const v = Number(err.data?.newer_version);
       if (err.status === 409 && Number.isInteger(v) && v > 0) setNewer({version: v, url: typeof err.data?.newer_url === 'string' ? err.data.newer_url : null});
       // No answer at all (a dropped connection): nobody's fault and no wait. It may even have arrived, so look once connected.
-      if (err.code === 'no_answer') { setDecideError(sayError(err, t)); addEventListener('online', () => { load().catch(() => { /* the button is still there */ }); }, {once: true}); }
+      if (err.code === 'no_answer') { setDecideError(sayError(err, t)); waitForLine(); }
       else if (decisionUnavailable(err) && !(err.status === 409)) { setUnavailable(true); setCooldown(DECISION_COOLDOWN_S); setDecideError(t('decide.unavailable')); }
       else setDecideError(sayError(err, t));
       if (err.status === 409) load().catch(() => { /* the banner and the kept comment are enough */ });
@@ -189,24 +176,15 @@ export default function Review({token, first, early = null}: {token: string; fir
   async function pay(path: string, label: string, done: (note: string) => void) {
     const o = await api(path, post({}));
     if (o.provider === 'stripe') { try { sessionStorage.setItem('scopeflow:payment-return', token); } catch { /* the return page then explains how to come back */ } location.assign(o.url); return; }
-    await loadCheckout();
-    const Razorpay = (window as unknown as {Razorpay: new (options: Record<string, unknown>) => RazorpayInstance}).Razorpay;
-    await new Promise<void>(resolve => {
-      let settled = false;
-      const finish = (note: string) => { if (settled) return; settled = true; done(note); resolve(); };
-      const rzp = new Razorpay({key: o.key_id, order_id: o.order_id, amount: o.amount_minor, currency: o.currency, name: o.name, description: o.description,
-        handler: () => { finish(t('deposit.submitted', {label})); if (reloadTimer.current) clearTimeout(reloadTimer.current); reloadTimer.current = setTimeout(() => { reloadTimer.current = null; void load(); }, 4000); },
-        // U3: closing the widget without paying says so instead of leaving the page silent.
-        modal: {ondismiss: () => finish(t('deposit.returnCancel'))}});
-      // U3: a declined or failed payment shows the provider's reason (the widget stays open so the client can retry there).
-      rzp.on('payment.failed', r => { done(r?.error?.description || t('deposit.returnCancel')); });
-      rzp.open();
+    await openCheckout(o, {
+      paid: () => { done(t('deposit.submitted', {label})); if (reloadTimer.current) clearTimeout(reloadTimer.current); reloadTimer.current = setTimeout(() => { reloadTimer.current = null; void load(); }, 4000); },
+      closed: () => done(t('deposit.returnCancel')), failed: reason => done(reason || t('deposit.returnCancel')),
     });
   }
   async function payDeposit() { setDepositNote(''); setPaying(true); try { await pay(`/api/review/${token}/deposit`, t('deposit.title'), setDepositNote); } catch (e) { setDepositNote(sayError(e, t)); } finally { setPaying(false); } }
   async function payInvoice(seq: number, number: string) { setInvoiceNote(''); setPayingInvoice(seq); try { await pay(`/api/review/${token}/invoices/${seq}/pay`, number, setInvoiceNote); } catch (e) { setInvoiceNote(sayError(e, t)); } finally { setPayingInvoice(null); } }
   // Back from Stripe Checkout: say what happened while the webhook catches up.
-  useEffect(() => { const p = new URLSearchParams(location.search).get('payment'); if (!p) return; queueMicrotask(() => setReturned(p === 'cancel' ? 'cancel' : 'ok')); const url = new URL(location.href); url.searchParams.delete('payment'); history.replaceState(null, '', url.pathname + url.search); const tm = setTimeout(() => { void load(); }, 5000); return () => clearTimeout(tm); }, [load]);
+  useEffect(() => { const p = new URLSearchParams(location.search).get('payment'); if (!p) return; queueMicrotask(() => setReturned(paymentReturned(p))); const url = new URL(location.href); url.searchParams.delete('payment'); history.replaceState(null, '', url.pathname + url.search); const tm = setTimeout(() => { void load(); }, 5000); return () => clearTimeout(tm); }, [load]);
 
   // Payments the creator recorded (bank transfer, UPI…) count toward the deposit too, not only Razorpay.
   // Money belongs to the project (AGR-01): what was paid under an earlier version counts toward this one's deposit.

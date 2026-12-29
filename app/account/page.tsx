@@ -21,7 +21,7 @@ import PaymentSettings from '@/app/components/slots/payment-settings';
 import AnalyticsToggle from './analytics-toggle';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {clearOnlyInThisBrowser,forgetOnSignOut} from '@/lib/private-storage';
-import {ACCOUNT_AUTOSAVE_DEBOUNCE_MS, shouldScheduleAutoSave, type AutoSaveStatus} from '@/lib/account-autosave';
+import {ACCOUNT_AUTOSAVE_DEBOUNCE_MS, oneSaveAtATime, shouldScheduleAutoSave, type AutoSaveStatus} from '@/lib/account-autosave';
 import {useAuth} from '@/lib/auth/client';
 type Summary={projects:number;versions:number};
 type Settings={context_retention_days:number|null;email_subject:string;email_body:string;default_exclusions:string;default_terms:string;draft_expiry_days:number|null};
@@ -86,9 +86,9 @@ export default function Account(){
  const profileBlock=gstinCheck&&!gstinCheck.ok?'Fix the tax ID above to save.':vpa&&!link?'Fix the UPI ID above to save.':null;
  const clearSettingsTimer=()=>{if(settingsTimerRef.current!==null){clearTimeout(settingsTimerRef.current);settingsTimerRef.current=null;}};
  const clearProfileTimer=()=>{if(profileTimerRef.current!==null){clearTimeout(profileTimerRef.current);profileTimerRef.current=null;}};
- async function saveProfile(isAuto=false){
+ async function putProfile(isAuto:boolean){
   const payload=profileRef.current;
-  if(!payload||savingProfile)return;
+  if(!payload)return;
   clearProfileTimer();
   const seq=++profileSeqRef.current;
   setSavingProfile(true);setProfileAuto('saving');setProfileError('');if(!isAuto)setProfileNote('');
@@ -99,6 +99,7 @@ export default function Account(){
    if(seq===profileSeqRef.current){setProfileAuto('error');setProfileError((e as Error).message);}
   }finally{setSavingProfile(false);}
  }
+ const profileSaves=useRef(oneSaveAtATime());const saveProfile=(isAuto=false)=>profileSaves.current(putProfile,isAuto);
  const setP=<K extends keyof Profile>(k:K,v:Profile[K])=>{profileSeqRef.current++;setBusinessDirty(true);setProfileAuto('pending');setProfileNote('');setProfile(x=>x?{...x,[k]:v}:x);};
  const pctValue=(v:number|null)=>v===null?'':String(v),pctInput=(raw:string)=>raw===''?null:Math.min(100,Math.max(0,Number(raw)));
  // BUG-9: say why the controls are unavailable, right next to them.
@@ -106,12 +107,12 @@ export default function Account(){
  async function removeData(){
   if(confirmation!=='DELETE'||busy)return;
   setBusy(true);setError('');
-  try{const r=await api('/api/account',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});forgetOnSignOut(fbUid||null);await clearOnlyInThisBrowser(fbUid||null);setSummary({projects:0,versions:0});setConfirmation('');setConfirmOpen(false);setMessage('Your ContractLock data has been deleted. Unsent review links and API tokens no longer work. '+(r.message??''));}
+  try{const r=await api('/api/account',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});clearSettingsTimer();clearProfileTimer();setWordingDirty(false);setBusinessDirty(false);forgetOnSignOut(fbUid||null);await clearOnlyInThisBrowser(fbUid||null);setSummary({projects:0,versions:0});setConfirmation('');setConfirmOpen(false);setMessage('Your ContractLock data has been deleted. Unsent review links and API tokens no longer work. '+(r.message??''));}
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
- async function saveSettings(isAuto=false){
+ async function putSettings(isAuto:boolean){
   const payload=settingsRef.current;
-  if(!payload||savingSettings)return;
+  if(!payload)return;
   clearSettingsTimer();
   const seq=++settingsSeqRef.current;
   setSavingSettings(true);setSettingsAuto('saving');setSettingsError('');if(!isAuto)setSettingsNote('');
@@ -126,15 +127,17 @@ export default function Account(){
    if(seq===settingsSeqRef.current){setSettingsAuto('error');setSettingsError((e as Error).message);}
   }finally{setSavingSettings(false);}
  }
+ const settingsSaves=useRef(oneSaveAtATime());const saveSettings=(isAuto=false)=>settingsSaves.current(putSettings,isAuto);
  async function saveBoth(){
-  if(busy||savingSettings||savingProfile)return;
+  if(busy)return;
   clearSettingsTimer();clearProfileTimer();
   await Promise.all([
    settingsRef.current?saveSettings(false):Promise.resolve(),
    profileRef.current&&!profileBlock?saveProfile(false):Promise.resolve(),
   ]);
  }
- async function saveMode(next:Mode){if(busy)return;clearSettingsTimer();setBusy(true);setModeError('');setModeNote('');try{const r=await api('/api/workspace/mode',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:next})});setMode(r.mode);setModeNote(`${MODE_LABEL[r.mode as Mode]} mode is on. Every feature is still available under All features.`);const st=await api('/api/settings');setSettings(st.settings);setWordingDirty(false);setSettingsAuto('idle');}catch(e){setModeError((e as Error).message);}finally{setBusy(false);}}
+ // UX-05: wording typed a moment ago is saved first and stays on the page; a new mode only changes how long details are kept.
+ async function saveMode(next:Mode){if(busy)return;setBusy(true);setModeError('');setModeNote('');try{if(wordingDirty)await saveSettings(true);const r=await api('/api/workspace/mode',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:next})});setMode(r.mode);setModeNote(`${MODE_LABEL[r.mode as Mode]} mode is on. Every feature is still available under All features.`);const st=await api('/api/settings');setSettings(x=>x?{...x,context_retention_days:st.settings.context_retention_days}:st.settings);}catch(e){setModeError((e as Error).message);}finally{setBusy(false);}}
  // UX-C61: the select goes back to the saved zone if the save fails, and the error shows next to it.
  async function savePlace(code:string){const before=place.code;rememberPlace(code);setZoneError('');try{await api('/api/workspace/account',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({country:code})});setZoneNote(`Country saved: ${placeOf(code).name}.`);}catch(e){rememberPlace(before);setZoneError((e as Error).message);}}
  async function saveZone(z:string){const prev=zone;setZone(z);setZoneNote('');setZoneError('');try{await api('/api/workspace/account',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({timezone:z})});setZoneNote(`New projects start in ${z.replace(/_/g,' ')}.`);}catch(e){setZone(prev);setZoneError((e as Error).message);}}
@@ -164,6 +167,16 @@ export default function Account(){
   },ACCOUNT_AUTOSAVE_DEBOUNCE_MS);
   return clearProfileTimer;
  },[businessDirty,profile,signedOut,checking,profileBlock]);
+ // UX-05: leaving within those 2 seconds still saves; what cannot be saved (an ID to fix, a failed save) is asked about first.
+ const unsavedRef=useRef({wording:false,business:false,ask:false});
+ useEffect(()=>{unsavedRef.current={wording:wordingDirty&&!signedOut,business:businessDirty&&!signedOut&&!profileBlock,ask:!signedOut&&(businessDirty&&(!!profileBlock||profileAuto==='error')||wordingDirty&&settingsAuto==='error')};});
+ useEffect(()=>{
+  const put=(path:string,body:unknown)=>{api(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:true}).catch(()=>{/* the page is gone */});};
+  const flush=()=>{const u=unsavedRef.current;if(u.wording&&settingsRef.current)put('/api/settings',settingsRef.current);if(u.business&&profileRef.current)put('/api/profile',profileRef.current);};
+  const ask=(e:BeforeUnloadEvent)=>{if(unsavedRef.current.ask)e.preventDefault();};
+  window.addEventListener('pagehide',flush);window.addEventListener('beforeunload',ask);
+  return()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',ask);flush();};
+ },[]);
  const shortcutRef=useRef<()=>void>(() => {});
  useEffect(()=>{
   shortcutRef.current=()=>{
