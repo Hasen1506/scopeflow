@@ -1,9 +1,9 @@
 import {json, failure, readText} from '@/lib/server';
-import {applyPlanUpdate, stripeBilling, stripeEventToUpdate, verifyStripeSignature} from '@/lib/billing';
+import {applyPlanUpdate, stripeBillingWebhookSecret, stripeEventToUpdate, verifyStripeSignature} from '@/lib/billing';
 // M13: Stripe Billing webhook (non-INR subscriptions) for ContractLock's own billing.
 export async function POST(request: Request) {
   try {
-    const secret = stripeBilling()?.webhookSecret ?? null;
+    const secret = stripeBillingWebhookSecret();
     if (!secret) return json({error: 'Billing webhook is not configured (STRIPE_BILLING_WEBHOOK_SECRET).', code: 'billing_disabled'}, 503);
     const raw = await readText(request, 200_000); // H1: bounded read; over the limit → 413
     if (!verifyStripeSignature(raw, request.headers.get('stripe-signature'), secret)) return json({error: 'Invalid signature.'}, 400);

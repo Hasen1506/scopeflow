@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {json, ownerAuth, body, safeOrigin, allowWrite, failure} from '@/lib/server';
-import {appOrigin} from '@/lib/origin';
+import {publicOrigin} from '@/lib/origin';
 import {BillingError, startCheckout} from '@/lib/billing';
 import {PURCHASABLE, type PlanId} from '@/lib/plans';
 // M13: start a subscription checkout for a paid plan. Browser sessions only (an API token or
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     let raw; try { raw = await body(request); } catch { return json({error: 'Provide valid JSON.'}, 400); }
     const p = input.safeParse(raw);
     if (!p.success) return json({error: 'Choose a plan (pro or agency), monthly or yearly, in INR or USD.'}, 400);
-    try { return json(await startCheckout(auth.user, p.data.plan, p.data.interval, p.data.currency, appOrigin(request)), 201); }
+    try { return json(await startCheckout(auth.user, p.data.plan, p.data.interval, p.data.currency, publicOrigin(request)), 201); }
     catch (e) { if (e instanceof BillingError) return json({error: e.message, code: e.code}, e.status); throw e; }
   } catch (e) { return failure(e); }
 }
