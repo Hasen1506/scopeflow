@@ -244,13 +244,15 @@ test('upiUri(): escaping, amount with exactly 2 decimals, tn at most 80 characte
 // ---- SF-20 escrow -----------------------------------------------------------------------------------
 test('escrow stub: release only after the milestone approval entry; refunds only unreleased money', async () => {
   // @covers SF-20
+  // changed by the audit of 29 December 2026 (MON-PAY-16): entries as the ledger holds them; it never had `milestone_id` on an acceptance.
+  const accepted = milestone_id => ({entries: [{seq: 1, kind: 'delivery', actor: 'owner', payload: {delivered: '2026-10-01', milestone_id, note: ''}}, {seq: 2, kind: 'delivery_accepted', actor: 'client', payload: {accepted: '2026-10-02', deemed: false, item_ids: [], evidence: '', note: '', delivery_seq: 1, signer: 'TEST Client'}}]});
   const e = new StubEscrow();
   const s = await e.createEscrow({project_id: 'p1', currency: 'INR', milestones: [{id: 'm1', title: 'Design', amount_minor: 500000}, {id: 'm2', title: 'Build', amount_minor: 700000}], buyer: {name: 'Client'}, seller: {name: 'Asha'}});
   await assert.rejects(e.release(s.escrow_id, 'm1', {entries: []}), /funded/);
   e.fund(s.escrow_id, 'm1');
   await assert.rejects(e.release(s.escrow_id, 'm1', {entries: []}), {code: 'not_approved'});
-  await assert.rejects(e.release(s.escrow_id, 'm1', {entries: [{seq: 1, kind: 'delivery_accepted', payload: {milestone_id: 'm2'}}]}), {code: 'not_approved'}, 'another milestone’s approval does not release this one');
-  const evidence = {entries: [{seq: 3, kind: 'delivery_accepted', payload: {milestone_id: 'm1', outcome: 'accepted'}}]};
+  await assert.rejects(e.release(s.escrow_id, 'm1', accepted('m2')), {code: 'not_approved'}, 'another milestone’s approval does not release this one');
+  const evidence = accepted('m1');
   assert.equal(milestoneApproved(evidence, 'm1'), true);
   const after = await e.release(s.escrow_id, 'm1', evidence);
   assert.deepEqual(after.milestones.map(m => [m.id, m.state, m.released_minor]), [['m1', 'released', 500000], ['m2', 'awaiting_funds', 0]]);

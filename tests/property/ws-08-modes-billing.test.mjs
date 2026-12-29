@@ -170,9 +170,11 @@ test('property: ContractLock’s subscription GST invoice parts always add up to
   const seller = {gstin: '33ABCDE1234F1Z7', state: '33'};
   fc.assert(fc.property(fc.integer({min: 1, max: 10_000_000}), fc.constantFrom('', '33', '29', '07'), fc.constantFrom('INR', 'USD'), (total, state, currency) => {
     const t = B.billingTax(total, currency, seller, {state: state || null});
-    assert.equal(t.taxable_minor + t.cgst_minor + t.sgst_minor + t.igst_minor, total);
+    // changed by the audit of 29 December 2026 (MON-PAY-17): the rule of lib/gst.ts, equal heads and an explicit round-off.
+    assert.equal(t.taxable_minor + t.cgst_minor + t.sgst_minor + t.igst_minor + (t.round_off_minor ?? 0), total);
+    assert.ok(Math.abs(t.round_off_minor ?? 0) <= 1);
     if (currency !== 'INR') assert.equal(t.kind, 'export');
-    else if (!state || state === '33') { assert.equal(t.kind, 'intra'); assert.ok(Math.abs(t.cgst_minor - t.sgst_minor) <= 1); }
+    else if (!state || state === '33') { assert.equal(t.kind, 'intra'); assert.equal(t.cgst_minor, t.sgst_minor); }
     else assert.equal(t.kind, 'inter');
   }));
   assert.deepEqual(B.billingTax(49900, 'INR', seller, {state: '33'}), {kind: 'intra', rate: 18, taxable_minor: 42288, cgst_minor: 3806, sgst_minor: 3806, igst_minor: 0});

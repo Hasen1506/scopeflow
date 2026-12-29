@@ -63,7 +63,9 @@ eq((await call(`/api/scopes/${project_id}/ledger`, {cookie})).data.entries.lengt
   const r = await webhook(event);
   eq(r.status, 200); eq(r.data, {recorded: true, ledger: true, seq: 1});
   eq((await webhook(event)).data, {recorded: false, duplicate: true});
-  eq((await webhook(captured(order_id, 3000000))).data, {recorded: false, duplicate: true}); // a second payment id for the same order
+  // changed by the audit of 29 December 2026 (MON-PAY-01): this sent another payment id and expected it to be dropped. A second
+  // payment is money too: it is recorded and flagged (tests/ws-audit-dec29-payments.mjs). The same payment in another event is not.
+  eq((await webhook({...event, event: 'order.paid'})).data, {recorded: false, duplicate: true});
   const ledger = (await call(`/api/scopes/${project_id}/ledger`, {cookie})).data;
   eq(ledger.entries.length, 1);
   eq(ledger.entries[0].kind, 'payment'); eq(ledger.entries[0].actor, 'system'); // verified provider evidence, not a client action
