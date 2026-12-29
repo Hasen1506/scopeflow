@@ -109,7 +109,7 @@ export async function inviteCosigners(request: Request, projectId: string, versi
   for (const i of invites) {
     const to = i.email ?? i.phone;
     if (!to) continue;
-    await notify('cosign_invite', {project_id: projectId, owner, to, data: {role: i.role, name: i.name, title, version, url: `${origin}/cosign/${i.token}`, channel: i.email ? 'email' : 'sms'}}).catch(() => null);
+    await notify('cosign_invite', {project_id: projectId, owner, to, data: {role_id: i.cosigner_id, role: i.role, name: i.name, title, version, url: `${origin}/cosign/${i.token}`, channel: i.email ? 'email' : 'sms'}}).catch(() => null);
   }
 }
 

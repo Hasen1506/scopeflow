@@ -46,11 +46,17 @@ export async function POST(request: Request, ctx: Ctx) {
     const at = new Date().toISOString();
     const record = {project_id: id, field, from_masked: old ? maskAddress(kind, old) : null, to_masked: next ? maskAddress(kind, next) : null, reason: parsed.data.reason, at};
     const signature = await sealRecord(await contactMessage(record));
-    // The notice to the old address (WS-06 delivers notify(); its outcome is kept with the record).
+    // The notice to the old address (WS-06 delivers notify()).
     const owner = await getUser().catch(() => null);
     const title = (() => { try { return (JSON.parse(p.content ?? '{}') as {title?: string}).title ?? 'your project'; } catch { return 'your project'; } })();
     const text = `The contact for ${title} was changed from this address to ${record.to_masked ?? 'none'} on ${dayInZone(at, p.timezone)}. If you didn't expect this, reply to ${owner?.email ?? 'the creator'}.`;
     let notice: {event: string; to: string | null; delivered: boolean; channel: string} = {event: 'contact_changed_old_address', to: record.from_masked, delivered: false, channel: 'none'};
+    await db().batch([
+      db().prepare(`UPDATE projects SET ${field === 'email' ? 'client_email' : 'client_phone'}=?,contact_since=? WHERE id=? AND owner=?`).bind(next, next ? at : null, id, auth.user),
+      db().prepare('INSERT INTO scopeflow.contact_history (id,project_id,field,from_masked,to_masked,reason,at,signature,notice) VALUES (?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(), id, field, record.from_masked, record.to_masked, record.reason, at, signature, JSON.stringify(old ? {event: notice.event, to: notice.to, outbox: `${notice.event}:${id}:${at}`} : notice)),
+    ]);
+    // JOB-14: the old address hears about it only once the change is saved. The history row cannot change
+    // afterwards, so it names the outbox row (its dedupe key) that says what became of the email.
     if (old) {
       const sent = await notify('contact_changed_old_address', {project_id: id, owner: auth.user, to: old, data: {title, field, from_masked: record.from_masked, to_masked: record.to_masked, at, reason: record.reason, reply_to: owner?.email ?? null, text}}).catch(() => null);
       notice = {...notice, delivered: !!sent?.delivered, channel: sent?.channel ?? 'log'};
@@ -58,10 +64,6 @@ export async function POST(request: Request, ctx: Ctx) {
       // integration: with WS-06's mail router a CI stub provider can report delivered; log the notice in dev mode either way
       if (otpDevMode() && process.env.SCOPEFLOW_OTP_DEV_LOG) { try { appendFileSync(process.env.SCOPEFLOW_OTP_DEV_LOG, JSON.stringify({kind: 'notice', event: 'contact_changed_old_address', project_id: id, to: old, text, at}) + '\n'); } catch { /* dev log only */ } }
     }
-    await db().batch([
-      db().prepare(`UPDATE projects SET ${field === 'email' ? 'client_email' : 'client_phone'}=?,contact_since=? WHERE id=? AND owner=?`).bind(next, next ? at : null, id, auth.user),
-      db().prepare('INSERT INTO scopeflow.contact_history (id,project_id,field,from_masked,to_masked,reason,at,signature,notice) VALUES (?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(), id, field, record.from_masked, record.to_masked, record.reason, at, signature, JSON.stringify(notice)),
-    ]);
     return json({changed: true, field, contact_since: next ? at : null, contact_history: {...record, signature}, notice});
   } catch (e) {
     if (String(e).includes('closed this account')) return json({error: 'This account is closed; the project is read-only.', code: 'account_closed'}, 409);

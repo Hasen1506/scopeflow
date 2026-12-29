@@ -50,8 +50,9 @@ export function mailConfig(env: MailEnv = process.env): MailConfig | null {
 export const mailConfigured = (env?: Record<string, string | undefined>) => mailConfig(env) !== null;
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]!));
-// Header-safe single line: no CR/LF so a title can never inject headers into the subject.
-const oneLine = (value: string, max: number) => value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
+// Header-safe single line: no CR/LF or other control character, so a title can never inject headers into the subject.
+const CONTROLS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
+const oneLine = (value: string, max: number) => value.replace(CONTROLS, ' ').trim().slice(0, max);
 
 // M19 (WS-06): owner-written text (titles, client names, business names, custom wording) only ever
 // appears inside ContractLock's fixed templates, HTML-escaped and link-free. Links with a scheme or
@@ -59,7 +60,8 @@ const oneLine = (value: string, max: number) => value.replace(/[\r\n\t]+/g, ' ')
 // cannot auto-link them. The only link in a client email is the review (or record) link ContractLock adds.
 const URL_RE = /\b(?:[a-z][a-z0-9+.-]{1,15}:\/\/|www\.)[^\s<>"']*/gi;
 const SCHEME_RE = /\b(?:javascript|data|vbscript|mailto|tel|sms|file):/gi;
-const DOMAIN_RE = /([a-z0-9_%+-])\.(?=(?=[a-z0-9-]*[a-z])[a-z0-9-]{2,63}\b)/gi;
+// Browsers read the ideographic, fullwidth and one-dot-leader dots in a host name as '.', so they count too.
+const DOMAIN_RE = /([a-z0-9_%+-])[.\u3002\uff0e\uff61\u2024](?=(?=[a-z0-9-]*[a-z])[a-z0-9-]{2,63}\b)/gi;
 /** Owner text made link-free. Pure; idempotent. */
 export function linkFree(value: string) {
   return value.replace(URL_RE, '[link removed]').replace(SCHEME_RE, m => m.slice(0, -1) + ' ').replace(DOMAIN_RE, (_m, c: string) => c + '[.]');
@@ -212,7 +214,7 @@ export function mailtoLink(to: string, message: Pick<SignatureEmail, 'subject' |
 
 /**
  * A provider refusal or failure. `retryable` (5xx, timeout, unreachable) lets the mail router fail
- * over to the next provider; a 4xx refusal (for example an invalid recipient) never fails over.
+ * over to the next provider; a rate limit (429) counts as temporary too. Any other 4xx refusal (for example an invalid recipient) never fails over.
  */
 export class MailError extends Error {
   status: number | null; retryable: boolean;
@@ -221,7 +223,7 @@ export class MailError extends Error {
 
 /** "Name via ContractLock <scopes@…>": the owner's business name as the display name, keeping the verified address. */
 export function brandedFrom(from: string, name: string | null | undefined) {
-  const display = (name ?? '').replace(/[\r\n\t"<>\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const display = (name ?? '').replace(CONTROLS, ' ').replace(/["<>\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (!display) return from;
   const address = from.match(/<([^<>]+)>\s*$/)?.[1] ?? from;
   const product = from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]?.trim() || 'ContractLock';
@@ -281,7 +283,7 @@ export async function sendMail(config: MailConfig, to: string, message: Signatur
   }
   const data = await response.json().catch(() => ({})) as {id?: string; MessageID?: string; MessageId?: string; message?: string; Message?: string};
   const refusal = data.message ?? data.Message;
-  if (!response.ok || (config.provider === 'postmark' && (data as {ErrorCode?: number}).ErrorCode)) throw new MailError(`The email provider refused the message${refusal ? `: ${oneLine(String(refusal), 200)}` : '.'}`, {status: response.status, retryable: response.status >= 500});
+  if (!response.ok || (config.provider === 'postmark' && (data as {ErrorCode?: number}).ErrorCode)) throw new MailError(`The email provider refused the message${refusal ? `: ${oneLine(String(refusal), 200)}` : '.'}`, {status: response.status, retryable: response.status >= 500 || response.status === 429});
   const id = data.id ?? data.MessageID ?? data.MessageId;
   return {id: typeof id === 'string' ? id : null};
 }

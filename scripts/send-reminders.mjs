@@ -2,16 +2,22 @@
 // also runs this job by itself (lib/jobs/index.ts). Needs DATABASE_URL, APP_URL, SCOPEFLOW_MAIL_FROM and a
 // mail provider. `--dry-run` lists what would be sent and changes nothing.
 import {registerHooks} from 'node:module';
-// lib/*.ts use extensionless relative imports; resolve them to .ts files.
+// lib/*.ts use extensionless relative imports and `@/` for the project root; resolve them to files.
 registerHooks({resolve(specifier, context, next) {
-  if (/^\.{1,2}\//.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier)) { try { return next(specifier + '.ts', context); } catch { /* fall through */ } }
+  if (specifier.startsWith('@/')) specifier = new URL('../' + specifier.slice(2), import.meta.url).href;
+  if (/^(\.{1,2}\/|file:)/.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier)) { try { return next(specifier + '.ts', context); } catch { /* fall through */ } }
   return next(specifier, context);
 }});
-const {createConnection} = await import('../db/connection.mjs');
+const {getConnection} = await import('../db/connection.mjs');
 const {sendReminders} = await import('../lib/jobs/reminders.ts');
 
 const origin = process.env.APP_URL?.trim().replace(/\/$/, '');
 if (!origin) { console.error('Set APP_URL to the public origin so reminders can link to the review page.'); process.exit(1); }
-const sql = createConnection();
-try { console.log(JSON.stringify(await sendReminders(sql, {origin, dryRun: process.argv.includes('--dry-run')}))); }
+const sql = getConnection(); // the pool lib/ uses too
+try {
+  const result = await sendReminders(sql, {origin, dryRun: process.argv.includes('--dry-run')});
+  console.log(JSON.stringify(result));
+  // JOB-02: a run that could not send something says so to the scheduler.
+  if (result.failed) process.exitCode = 1;
+}
 finally { await sql.end(); }

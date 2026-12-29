@@ -27,7 +27,8 @@ export function basicPasswordValid(header: string | null, secret: string) {
   const m = /^basic\s+(.+)$/i.exec(header?.trim() ?? '');
   if (!m || !secret) return false;
   const decoded = Buffer.from(m[1], 'base64').toString('utf8');
-  return eq(decoded.slice(decoded.indexOf(':') + 1), secret);
+  const colon = decoded.indexOf(':');
+  return colon >= 0 && eq(decoded.slice(colon + 1), secret);
 }
 export const tokenValid = (given: string | null, secret: string) => !!given && !!secret && eq(given, secret);
 
@@ -43,7 +44,8 @@ export function parseResend(raw: unknown, id: string): MailEvent | null {
 const POSTMARK_HARD = new Set(['HardBounce', 'BadEmailAddress', 'ManuallyDeactivated', 'Blocked', 'SpamNotification']);
 export function parsePostmark(raw: unknown): MailEvent | null {
   const r = raw as {RecordType?: string; Type?: string; Email?: string; ID?: number | string; MessageID?: string};
-  const id = String(r?.ID ?? r?.MessageID ?? '') + ':' + (r?.RecordType ?? '');
+  // Without an id nothing says two reports are the same one, so there is no key to tell repeats by.
+  const ref = String(r?.ID || r?.MessageID || ''), id = ref && ref + ':' + (r?.RecordType ?? '');
   if (r?.RecordType === 'SpamComplaint' || r?.Type === 'SpamComplaint') return {id, reason: 'complaint', addresses: list(r.Email)};
   if (r?.RecordType === 'Bounce' && POSTMARK_HARD.has(r.Type ?? '')) return {id, reason: 'hard_bounce', addresses: list(r.Email)};
   return null;

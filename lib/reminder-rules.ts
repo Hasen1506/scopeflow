@@ -7,16 +7,18 @@
 // quarter of deduction is due, at most four in all. A payment reminder for a part-paid invoice
 // asks only for the cash part (open minus uncredited TDS).
 
+import {fromMinorOf} from './invoice';
+
 const round2 = (n: number) => Math.round(n * 100) / 100; // TDS is rupees
 const tidy = (n: number) => Math.round(n * 1e4) / 1e4 + 0; // what is open, in any currency (see tidy() in lib/minor.ts)
 
-/** TDS expected on an invoice, in major units, from its snapshot: `tds.amount` (WS-03) or rate x taxable value. */
+/** TDS expected on an invoice, in major units, from its snapshot: `tds.amount` (WS-03, minor units: paise) or rate x taxable value. */
 export function tdsExpected(content: unknown): number {
-  const c = content as {tds?: {amount?: unknown; rate_pct?: unknown} | null; tax?: {taxable?: unknown}; taxable?: unknown; line?: {amount?: unknown}; total?: unknown} | null;
+  const c = content as {currency?: string; tds?: {amount?: unknown; rate_pct?: unknown} | null; tax?: {taxable?: unknown}; taxable?: unknown; line?: {amount?: unknown}; total?: unknown} | null;
   const t = c?.tds;
   if (!t) return 0;
   const amount = Number(t.amount);
-  if (Number.isFinite(amount) && amount > 0) return round2(amount);
+  if (Number.isFinite(amount) && amount > 0) return fromMinorOf(amount, c?.currency ?? 'INR'); // TDS is Indian tax
   const rate = Number(t.rate_pct);
   if (!Number.isFinite(rate) || rate <= 0 || rate > 100) return 0;
   const taxable = Number(c?.tax?.taxable ?? c?.taxable ?? c?.line?.amount ?? c?.total ?? 0);

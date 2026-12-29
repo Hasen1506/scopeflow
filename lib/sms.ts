@@ -81,7 +81,7 @@ export async function sendSms(config: SmsConfig, channel: SmsChannel, to: string
 // sendOtpMessage(channel, to, code) delivers a code on the channel WS-02 chose (WS-02 picks the
 // channel per owner, WhatsApp -> email -> SMS by default, and enforces the limits). WhatsApp goes
 // through ContractLock's own WABA (Meta Cloud API "authentication" template with a copy-code button)
-// and falls back to Twilio's WhatsApp sender when only that is configured; SMS uses MSG91 or
+// and falls back to Twilio's WhatsApp sender when Meta fails or only Twilio is configured; SMS uses MSG91 or
 // Twilio; email uses the mail router's `auth` class (Postmark first). When a delivery fails, the
 // `fallbacks` the caller passes (for example {channel: 'email', to: client_email}) are tried in
 // order. The destination is always one the caller passed: nothing here can change it.
@@ -123,7 +123,8 @@ async function deliverOnce(channel: OtpTransportChannel, to: string, code: strin
     const cloud = cloudConfig(env);
     if (cloud?.otpTemplate) {
       try { return {provider: 'meta', ...(await sendCloud(cloud, to, {type: 'otp', code}, fetchImpl))}; }
-      catch (e) { throw new SmsError(e instanceof WhatsAppError ? e.message : 'WhatsApp delivery failed.'); }
+      // JOB-16: with Twilio's WhatsApp sender set up as well, a failure at Meta is not the end.
+      catch (e) { if (!smsConfig(env)?.channels.includes('whatsapp')) throw new SmsError(e instanceof WhatsAppError ? e.message : 'WhatsApp delivery failed.'); }
     }
   }
   if (channel === 'email') {

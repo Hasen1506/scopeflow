@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {db, json, allowWrite, failure, parseMessageJson, readText} from '@/lib/server';
 import {parseWebhook, validSignature, type InboundWa} from '@/lib/whatsapp';
 import {tokenValid} from '@/lib/mail-events';
@@ -44,18 +45,41 @@ function verdictReply(title: string, radar: NonNullable<CaptureView['radar']>, l
   return lines.join('\n');
 }
 
-async function handle(m: InboundWa): Promise<{kind: string; to: string; status?: string}> {
+type Handled = {kind: string; to: string; status?: string};
+// JOB-13: Meta delivers a message again until it gets a 200. A message is taken before it is answered and
+// marked done afterwards; one that failed is given back, and one whose server died can be taken again
+// after two minutes.
+const TAKEN_MS = 120_000;
+async function once(key: string, to: string, work: () => Promise<Handled>): Promise<Handled> {
+  const now = Date.now();
+  const mine = await db().prepare('INSERT INTO scopeflow.wa_seen AS s (message_id,created,done) VALUES (?,?,false) ON CONFLICT (message_id) DO UPDATE SET created=excluded.created WHERE NOT s.done AND s.created<? RETURNING message_id')
+    .bind(key, new Date(now).toISOString(), new Date(now - TAKEN_MS).toISOString()).first();
+  if (!mine) return {kind: 'duplicate', to};
+  let result: Handled;
+  try { result = await work(); } catch (e) {
+    await db().prepare('DELETE FROM scopeflow.wa_seen WHERE message_id=? AND NOT done').bind(key).run().catch(() => null);
+    throw e;
+  }
+  await db().prepare('UPDATE scopeflow.wa_seen SET done=true WHERE message_id=?').bind(key).run();
+  return result;
+}
+
+async function handle(m: InboundWa): Promise<Handled> {
   const link = await db().prepare('SELECT owner FROM scopeflow.wa_links WHERE phone=?').bind(m.from).first<{owner: string}>();
   if (!link) {
     // Never answer a client: a number on file as a client contact gets no reply.
     const client = await db().prepare('SELECT 1 AS ok FROM projects WHERE client_phone=? LIMIT 1').bind(m.from).first();
     if (client) return {kind: 'ignored_client', to: m.from};
-    const sent = await sendWa(null, m.from, 'onboarding', {type: 'text', text: ONBOARDING}, {store: false});
-    return {kind: 'onboarding', to: m.from, status: sent.status};
+    // Nothing about a stranger is stored: a message id holds their number, so only its hash is kept.
+    return once('sha256:' + createHash('sha256').update(m.id).digest('hex'), m.from, async () => {
+      const sent = await sendWa(null, m.from, 'onboarding', {type: 'text', text: ONBOARDING}, {store: false});
+      return {kind: 'onboarding', to: m.from, status: sent.status};
+    });
   }
-  const owner = link.owner;
-  const fresh = await db().prepare('INSERT INTO scopeflow.wa_seen (message_id,created) VALUES (?,?) ON CONFLICT DO NOTHING RETURNING message_id').bind(m.id, new Date().toISOString()).first();
-  if (!fresh) return {kind: 'duplicate', to: m.from};
+  return once(m.id, m.from, () => answer(m, link.owner));
+}
+
+async function answer(m: InboundWa, owner: string): Promise<Handled> {
   const reply = async (text: string) => ({kind: 'reply', to: m.from, status: (await sendWa(owner, m.from, 'reply', {type: 'text', text})).status});
   if (m.kind === 'audio') return reply('Voice notes are not transcribed yet. Forward the client’s text message, or type what they asked for.');
   if (m.kind === 'other') return reply('I can only read text messages for now. ' + HELP);
@@ -82,7 +106,11 @@ async function handle(m: InboundWa): Promise<{kind: string; to: string; status?:
     const status = (await sendWa(owner, m.from, 'reply', {type: 'list', body: `Which project is this about?\n${projects.map((p, i) => `${i + 1}) ${p.title}`).join('\n')}`.slice(0, 1024), button: 'Choose project', rows: projects.map(p => ({id: 'p:' + p.id, title: p.title, description: p.client}))})).status;
     return {kind: 'ask_project', to: m.from, status};
   }
-  const capture = await createCapture(owner, {source: 'whatsapp', text, projectId});
+  const capture = await createCapture(owner, {source: 'whatsapp', text, projectId}).catch(async e => {
+    // The choice was used up; the retry needs it again.
+    if (m.kind === 'choice') await db().prepare('INSERT INTO scopeflow.wa_pending (owner,text,created) VALUES (?,?,?) ON CONFLICT (owner) DO NOTHING').bind(owner, text, new Date().toISOString()).run();
+    throw e;
+  });
   const title = projects.find(p => p.id === projectId)!.title;
   if (!capture.radar) return reply('I could not read that project’s agreement. Open ContractLock to check it.');
   return reply(verdictReply(title, capture.radar, captureUrl(capture.id)));
@@ -98,12 +126,14 @@ export async function POST(request: Request) {
     if (!validSignature(raw, request.headers.get('x-hub-signature-256'), secret)) return json({error: 'Invalid signature.'}, 401);
     let payload: unknown;
     try { payload = parseMessageJson(raw); } catch { return json({error: 'Provide the webhook payload as JSON.'}, 400); }
-    const results = [];
+    const results = [], failed: unknown[] = [];
     for (const m of parseWebhook(payload)) {
       if (!await allowWrite('wa:' + m.from, 20)) { results.push({kind: 'rate_limited', to: m.from}); continue; }
-      results.push(await handle(m));
+      try { results.push(await handle(m)); } catch (e) { failed.push(e); }
     }
-    // Always 200 for a signed delivery, so Meta does not retry what was handled.
+    // One message that failed does not stop the others; Meta then sends the delivery again and only it is answered.
+    if (failed.length) return failure(failed[0]);
+    // Always 200 for a delivery that was handled, so Meta does not retry it.
     return json({received: results.length, results: results.map(r => ({kind: r.kind, status: r.status ?? null}))});
   } catch (e) { return failure(e); }
 }

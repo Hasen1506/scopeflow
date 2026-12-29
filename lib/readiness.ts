@@ -141,6 +141,12 @@ export async function readiness(env: Env = process.env) {
   return {status: overall, checked: new Date().toISOString(), checks: Object.fromEntries(Object.keys(READINESS_CHECKS).map(k => [k, results[k]]))};
 }
 
+/** The bearer SCOPEFLOW_CRON_SECRET of a job route: true or false, or null when none is set or it is too short to be one (JOB-16). */
+export function cronAuthorized(request: Request, env: Env = process.env): boolean | null {
+  const secret = env.SCOPEFLOW_CRON_SECRET?.trim() ?? '';
+  return secret.length < 16 ? null : adminAuthorized(request, {SCOPEFLOW_CRON_SECRET: secret});
+}
+
 /** Constant-time check of the operator token (SCOPEFLOW_ADMIN_TOKEN, else SCOPEFLOW_CRON_SECRET). */
 export function adminAuthorized(request: Request, env: Env = process.env) {
   const expected = (env.SCOPEFLOW_ADMIN_TOKEN?.trim() || env.SCOPEFLOW_CRON_SECRET?.trim()) ?? '';

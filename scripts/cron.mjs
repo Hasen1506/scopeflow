@@ -5,7 +5,9 @@
 // misconfigured) never stops the next one (for example reconcile). Every run is recorded in
 // scopeflow.cron_runs (start, end, status, exit code, the last lines of output), which
 // /api/readiness turns into "last run / stale / failed" per job. Render runs one cron service per
-// job group (render.yaml); every job is idempotent, so a retry or an overlap is harmless.
+// job group (render.yaml); every job is idempotent, so a retry is harmless. A job that another runner, or
+// the app itself (lib/jobs/index.ts), is running right now is left to it, and one that hangs is stopped
+// after 15 minutes (JOB-15).
 // Exits non-zero when any job failed, after all of them ran.
 import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
@@ -27,15 +29,20 @@ export const JOBS = {
   housekeeping: [here('cron-call.mjs'), 'housekeeping'],
 };
 
-function runChild(argv, env) {
+const TIMEOUT_MS = 15 * 60_000;
+/** A run still marked as running after an hour is taken for dead, as in lib/jobs/index.ts. */
+const DEAD_MS = 60 * 60_000;
+
+function runChild(argv, env, timeoutMs) {
   return new Promise(resolve => {
     const child = spawn(process.execPath, argv, {env, stdio: ['ignore', 'pipe', 'pipe']});
     let tail = '';
     const keep = chunk => { const text = chunk.toString(); process.stdout.write(text); tail = (tail + text).slice(-2000); };
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
-    child.on('error', e => { tail += String(e); resolve({code: 1, tail}); });
-    child.on('close', code => resolve({code: code ?? 1, tail}));
+    const timer = setTimeout(() => { tail += `\nstopped after ${Math.round(timeoutMs / 1000)} seconds`; child.kill('SIGKILL'); }, timeoutMs);
+    child.on('error', e => { clearTimeout(timer); tail += String(e); resolve({code: 1, tail}); });
+    child.on('close', code => { clearTimeout(timer); resolve({code: code ?? 1, tail}); });
   });
 }
 
@@ -43,7 +50,7 @@ function runChild(argv, env) {
  * Runs the jobs one after another, each in its own process, recording each in cron_runs.
  * `scripts` overrides a job's script (tests); `sql` reuses a connection.
  */
-export async function runJobs(names, {scripts = {}, env = process.env, sql = null} = {}) {
+export async function runJobs(names, {scripts = {}, env = process.env, sql = null, timeoutMs = TIMEOUT_MS} = {}) {
   const db = sql ?? createConnection(env.DATABASE_URL);
   const results = [];
   try {
@@ -56,8 +63,18 @@ export async function runJobs(names, {scripts = {}, env = process.env, sql = nul
         results.push({job, status: 'failed', code: 2});
         continue;
       }
-      await db`INSERT INTO scopeflow.cron_runs (id, job, started, status) VALUES (${id}, ${job}, ${started}, 'running')`;
-      const {code, tail} = await runChild(argv, env);
+      // The same lock as claim() in lib/jobs/index.ts: looking and claiming are one step.
+      const [mine] = await db.begin(async tx => {
+        await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'scopeflow:job:' + job}, 0))`;
+        return tx`INSERT INTO scopeflow.cron_runs (id, job, started, status) SELECT ${id}, ${job}, ${started}, 'running'
+          WHERE NOT EXISTS (SELECT 1 FROM scopeflow.cron_runs WHERE job = ${job} AND status = 'running' AND started > ${new Date(Date.now() - DEAD_MS).toISOString()}) RETURNING id`;
+      });
+      if (!mine) {
+        console.log(JSON.stringify({cron: job, status: 'skipped', reason: 'already running'}));
+        results.push({job, status: 'skipped', code: 0});
+        continue;
+      }
+      const {code, tail} = await runChild(argv, env, timeoutMs);
       const status = code === 0 ? 'ok' : 'failed';
       await db`UPDATE scopeflow.cron_runs SET finished=${new Date().toISOString()}, status=${status}, exit_code=${code}, detail=${tail.slice(-2000)} WHERE id=${id}`;
       console.log(JSON.stringify({cron: job, status, exit_code: code}));
@@ -73,5 +90,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const names = process.argv.slice(2);
   if (!names.length) { console.error(`Usage: node scripts/cron.mjs <job> [...]; jobs: ${Object.keys(JOBS).join(', ')}`); process.exit(2); }
   const results = await runJobs(names);
-  process.exit(results.every(r => r.status === 'ok') ? 0 : 1);
+  process.exit(results.every(r => r.status !== 'failed') ? 0 : 1);
 }

@@ -23,7 +23,7 @@ export function serverRetentionDefault(env: Record<string, string | undefined>):
 }
 const days = 'coalesce(p.retention_days, s.context_retention_days, ?::int)';
 const redactPatch = (column: string) => `(${column}::jsonb || jsonb_build_object('ip','redacted','user_agent','redacted','redacted_at',?::text))::text`;
-const notRedacted = (column: string) => `${column} IS NOT NULL AND ${column} LIKE '{%' AND coalesce(${column}::jsonb->>'ip','redacted') <> 'redacted'`;
+const notRedacted = (column: string) => `${column} IS NOT NULL AND ${column} LIKE '{%' AND (coalesce(${column}::jsonb->>'ip','redacted') <> 'redacted' OR coalesce(${column}::jsonb->>'user_agent','redacted') <> 'redacted')`;
 
 /** [sql, params] for both redaction updates. `owner` limits them to one owner; null runs for everyone. */
 export function redactionQueries(owner: string | null, serverDefault: number | null, now: string): {versions: [string, Param[]]; entries: [string, Param[]]; side: [string, Param[]]} {
@@ -37,13 +37,15 @@ export function redactionQueries(owner: string | null, serverDefault: number | n
   };
 }
 
+/** Rows one of the two queries below returns at a time; `skip` steps over the ones that could not be deleted. */
+export const RETENTION_PAGE = 500;
 /** Archived drafts past the owner's expiry: [sql, params] returning project id and owner. */
-export function expiredDraftsQuery(owner: string | null, now: string): [string, Param[]] {
+export function expiredDraftsQuery(owner: string | null, now: string, skip = 0): [string, Param[]] {
   return [`SELECT p.id, p.owner FROM projects p JOIN account_settings s ON s.owner=p.owner WHERE s.draft_expiry_days IS NOT NULL AND p.archived IS NOT NULL AND NOT p.legal_hold${owner ? ' AND p.owner=?' : ''}
     AND p.archived::timestamptz < ?::timestamptz - make_interval(days => s.draft_expiry_days)
     AND NOT EXISTS (SELECT 1 FROM versions x WHERE x.project_id=p.id AND x.status<>'pending')
     AND NOT EXISTS (SELECT 1 FROM ledger_entries x WHERE x.project_id=p.id)
-    AND NOT EXISTS (SELECT 1 FROM scopeflow.side_entries x WHERE x.project_id=p.id) ORDER BY p.archived LIMIT 500`, [...(owner ? [owner] : []), now]];
+    AND NOT EXISTS (SELECT 1 FROM scopeflow.side_entries x WHERE x.project_id=p.id) ORDER BY p.archived, p.id LIMIT ${RETENTION_PAGE} OFFSET ${skip}`, [...(owner ? [owner] : []), now]];
 }
 
 /**
@@ -97,8 +99,8 @@ export function closeAccountQuery(owner: string, now: string, until: string): [s
 }
 
 /** Tombstoned projects past retain_until and not on legal hold: [sql, params] returning ids. */
-export function expiredTombstonesQuery(now: string): [string, Param[]] {
-  return ['SELECT id FROM projects WHERE owner_deleted IS NOT NULL AND retain_until IS NOT NULL AND retain_until::timestamptz < ?::timestamptz AND NOT legal_hold ORDER BY retain_until LIMIT 500', [now]];
+export function expiredTombstonesQuery(now: string, skip = 0): [string, Param[]] {
+  return [`SELECT id FROM projects WHERE owner_deleted IS NOT NULL AND retain_until IS NOT NULL AND retain_until::timestamptz < ?::timestamptz AND NOT legal_hold ORDER BY retain_until, id LIMIT ${RETENTION_PAGE} OFFSET ${skip}`, [now]];
 }
 /** Purges one expired tombstoned project through scopeflow.ws08_purge_tombstone. Returns {purged}. */
 export function purgeTombstoneQuery(id: string, now: string): [string, Param[]] {

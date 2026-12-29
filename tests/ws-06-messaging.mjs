@@ -143,6 +143,26 @@ const cookie = await login(`ws06-owner-${tag}@example.test`);
   ok(m2.text.includes('₹3,000.00'), m2.text);
 }
 
+// ---- JOB-11 (audit of Dec 29): reminders pressed at the same moment are one reminder -------------------
+{
+  const client = `remind-${tag}@acme-ws06.example`;
+  const mine = await login(`ws06-remind-${tag}@example.test`);
+  const a = await project(mine, {approved: false, settings: {client_email: client}});
+  sql(`UPDATE scopeflow.projects SET last_sent=${esc(new Date(Date.now() - 2 * 86400_000).toISOString())}, sent_version=1, reminders=2 WHERE id=${esc(a.project_id)}`);
+  const press = () => call(a.P + '/send', {method: 'POST', cookie: mine, body: {version: 1, reminder: true, confirm_new_domain: true}});
+  const all = await Promise.all(Array.from({length: 6}, press));
+  ok(all.some(r => r.status === 200), JSON.stringify(all));
+  ok(all.every(r => [200, 409, 429].includes(r.status)), JSON.stringify(all));
+  eq(mails(client).length, 1, 'JOB-11: one email');
+  eq(sql(`SELECT reminders FROM scopeflow.projects WHERE id=${esc(a.project_id)}`)[0].reminders, 3, 'JOB-11: counted once');
+  sql(`UPDATE scopeflow.projects SET last_sent=${esc(new Date(Date.now() - 2 * 86400_000).toISOString())} WHERE id=${esc(a.project_id)}`);
+  eq((await press()).data.code, 'reminder_limit');
+  // A new reminder after the first one is a new email: the key belongs to one reminder, not to the version.
+  sql(`UPDATE scopeflow.projects SET reminders=1 WHERE id=${esc(a.project_id)}`);
+  eq((await press()).status, 200);
+  eq(mails(client).length, 2);
+}
+
 // ---- H18 / SF-13: client email when a change order is proposed ------------------------------------
 // @covers H18 SF-13
 {

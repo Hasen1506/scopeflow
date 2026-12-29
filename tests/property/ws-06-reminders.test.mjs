@@ -9,7 +9,7 @@ freezeClock();
 const R = await import('../../lib/reminder-rules.ts');
 
 test('reminders: an invoice paid net of TDS is not chased; a part-paid one asks only for the cash part', () => {
-  assert.equal(R.tdsExpected({tds: {amount: 2000}}), 2000);
+  assert.equal(R.tdsExpected({currency: 'INR', tds: {amount: 200000}}), 2000); // paise, as invoices store it (JOB-01)
   assert.equal(R.tdsExpected({tds: {rate_pct: 10, base: 'taxable_value'}, tax: {taxable: 100000}}), 10000);
   assert.equal(R.tdsExpected({}), 0);
   assert.deepEqual(R.invoicePlan({open: 10000, tds: 10000}), {kind: 'tds_certificate', tds: 10000});
