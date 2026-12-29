@@ -5,7 +5,7 @@ import {changeBlocked, loadLedger, appendEntries, LedgerConflict} from '@/lib/le
 import {closingLines, openingQuotas, overageOf, periodBounds, periodOf, retainerStatement} from '@/lib/retainer';
 import {rateCardFor, rateItemFor, priceLine} from '@/lib/rate-card';
 import {entryContext} from '@/lib/ledger-math';
-import {fromMinor, toMinor} from '@/lib/minor';
+import {fromMinor, timesMinor} from '@/lib/minor';
 import {itemsOf} from '@/lib/scope';
 type Ctx = {params: Promise<{id: string}>};
 
@@ -126,7 +126,7 @@ export async function POST(request: Request, ctx: Ctx) {
           feeMinor = line.subtotal_minor; priced = 'rate_card';
           rateCard = {item_id: rate.id, qty: over, unit_price_minor: rate.unit_price_minor, multipliers: []};
         } else if (item?.unit_price !== undefined) {
-          feeMinor = Math.round(toMinor(item.unit_price, content.currency) * over); priced = 'scope';
+          feeMinor = timesMinor(item.unit_price, over, content.currency); priced = 'scope';
         }
         const title = item?.title ?? req.item_id;
         const co = payloadSchemas.change_order.parse({

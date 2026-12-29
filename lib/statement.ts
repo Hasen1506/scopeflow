@@ -6,7 +6,7 @@ import {formatMoney, senderPays, type Scope} from './scope';
 import {formatDay, stamp} from './time';
 import {recordWarning} from './receipt';
 import {gstFromExclusive, type HeadKind} from './invoice-gst';
-import {exponentOf, tidy} from './minor';
+import {fromMinor, tidy, toMinor} from './minor';
 
 // Statement of account for an approved project: what the agreement says is owed (the current
 // fee after approved change orders, plus tax), every payment on the signed record (Razorpay
@@ -39,9 +39,9 @@ export type StatementModel = {
   billing?: StatementBilling;
 };
 export type StatementBilling = {
-  invoices: {number: string; issued: string; total: number; covered: number; status: string; tds: number; tds_credited: number; cancelled_by: string[]}[];
-  vouchers: {number: string; received: string; amount: number; covered: number}[];
-  credits: {number: string; invoice: string; amount: number}[];
+  invoices: {number: string; issued: string; total: number; covered: number; status: string; tds: number; tds_credited: number; cancelled_by: string[]; /** Only when it is not the agreement's. */ currency?: string}[];
+  vouchers: {number: string; received: string; amount: number; covered: number; currency?: string}[];
+  credits: {number: string; invoice: string; amount: number; currency?: string}[];
   tds_credited: number; unapplied: number;
 };
 
@@ -54,13 +54,13 @@ export function statementModel({project_id, version, content, agreement, entries
   if (kind && t.tax_pct > 0) {
     // Per head, in minor units. The total stays the one the client signed (MON-06); heads that round
     // separately leave a round-off line, as on the last invoice.
-    const e = 10 ** exponentOf(agreement.currency), b = gstFromExclusive(Math.round(agreedFee * e), t.tax_pct, kind);
-    heads = b.heads.map(h => ({name: h.name === 'GST' ? t.tax_label : h.name, rate: h.rate, amount: h.amount / e}));
-    round_off = tidy(t.total - b.total / e);
+    const cur = agreement.currency, b = gstFromExclusive(toMinor(agreedFee, cur), t.tax_pct, kind);
+    heads = b.heads.map(h => ({name: h.name === 'GST' ? t.tax_label : h.name, rate: h.rate, amount: fromMinor(h.amount, cur)}));
+    round_off = tidy(t.total - fromMinor(b.total, cur));
   }
   // C4: money belongs to the project, not to one baseline. Payments and refunds recorded against an
   // earlier (superseded) baseline still count toward the current agreement, as in lib/money-ledger.ts.
-  const {lines, paid} = paymentsOf(entries);
+  const {lines, paid} = paymentsOf(entries, content.currency);
   const extra: Partial<StatementModel> = {};
   if (senderPays(content)) { extra.sender_pays = true; extra.answers = Object.fromEntries(paymentAnswers(entries).filter(a => a.state !== 'open').map(a => [a.seq, `${a.state === 'arrived' ? 'confirmed as received' : 'not received'} by ${a.by} on ${formatDay(a.on)}`])); }
   if (heads) extra.heads = heads;
@@ -93,7 +93,7 @@ const MARGIN = 48;
 export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = null): Uint8Array {
   const doc = new PdfDocument({info: {Title: `ContractLock statement: ${m.title} v${m.version}`, Producer: 'ContractLock'}});
   const W = doc.width - MARGIN * 2;
-  const money = (v: number) => formatMoney(v, m.currency);
+  const money = (v: number, currency = m.currency) => formatMoney(v, currency);
   let y = 0;
   const page = () => { doc.addPage(); y = doc.height - MARGIN; doc.text(MARGIN, 28, `ContractLock statement · ${m.title.slice(0, 60)} · version ${m.version} · ${m.project_id}`, {size: 7, gray: 0.45}); };
   const need = (h: number) => { if (y - h < 60) page(); };
@@ -136,7 +136,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   if (!m.lines.length) para('No payments are on the record yet.', {size: 9.5, gray: 0.35});
   for (const l of m.lines) {
     const detail = [l.method, l.reference ? `ref. ${l.reference}` : '', l.source === 'owner' || l.source === 'refund' ? l.note : `Confirmed by ${l.method}`].filter(Boolean).join(' · ');
-    amount(`${formatDay(l.received)} · ${detail}`, money(l.amount), {note: `Record entry ${l.seq}${l.source === 'owner' || (l.source === 'refund' && !l.provider_refund_id) ? ', recorded by the creator' : ''}${m.answers?.[l.seq] ? `, ${m.answers[l.seq]}` : ''}`});
+    amount(`${formatDay(l.received)} · ${detail}`, money(l.amount, l.currency), {note: `${l.currency ? `In ${l.currency}, so not counted in the total. ` : ''}Record entry ${l.seq}${l.source === 'owner' || (l.source === 'refund' && !l.provider_refund_id) ? ', recorded by the creator' : ''}${m.answers?.[l.seq] ? `, ${m.answers[l.seq]}` : ''}`});
   }
   y -= 2; doc.line(MARGIN, y, MARGIN + W, y); y -= 6;
   amount(m.sender_pays ? 'Total paid' : 'Total received', money(m.paid));
@@ -144,12 +144,12 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
 
   if (m.billing && (m.billing.invoices.length || m.billing.vouchers.length)) {
     heading('Invoices and advances');
-    for (const v of m.billing.vouchers) amount(`${v.number} · advance received ${formatDay(v.received)}`, money(v.amount), {note: v.covered >= v.amount ? 'Received.' : `${money(v.covered)} of it on the record.`});
+    for (const v of m.billing.vouchers) amount(`${v.number} · advance received ${formatDay(v.received)}`, money(v.amount, v.currency), {note: v.covered >= v.amount ? 'Received.' : `${money(v.covered, v.currency)} of it on the record.`});
     for (const i of m.billing.invoices) {
-      const note = i.cancelled_by.length ? `Cancelled by ${i.cancelled_by.join(', ')}.` : i.status === 'paid' ? 'Paid.' : i.status === 'paid_net_of_tds' ? `Paid net of TDS; TDS of ${money(i.tds)} awaits its certificate.` : i.status === 'tds_credited' ? 'Paid; TDS certificate recorded.' : i.covered > 0 ? `${money(i.covered)} received, ${money(tidy(i.total - i.covered - i.tds_credited))} open.` : 'Open.';
-      amount(`${i.number} · issued ${formatDay(i.issued)}`, money(i.total), {note});
+      const note = i.cancelled_by.length ? `Cancelled by ${i.cancelled_by.join(', ')}.` : i.status === 'paid' ? 'Paid.' : i.status === 'paid_net_of_tds' ? `Paid net of TDS; TDS of ${money(i.tds, i.currency)} awaits its certificate.` : i.status === 'tds_credited' ? 'Paid; TDS certificate recorded.' : i.covered > 0 ? `${money(i.covered, i.currency)} received, ${money(tidy(i.total - i.covered - i.tds_credited), i.currency)} open.` : 'Open.';
+      amount(`${i.number} · issued ${formatDay(i.issued)}`, money(i.total, i.currency), {note});
     }
-    for (const c of m.billing.credits) amount(`${c.number} · credit note against ${c.invoice}`, '-' + money(c.amount));
+    for (const c of m.billing.credits) amount(`${c.number} · credit note against ${c.invoice}`, '-' + money(c.amount, c.currency));
     if (m.billing.tds_credited > 0) amount('TDS credited (certificates recorded)', money(m.billing.tds_credited));
     if (m.billing.unapplied > 0) para(`${money(m.billing.unapplied)} received is not yet applied to an invoice.`, {size: 8.5, gray: 0.4});
   }

@@ -35,7 +35,7 @@ export function MoneyBar({parts, tall = false}: {parts: Part[]; tall?: boolean})
   return <div className={s.bar + (tall ? ' ' + s.tall : '')} aria-hidden="true">{shown.map(p => <span key={p.kind} className={s[p.kind]} style={{flexGrow: p.amount}} />)}</div>;
 }
 /** The parts of one agreement's money. Never more than the agreed total. */
-export function moneyParts(o: {agreed_total: number | null; paid: number; balance: number | null; claims?: {amount: number} | null; late?: {amount: number}}): Part[] {
-  const open = Math.max(0, o.balance ?? 0), said = Math.min(open, o.claims?.amount ?? 0), late = Math.min(open - said, o.late?.amount ?? 0);
+export function moneyParts(o: {agreed_total: number | null; paid: number; balance: number | null; currency?: string; claims?: {amount: number; currency?: string} | null; late?: {amount: number}}): Part[] {
+  const open = Math.max(0, o.balance ?? 0), said = Math.min(open, o.claims && (!o.claims.currency || o.claims.currency === o.currency) ? o.claims.amount : 0), late = Math.min(open - said, o.late?.amount ?? 0);
   return [{kind: 'in', amount: Math.min(o.paid, o.agreed_total ?? 0)}, {kind: 'said', amount: said}, {kind: 'late', amount: late}, {kind: 'due', amount: open - said - late}];
 }

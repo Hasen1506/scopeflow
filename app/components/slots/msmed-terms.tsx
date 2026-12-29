@@ -24,7 +24,7 @@ export default function MsmedTerms({projectId, disabled, onChanged}: MsmedTermsP
   const [accepted, setAccepted] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => Promise.all([
-    api(`/api/scopes/${projectId}/invoices/terms`).then((d: Terms) => { setT(d); if (d.msme_profile) setUdyam(d.msme_profile); setDays(d.msmed.agreed_days ? String(d.msmed.agreed_days) : ''); }),
+    api(`/api/scopes/${projectId}/invoices/terms`).then((d: Terms) => { setT(d); if (d.msme_profile) setUdyam(d.msme_profile); setDays(d.msmed.agreed_days != null ? String(d.msmed.agreed_days) : ''); }),
     api(`/api/scopes/${projectId}/acceptance`).then(setAcc, () => setAcc(null)),
   ]).catch(() => {}), [projectId]);
   useEffect(() => { void load(); }, [load]);
@@ -50,7 +50,7 @@ export default function MsmedTerms({projectId, disabled, onChanged}: MsmedTermsP
             <label htmlFor={id + '-u'}>{w('Udyam number')}<input id={id + '-u'} placeholder="UDYAM-TN-02-0012345" disabled={disabled} value={udyam.udyam_number} onChange={e => setUdyam({...udyam, udyam_number: e.target.value.toUpperCase()})} /></label>
             <label htmlFor={id + '-d'}>{w('Registered on')}<input id={id + '-d'} type="date" disabled={disabled} value={udyam.registered_on} onChange={e => setUdyam({...udyam, registered_on: e.target.value})} /></label>
             <label htmlFor={id + '-c'}>{w('Category')}<select id={id + '-c'} disabled={disabled} value={udyam.category} onChange={e => setUdyam({...udyam, category: e.target.value as Msme['category']})}><option value="micro">{w('Micro')}</option><option value="small">{w('Small')}</option><option value="medium">{w('Medium')}</option></select></label>
-            <label htmlFor={id + '-p'}>{w('Payment within (days of acceptance)')}<input id={id + '-p'} type="number" min={1} max={45} placeholder={w('15 if none agreed')} disabled={disabled} value={days} onChange={e => setDays(e.target.value)} /></label>
+            <label htmlFor={id + '-p'}>{w('Payment within (days of acceptance)')}<input id={id + '-p'} type="number" min={0} max={45} placeholder={w('15 if none agreed')} disabled={disabled} value={days} onChange={e => setDays(e.target.value)} /></label>
           </div>
           <div className="actions"><button className="secondary" type="submit" disabled={busy || disabled}>{w('Save MSMED terms')}</button></div>
         </form>

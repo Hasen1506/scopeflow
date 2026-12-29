@@ -79,7 +79,8 @@ export function parseRate(data: unknown, from: string, to: string): {rate: numbe
     rate = d.rates?.[to] ?? (d.quote === to ? d.rate : undefined); date = d.date;
   }
   if (typeof rate !== 'number' || !(rate > 0) || !Number.isFinite(rate) || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  return {rate: Math.round(rate * 1e6) / 1e6, as_of: date};
+  // Six decimals, or six significant digits where six decimals would lose the rate (one IDR is 0.0000185 KWD).
+  return {rate: rate >= 0.001 ? Math.round(rate * 1e6) / 1e6 : Number(rate.toPrecision(6)), as_of: date};
 }
 
 const cache = new Map<string, {at: number; value: FxRate}>();

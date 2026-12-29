@@ -2,7 +2,7 @@ import type {GstBreakdown, Minor, TaxHeadName} from './contracts';
 import {gstFromExclusive, isGstLabel, placeOfSupply, type PlaceOfSupply, type SupplyType} from './gst';
 import {computeAgreement, type LedgerEntry} from './ledger';
 import {scheduleMinor} from './money';
-import {mulPct, sumMinor, toMinor} from './minor';
+import {mulPct, safe, sumMinor, toMinor} from './minor';
 import type {Scope} from './scope';
 
 // One set of agreement figures for the client page, statement, workspace and insights (owner: WS-01).
@@ -67,12 +67,13 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
   const agreement = computeAgreement(content, version, own);
   const baseFee = toMinor(content.fee, currency);
   const change_orders = sumMinor(agreement.change_orders.filter(c => c.status === 'approved').map(c => toMinor(c.fee_delta, currency)));
-  const fee = baseFee * (agreement.months ?? 1) + change_orders; // MON-18: a retainer's fee is per month started
+  const fee = sumMinor([safe(BigInt(baseFee) * BigInt(agreement.months ?? 1)), change_orders]); // MON-18: a retainer's fee is per month started
 
   const place = opts.place?.seller_state ? placeOfSupply(opts.place) : null;
   const supply: SupplyType = opts.supply ?? place?.supply ?? 'none';
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
-  const gst = isGstLabel(label) || opts.supply !== undefined || place !== null;
+  // Only a tax called GST splits by place, as on the invoices (taxPlacement): a VAT stays one VAT line.
+  const gst = isGstLabel(label) || opts.supply !== undefined;
   const taxOn = (amount: Minor) => {
     const b = gstFromExclusive(amount, rate, gst ? supply : 'none');
     const heads: AgreementTaxHead[] = rate > 0 ? b.heads.map(h => ({
@@ -82,7 +83,7 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
   };
   const now = taxOn(fee), signed = taxOn(baseFee);
   const tax = sumMinor(now.heads.map(h => h.amount)), baseTax = sumMinor(signed.heads.map(h => h.amount));
-  const total = fee + tax, baseTotal = baseFee + baseTax;
+  const total = sumMinor([fee, tax]), baseTotal = sumMinor([baseFee, baseTax]);
   const milestones = scheduleMinor(content, baseTotal);
   return {
     currency, fee, ...(agreement.months ? {months: agreement.months} : {}), heads: now.heads, tax, total,

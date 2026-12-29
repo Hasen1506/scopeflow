@@ -54,7 +54,7 @@ export async function GET(request: Request) {
       return {
         project_id: projectId, title: content.title, client: content.client, agreement,
         approved_at: versions[0].decided ?? undefined, tax_pct: content.tax_pct ?? 0, total: totals(content, feeToDate(agreement)).total,
-        payments: paymentsOf(entries).lines.map(l => ({date: l.received, amount: l.amount})),
+        payments: paymentsOf(entries, content.currency).lines.filter(l => !l.currency).map(l => ({date: l.received, amount: l.amount})),
         invoices: invoicesBy.get(projectId) ?? [],
         msmed_days: content.msmed ? content.msmed.agreed_days ?? 15 : null,
         tds: !!content.tds, fx_inr: content.fx?.currency === 'INR' ? content.fx.rate : null,

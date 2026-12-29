@@ -210,7 +210,7 @@ export default function Review({token, first, early = null}: {token: string; fir
 
   // Payments the creator recorded (bank transfer, UPI…) count toward the deposit too, not only Razorpay.
   // Money belongs to the project (AGR-01): what was paid under an earlier version counts toward this one's deposit.
-  const recordedPaid = ledger ? paymentsOf(ledger.entries).paid : 0;
+  const recordedPaid = ledger ? paymentsOf(ledger.entries, scope?.content.currency).paid : 0;
   const ownEntries = ledger && scope ? ledger.entries.filter(e => e.baseline_version === scope.version) : [];
   const agreementNowOf = ledger && scope ? computeAgreement(scope.content, scope.version, ownEntries) : null;
   const depositDue = !!deposit && !deposit.paid && recordedPaid < deposit.amount;

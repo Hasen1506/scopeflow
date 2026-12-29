@@ -1,5 +1,7 @@
 import {z} from 'zod';
 import type {Minor} from './contracts';
+import {divRound, parseDecimal, safe} from './minor';
+import {dateString} from './scope';
 
 // WS-03 (H19 / SF-08): TDS the client is expected to deduct, plan §9.4. TDS is always an explicit
 // input of the owner (section + rate), set per project or per invoice. ContractLock never picks a
@@ -43,12 +45,9 @@ export const normalizeTds = (t: TdsInput): Tds => ({section_2025: t.section_2025
  */
 export function tdsAmount(taxable: Minor, rate_pct: number, currency = 'INR'): Minor {
   if (!Number.isSafeInteger(taxable) || taxable <= 0 || !(rate_pct > 0)) return 0;
-  const r = BigInt(Math.round(rate_pct * 1000)); // thousandths of a percent
+  const {digits, scale} = parseDecimal(rate_pct); // exact, however many decimals the rate has
   const unit = currency === 'INR' ? BigInt(100) : BigInt(1);
-  const d = BigInt(100000) * unit;
-  const n = BigInt(taxable) * r;
-  const q = n / d, rem = n % d;
-  return Number((rem * BigInt(2) >= d ? q + BigInt(1) : q) * unit);
+  return safe(divRound(BigInt(taxable) * digits, BigInt(100) * BigInt(10) ** BigInt(scale) * unit) * unit);
 }
 
 /** Indian financial year of a date: "2026-27" for 2026-04-01..2027-03-31. */
@@ -84,11 +83,14 @@ export function tdsLabel(t: Pick<Tds, 'section_2025' | 'legacy_label'>, day: str
   return legacy ? `${s} (formerly s.${legacy})` : s;
 }
 
+/** A certificate number as it is stored and compared. */
+export const certificateKey = (no: string) => no.trim().replace(/\s+/g, ' ').toUpperCase();
 export const tdsCreditSchema = z.object({
   amount: z.number().finite().positive().max(100000000000),
-  certificate_no: z.string().trim().min(3).max(40),
+  /** One certificate is one number however it is typed: "cert  1a" and "CERT 1A" are the same. */
+  certificate_no: z.string().trim().min(3).max(40).transform(certificateKey),
   form: z.enum(['16A', '131']).default('16A'),
   quarter: z.string().trim().regex(/^Q[1-4] FY \d{4}-\d{2}$/, 'Use a quarter like "Q2 FY 2026-27"'),
-  received: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  received: dateString.refine(Boolean, 'Enter the date it was received'),
 }).strict();
 export type TdsCredit = z.infer<typeof tdsCreditSchema>;

@@ -1,7 +1,7 @@
 import {z} from 'zod';
-import {dateString, itemSchema, itemsOf, itemLine, formatMoney, senderPays, type Item, type Scope} from './scope';
+import {changeOrderMoneyProblems, dateString, itemSchema, itemsOf, itemLine, formatMoney, senderPays, type Item, type Scope} from './scope';
 import {formatDay} from './time';
-import {toMinor, fromMinor, exponentOf, roundMajor, tidy} from './minor';
+import {toMinor, fromMinor, decimalsOf, exponentOf, fitsExponent, roundMajor, tidy, timesMinor} from './minor';
 import {pctOfMinor} from './ledger-math';
 import {retainerState, type RetainerView} from './retainer';
 
@@ -437,7 +437,7 @@ export function computeAgreement(baseline: Scope, baselineVersion: number, entri
   const over = b ? inBank(Math.max(0, bankUsed - Math.max(0, bankAllowed))) : 0;
   const bank = b ? {
     unit: b.unit, allowed: inBank(Math.max(0, bankAllowed)), used: inBank(bankUsed), left: inBank(Math.max(0, bankAllowed - bankUsed)), over,
-    overage_rate: b.overage_rate ?? null, overage_value: b.unit === 'money' ? over : roundMajor(over * (b.overage_rate ?? 0), baseline.currency),
+    overage_rate: b.overage_rate ?? null, overage_value: b.unit === 'money' ? over : fromMinor(timesMinor(over, b.overage_rate ?? 0, baseline.currency), baseline.currency),
   } : null;
   const agreement: Agreement = {
     baseline_version: baselineVersion, currency: baseline.currency,
@@ -493,10 +493,12 @@ export function minorToDecimal(minor: number, currency: string) { return fromMin
 
 /**
  * Money received against one baseline: online payments (Razorpay or Stripe, provider evidence),
- * payments the creator recorded, and refunds (negative amounts). `paid` is the net amount.
+ * payments the creator recorded, and refunds (negative amounts). `paid` is the net amount. Give the
+ * agreement's `currency` where the figures are compared with it: money that came in another currency (and
+ * a refund of it) keeps its line, marked with its own `currency`, and is left out of `paid` (as moneyState does).
  */
-export type PaymentLine = {seq: number; created: string; source: 'razorpay' | 'stripe' | 'owner' | 'refund'; amount: number; method: string; received: string; reference: string; note: string; provider_refund_id?: string; refund_of?: number};
-export function paymentsOf(entries: LedgerEntry[]): {lines: PaymentLine[]; paid: number} {
+export type PaymentLine = {seq: number; created: string; source: 'razorpay' | 'stripe' | 'owner' | 'refund'; amount: number; method: string; received: string; reference: string; note: string; provider_refund_id?: string; refund_of?: number; /** Only when it is not the agreement's. */ currency?: string};
+export function paymentsOf(entries: LedgerEntry[], currency?: string): {lines: PaymentLine[]; paid: number} {
   const lines: PaymentLine[] = [];
   for (const e of entries) {
     if (!e.payload) continue;
@@ -506,7 +508,11 @@ export function paymentsOf(entries: LedgerEntry[]): {lines: PaymentLine[]; paid:
     else if (e.kind === 'refund') { const r = e.payload as Refund; lines.push({seq: e.seq, created: e.created, source: 'refund', amount: -r.amount, method: `Refund · ${methodLabel(r.method)}`, received: r.refunded, reference: r.reference || (r.provider_refund_id ?? ''), note: r.note, ...(r.provider_refund_id ? {provider_refund_id: r.provider_refund_id} : {}), ...(r.refund_of ? {refund_of: r.refund_of} : {})}); }
     else if (e.kind === 'payment_received') { const p = e.payload as PaymentReceived; lines.push({seq: e.seq, created: e.created, source: 'owner', amount: p.amount, method: PAYMENT_METHOD_LABEL[p.method], received: p.received, reference: p.reference, note: p.note}); }
   }
-  return {lines, paid: tidy(lines.reduce((s, l) => s + l.amount, 0))};
+  if (currency) {
+    const own = new Map(entries.map(e => [e.seq, (e.payload as {currency?: unknown} | null)?.currency]));
+    for (const l of lines) { const c = own.get(l.refund_of ?? l.seq); if (typeof c === 'string' && c && c !== currency) l.currency = c; }
+  }
+  return {lines, paid: tidy(lines.reduce((s, l) => l.currency ? s : s + l.amount, 0))};
 }
 /** A bank reference with its spacing and punctuation removed, or '' when it is not one (a UTR, cheque or payment id has a digit and six characters). */
 const bankRef = (reference: string) => { const r = reference.replace(/[^a-z0-9]/gi, '').toUpperCase(); return r.length >= 6 && /\d/.test(r) ? r : ''; };
@@ -599,24 +605,8 @@ function dateBounds(date: string, ctx: EntryContext, what: string): string | nul
   return null;
 }
 
-/**
- * M5 (WS-01) for change orders: a fee change and the prices of added deliverables carry at most the
- * agreement currency's decimals (INR/USD 2, JPY 0). Mirrors WS-01's changeOrderMoneyProblems in
- * lib/scope.ts; once WS-01 lands this delegates to it (change request in the WS-05 PR).
- * Returns [path, message] pairs.
- */
-export function changeOrderMoneyProblems(co: {fee_delta?: number; add_items?: {price?: number | null; unit_price?: number}[]}, currency: string): [(string | number)[], string][] {
-  const e = exponentOf(currency);
-  const out: [(string | number)[], string][] = [];
-  const check = (path: (string | number)[], v: number | null | undefined) => {
-    if (typeof v !== 'number' || !Number.isFinite(v)) return;
-    const scaled = Math.abs(v) * 10 ** e;
-    if (Math.abs(scaled - Math.round(scaled)) > 1e-6 * Math.max(1, scaled)) out.push([path, e === 0 ? `Use whole amounts: ${currency} has no decimals` : `Use at most ${e} decimals`]);
-  };
-  check(['fee_delta'], co.fee_delta);
-  co.add_items?.forEach((i, n) => { check(['add_items', n, 'price'], i.price); check(['add_items', n, 'unit_price'], i.unit_price); });
-  return out;
-}
+// M5: the one exact rule for a change order's decimals is lib/scope.ts's.
+export {changeOrderMoneyProblems};
 const CO_FIELD: Record<string, string> = {fee_delta: 'Fee change', price: 'price', unit_price: 'price each'};
 function coFieldLabel(path: (string | number)[]) {
   return path.map(p => typeof p === 'number' ? String(p + 1) : p === 'add_items' ? 'Added deliverable' : CO_FIELD[p] ?? p).join(' ');
@@ -624,8 +614,8 @@ function coFieldLabel(path: (string | number)[]) {
 
 /** A decimal amount with more decimals than the agreement currency has (INR/USD 2, JPY 0), or null. */
 function decimalsProblem(amount: number, currency: string): string | null {
-  const e = exponentOf(currency), scaled = amount * 10 ** e;
-  if (Math.abs(scaled - Math.round(scaled)) <= 1e-6 * Math.max(1, Math.abs(scaled))) return null;
+  const e = exponentOf(currency);
+  if (fitsExponent(amount, currency)) return null;
   return e === 0 ? `Enter a whole amount: ${currency} has no decimals.` : e === 2 ? 'Enter the amount with at most two decimals.' : `Enter the amount with at most ${e} decimals.`;
 }
 
@@ -795,6 +785,8 @@ export function checkEntry(kind: EntryKind, payload: unknown, baseline: Scope, a
     if (kind === 'usage') {
       const u = payload as Usage;
       if (!quotaIds.has(u.item_id)) return 'This item has no quota in the retainer.';
+      // The counters keep four decimals: a smaller quantity would be recorded and never counted.
+      if (decimalsOf(u.qty) > 4) return 'Enter the quantity with at most 4 decimals.';
       if (u.date < period.starts || u.date > period.ends) return `The date must fall within ${period.period} (${period.starts} to ${period.ends}).`;
       return dateBounds(u.date, ctx, 'of the work');
     }

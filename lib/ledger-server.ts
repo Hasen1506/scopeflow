@@ -1,4 +1,5 @@
 import {db} from './server';
+import {postgresQuery} from '@/db/client';
 import type {Scope} from './scope';
 import {anchorHash, computeAgreement, countsTowardCap, entryHash, sha256, GENESIS, type Actor, type EntryKind, type LedgerEntry} from './ledger';
 import {entryMessage, sealRecord, verifyRecordDetailed, publicSigningKey, type SignatureCheck} from './signing';
@@ -52,16 +53,23 @@ export const IN_FORCE = "(SELECT max(a.version) FROM versions a WHERE a.project_
 /**
  * Everything needed to show or extend a project's ledger. The baseline is the newest approved
  * version. AGR-03: a newer version that is still waiting, or that the client sent back, does not
- * suspend a signed agreement; it is reported as `superseding`.
+ * suspend a signed agreement; it is reported as `superseding`. `tx` reads inside a transaction that
+ * holds the project lock, so what it decides on is what was true once the lock was granted.
  */
-export async function loadLedger(projectId: string, {forClient = false} = {}) {
-  const database = db();
-  // One REPEATABLE READ snapshot; no lock (SF-05).
-  const [versions, rows] = await database.batch<Record<string, unknown>>([
-    database.prepare(`SELECT v.* FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.project_id=? AND (v.version=p.latest OR v.version=${IN_FORCE} OR v.version IN (SELECT DISTINCT baseline_version FROM ledger_entries WHERE project_id=?)) ORDER BY v.version`).bind(projectId, projectId),
-    database.prepare('SELECT seq,kind,baseline_version,actor,payload,prev_hash,hash,created,signature FROM ledger_entries WHERE project_id=? ORDER BY seq').bind(projectId),
-  ]);
-  const versionRows = versions.results as unknown as VersionRow[], entryRows = rows.results as unknown as EntryRow[];
+export async function loadLedger(projectId: string, {forClient = false, tx}: {forClient?: boolean; tx?: {unsafe(query: string, values?: unknown[]): Promise<unknown[]>}} = {}) {
+  const versionsSql = `SELECT v.* FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.project_id=? AND (v.version=p.latest OR v.version=${IN_FORCE} OR v.version IN (SELECT DISTINCT baseline_version FROM ledger_entries WHERE project_id=?)) ORDER BY v.version`;
+  const entriesSql = 'SELECT seq,kind,baseline_version,actor,payload,prev_hash,hash,created,signature FROM ledger_entries WHERE project_id=? ORDER BY seq';
+  let versionRows: VersionRow[], entryRows: EntryRow[];
+  if (tx) {
+    // Entries first: a version approved in between is then simply newer than they are.
+    entryRows = await tx.unsafe(postgresQuery(entriesSql), [projectId]) as EntryRow[];
+    versionRows = await tx.unsafe(postgresQuery(versionsSql), [projectId, projectId]) as VersionRow[];
+  } else {
+    const database = db();
+    // One REPEATABLE READ snapshot; no lock (SF-05).
+    const [versions, rows] = await database.batch<Record<string, unknown>>([database.prepare(versionsSql).bind(projectId, projectId), database.prepare(entriesSql).bind(projectId)]);
+    versionRows = versions.results as unknown as VersionRow[]; entryRows = rows.results as unknown as EntryRow[];
+  }
   const latest = versionRows.at(-1) ?? null;
   const baseline = versionRows.findLast(v => v.status === 'approved') ?? null;
   const superseding = baseline && latest && latest.version > baseline.version ? {version: latest.version, status: latest.status} : null;

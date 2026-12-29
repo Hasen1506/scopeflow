@@ -138,7 +138,7 @@ export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}:
   const decided = a.change_orders.filter(c => c.status !== 'proposed');
   const allItems = [...a.items, ...a.removed];
   // AGR-01: money belongs to the project, so what was paid under an earlier version still counts here (as on the statement).
-  const {paid} = paymentsOf(ledger.entries);
+  const {paid} = paymentsOf(ledger.entries, cur);
   const record = ledger.entries.filter(e => e.baseline_version === scope.version || (e.payload && (MONEY_KINDS as readonly string[]).includes(e.kind)));
   const now = agreementNow(scope.content, visible, paid, a.change_orders.filter(c => c.status === 'approved').length);
   return (

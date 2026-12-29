@@ -110,6 +110,12 @@ export function mulDecimal(minor: Minor, factor: number | string, mode: RoundMod
   return safe(divRound(BigInt(minor) * digits, pow10(scale), mode));
 }
 
+/** A decimal amount of `currency` × an exact decimal factor (a quantity, an exchange rate), in minor units, rounded once. */
+export function timesMinor(amount: number | string, factor: number | string, currency: string): Minor {
+  const a = parseDecimal(amount), f = parseDecimal(factor), scale = a.scale + f.scale, e = exponentOf(currency), digits = a.digits * f.digits;
+  return safe(scale <= e ? digits * pow10(e - scale) : divRound(digits, pow10(scale - e)));
+}
+
 /** `minor` × `num` / `den` with integer arithmetic, rounded (used for tax-inclusive splits). */
 export function mulDiv(minor: Minor, num: bigint, den: bigint, mode: RoundMode = 'half_up'): Minor {
   assertMinor(minor);

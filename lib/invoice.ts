@@ -5,7 +5,7 @@ import {drawPdfBrand, type PdfBrand} from './brand';
 import {formatMoney} from './currency';
 import {formatDay} from './time';
 import {EXPORT_STATE, gstSplit, isGstLabel, placeOfSupply, rupeesInWords, stateName, type GstSplit} from './gst';
-import {exponentOf, roundMajor, tidy} from './minor';
+import {exponentOf, fitsExponent, fromMinor, tidy, timesMinor, toMinor} from './minor';
 import {capTotal, gstFromExclusive, gstFromInclusive, taxOf, type HeadKind} from './invoice-gst';
 import {tdsAmount, tdsInputSchema, tdsLabel, TDS_BANNER, type Tds} from './tds';
 
@@ -96,12 +96,13 @@ export function invoiceNumberProblem(number: string): string | null {
   if (!/^[A-Za-z0-9/_-]+$/.test(number)) return 'Invoice numbers may use only letters, digits, "-" and "/" (GST rule 46).';
   return null;
 }
-/** For the profile form (WS-08): the longest prefix that keeps a 4-digit number within 16 characters is 12. */
-export function invoicePrefixProblem(prefix: string): string | null { return prefix ? invoiceNumberProblem(invoiceNumber(prefix, 1)) : null; }
+/** For the profile form (WS-08): whether the owner's next number (`next`) fits with this prefix. Numbers have at least 4 digits, so 12 is the longest prefix. */
+export function invoicePrefixProblem(prefix: string, next = 1): string | null { return prefix ? invoiceNumberProblem(invoiceNumber(prefix, next)) : null; }
 
 const addDays = (day: string, days: number) => new Date(Date.parse(day + 'T00:00:00Z') + days * 86400_000).toISOString().slice(0, 10);
 
-export const toMinorOf = (amount: number, currency: string): Minor => Math.round(amount * 10 ** exponentOf(currency));
+/** Exact (lib/minor.ts): 1.005 is 1.01, never the binary 1.00499…. */
+export const toMinorOf = (amount: number, currency: string): Minor => toMinor(amount, currency);
 export const fromMinorOf = (minor: Minor, currency: string) => minor / 10 ** exponentOf(currency);
 
 export type Invoiceable = {
@@ -145,19 +146,21 @@ export function invoiceProblem(gross: GstBreakdown, cap: Invoiceable, currency: 
  * MON-02: the amounts an invoice is issued for. Every invoice rounds its own taxable value and heads, so
  * the last one of an agreement can land a few paise beside what is left. When it does, it takes exactly
  * what is left (value and total) and the difference is an explicit round-off, so the invoices add up to
- * the signed total. `pieces` is the number of live documents already issued (one rounding each).
+ * the signed total. `pieces` is the number of live documents already issued (one rounding each);
+ * `rounded` how many of those also rounded their taxable value (entered with tax included, vouchers,
+ * credit notes). An amount typed before tax is exact, so only those can move what is left of the value.
  * An amount the owner typed with tax included is never raised or lowered: too much is refused. `ceiling` is what is left on the
  * milestone or change order being invoiced.
  */
-export function planInvoice(gross: GstBreakdown, cap: Invoiceable, p: {currency: string; rate: number; kind: HeadKind; pieces: number; adjust?: boolean; typed?: boolean; ceiling?: Minor | null}):
+export function planInvoice(gross: GstBreakdown, cap: Invoiceable, p: {currency: string; rate: number; kind: HeadKind; pieces: number; rounded?: number; adjust?: boolean; typed?: boolean; ceiling?: Minor | null}):
   {gross: GstBreakdown; final: boolean; problem: InvoiceCapProblem | null; over_ceiling: boolean} {
-  const heads = Math.max(1, gross.heads.length), drift = p.pieces + heads;
+  const heads = Math.max(1, gross.heads.length), drift = p.pieces + heads, valueDrift = (p.rounded ?? p.pieces) + heads;
   if (p.ceiling != null) gross = capTotal(gross, p.ceiling);
   const over_ceiling = p.ceiling != null && gross.total > p.ceiling;
   // H11: the invoice that completes the agreement adjusts the advances (or any invoice, when asked).
-  const final = cap.advances > 0 && p.adjust !== false && (p.adjust === true || gross.taxable >= cap.gross_taxable - drift);
+  const final = cap.advances > 0 && p.adjust !== false && (p.adjust === true || gross.taxable >= cap.gross_taxable - valueDrift);
   const limit = final ? cap.gross_total : cap.total, limitTaxable = final ? cap.gross_taxable : cap.taxable;
-  if (limit > 0 && !(p.typed && gross.total > limit) && Math.abs(gross.total - limit) <= drift && Math.abs(gross.taxable - limitTaxable) <= drift && (p.ceiling == null || limit <= p.ceiling + drift)) {
+  if (limit > 0 && !(p.typed && gross.total > limit) && Math.abs(gross.total - limit) <= drift && Math.abs(gross.taxable - limitTaxable) <= valueDrift && (p.ceiling == null || limit <= p.ceiling + drift)) {
     const short = p.typed && gross.total < limit;
     const total = short ? gross.total : limit, b = gstFromExclusive(short ? Math.min(gross.taxable, limitTaxable) : limitTaxable, p.rate, p.kind);
     gross = {...b, round_off: total - b.total, total};
@@ -167,7 +170,7 @@ export function planInvoice(gross: GstBreakdown, cap: Invoiceable, p: {currency:
 /** Decimal amount check (two decimals at most, or none for zero-decimal currencies). */
 export function amountProblem(amount: number, currency: string): string | null {
   const e = exponentOf(currency);
-  return Math.abs(amount * 10 ** e - Math.round(amount * 10 ** e)) > 1e-6 ? `Use at most ${e} decimal${e === 1 ? '' : 's'} for the amount.` : null;
+  return !fitsExponent(amount, currency) ? `Use at most ${e} decimal${e === 1 ? '' : 's'} for the amount.` : null;
 }
 
 /** M7: a change order's price as the client sees it: "+₹10,000.00 + GST ₹1,800.00 = ₹11,800.00". */
@@ -191,7 +194,7 @@ export type InvoiceInput = {
   amount: number; includes_tax?: boolean;
   seller: InvoiceContent['seller']; client: InvoiceContent['client']; project: InvoiceContent['project'];
   currency: string; tax_label: string; tax_pct: number; agreed_total: number; paid: number; payment_terms: string;
-  gst?: {seller_state: string; sac: string; lut_arn: string; client_gstin: string; client_state: string; client_address: string};
+  gst?: {seller_state: string; sac: string; lut_arn: string; client_gstin: string; client_state: string; client_address: string; /** MON-04: the country in the signed scope, when it names one. */ client_country?: string};
   milestone?: InvoiceContent['milestone'];
   change_order?: InvoiceContent['change_order'];
   fx?: {currency: string; rate: number; as_of: string; source: string};
@@ -207,7 +210,7 @@ export type InvoiceInput = {
 /** Where the tax goes for a project: a GST tax invoice (intra/inter/export) or a single head. Pure. */
 export function taxPlacement(input: Pick<InvoiceInput, 'gst' | 'currency' | 'tax_label' | 'tax_pct'>): {kind: HeadKind; pos: ReturnType<typeof placeOfSupply> | null; gstInvoice: boolean} {
   const g = input.gst;
-  const pos = g?.seller_state ? placeOfSupply({client_gstin: g.client_gstin, client_state: g.client_state, currency: input.currency, seller_state: g.seller_state}) : null;
+  const pos = g?.seller_state ? placeOfSupply({client_gstin: g.client_gstin, client_state: g.client_state, client_country: g.client_country, currency: input.currency, seller_state: g.seller_state}) : null;
   const gstInvoice = !!(g && pos && (isGstLabel(input.tax_label) || (input.tax_pct === 0 && pos.code === EXPORT_STATE)));
   if (!gstInvoice || !pos) return {kind: 'single', pos, gstInvoice: false};
   return {kind: gstSplit(1, g!.seller_state, pos.code).kind, pos, gstInvoice: true};
@@ -263,7 +266,7 @@ export function invoiceContent(input: InvoiceInput): InvoiceContent {
     out.change_order = input.change_order;
     if (!input.description) out.line.description = `Change order: ${input.change_order.title} (approved), ${input.project.title}`;
   }
-  if (input.fx) out.fx = {...input.fx, total: roundMajor(total * input.fx.rate, input.fx.currency)};
+  if (input.fx) out.fx = {...input.fx, total: fromMinor(timesMinor(total, input.fx.rate, input.fx.currency), input.fx.currency)};
   if (input.tds && input.tds.rate_pct > 0) {
     const amount = tdsAmount(breakdown.taxable, input.tds.rate_pct, cur);
     out.tds = {...input.tds, amount, net_receivable: Math.max(0, breakdown.total - amount), label: tdsLabel(input.tds, input.issued)};

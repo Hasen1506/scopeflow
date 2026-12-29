@@ -3,6 +3,7 @@ import {maybeSignPdf} from './pades';
 import {getConnection} from '@/db/connection.mjs';
 import {paymentsOf, entryKindEnabled, type LedgerEntry, type PaymentLine} from './ledger';
 import {allocate, type Allocation, type InvoiceAlloc, type InvoiceAllocStatus} from './invoice-status';
+import {sumMinor} from './minor';
 import {coDisplay, fromMinorOf, invoiceGross, isAdvanceOf, toMinorOf, taxPlacement, type InvoiceContent, type Invoiceable} from './invoice';
 import {gstFromExclusive, type HeadKind} from './invoice-gst';
 import {agreementTotals} from './agreement-totals';
@@ -11,8 +12,8 @@ import {schedule, totals} from './money';
 import {gstinState} from './gst';
 import {profileFromRow, type Profile, type ProfileRow} from './profile';
 import {receiptVoucherContent} from './receipt-voucher';
-import {certificateDueFor, tdsQuarter, type Tds} from './tds';
-import {acceptanceDay, msmedApplies, msmedDueDates, msmedInterest, msmedWarnings, msmeProfileSchema, type MsmeProfile, type RateBasis} from './msmed';
+import {certificateDueFor, tdsAmount, tdsQuarter, type Tds} from './tds';
+import {acceptanceDay, msmedApplies, msmedDueDates, msmedInterest, msmedWarnings, msmeProfileSchema, type InterestResult, type MsmeProfile, type RateBasis} from './msmed';
 import {ensurePdfFonts} from './pdf-fonts';
 import {zoneOrUtc} from './time';
 import type {Scope} from './scope';
@@ -98,8 +99,9 @@ function docsFrom(inv: Raw, cn: Raw, rv: Raw, tds: Raw, acc: Raw): Docs {
 
 // ---- Agreement and the cap (C2) -------------------------------------------------------------------
 export type ProjectBilling = {client_gstin: string | null; client_state: string | null; client_address: string | null};
-export type AgreementMoney = {currency: string; fee: number; rate: number; label: string; kind: HeadKind; total: number; taxable: number};
-export const gstContext = (profile: Profile, project: ProjectBilling) => ({seller_state: profile.gst_state || gstinState(profile.tax_id), sac: profile.sac_code, lut_arn: profile.lut_arn, client_gstin: project.client_gstin ?? '', client_state: project.client_state ?? '', client_address: project.client_address ?? ''});
+export type AgreementMoney = {currency: string; fee: number; rate: number; label: string; kind: HeadKind; total: number; taxable: number; /** Why the tax may be placed wrongly (lib/gst.ts), for the owner. */ warnings?: string[]};
+/** `scope`: the signed scope, whose client country places the supply when the billing details name no GSTIN (MON-04). */
+export const gstContext = (profile: Profile, project: ProjectBilling, scope: Pick<Scope, 'client_country'> | null) => ({seller_state: profile.gst_state || gstinState(profile.tax_id), sac: profile.sac_code, lut_arn: profile.lut_arn, client_gstin: project.client_gstin ?? '', client_state: project.client_state ?? '', client_address: project.client_address ?? '', ...(scope?.client_country ? {client_country: scope.client_country} : {})});
 
 /**
  * The agreement in minor units. MON-06: the total is the one the client signed (tax on the whole fee);
@@ -109,22 +111,48 @@ export const gstContext = (profile: Profile, project: ProjectBilling) => ({selle
 export function agreementMoney(content: Scope, entries: LedgerEntry[], version: number, profile: Profile, project: ProjectBilling): AgreementMoney {
   const t = agreementTotals(content, entries.filter(e => e.baseline_version === version));
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
-  const {kind} = taxPlacement({gst: gstContext(profile, project), currency: content.currency, tax_label: label, tax_pct: rate});
-  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee};
+  const {kind, pos, gstInvoice} = taxPlacement({gst: gstContext(profile, project, content), currency: content.currency, tax_label: label, tax_pct: rate});
+  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos?.basis === 'supplier' && pos.warnings.length ? {warnings: pos.warnings} : {})};
 }
 
 /** What the project's ledger says was received or refunded, across every baseline (plan §6.4). */
 export const moneyLines = (entries: LedgerEntry[]): PaymentLine[] => paymentsOf(entries).lines;
 
-/** M10: the one allocation, from the documents and the ledger. Pure. */
+/**
+ * MON-02/MON-03: the currency each money entry is in. An online payment or a confirmed claim says it itself,
+ * a refund follows the payment it returns; a payment recorded by hand is in the currency its version was
+ * invoiced in, else in `currency` (the agreement's).
+ */
+function moneyCurrencies(docs: Docs, entries: LedgerEntry[], currency: string): Map<number, string> {
+  const invoiced = new Map(docs.invoices.map(i => [i.row.version, i.row.currency])), out = new Map<number, string>();
+  for (const e of entries) {
+    const p = e.payload as {currency?: unknown; refund_of?: unknown} | null;
+    out.set(e.seq, typeof p?.currency === 'string' && p.currency ? p.currency : out.get(Number(p?.refund_of)) ?? invoiced.get(e.baseline_version) ?? currency);
+  }
+  return out;
+}
+/** The TDS still expected on an invoice: on the taxable value its credit notes leave (MON-08). */
+const tdsExpected = (i: InvoiceDoc) => !i.content.tds ? 0 : i.credited > 0 && i.content.breakdown
+  ? Math.min(i.content.tds.amount, tdsAmount(Math.max(0, i.content.breakdown.taxable - i.credited_taxable), i.content.tds.rate_pct, i.content.currency)) : i.content.tds.amount;
+
+/**
+ * M10: the one allocation, from the documents and the ledger. Minor units of two currencies never meet:
+ * each currency's money covers that currency's documents, and the totals are those of `currency`. Pure.
+ */
 export function allocationOf(docs: Docs, entries: LedgerEntry[], currency: string, today: string): Allocation {
-  return allocate({
-    payments: moneyLines(entries).map(l => ({seq: l.seq, amount: toMinorOf(l.amount, currency), date: l.received})),
-    invoices: docs.invoices.map(i => ({seq: i.row.seq, issued: i.content.issued, due: i.content.due, total: i.total, credited: i.credited, tds: i.content.tds?.amount ?? 0, ...(i.legacy ? {paid_before: toMinorOf(i.content.agreement.paid_before, i.content.currency)} : {})})),
-    receiptVouchers: docs.vouchers.map(v => ({seq: v.seq, payment_seq: v.ledger_seq, total: v.amount})),
+  const lines = moneyLines(entries), inCurrency = moneyCurrencies(docs, entries, currency);
+  const one = (cur: string) => allocate({
+    payments: lines.filter(l => inCurrency.get(l.seq) === cur).map(l => ({seq: l.seq, amount: toMinorOf(l.amount, cur), date: l.received, ...(l.refund_of ? {refund_of: l.refund_of} : {})})),
+    invoices: docs.invoices.filter(i => i.row.currency === cur).map(i => ({seq: i.row.seq, issued: i.content.issued, due: i.content.due, total: i.total, credited: i.credited, tds: tdsExpected(i), ...(i.legacy ? {paid_before: toMinorOf(i.content.agreement.paid_before, i.content.currency)} : {})})),
+    receiptVouchers: docs.vouchers.filter(v => v.content.currency === cur).map(v => ({seq: v.seq, payment_seq: v.ledger_seq, total: v.amount})),
     tdsCredits: docs.tdsCredits,
     today,
   });
+  const main = one(currency), others = new Set([...docs.invoices.map(i => i.row.currency), ...docs.vouchers.map(v => v.content.currency)]);
+  others.delete(currency);
+  for (const cur of others) { const a = one(cur); main.invoices.push(...a.invoices); main.receipt_vouchers.push(...a.receipt_vouchers); }
+  main.invoices.sort((a, b) => a.seq - b.seq); main.receipt_vouchers.sort((a, b) => a.seq - b.seq);
+  return main;
 }
 
 export function viewsOf(docs: Docs, alloc: Allocation): InvoiceView[] {
@@ -135,7 +163,8 @@ export function viewsOf(docs: Docs, alloc: Allocation): InvoiceView[] {
       seq: i.row.seq, number: i.row.number, version: i.row.version, amount: i.row.amount, currency: i.row.currency, issued: c.issued, due: c.due, description: c.line.description, tax_invoice: !!c.gst, milestone: c.milestone?.id ?? null,
       covered: M(a.covered), open: M(a.net_open), status: a.status, overdue: a.overdue, days_overdue: a.days_overdue,
       change_order: c.change_order?.seq ?? null, credited: M(i.credited), cancelled_by: i.cancelled_by,
-      tds: c.tds ? {amount: M(c.tds.amount), net_receivable: M(c.tds.net_receivable), label: c.tds.label, rate_pct: c.tds.rate_pct, credited: M(a.tds_credited)} : null,
+      // The document keeps its own figures; after a credit note the client deducts on what is left.
+      tds: c.tds ? {amount: M(i.credited ? a.tds_expected : c.tds.amount), net_receivable: M(i.credited ? a.live - a.tds_expected : c.tds.net_receivable), label: c.tds.label, rate_pct: c.tds.rate_pct, credited: M(a.tds_credited)} : null,
       open_with_tds: M(a.open), advance_adjusted: (c.advance?.vouchers ?? []).map(v => v.number),
     };
   }).sort((a, b) => a.seq - b.seq);
@@ -170,12 +199,12 @@ export function capToBalance(views: InvoiceView[], balance: number, currency: st
 export async function clientInvoices(projectId: string, version: number, entries: LedgerEntry[], timezone: string | null, content: Scope) {
   const docs = await loadDocs(readSql(), projectId);
   if (!docs.invoices.length) return [];
-  const currency = docs.invoices[0].row.currency;
-  const views = viewsOf(docs, allocationOf(docs, entries, currency, todayIn(timezone)));
-  if (currency !== content.currency) return views.filter(v => v.version === version);
+  const currency = content.currency;
+  // Invoices in another currency belong to an agreement this one replaced; they are not part of its balance.
+  const views = viewsOf(docs, allocationOf(docs, entries, currency, todayIn(timezone))).filter(v => v.currency === currency);
   const t = agreementTotals(content, entries.filter(e => e.baseline_version === version));
   const balance = balanceOpen(moneyState(entries, {baseline_version: version, currency, total: t.total, deposit: t.deposit}), t.total);
-  return capToBalance(views, balance, currency).filter(v => v.version <= version && (v.version === version || v.currency === content.currency));
+  return capToBalance(views, balance, currency).filter(v => v.version <= version);
 }
 
 // ---- Profile and project ------------------------------------------------------------------------
@@ -230,7 +259,10 @@ export async function ensureReceiptVouchers(tx: Sql, ctx: VoucherContext, only?:
   const have = new Set(docs.vouchers.map(v => v.ledger_seq));
   const firstInvoice = docs.invoices.map(i => i.row.issued).sort()[0] ?? null;
   const issued: VoucherDoc[] = [];
+  const inCurrency = moneyCurrencies(docs, ctx.entries, ctx.content.currency);
   for (const line of moneyLines(ctx.entries)) {
+    // MON-02: money in another currency is not an advance toward this agreement.
+    if (inCurrency.get(line.seq) !== ctx.content.currency) continue;
     if (line.amount <= 0 || have.has(line.seq) || (only !== undefined && line.seq !== only)) continue;
     if (only === undefined && !isAdvanceOf(line, firstInvoice)) continue;
     const cap = computeInvoiceable(ctx.agreement, docs);
@@ -244,7 +276,7 @@ export async function ensureReceiptVouchers(tx: Sql, ctx: VoucherContext, only?:
       seq, issued: today, received: line.received, amount: fromMinorOf(amount, ctx.content.currency), currency: ctx.content.currency,
       seller: {name: ctx.profile.business_name, address: ctx.profile.business_address, tax_id: ctx.profile.tax_id, payment_details: ctx.profile.payment_details, state: ctx.profile.gst_state || gstinState(ctx.profile.tax_id)},
       client: {name: ctx.content.client, email: ctx.project.client_email ?? ''}, project: {id: ctx.projectId, title: ctx.content.title, version: ctx.version},
-      tax_label: ctx.agreement.label, tax_pct: ctx.agreement.rate, gst: gstContext(ctx.profile, ctx.project),
+      tax_label: ctx.agreement.label, tax_pct: ctx.agreement.rate, gst: gstContext(ctx.profile, ctx.project, ctx.content),
       payment: {ledger_seq: line.seq, method: line.method, reference: line.reference},
     });
     await tx.unsafe('INSERT INTO scopeflow.receipt_vouchers (id,owner,project_id,seq,number,ledger_seq,amount_minor,taxable_minor,currency,issued,content) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING',
@@ -262,31 +294,47 @@ export type MsmedSummary = {
   applies: boolean; profile: MsmeProfile | null; warnings: {code: string; message: string}[];
   acceptance: {day: string | null; basis: string; delivered_on: string | null; evidence: string} | null;
   pay_by: string | null; interest_from: string | null; agreed_days: number | null; rate_basis: RateBasis;
-  invoices: {seq: number; number: string; principal: number; interest: number; text: string}[];
+  /** `pay_by`: from the acceptance of the work this invoice is for (its milestone's own, when recorded). */
+  invoices: {seq: number; number: string; principal: number; interest: number; pay_by: string; text: string}[];
   interest_total: number;
 };
+type MsmedInput = {profile: MsmeProfile | null; contract_date: string | null; timezone?: string | null; acceptances: AcceptanceDoc[]; terms: Terms; views: InvoiceView[]; currency: string; today: string};
+/**
+ * The acceptance that starts the clock for an invoice: its milestone's own latest record once that names a
+ * day, else the latest one for the whole project. Work accepted for another milestone says nothing about it.
+ * Without a milestone: the latest for the whole project, else the latest of all.
+ */
+export function acceptanceFor<A extends AcceptanceDoc>(acceptances: A[], milestone: string | null, today: string): A | null {
+  const whole = acceptances.filter(a => !a.milestone_id).at(-1), own = milestone ? acceptances.filter(a => a.milestone_id === milestone).at(-1) : undefined;
+  if (own && (!whole || acceptanceDay(own, today).day)) return own;
+  return whole ?? (milestone ? null : acceptances.at(-1) ?? null);
+}
+/** The overdue invoices with the s.16 computation of each (minor units), for the summary and the worksheet of the pack. */
+export function msmedInvoices(p: MsmedInput): {view: InvoiceView; acceptance: AcceptanceDoc; pay_by: string; interest_from: string; computation: InterestResult}[] {
+  if (!msmedApplies(p.profile)) return [];
+  return p.views.filter(v => v.open > 0 && v.status !== 'cancelled' && v.currency === p.currency).flatMap(view => {
+    const acceptance = acceptanceFor(p.acceptances, view.milestone, p.today), day = acceptance && acceptanceDay(acceptance, p.today).day;
+    if (!day) return [];
+    const {pay_by, interest_from} = msmedDueDates(day, p.terms.msmed_agreed_days);
+    if (p.today <= pay_by) return [];
+    return [{view, acceptance, pay_by, interest_from, computation: msmedInterest({principal: toMinorOf(view.open, p.currency), interest_from, paid_on: p.today, rate_basis: p.terms.msmed_rate_basis})}];
+  });
+}
 /** MSMED position of a project today: acceptance, due dates, warnings, and s.16 interest per overdue invoice. */
-export function msmedSummary(p: {profile: MsmeProfile | null; contract_date: string | null; acceptances: AcceptanceDoc[]; terms: Terms; views: InvoiceView[]; currency: string; today: string}): MsmedSummary {
-  const latest = p.acceptances.filter(a => !a.milestone_id).at(-1) ?? p.acceptances.at(-1) ?? null;
+export function msmedSummary(p: MsmedInput): MsmedSummary {
+  const latest = acceptanceFor(p.acceptances, null, p.today);
   const acc = latest ? acceptanceDay(latest, p.today) : null;
   const dates = acc?.day ? msmedDueDates(acc.day, p.terms.msmed_agreed_days) : null;
-  const applies = msmedApplies(p.profile);
-  const out: MsmedSummary['invoices'] = [];
-  let covered = true;
-  if (applies && dates && p.today > dates.pay_by) {
-    for (const v of p.views) {
-      if (!(v.open > 0) || v.status === 'cancelled') continue;
-      const r = msmedInterest({principal: toMinorOf(v.open, p.currency), interest_from: dates.interest_from, paid_on: p.today, rate_basis: p.terms.msmed_rate_basis});
-      covered &&= r.covered;
-      const interest = fromMinorOf(r.interest, p.currency);
-      out.push({seq: v.seq, number: v.number, principal: v.open, interest, text: `Interest under MSMED s.16: ${new Intl.NumberFormat('en-IN', {style: 'currency', currency: p.currency}).format(interest)} (estimate — confirm with your CA)`});
-    }
-  }
+  const applies = msmedApplies(p.profile), overdue = msmedInvoices(p), covered = overdue.every(o => o.computation.covered);
+  const out: MsmedSummary['invoices'] = overdue.map(({view: v, pay_by, computation: r}) => {
+    const interest = fromMinorOf(r.interest, p.currency);
+    return {seq: v.seq, number: v.number, principal: v.open, interest, pay_by, text: `Interest under MSMED s.16: ${new Intl.NumberFormat('en-IN', {style: 'currency', currency: p.currency}).format(interest)} (estimate — confirm with your CA)`};
+  });
   return {
-    applies, profile: p.profile, warnings: msmedWarnings({profile: p.profile, contract_date: p.contract_date, agreed_days: p.terms.msmed_agreed_days, covered}),
+    applies, profile: p.profile, warnings: msmedWarnings({profile: p.profile, contract_date: p.contract_date, timezone: p.timezone, agreed_days: p.terms.msmed_agreed_days, covered}),
     acceptance: latest ? {day: acc?.day ?? null, basis: acc?.basis ?? 'pending', delivered_on: latest.delivered_on, evidence: latest.evidence} : null,
     pay_by: dates?.pay_by ?? null, interest_from: dates?.interest_from ?? null, agreed_days: p.terms.msmed_agreed_days, rate_basis: p.terms.msmed_rate_basis,
-    invoices: out, interest_total: Math.round(out.reduce((s, i) => s + i.interest, 0) * 100) / 100,
+    invoices: out, interest_total: fromMinorOf(sumMinor(overdue.map(o => o.computation.interest)), p.currency),
   };
 }
 

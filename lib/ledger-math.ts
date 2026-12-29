@@ -1,16 +1,9 @@
 // Exact integer helpers for WS-05 money in minor units (change orders, rate card, retainers).
 // Pure and isomorphic; no floating-point rounding on percentages.
+import {mulPct} from './minor';
 
-/** Half-up (away from zero) `pct` percent of an integer minor amount, computed exactly. `pct` may have up to 4 decimals. */
-export function pctOfMinor(minor: number, pct: number): number {
-  if (!Number.isSafeInteger(Math.round(minor))) throw new RangeError('Amount out of range');
-  const bp = BigInt(Math.round(pct * 10000)); // 1 = 0.0001 %
-  const n = BigInt(Math.round(minor)) * bp;
-  const zero = BigInt(0), d = BigInt(1000000), half = BigInt(500000);
-  const q = n < zero ? -n : n;
-  const r = (q + half) / d;
-  return Number(n < zero ? -r : r);
-}
+/** Half-up (away from zero) `pct` percent of an integer minor amount, computed exactly whatever decimals `pct` has. */
+export const pctOfMinor = (minor: number, pct: number): number => mulPct(Math.round(minor), pct);
 
 /** The calendar date (YYYY-MM-DD) of an instant in an IANA time zone (UTC when the zone is missing or invalid). */
 export function dayIn(iso: string | number | Date, tz?: string | null): string {

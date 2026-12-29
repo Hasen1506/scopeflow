@@ -363,7 +363,7 @@ export const WORK = {
   "Billing address": ["बिल का पता", "பில் முகவரி"],
   "with their tax number, if the invoice needs one": ["इनवॉइस में ज़रूरी हो तो उनके टैक्स नंबर के साथ", "விலைப்பட்டியலுக்குத் தேவையெனில் அவர்களின் வரி எண்ணுடன்"],
   "Printed on new invoices.": ["नए इनवॉइस पर छपता है।", "புதிய விலைப்பட்டியல்களில் அச்சாகும்."],
-  "The place of supply is the client’s GSTIN state, else the state above; with neither, an Indian client is billed from your own state and a client billed in another currency is treated as an export.": ["आपूर्ति का स्थान क्लाइंट के GSTIN का राज्य है, नहीं तो ऊपर दिया राज्य; दोनों न हों तो भारतीय क्लाइंट का बिल आपके राज्य से बनता है, और दूसरी मुद्रा वाला क्लाइंट निर्यात माना जाता है।", "வழங்கல் இடம் வாடிக்கையாளரின் GSTIN மாநிலம், இல்லையெனில் மேலே உள்ள மாநிலம்; இரண்டும் இல்லையெனில் இந்திய வாடிக்கையாளருக்கு உங்கள் மாநிலத்திலிருந்தும், வேறு நாணய வாடிக்கையாளருக்கு ஏற்றுமதியாகவும் பில் போடப்படும்."],
+  "The place of supply is the client’s GSTIN state, else the state above; with neither, the client is billed from your own state, whatever the currency. For a client outside India, choose “Outside India (export)”.": ["आपूर्ति का स्थान क्लाइंट के GSTIN का राज्य है, नहीं तो ऊपर दिया राज्य; दोनों न हों तो बिल आपके राज्य से बनता है, मुद्रा कोई भी हो। भारत से बाहर के क्लाइंट के लिए “भारत से बाहर (निर्यात)” चुनें।", "வழங்கல் இடம் வாடிக்கையாளரின் GSTIN மாநிலம், இல்லையெனில் மேலே உள்ள மாநிலம்; இரண்டும் இல்லையெனில், எந்த நாணயமாக இருந்தாலும், உங்கள் மாநிலத்திலிருந்து பில் போடப்படும். இந்தியாவுக்கு வெளியே உள்ள வாடிக்கையாளருக்கு “இந்தியாவுக்கு வெளியே (ஏற்றுமதி)” என்பதைத் தேர்ந்தெடுங்கள்."],
   "Save billing details": ["बिल का पता सहेजें", "பில் விவரங்களைச் சேமி"],
   "Credit {amount} on {n}?": ["{n} पर {amount} का क्रेडिट दें?", "{n} இல் {amount} கிரெடிட் கொடுக்கவா?"],
   "Cancel {n} with a credit note?": ["{n} को क्रेडिट नोट से रद्द करें?", "{n} ஐ கிரெடிட் நோட் மூலம் ரத்து செய்யவா?"],
@@ -1067,6 +1067,7 @@ export const WORK = {
   "Close": ["बंद करें", "மூடு"],
 } as const satisfies Words;
 export const SAID = {
+  "The invoice currency doesn't decide the place of supply. Add the client's country and state to get the right tax heads.": ["इनवॉइस की मुद्रा से आपूर्ति का स्थान तय नहीं होता। सही टैक्स के लिए क्लाइंट का देश और राज्य जोड़ें।", "விலைப்பட்டியலின் நாணயம் வழங்கல் இடத்தைத் தீர்மானிக்காது. சரியான வரிக்கு வாடிக்கையாளரின் நாட்டையும் மாநிலத்தையும் சேர்க்கவும்."],
   "Matches the exclusion “{x}”.": ["यह “{x}” से मिलता है, जो समझौते से बाहर है।", "இது “{x}” உடன் பொருந்துகிறது; அது ஒப்பந்தத்துக்கு வெளியே உள்ளது."],
   "Asks for more than the {n} agreed for “{item}”.": ["“{item}” के लिए तय {n} से ज़्यादा माँगा है।", "“{item}” க்கு ஒப்புக்கொண்ட {n} ஐ விட அதிகம் கேட்கிறது."],
   "Asks for more of “{item}” than the agreed quantity.": ["“{item}” तय मात्रा से ज़्यादा माँगा है।", "“{item}” ஒப்புக்கொண்ட அளவைவிட அதிகம் கேட்கிறது."],
