@@ -49,11 +49,12 @@ export async function checkedTimestamps(projectId: string, version: number, anch
   if (!stamps.length) return [];
   const cosigns = await checkedCosigns(projectId, version, anchor);
   const cosignDigests = new Map(await Promise.all(cosigns.map(async c => ['cosign:' + c.cosigner_id, await sha256(await cosignMessage(anchor, c))] as const)));
-  const heads = new Set((await db().prepare('SELECT hash FROM ledger_entries WHERE project_id=?').bind(projectId).all<{hash: string}>()).results.map(r => r.hash));
+  // REC-08: 'ledger:<seq>' speaks of that one entry, and only entries up to this version belong to its record.
+  const heads = new Map((await db().prepare('SELECT seq,hash FROM ledger_entries WHERE project_id=? AND baseline_version<=?').bind(projectId, version).all<{seq: number; hash: string}>()).results.map(r => ['ledger:' + r.seq, r.hash]));
   return stamps.map(t => {
     const covers = t.subject === 'decision' ? t.digest === anchor || t.digest === decisionDigest(anchor, row)
       : t.subject.startsWith('cosign:') ? t.digest === cosignDigests.get(t.subject)
-      : t.subject.startsWith('ledger:') ? heads.has(t.digest) : false;
+      : t.digest === heads.get(t.subject);
     if (!covers || !tokenHolds(t)) return {...t, state: 'invalid' as const};
     // A real signature over the right record, by someone this server has no reason to believe.
     return {...t, state: authorityTrusted(new Uint8Array(Buffer.from(t.token, 'base64'))) ? 'valid' as const : 'unknown_authority' as const};

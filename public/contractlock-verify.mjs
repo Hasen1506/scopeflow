@@ -33,13 +33,80 @@ async function keyring(keys) {
 /** 'valid' | 'invalid' | 'unknown_key' | 'unsigned' | 'unsupported' */
 async function checkSignature(ring, message, signature) {
   if (!signature) return 'unsigned';
-  const [kid, value] = String(signature).split('.');
-  if (!value) return 'invalid';
+  const [kid, value, ...more] = String(signature).split('.');
+  if (!value || more.length) return 'invalid';
   const jwk = ring.get(kid);
   if (!jwk) return 'unknown_key';
   let key;
   try { key = await crypto.subtle.importKey('jwk', {kty: 'OKP', crv: 'Ed25519', x: jwk.x}, {name: 'Ed25519'}, false, ['verify']); } catch { return 'unsupported'; }
   try { return await crypto.subtle.verify({name: 'Ed25519'}, key, fromBase64Url(value), encode(message)) ? 'valid' : 'invalid'; } catch { return 'invalid'; }
+}
+
+/** From this day ContractLock saves nothing without a seal, so an unsealed part with a later date is not one of its records. */
+const SEALING_REQUIRED_FROM = Date.parse('2027-01-01T00:00:00.000Z');
+const mustBeSealed = at => !!at && !(Date.parse(at) < SEALING_REQUIRED_FROM);
+
+// ---- Timestamps (RFC 3161): just enough DER to read a token and check the signature on it ----------------
+function der(bytes, at = 0) {
+  const id = bytes[at];
+  let i = at + 2, n = bytes[at + 1];
+  if (n === undefined || (id & 31) === 31) throw new Error('DER');
+  if (n & 128) { let k = n & 127; if (!k || k > 4) throw new Error('DER'); for (n = 0; k--;) n = n * 256 + bytes[i++]; }
+  if (!(i + n <= bytes.length)) throw new Error('DER');
+  const node = {id, all: bytes.subarray(at, i + n), body: bytes.subarray(i, i + n), kids: []};
+  if (id & 32) for (let p = 0; p < n;) { const kid = der(node.body, p); node.kids.push(kid); p += kid.all.length; }
+  return node;
+}
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const isOid = (n, value) => n?.id === 6 && hex(n.body) === value;
+const PKCS7 = '2a864886f70d0107', PKCS9 = '2a864886f70d0109';
+const HASH = {'2b0e03021a': 'SHA-1', '608648016503040201': 'SHA-256', '608648016503040202': 'SHA-384', '608648016503040203': 'SHA-512'};
+const CURVE = {'2a8648ce3d030107': ['P-256', 32], '2b81040022': ['P-384', 48], '2b81040023': ['P-521', 66]};
+/** Whether `t.token` is a signed timestamp over `t.digest` at `t.gen_time`: {state: 'valid' | 'invalid' | 'unsupported', by}. */
+async function checkToken(t) {
+  try {
+    const raw = atob(t.token), root = der(Uint8Array.from(raw, c => c.charCodeAt(0)));
+    // Every part is read from its one place: a date anywhere else in the token is not signed.
+    const signedData = root.kids[1].kids[0], [, , encap] = signedData.kids, infos = signedData.kids.at(-1), signer = infos.kids[0], info = encap.kids[1].kids[0];
+    if (!isOid(root.kids[0], PKCS7 + '02') || !isOid(encap.kids[0], PKCS9 + '100104') || encap.id !== 48 || info.id !== 4 || infos.id !== 49 || infos.kids.length !== 1) return {state: 'invalid'};
+    const [, , imprint, , time] = der(info.body).kids, date = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\.\d+)?Z$/.exec(String.fromCharCode(...time.body));
+    if (HASH[hex(imprint.kids[0].kids[0].body)] !== 'SHA-256' || hex(imprint.kids[1].body) !== t.digest || !date) return {state: 'invalid'};
+    if (Date.parse(`${date[1]}-${date[2]}-${date[3]}T${date[4]}:${date[5]}:${date[6]}${date[7] ?? ''}Z`) !== Date.parse(t.gen_time)) return {state: 'invalid'};
+    // The signer's certificate: the one named by issuer and serial number, and by its own fingerprint.
+    const [issuer, serial] = signer.kids[1].kids, certs = signedData.kids.find(k => k.id === 160)?.kids ?? [];
+    const fields = c => { const tbs = c.kids[0].kids; return tbs.slice(tbs[0].id === 160 ? 1 : 0); };
+    const named = certs.filter(c => hex(fields(c)[0].all) === hex(serial.all)), cert = named.find(c => hex(fields(c)[2].all) === hex(issuer.all)) ?? named[0];
+    const algorithm = HASH[hex(signer.kids[2].kids[0].body)], attrs = signer.kids.find(k => k.id === 160), signature = signer.kids.find(k => k.id === 4).body;
+    const attribute = oid => attrs.kids.find(a => isOid(a.kids[0], PKCS9 + oid))?.kids[1].kids[0];
+    const digest = async (name, bytes) => hex(new Uint8Array(await crypto.subtle.digest(name, bytes)));
+    if (!cert || !algorithm || !isOid(attribute('03') ?? encap.kids[0], PKCS9 + '100104') || hex(attribute('04').body) !== await digest(algorithm, info.body)) return {state: 'invalid'};
+    for (const [oid, usual] of [['10020c', 'SHA-1'], ['10022f', 'SHA-256']]) {
+      const id = attribute(oid)?.kids[0].kids[0].kids;
+      if (id && hex(id.find(k => k.id === 4).body) !== await digest(id[0].id === 48 ? HASH[hex(id[0].kids[0].body)] : usual, cert.all)) return {state: 'invalid'};
+    }
+    const subject = fields(cert)[4], spki = fields(cert)[5], [type, parameters] = spki.kids[0].kids;
+    const by = subject.kids.map(k => k.kids[0]).find(a => isOid(a.kids[0], '550403')), curve = CURVE[hex(parameters?.body ?? [])];
+    let scheme, value = signature;
+    if (isOid(type, '2a864886f70d010101')) scheme = {name: 'RSASSA-PKCS1-v1_5', hash: algorithm};
+    else if (isOid(type, '2a8648ce3d0201') && curve) {
+      scheme = {name: 'ECDSA', namedCurve: curve[0], hash: algorithm};
+      const parts = der(signature).kids.map(k => k.body[0] === 0 ? k.body.subarray(1) : k.body);
+      value = new Uint8Array(2 * curve[1]); parts.forEach((b, i) => value.set(b, (i + 1) * curve[1] - b.length));
+    } else return {state: 'unsupported'};
+    // Signed attributes are signed as a SET (0x31), not in the form they are stored in.
+    const signed = attrs.all.slice(); signed[0] = 49;
+    let key;
+    try { key = await crypto.subtle.importKey('spki', spki.all.slice(), scheme, false, ['verify']); } catch { return {state: 'unsupported'}; }
+    return {state: await crypto.subtle.verify(scheme, key, value.slice(), signed) ? 'valid' : 'invalid', by: by ? new TextDecoder().decode(by.kids[1].body) : null};
+  } catch { return {state: 'invalid'}; }
+}
+async function checkStamp(t, covers, add) {
+  const name = `Timestamp by ${t.tsa}`;
+  if (!covers) return add(name, 'fail', 'This timestamp is for something else.');
+  const {state, by} = await checkToken(t);
+  if (state === 'invalid') return add(name, 'fail', 'The token is not a signed timestamp of this fingerprint at the time stated.');
+  if (state === 'unsupported') return add(name, 'warn', 'This checker cannot read the kind of key the token was signed with.');
+  add(name, 'pass', `${t.gen_time}: ${t.subject.startsWith('side:') ? t.subject.replace('side:', 'entry ') : t.subject === 'decision' ? 'the decision' : t.subject.replace('ledger:', 'entry ').replace(/^cosign:.*/, 'the countersignature')} already existed, signed by the holder of the certificate “${by ?? 'without a name'}”. Not checked here: that this certificate belongs to a real authority. For that: openssl ts -verify -digest ${t.digest} -in token.tst -token_in -CAfile <authority CA>.`);
 }
 
 const identityJson = i => (i.method === 'email_otp'
@@ -66,20 +133,24 @@ async function checkSide(side, ring, seal, add) {
   }
   if (broken) add('Kept, asked and answered', 'fail', broken);
   else {
-    const late = states.findIndex((s, i) => s === 'unsigned' && states.slice(0, i).includes('valid'));
-    if (late >= 0) add('Kept, asked and answered', 'fail', `Entry ${late + 1} has no seal although earlier ones do.`);
+    const late = states.findIndex((s, i) => s === 'unsigned' && (states.slice(0, i).includes('valid') || mustBeSealed(entries[i].created)));
+    if (late >= 0) add('Kept, asked and answered', 'fail', `Entry ${late + 1} has no seal although it must have one.`);
     else seal('Kept, asked and answered', ['invalid', 'unknown_key', 'unsupported', 'unsigned'].find(s => states.includes(s)) ?? 'valid', `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} in an unbroken chain, each one sealed.`);
     const hidden = entries.filter(e => e.payload === null && e.kind === 'kept').length;
     if (hidden) add('Private entries', 'pass', `${hidden} private ${hidden === 1 ? 'entry is' : 'entries are'} in the chain by fingerprint only.`);
+    // Only a private entry, and the removal of its copy, may be without contents; once shown it is not private.
+    const shown = new Set(entries.filter(e => e.kind === 'shown').map(e => e.payload?.ref_seq));
+    leftOut(entries.filter(e => e.payload === null && (e.kind === 'kept' ? shown.has(e.seq) : e.kind !== 'file_removed')), add);
   }
   const c = side.checkpoint;
   if (!c) add('Length of what was kept', 'warn', 'No sealed count: entries could be missing from the end.');
+  else if ((c.project_id ?? p) !== p) add('Length of what was kept', 'fail', 'The sealed count belongs to another agreement.');
   else if (c.count !== entries.length || (!broken && c.head !== prev)) add('Length of what was kept', 'fail', `The sealed count says ${c.count} entries, but this file has ${entries.length}.`);
   else seal('Length of what was kept', await checkSignature(ring, `contractlock-side-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}.`);
-  for (const t of side.timestamps ?? []) {
-    const covers = entries.some(e => 'side:' + e.seq === t.subject && e.hash === t.digest);
-    add(`Timestamp by ${t.tsa}`, covers ? 'pass' : 'fail', covers ? `${t.gen_time}: ${t.subject.replace('side:', 'entry ')} already existed. To check the authority's own signature: openssl ts -verify -digest ${t.digest} -in token.tst -token_in -CAfile <authority CA>.` : 'This timestamp is for something else.');
-  }
+  for (const t of side.timestamps ?? []) await checkStamp(t, entries.some(e => 'side:' + e.seq === t.subject && e.hash === t.digest), add);
+}
+function leftOut(entries, add) {
+  for (const e of entries) add('Contents left out', 'warn', `Entry ${e.seq} (${e.kind}) is here by fingerprint only: this copy does not say what it held.`);
 }
 /** Which kept entry a file on your own device belongs to: the original or the copy ContractLock stored. */
 export async function findKeptFile(record, bytes) {
@@ -94,21 +165,35 @@ export async function findKeptFile(record, bytes) {
 /**
  * Checks one record file. `options.keys`: the public keys you trust ([{kid, x}] from /api/signing-key).
  * Without them the keys inside the file are used and the result can only be "self-consistent".
- * `options.expect`: {count, head} from an older copy; the record must still contain it.
+ * `options.earlier`: an older copy of the same record (the whole file); this one must still contain it.
+ * `options.expect`, `options.expect_side`: only the {count, head} of the older copy's chains.
  * Returns {verdict: 'verified' | 'incomplete' | 'failed', checks: [{name, result: 'pass' | 'fail' | 'warn', detail}]}.
  */
 export async function verifyRecordFile(record, options = {}) {
   const checks = [];
   const add = (name, result, detail) => { checks.push({name, result, detail}); };
+  try { return await checkRecord(record, options, checks, add); }
+  catch { add('File', 'fail', 'Part of this file is missing or damaged, so it cannot be checked.'); return {verdict: 'failed', checks}; }
+}
+async function checkRecord(record, options, checks, add) {
   const done = () => ({verdict: checks.some(c => c.result === 'fail') ? 'failed' : checks.some(c => c.result === 'warn') ? 'incomplete' : 'verified', checks});
   const sideOnly = record?.format === 'contractlock-side-v1' && Array.isArray(record.side?.entries);
   if (!sideOnly && (!record || record.format !== 'contractlock-record-v1' || !record.decision)) { add('File', 'fail', 'This is not a ContractLock record file (contractlock-record-v1).'); return done(); }
+  // A file that calls itself "only what was kept" is checked as that alone, so it may hold nothing else.
+  if (sideOnly && ['decision', 'entries', 'anchors', 'checkpoint', 'cosigns', 'timestamps'].some(k => record[k] !== undefined)) { add('File', 'fail', 'This file says it holds only what was kept, but there is an agreement in it.'); return done(); }
+  if (record.side != null && !Array.isArray(record.side.entries)) add('Kept, asked and answered', 'fail', 'This part of the file is damaged.');
+  const earlier = options.earlier;
+  if (earlier !== undefined && !earlier?.decision && !Array.isArray(earlier?.side?.entries)) add('Compared with your earlier copy', 'fail', 'The earlier copy is not a ContractLock record file.');
+  const endOf = (part, project_id) => part.checkpoint ?? {count: part.entries?.length ?? 0, head: part.entries?.at(-1)?.hash, project_id};
+  const expect = options.expect ?? (earlier?.decision ? endOf(earlier, earlier.project_id) : undefined);
+  const expectSide = options.expect_side ?? (earlier?.side?.entries?.length ? {...endOf(earlier.side), project_id: earlier.side.project_id} : undefined);
   const trusted = Array.isArray(options.keys) && options.keys.length > 0;
   const ring = await keyring(trusted ? options.keys : record.keys);
   if (!trusted) add('Public key', 'warn', 'The key came from the file itself. Compare it with /api/signing-key on the ContractLock site, or with a copy you saved earlier.');
   else add('Public key', 'pass', `Checked with ${ring.size === 1 ? 'the key' : 'the ' + ring.size + ' keys'} you supplied.`);
-  const seal = (name, state, good) => {
-    if (state === 'valid') add(name, 'pass', good);
+  const seal = (name, state, good, on) => {
+    if (state === 'unsigned' && mustBeSealed(on)) add(name, 'fail', 'Not sealed, although ContractLock saves nothing without a seal since 1 January 2027.');
+    else if (state === 'valid') add(name, 'pass', good);
     else if (state === 'invalid') add(name, 'fail', 'The seal does not match: this part was changed after it was sealed.');
     else if (state === 'unsupported') add(name, 'warn', 'This browser cannot check Ed25519 signatures. Use a current browser or run the checker with Node.');
     else if (state === 'unknown_key') add(name, trusted ? 'fail' : 'warn', 'The seal was made with a key that is not among the keys supplied.');
@@ -117,10 +202,14 @@ export async function verifyRecordFile(record, options = {}) {
   };
   const side = Array.isArray(record.side?.entries) ? record.side : null;
   if (side && side.project_id !== record.project_id) add('Kept, asked and answered', 'fail', 'This part belongs to another agreement.');
+  const sideContains = name => add(name, (expectSide.project_id ?? side?.project_id) === side?.project_id && side?.entries.some(e => e.seq === expectSide.count && e.hash === expectSide.head) ? 'pass' : 'fail', `The earlier copy had ${expectSide.count}.`);
   if (sideOnly) {
-    add('Agreement', 'pass', 'Nothing had been agreed yet when this copy was made: it holds only what was kept, asked and answered.');
+    add('Agreement', 'pass', 'This copy holds only what was kept, asked and answered. It does not say whether anything was agreed.');
     await checkSide(side, ring, seal, add);
-    if (options.expect_side) add('Compared with your earlier copy', side.entries.some(e => e.seq === options.expect_side.count && e.hash === options.expect_side.head) ? 'pass' : 'fail', `The earlier copy had ${options.expect_side.count}.`);
+    // Honest while a newer version waits for its answer, but then nothing was compared either.
+    if (expect && (expect.project_id ?? record.project_id) !== record.project_id) add('Compared with your earlier copy', 'fail', 'The earlier copy belongs to another agreement.');
+    else if (expect) add('Agreement, compared with your earlier copy', 'warn', 'The earlier copy holds a decision. This copy does not show it, so that part could not be compared.');
+    if (expectSide) sideContains('Compared with your earlier copy');
     return done();
   }
 
@@ -128,12 +217,16 @@ export async function verifyRecordFile(record, options = {}) {
   const anchor = await sha256(['scopeflow-baseline-v1', p, d.version, JSON.stringify(d.content), d.signer ?? '', d.decided ?? ''].join('|'));
   add('Agreed text', anchor === d.anchor ? 'pass' : 'fail', anchor === d.anchor ? `Fingerprint ${anchor}` : 'The text, name or date in this file does not produce the stated fingerprint.');
   const answer = f.status === 'approved' ? 'approved' : f.status === 'changes_requested' ? 'changes requested' : String(f.status);
+  let decisionSealed = false;
   const v2 = await checkSignature(ring, `scopeflow-anchor-v2:${anchor}:${await sha256('scopeflow-decision-v2|' + factsJson(f))}`, d.signature);
   if (v2 === 'invalid' && await checkSignature(ring, 'scopeflow-anchor-v1:' + anchor, d.signature) === 'valid') {
+    decisionSealed = true;
     add('Decision seal', 'pass', `The text, the name "${d.signer}" and the date ${d.decided} are sealed (older seal).`);
     add('Answer', 'warn', `The older seal does not cover the answer (${answer}), the comment or how it was given.`);
-  } else seal('Decision seal', v2, `"${d.signer}" ${answer} version ${d.version} on ${d.decided}; the answer, the comment and how it was given are sealed.`);
-  if (f.identity) seal('Identity check', await checkSignature(ring, `scopeflow-evidence-v1:${anchor}:${await sha256(identityJson(f.identity))}`, d.identity_signature), `A one-time code sent to ${f.identity.email ?? f.identity.phone} was entered.`);
+  } else decisionSealed = seal('Decision seal', v2, `"${d.signer}" ${answer} version ${d.version} on ${d.decided}; the answer, the comment and how it was given are sealed.`, d.decided);
+  // The decision's own seal covers the identity check too.
+  const own = f.identity && await checkSignature(ring, `scopeflow-evidence-v1:${anchor}:${await sha256(identityJson(f.identity))}`, d.identity_signature);
+  if (f.identity) seal('Identity check', own === 'unsigned' && v2 === 'valid' ? 'valid' : own, `A one-time code sent to ${f.identity.email ?? f.identity.phone} was entered.`);
 
   // The ledger: every change and payment since, in order.
   const anchors = {...(record.anchors ?? {}), [d.version]: anchor};
@@ -154,10 +247,13 @@ export async function verifyRecordFile(record, options = {}) {
   else if (entries.length) {
     const worst = ['invalid', 'unknown_key', 'unsupported', 'unsigned'].find(s => states.includes(s)) ?? 'valid';
     // Sealing never stops once it has started: an unsealed entry after a sealed one was not written by ContractLock.
-    const late = states.findIndex((s, i) => s === 'unsigned' && (states.slice(0, i).includes('valid') || v2 === 'valid'));
-    if (late >= 0) add('Changes and payments', 'fail', `Entry ${late + 1} has no seal although earlier ones do.`);
+    const late = states.findIndex((s, i) => s === 'unsigned' && (states.slice(0, i).includes('valid') || (decisionSealed && entries[i].baseline_version >= d.version) || mustBeSealed(entries[i].created)));
+    if (late >= 0) add('Changes and payments', 'fail', `Entry ${late + 1} has no seal although it must have one.`);
     else seal('Changes and payments', worst, `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} in an unbroken chain, each one sealed.`);
-    const hidden = entries.filter(e => e.payload === null).length;
+    // The same for the decision: it cannot be the one part without a seal once entries before it have theirs.
+    if (v2 === 'unsigned' && entries.some((e, i) => states[i] === 'valid' && e.baseline_version < d.version)) add('Decision seal', 'fail', 'Not sealed, although earlier entries are.');
+    leftOut(entries.filter(e => e.payload === null && e.kind !== 'goodwill'), add);
+    const hidden = entries.filter(e => e.payload === null && e.kind === 'goodwill').length;
     if (hidden) add('Private notes', 'pass', `${hidden} private ${hidden === 1 ? 'note' : 'notes'} by the creator ${hidden === 1 ? 'is' : 'are'} in the chain by fingerprint only.`);
   }
   if (record.checkpoint) {
@@ -165,23 +261,28 @@ export async function verifyRecordFile(record, options = {}) {
     if (c.project_id !== p || c.count !== entries.length || c.head !== (broken ? c.head : prev)) add('Length of the record', 'fail', `The sealed count says ${c.count} entries, but this file has ${entries.length}.`);
     else seal('Length of the record', await checkSignature(ring, `scopeflow-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}, so none can be dropped from this copy.`);
   } else if (f.status === 'approved') add('Length of the record', 'warn', 'No sealed count: entries could be missing from the end.');
-  if (options.expect) {
-    const {count, head} = options.expect;
-    add('Compared with your earlier copy', count === 0 || entries.some(e => e.seq === count && e.hash === head) ? 'pass' : 'fail', `The earlier copy had ${count} ${count === 1 ? 'entry' : 'entries'}.`);
+  if (expect) {
+    const {count, head, project_id} = expect, same = (project_id ?? p) === p;
+    add('Compared with your earlier copy', same && (count === 0 || entries.some(e => e.seq === count && e.hash === head)) ? 'pass' : 'fail', same ? `The earlier copy had ${count} ${count === 1 ? 'entry' : 'entries'}.` : 'The earlier copy belongs to another agreement.');
+  }
+  if (earlier?.decision && earlier.decision.version > d.version) add('Version', 'warn', `Your earlier copy is of version ${earlier.decision.version}; this one is of version ${d.version}.`);
+  if (earlier?.decision && earlier.decision.version === d.version) {
+    if (earlier.decision.anchor !== anchor || earlier.decision.facts?.status !== f.status) add('Decision', 'fail', 'Your earlier copy holds another decision on the same version.');
+    // Countersignatures are not in the sealed count, so only an earlier copy shows that one was taken out.
+    for (const c of earlier.cosigns ?? []) if (!(record.cosigns ?? []).some(x => x.cosigner_id === c.cosigner_id && x.signature === c.signature)) add(`Countersignature (${c.role})`, 'fail', 'It is in your earlier copy and missing here.');
   }
 
   const digests = new Map([['decision', new Set([anchor, await sha256(`scopeflow-anchor-v2:${anchor}:${await sha256('scopeflow-decision-v2|' + factsJson(f))}`)])]]);
   for (const c of record.cosigns ?? []) {
     const message = `scopeflow-cosign-v1:${anchor}:${await sha256(JSON.stringify({cosigner_id: c.cosigner_id, role: c.role, signer: c.signer, signed: c.signed}))}`;
     digests.set('cosign:' + c.cosigner_id, new Set([await sha256(message)]));
-    seal(`Countersignature (${c.role})`, await checkSignature(ring, message, c.signature), `"${c.signer}" countersigned on ${c.signed}.`);
+    seal(`Countersignature (${c.role})`, await checkSignature(ring, message, c.signature), `"${c.signer}" countersigned on ${c.signed}.`, c.signed);
   }
   for (const t of record.timestamps ?? []) {
-    const covers = digests.get(t.subject)?.has(t.digest) || (String(t.subject).startsWith('ledger:') && entries.some(e => e.hash === t.digest));
-    add(`Timestamp by ${t.tsa}`, covers ? 'pass' : 'fail', covers ? `Covers this record. To check the authority's own signature: openssl ts -verify -digest ${t.digest} -in token.tst -token_in -CAfile <authority CA>.` : 'This timestamp is for something else.');
+    await checkStamp(t, digests.get(t.subject)?.has(t.digest) || entries.some(e => 'ledger:' + e.seq === t.subject && e.hash === t.digest), add);
   }
   if (side) await checkSide(side, ring, seal, add);
-  if (options.expect_side) add('What was kept, compared with your earlier copy', side?.entries.some(e => e.seq === options.expect_side.count && e.hash === options.expect_side.head) ? 'pass' : 'fail', `The earlier copy had ${options.expect_side.count}.`);
+  if (expectSide) sideContains('What was kept, compared with your earlier copy');
   return done();
 }
 
@@ -194,7 +295,7 @@ async function main(args) {
   const read = async path => JSON.parse(await readFile(path, 'utf8'));
   const keys = keysFile ? await read(keysFile) : null, before = older ? await read(older) : null;
   const record = await read(file);
-  const {verdict, checks} = await verifyRecordFile(record, {keys: keys ? keys.keys ?? [].concat(keys) : undefined, expect: before?.checkpoint, expect_side: before?.side?.checkpoint});
+  const {verdict, checks} = await verifyRecordFile(record, {keys: keys ? keys.keys ?? [].concat(keys) : undefined, ...(older ? {earlier: before} : {})});
   for (const c of checks) console.log(`${{pass: 'OK  ', fail: 'FAIL', warn: 'NOTE'}[c.result]}  ${c.name}: ${c.detail}`);
   console.log(`\n${{verified: 'VERIFIED: every part of this record holds.', incomplete: 'NOT FULLY VERIFIED: nothing is broken, but see the notes above.', failed: 'FAILED: do not rely on this record.'}[verdict]}`);
   if (photo) {
