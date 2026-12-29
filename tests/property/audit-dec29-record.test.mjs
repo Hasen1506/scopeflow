@@ -242,3 +242,39 @@ test('REC-17: an unsealed record is judged by its moment, in whatever notation t
   for (const early of ['2026-12-31T23:59:59.999Z', '2026-12-31 23:59:59+00', null, undefined]) assert.equal(Seal.unsealedIsForged(early, production), false, String(early));
   assert.equal(Seal.unsealedIsForged('2028-01-01T00:00:00.000Z', {}), false);
 });
+
+// ---- PDF signatures and stored files -------------------------------------------------------------------
+const {ensurePdfFonts} = await import('../../lib/pdf-fonts.ts'), {PdfDocument} = await import('../../lib/pdf.ts');
+const pades = await import('../../lib/pades.ts');
+const {decryptFile, encryptFile} = await import('../../lib/side-files.ts');
+const pdf = () => { const d = new PdfDocument({info: {Title: 'Receipt'}}); d.text(48, 780, 'Receipt', {size: 12}); return d.toBytes(); };
+test('REC-15: a PDF is signed only with the key of its own certificate, and one that fell short is not kept', async () => {
+  await ensurePdfFonts();
+  const own = {SCOPEFLOW_PDF_SIGN_CERT: authority.cert, SCOPEFLOW_PDF_SIGN_KEY: authority.key}, quiet = console.warn; console.warn = () => {};
+  try {
+    assert.ok(pades.padesConfig(own));
+    const swapped = {...own, SCOPEFLOW_PDF_SIGN_KEY: makeTsa().key}, original = pdf();
+    assert.equal(pades.padesConfig(swapped), null);
+    assert.deepEqual(await pades.signPdfAsConfigured(original, {}, swapped), {pdf: original, complete: false}, 'unsigned, and said to be unfinished');
+    assert.equal((await pades.signPdfAsConfigured(original, {timestamp: null}, own)).complete, true);
+    // The timestamp was asked for and the authority is down: signed without it, and not kept.
+    const down = await pades.signPdfAsConfigured(original, {timestamp: {url: 'http://127.0.0.1:9/', auth: null}}, own);
+    assert.equal(down.complete, false); assert.ok(down.pdf.length > original.length);
+    assert.deepEqual(await pades.signPdfAsConfigured(original, {}, {}), {pdf: original, complete: true}, 'signing is off: nothing is missing');
+    // A stored receipt is not reused once signing is turned on, or its certificate or timestamp changes.
+    const levels = [{}, own, {...own, SCOPEFLOW_TSA_URL: 'https://tsa.test/'}, {...own, SCOPEFLOW_PDF_SIGN_CERT: makeTsa().cert}].map(e => JSON.stringify(pades.signingLevel(e)));
+    assert.equal(new Set(levels).size, 4); assert.equal(levels[0], '{}');
+  } finally { console.warn = quiet; }
+});
+test('REC-20: a file is never stored open because the encryption key is unusable', () => {
+  const before = process.env.SCOPEFLOW_ENCRYPTION_KEY, quiet = console.error, bytes = new Uint8Array([1, 2, 3]); console.error = () => {};
+  try {
+    delete process.env.SCOPEFLOW_ENCRYPTION_KEY;
+    assert.equal(encryptFile(bytes, 'a').encrypted, false, 'without a key each row says that it is not encrypted');
+    process.env.SCOPEFLOW_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    const box = encryptFile(bytes, 'a');
+    assert.equal(box.encrypted, true); assert.deepEqual([...decryptFile({data: Buffer.from(box.data), encrypted: true}, 'a')], [1, 2, 3]);
+    process.env.SCOPEFLOW_ENCRYPTION_KEY = 'too short';
+    assert.throws(() => encryptFile(bytes, 'a'), {name: 'Unavailable'});
+  } finally { console.error = quiet; if (before === undefined) delete process.env.SCOPEFLOW_ENCRYPTION_KEY; else process.env.SCOPEFLOW_ENCRYPTION_KEY = before; }
+});
