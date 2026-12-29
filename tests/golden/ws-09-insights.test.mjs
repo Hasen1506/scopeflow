@@ -38,7 +38,7 @@ const C = computeAgreement(scope({client: 'Kaveri Foods', msmed: {agreed_days: 3
 const rows = [
   {project_id: 'a', title: 'A', client: 'Kaveri Foods', agreement: A, approved_at: '2026-07-20', tax_pct: 18, total: 20060, payments: payA, invoices: [], msmed_days: null, tds: false, fx_inr: null, radar: {catches: 2, acted: 1}},
   {project_id: 'b', title: 'B', client: 'Harbour Dental', agreement: B, approved_at: '2026-09-25', tax_pct: 0, total: 1500, payments: [{date: '2026-10-05', amount: 1500}], invoices: [], msmed_days: null, tds: false, fx_inr: 85, radar: {catches: 0, acted: 0}},
-  {project_id: 'c', title: 'C', client: 'kaveri foods ', agreement: C, approved_at: '2026-07-30', tax_pct: 18, total: 11800, payments: [{date: '2026-08-20', amount: 5900}], invoices: [{seq: 1, total: 11800, issued: '2026-08-01T09:00:00.000Z', due: '2026-08-16', paid_before: 0}], msmed_days: 30, tds: true, fx_inr: null, radar: {catches: 1, acted: 0}},
+  {project_id: 'c', title: 'C', client: 'kaveri foods ', agreement: C, approved_at: '2026-07-30', tax_pct: 18, total: 11800, payments: [{date: '2026-08-20', amount: 5900}], invoices: [{seq: 1, issued: '2026-08-01T09:00:00.000Z', due: '2026-08-16', open: 5900}], msmed_days: 30, tds: true, fx_inr: null, radar: {catches: 1, acted: 0}},
 ];
 
 test('SF-16: supersede keeps earlier change orders, goodwill and fees in one agreement', () => {

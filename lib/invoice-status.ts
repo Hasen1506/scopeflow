@@ -9,11 +9,11 @@
 //      client is expected to deduct), then, with anything still left, the TDS parts (a client who
 //      did not deduct TDS pays the whole invoice).
 //   3. A refund that names its payment comes off that payment's money (and its receipt voucher); any
-//      other reduces the latest allocations first; nothing is ever negative.
+//      other reduces the latest allocations of the money received before it; nothing is ever negative.
 //   4. A TDS credit (certificate recorded) covers that invoice's TDS part.
 //   5. A credit note reduces the invoice's live total; a fully credited invoice is cancelled.
-// invoiceStatuses() below is the pre-WS-03 rule (decimal amounts, one baseline) kept for the reminder
-// job until it switches to allocate() (change request to WS-06).
+// invoiceStatuses() below is the pre-WS-03 rule (decimal amounts, one baseline). Nothing in the app reads it
+// any more; it stays for the tests that compare with invoices issued before WS-03 (tests/differential).
 
 export type InvoiceFigures = {seq: number; total: number; due: string; paid_before: number};
 export type InvoiceStatus = {seq: number; covered: number; open: number; status: 'paid' | 'part' | 'open'; overdue: boolean; days_overdue: number};
@@ -115,10 +115,14 @@ export function allocate(input: {payments: AllocPayment[]; invoices: AllocInvoic
     const chunk = p.refund_of === undefined ? undefined : chunks.find(c => c.seq === p.refund_of), rv = p.refund_of === undefined ? undefined : rvs.find(r => r.payment_seq === p.refund_of);
     if (chunk) { const take = Math.min(chunk.amount, left); chunk.amount -= take; pool -= take; left -= take; }
     if (rv) { const c = rvCovered.get(rv.seq) ?? 0, take = Math.min(c, left); rvCovered.set(rv.seq, c - take); left -= take; }
+    // One that names nothing can only return money that was there by then, never a payment that came after it:
+    // the free money first, newest first, then the advances.
+    for (const c of chunks.filter(c => c.seq < p.seq).reverse()) { const take = Math.min(c.amount, left); c.amount -= take; pool -= take; left -= take; }
+    for (const r of rvs.filter(r => r.payment_seq < p.seq).sort((a, b) => b.seq - a.seq)) { const c = rvCovered.get(r.seq) ?? 0, take = Math.min(c, left); rvCovered.set(r.seq, c - take); left -= take; }
     refund += left;
   }
   chunks = chunks.filter(c => c.amount > 0);
-  // Any other refund comes out of the latest allocations: the free pool first (its last use), then receipt vouchers newest first.
+  // What is left of a refund (more than was received by then) comes out of the latest allocations in the same order.
   const fromPool = Math.min(pool, refund); pool -= fromPool; refund -= fromPool; takeLast(fromPool);
   for (const rv of [...rvs].sort((a, b) => b.seq - a.seq)) {
     if (refund <= 0) break;

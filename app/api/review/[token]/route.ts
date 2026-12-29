@@ -66,11 +66,12 @@ export async function GET(request: Request, ctx: Ctx) {
       const l = await loadLedger(row.project_id, {forClient: true});
       if (l.baseline?.id === row.id) ledger = {entries: l.entries, agreement: l.agreement, earlier: l.earlier, anchors: l.anchors, head: l.head, seal: l.seal, signatures: l.signatures, waiting_version: l.superseding?.status === 'pending' ? l.superseding.version : null, invoices: await clientInvoices(row.project_id, row.version, l.entries, timezone, JSON.parse(row.content)), online_payments: !row.readonly && paymentsStatus(process.env, content.currency).enabled};
     }
-    // AGR-10: a client asked for a second answer sees which agreement it replaces and that their money carries over.
+    // AGR-10: a client asked for a second answer sees which agreement it replaces and that their money carries over: all
+    // of it, also what was paid under versions before that one (money belongs to the project).
     let replaces: {version: number; paid: number; currency: string} | null = null;
     if (row.status === 'pending' && row.version === row.latest && row.in_force && row.in_force < row.version) {
       const l = await loadLedger(row.project_id, {forClient: true}), currency = (l.content as {currency?: string} | null)?.currency;
-      if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries.filter(e => e.baseline_version === l.baseline!.version), currency).paid};
+      if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries, currency).paid};
     }
     // PR F: the deposit due on signature, once approved. A read-only link takes no payment (H4).
     const dep = inForce ? await depositView(row.project_id, row.version, JSON.parse(row.content)) : null;

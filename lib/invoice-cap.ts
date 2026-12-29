@@ -9,7 +9,7 @@ import type {Acceptance} from './msmed';
 
 export type InvoiceRow = {id: string; seq: number; number: string; version: number; amount: number; currency: string; issued: string; content: string; tds_minor?: number | null; gross_minor?: number | null};
 export type InvoiceDoc = {row: InvoiceRow; content: InvoiceContent; total: number; gross: number; gross_taxable: number; credited: number; credited_taxable: number; cancelled_by: string[]; legacy: boolean};
-export type VoucherDoc = {seq: number; number: string; ledger_seq: number; amount: number; taxable: number; issued: string; content: ReceiptVoucherContent};
+export type VoucherDoc = {seq: number; number: string; ledger_seq: number; amount: number; taxable: number; issued: string; content: ReceiptVoucherContent; /** What of it was given back to the client since (minor units), as lib/invoice-status.ts allocates refunds. */ refunded?: number};
 export type CreditDoc = {seq: number; number: string; invoice_seq: number; amount: number; taxable: number; issued: string; content: CreditNoteContent};
 export type TdsCreditDoc = {invoice_seq: number; amount: number; certificate_no: string; form: string; quarter: string; received: string};
 export type AcceptanceDoc = Acceptance & {milestone_id: string | null; evidence: string; created: string};
@@ -22,8 +22,9 @@ export function unadjustedAdvances(docs: Docs, currency?: string): AdvanceAdjust
   const out: AdvanceAdjusted[] = [];
   for (const v of docs.vouchers) {
     if (currency && v.content.currency !== currency) continue;
-    // What earlier invoices adjusted is gone; only the rest is still an advance.
-    const u = used.get(v.seq) ?? {taxable: 0, total: 0}, total = v.amount - u.total, taxable = Math.min(total, Math.max(0, v.taxable - u.taxable));
+    // What earlier invoices adjusted is gone, and so is money that was given back; only the rest is still an advance.
+    const u = used.get(v.seq) ?? {taxable: 0, total: 0}, back = Math.min(v.refunded ?? 0, v.amount), back_taxable = v.amount > 0 ? Math.round(v.taxable * back / v.amount) : 0;
+    const total = v.amount - u.total - back, taxable = Math.min(total, Math.max(0, v.taxable - u.taxable - back_taxable));
     if (total <= 0) continue;
     out.push({seq: v.seq, number: v.number, issued: v.issued.slice(0, 10), taxable, tax: total - taxable, total});
   }

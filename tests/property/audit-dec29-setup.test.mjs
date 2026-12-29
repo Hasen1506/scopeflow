@@ -264,3 +264,51 @@ test('VSYS-02: every reference in the API description leads somewhere, and what 
   assert.deepEqual(body('/api/scopes/{id}/ledger', 'post').properties.kind.enum, [...OWNER_KINDS]);
   assert.match(doc.paths['/api/mail/events/{provider}'].post.summary, /SES via SNS: \?token=SCOPEFLOW_SES_WEBHOOK_TOKEN/); // INF-07
 });
+test('TST-02: the payment stand-ins refuse what Razorpay and Stripe refuse', async () => {
+  const {startDoubles} = await import('../support/ws-04-doubles.mjs'), D = await startDoubles();
+  const basic = pair => 'Basic ' + Buffer.from(pair).toString('base64'), rzp = basic('rzp_test_abc123:secret'), sk = 'Bearer sk_test_abc123';
+  const post = async (path, body, headers) => { const r = await fetch(D.base + path, {method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body)}); return {status: r.status, data: await r.json()}; };
+  try {
+    const order = {amount: 50000, currency: 'INR', receipt: 'r1', notes: {}};
+    for (const auth of [undefined, 'Basic x', basic('rzp_test_abc123:'), basic('rzp_test_badkey00:bad'), basic('someone:else'), 'Bearer made-up']) assert.equal((await post('/razorpay/v1/orders', order, auth ? {Authorization: auth} : {})).status, 401, String(auth));
+    for (const bad of [{amount: 99}, {amount: 500.5}, {amount: '500'}, {currency: 'rupee'}, {receipt: 'x'.repeat(41)}]) assert.equal((await post('/razorpay/v1/orders', {...order, ...bad}, {Authorization: rzp})).status, 400, JSON.stringify(bad));
+    const made = await post('/razorpay/v1/orders', order, {Authorization: rzp}), paid = D.capture(made.data.id), refund = '/razorpay/v1/payments/' + paid.id + '/refund', once = {Authorization: rzp, 'X-Razorpay-Idempotency': 'k1'};
+    const first = await post(refund, {amount: 20000}, once);
+    assert.equal((await post(refund, {amount: 20000}, once)).data.id, first.data.id);
+    assert.equal((await post(refund, {amount: 30000}, once)).status, 400, 'the same key for another refund');
+    assert.equal((await post(refund, {amount: 30001}, {Authorization: rzp})).status, 400);
+
+    const form = (over = {}) => new URLSearchParams({'line_items[0][price_data][unit_amount]': '5000', 'line_items[0][price_data][currency]': 'eur', success_url: 'https://x.test/', ...over}).toString();
+    for (const auth of [undefined, 'Bearer pk_test_abc123', 'Bearer rk_test_badkey00']) assert.equal((await post('/stripe/v1/checkout/sessions', form(), auth ? {Authorization: auth} : {})).status, 401, String(auth));
+    assert.equal((await post('/stripe/v1/checkout/sessions', form({'line_items[0][price_data][unit_amount]': '50.5'}), {Authorization: sk})).status, 400);
+    const key = {Authorization: sk, 'Idempotency-Key': 's1'}, session = await post('/stripe/v1/checkout/sessions', form(), key);
+    assert.equal((await post('/stripe/v1/checkout/sessions', form(), key)).data.id, session.data.id);
+    assert.equal((await post('/stripe/v1/checkout/sessions', form({success_url: 'https://y.test/'}), key)).data.error.type, 'idempotency_error');
+    const {payment_intent} = D.payStripe(session.data.id), back = amount => new URLSearchParams({payment_intent, amount}).toString();
+    assert.equal((await post('/stripe/v1/refunds', back('3000'), {Authorization: sk})).status, 200);
+    assert.equal((await post('/stripe/v1/refunds', back('2001'), {Authorization: sk})).status, 400, 'more than was paid');
+    assert.equal((await post(`/stripe/v1/checkout/sessions/${session.data.id}/expire`, '', {Authorization: sk})).status, 400, 'a paid session cannot be expired');
+
+    const app = {client_id: 'partner_client_test', client_secret: 'partner_secret_test'};
+    assert.equal((await post('/oauth/token', {...app, grant_type: 'refresh_token', refresh_token: 'made-up'}, {})).status, 400);
+    assert.equal((await post('/oauth/token', {...app, grant_type: 'authorization_code', code: 'good-code'}, {})).status, 400, 'without the redirect address');
+    assert.equal((await post('/oauth/revoke', {token: 't', token_type_hint: 'access_token'}, {})).status, 400, 'without the app’s own credentials');
+  } finally { await D.close(); }
+});
+test('LEFT-2: what is still an advance is what was neither invoiced nor given back', async () => {
+  const {unadjustedAdvances} = await import('../../lib/invoice-cap.ts');
+  const docs = (amount, taxable, refunded, used) => ({credits: [], tdsCredits: [], acceptances: [], vouchers: [{seq: 1, number: 'RV-0001', ledger_seq: 1, amount, taxable, issued: '2026-10-01', content: {currency: 'INR'}, refunded}], invoices: used ? [{row: {seq: 1, currency: 'INR'}, content: {advance: {vouchers: [used]}}, total: 1, credited: 0}] : []});
+  assert.deepEqual(unadjustedAdvances(docs(59000, 50000, 59000)), []);
+  assert.deepEqual(unadjustedAdvances(docs(59000, 50000, 23600)).map(a => [a.taxable, a.tax, a.total]), [[30000, 5400, 35400]]);
+  fc.assert(fc.property(fc.integer({min: 1, max: 10_000_000}), fc.nat(100), fc.nat(10_000_000), fc.nat(10_000_000), (amount, pct, back, spent) => {
+    const taxable = Math.round(amount * 100 / (100 + pct)), use = Math.min(spent, amount), used = {seq: 1, total: use, taxable: Math.round(taxable * use / amount), tax: 0}, refunded = Math.min(back, amount);
+    const left = unadjustedAdvances(docs(amount, taxable, refunded, use ? used : null)), want = Math.max(0, amount - use - refunded);
+    if (!want) return left.length === 0;
+    return left[0].total === want && left[0].taxable >= 0 && left[0].tax >= 0 && left[0].taxable + left[0].tax === want;
+  }));
+});
+test('LEFT-2: a refund that names no payment comes off the money received before it, not off a later payment', async () => {
+  const {allocate} = await import('../../lib/invoice-status.ts'), date = '2026-10-01';
+  const r = allocate({payments: [{seq: 1, amount: 59000, date}, {seq: 3, amount: -59000, date}, {seq: 5, amount: 118000, date}], receiptVouchers: [{seq: 1, payment_seq: 1, total: 59000}], invoices: [{seq: 1, issued: date, due: date, total: 118000, credited: 0, tds: 0}], today: '2026-10-20'});
+  assert.deepEqual([r.receipt_vouchers[0].covered, r.invoices[0].open, r.invoices[0].status, r.unapplied], [0, 0, 'paid', 0]);
+});
