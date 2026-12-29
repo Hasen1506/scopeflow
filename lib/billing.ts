@@ -357,7 +357,8 @@ async function cancelAtProvider(provider: string | null, subscription: string, a
 /** MON-01: ends replaced subscriptions that are still running at the provider (one owner's, or all in the daily job). Returns how many are left. */
 export async function cancelSuperseded(owner?: string, env: Env = process.env): Promise<number> {
   const db = await database();
-  const open = (await db.prepare(`SELECT provider,subscription FROM scopeflow.billing_superseded WHERE cancelled_at IS NULL${owner ? ' AND owner=?' : ''} ORDER BY superseded_at LIMIT 200`).bind(...(owner ? [owner] : [])).all<{provider: string; subscription: string}>()).results;
+  // In no fixed order: 200 that keep failing must not keep the others waiting for ever.
+  const open = (await db.prepare(`SELECT provider,subscription FROM scopeflow.billing_superseded WHERE cancelled_at IS NULL${owner ? ' AND owner=?' : ''} ORDER BY random() LIMIT 200`).bind(...(owner ? [owner] : [])).all<{provider: string; subscription: string}>()).results;
   let left = 0;
   for (const x of open) {
     if (!await cancelAtProvider(x.provider, x.subscription, false, env)) { left++; console.error('[billing] a replaced subscription is still running at', x.provider); continue; }
