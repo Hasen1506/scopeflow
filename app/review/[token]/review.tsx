@@ -49,6 +49,8 @@ type ReviewData = {
   retention_days?: number | null;
   /** AGR-10: on a waiting version, the approved one it would replace and what is paid on it. */
   replaces?: {version: number; paid: number; currency: string} | null;
+  /** MON-02: the agreement's currency, when this version is in another one and so can't be approved. */
+  currency_fixed?: string | null;
   /** L12 (WS-02): where the newer version can be opened, when the API shares it. */
   newer_url?: string | null;
   /** L12 (WS-02): the newer version's number, when the GET shares it. */
@@ -244,13 +246,14 @@ export default function Review({token, first, early = null}: {token: string; fir
         <p className="quiet section-gap">{t('decide.intro')}</p>
         {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
         {data?.paused ? <p className="muted-box warn-box" role="alert" data-testid="approvals-paused">{t('decide.paused')} <a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href)}>{t('decide.tellSender')}</a></p> : <>
+        {data?.currency_fixed && <p className="muted-box warn-box" role="note" data-testid="currency-fixed">{t('decide.currency')}</p>}
         <label>{t('decide.name')}<input id="signer-name" autoComplete="name" aria-required="true" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
         <label>{t('decide.comment')} <span className="quiet">{t('decide.commentHint')}</span><textarea id="decision-comment" rows={3} maxLength={3000} value={comment} onChange={e => setComment(e.target.value)} aria-describedby="comment-kept" /></label>
         <p className="fine" id="comment-kept">{t('decide.commentKept')}</p>
-        <label className="consent"><Checkbox id="decide-consent" aria-required="true" aria-invalid={(!!decideError && !checked) || undefined} checked={checked} onCheckedChange={v => { setChecked(v === true); setDecideError(e => afterConsent(e, t('decide.errConsent'), v === true)); }} />{t('decide.consent', {version: scope.version})}</label>
+        {!data?.currency_fixed && <label className="consent"><Checkbox id="decide-consent" aria-required="true" aria-invalid={(!!decideError && !checked) || undefined} checked={checked} onCheckedChange={v => { setChecked(v === true); setDecideError(e => afterConsent(e, t('decide.errConsent'), v === true)); }} />{t('decide.consent', {version: scope.version})}</label>}
         {decideError && <div className="error" role="alert" id="decide-error"><p className="flush">{decideError}</p>{unavailable && <p className="flush">{resting && <span data-testid="decide-cooldown">{t(cooldown === 1 ? 'decide.retryInOne' : 'decide.retryIn', {seconds: cooldown})} </span>}<a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href, comment)} data-testid="tell-sender">{t('decide.tellSender')}</a></p>}</div>}
         {asking && identity ? <OtpGate t={t} token={token} check={identity} onVerified={s => void decide(asking, s)} onCancel={() => setAsking(null)} /> : <><CodeNote check={identity} t={t} />
-        <div className="actions"><button className="primary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'approved') || undefined} onClick={() => { if (busy) return; void decide('approved'); }}>{busy && deciding === 'approved' ? t('decide.saving') : t('decide.approve')}</button><button className="secondary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'changes_requested') || undefined} onClick={() => { if (busy) return; void decide('changes_requested'); }}>{busy && deciding === 'changes_requested' ? t('decide.saving') : t('decide.requestChanges')}</button></div></>}
+        <div className="actions">{!data?.currency_fixed && <button className="primary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'approved') || undefined} onClick={() => { if (busy) return; void decide('approved'); }}>{busy && deciding === 'approved' ? t('decide.saving') : t('decide.approve')}</button>}<button className="secondary" disabled={resting} aria-disabled={busy || resting || undefined} aria-describedby={decideError ? 'decide-error' : undefined} aria-busy={(busy && deciding === 'changes_requested') || undefined} onClick={() => { if (busy) return; void decide('changes_requested'); }}>{busy && deciding === 'changes_requested' ? t('decide.saving') : t('decide.requestChanges')}</button></div></>}
         </>}
       </>}
       {replaced && decideError && <p className="error" role="alert">{decideError}</p>}

@@ -3,10 +3,7 @@ import '../support/ts-resolve.mjs';
 import '../support/fc-setup.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
-import {existsSync, globSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {existsSync, globSync, readFileSync, readdirSync} from 'node:fs';
 import {dirname, join, normalize} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import fc from 'fast-check';
@@ -68,7 +65,7 @@ test('INF-02: the hourly call tries a passing fault again, fails on a lasting on
 /** Read by the code, and not in .env.example for the reason given. */
 const NOT_FOR_OPERATORS = {
   NODE_ENV: 'set by Next and the host', RENDER: 'set by Render',
-  AUDIT_BASE_URL: 'a developer script', BASE_URL: 'a developer script', CHROME_PATH: 'a developer script', COVERAGE_STRICT: 'the coverage check in CI',
+  COVERAGE_STRICT: 'the coverage check in CI',
   NEXT_BUILD_CPUS: 'build machine only (next.config.ts)', SCOPEFLOW_BUILD_SKIP_TYPECHECK: 'set by npm run build:capped',
   TOKEN: 'the hourly GitHub workflow', SCOPEFLOW_APP_URL: 'a repository variable for the hourly GitHub workflow (docs/DEPLOY.md)',
   SCOPEFLOW_OTP_DEV: 'local tests: codes are logged, never set it on a server (docs/DEPLOY.md)', SCOPEFLOW_OTP_DEV_LOG: 'as above',
@@ -147,19 +144,6 @@ test('TST-03: a failing property is shrunk to its smallest case', () => {
   const r = fc.check(fc.property(fc.array(fc.nat(100_000)), list => list.every(n => n < 1000)));
   assert.equal(r.failed, true);
   assert.deepEqual(r.counterexample, [[1000]]);
-});
-test('INF-05: the two hand-run walkthroughs start with whichever Chromium is installed', async () => {
-  const site = createServer((_, res) => res.end('{}')).listen(0, '127.0.0.1');
-  await new Promise(r => site.once('listening', r));
-  const at = `http://127.0.0.1:${site.address().port}`, cwd = mkdtempSync(join(tmpdir(), 'walkthrough-'));
-  try {
-    for (const script of ['audit-100-e2e.mjs', 'walkthrough-120-real-users.mts']) {
-      const file = fileURLToPath(new URL('scripts/' + script, root));
-      const said = await new Promise(done => { let out = ''; const p = spawn(process.execPath, [file], {cwd, env: {PATH: process.env.PATH, AUDIT_BASE_URL: at, BASE_URL: at, CHROME_PATH: '/no/such/chrome'}}); p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; }); p.on('close', () => done(out)); });
-      assert.match(said, /\/no\/such\/chrome/, script + ' got as far as starting the browser it was given');
-      assert.doesNotMatch(said, /ERR_MODULE_NOT_FOUND/);
-    }
-  } finally { site.close(); rmSync(cwd, {recursive: true, force: true}); }
 });
 
 const SOURCE = sources(['app', 'lib', 'db', 'components', 'config', 'hooks']).filter(f => !/\.test\./.test(f));

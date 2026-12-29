@@ -14,6 +14,8 @@ export type ProjectSettings = {
   link_expiry_days: number | null; link_issued: string | null;
   cosigners: {id: string; role: string}[];
   retention_days?: number | null; legal_hold?: boolean; legal_hold_reason?: string; legal_hold_set?: string | null;
+  /** MON-02: the currency every new version keeps, once money is on the record. */
+  currency_fixed?: string | null;
 };
 export type CosignView = {cosigner_id: string; role: string; signer: string; signed: string};
 

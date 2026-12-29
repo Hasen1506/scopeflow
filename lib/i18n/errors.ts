@@ -4,6 +4,7 @@
 import type {Translate} from './core';
 
 const RULES: [RegExp, string][] = [
+  [/money is already recorded on this agreement in/, 'decide.currency'],
   [/^Too many (?:requests|attempts)\b/, 'err.limited'],
   [/link was not found/, 'err.link'],
   [/closed (?:this link|their ContractLock account)|link is closed/, 'err.closed'],
