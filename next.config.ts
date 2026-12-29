@@ -83,9 +83,11 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // Review links are bearer secrets: never leak them via Referer.
       { source: "/review/:token*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/cosign/:token*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // L15 (gap audit): API responses (token PDFs, JSON) and bearer-token pages are never indexed.
       { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       { source: "/review/:token*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/cosign/:token*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },
 };

@@ -25,7 +25,7 @@ function unsalted(payload: string) { const {salt: _salt, ...rest} = JSON.parse(p
 async function ownedProject(request: Request, id: string) {
   const user = await owner(request);
   if (!user) return {error: json({error: 'Sign in or provide a valid API token.'}, 401)};
-  const project = await db().prepare('SELECT id,archived,timezone FROM projects WHERE id=? AND owner=?').bind(id, user).first<{id: string; archived: string | null; timezone: string | null}>();
+  const project = await db().prepare('SELECT id,archived,timezone FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user).first<{id: string; archived: string | null; timezone: string | null}>();
   if (!project) return {error: json({error: 'Project not found.'}, 404)};
   return {user, archived: !!project.archived, timezone: project.timezone};
 }

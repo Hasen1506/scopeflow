@@ -43,8 +43,16 @@ export async function readText(request: Request, limit: number): Promise<string>
 
 /** JSON.parse that refuses NUL characters: PostgreSQL cannot store them, so they would end as a 500. */
 export function parseJson(text: string): ReturnType<typeof JSON.parse> {
-  const nul = (_: string, v: unknown) => { if (typeof v === 'string' && v.includes('\0')) throw new SyntaxError('NUL character'); return v; };
+  const nul = (k: string, v: unknown) => { if (k.includes('\0') || typeof v === 'string' && v.includes('\0')) throw new SyntaxError('NUL character'); return v; };
   return text.includes('\\u0000') ? JSON.parse(text, nul) : JSON.parse(text);
+}
+
+/**
+ * JSON.parse for a message somebody else sent (e-mail, WhatsApp): NUL characters are left out rather
+ * than refused, because the provider would only send the same message again.
+ */
+export function parseMessageJson(text: string): ReturnType<typeof JSON.parse> {
+  return text.includes('\\u0000') ? JSON.parse(text, (_, v) => typeof v === 'string' ? v.replaceAll('\0', '') : v) : JSON.parse(text);
 }
 
 /** A form body (multipart or urlencoded) parsed only after it was read within `limit` bytes. */

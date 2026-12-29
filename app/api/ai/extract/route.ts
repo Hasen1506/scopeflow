@@ -1,8 +1,8 @@
 import {GoogleGenAI, Type} from '@google/genai';
 import {z} from 'zod';
 import {CAREFUL_MODELS} from '@/lib/llm';
-import {aiFailure, aiGate, aiOff} from '@/lib/ai-gate';
-import {failure, json, readText} from '@/lib/server';
+import {aiAllowance, aiFailure, aiGate, aiOff} from '@/lib/ai-gate';
+import {failure, json, parseJson, readText} from '@/lib/server';
 import {UNIVERSAL_VERTICALS, type VerticalId} from '@/lib/universal-verticals';
 
 export const runtime = 'nodejs';
@@ -31,12 +31,13 @@ function createGeminiClient() {
 }
 
 export async function POST(request: Request) {
-  let raw: unknown;
+  let raw: unknown, account: string;
   try {
     const gate = await aiGate(request);
     if (typeof gate !== 'string') return gate;
+    account = gate;
     const body = await readText(request, MAX_BYTES);
-    try { raw = JSON.parse(body); } catch { return json({error: 'Send the text or photo as JSON.'}, 400); }
+    try { raw = parseJson(body); } catch { return json({error: 'Send the text or photo as JSON.'}, 400); }
   } catch (e) { return failure(e); }
   const ai = createGeminiClient();
   if (!ai) return aiOff();
@@ -46,6 +47,10 @@ export async function POST(request: Request) {
 
   const {text, imageBase64, imageMimeType} = parsed.data;
   if (!text.trim() && !imageBase64) return json({error: 'Paste a message or add a photo first.'}, 400);
+  try {
+    const spent = await aiAllowance(account);
+    if (spent) return spent;
+  } catch (e) { return failure(e); }
 
   const verticalCatalog = UNIVERSAL_VERTICALS.map((v) => `${v.id}: ${v.name}`).join('\n');
 

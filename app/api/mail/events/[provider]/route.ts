@@ -1,4 +1,4 @@
-import {db, json, failure, readText} from '@/lib/server';
+import {db, json, failure, parseMessageJson, readText} from '@/lib/server';
 import {basicPasswordValid, parsePostmark, parseResend, parseSes, snsConfirmUrl, svixValid, tokenValid, type MailEvent, type SnsEnvelope} from '@/lib/mail-events';
 import {mailDevMode, suppress} from '@/lib/mail-outbox';
 
@@ -22,7 +22,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const secret = process.env.SCOPEFLOW_MAIL_WEBHOOK_SECRET?.trim() || (mailDevMode() ? DEV_WEBHOOK_SECRET : '');
     let event: MailEvent | null = null;
     let data: unknown;
-    try { data = JSON.parse(raw); } catch { return json({error: 'Provide the event as JSON.'}, 400); }
+    try { data = parseMessageJson(raw); } catch { return json({error: 'Provide the event as JSON.'}, 400); }
     if (provider === 'resend') {
       const key = process.env.RESEND_WEBHOOK_SECRET?.trim() || (mailDevMode() ? DEV_RESEND_SECRET : '');
       if (!key) return json({error: 'Resend webhooks are not configured (RESEND_WEBHOOK_SECRET).'}, 503);

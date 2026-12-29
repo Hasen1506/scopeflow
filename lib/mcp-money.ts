@@ -42,7 +42,7 @@ export const moneyValidators = {
 export const moneyWriteTools = ['propose_retainer_usage', 'issue_invoice', 'record_payment_received'];
 
 /** Keys that identify the client (or carry secrets) and are removed from every tool result. */
-const IDENTITY = /^(?:client_email|client_phone|client_address|email|phone|to|ip|user_agent|token|review_token|decision_context|context|otp_session|session_hash|code_hash)$/i;
+const IDENTITY = /^(?:client_email|client_phone|client_address|client_gstin|client_state|address|gstin|upi|upi_id|vpa|email|phone|to|ip|user_agent|token|review_token|decision_context|context|otp_session|session_hash|code_hash)$/i;
 export function withoutIdentity(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutIdentity);
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([k]) => !IDENTITY.test(k)).map(([k, v]) => [k, withoutIdentity(v)]));

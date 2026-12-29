@@ -28,7 +28,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
     if (!auth.scopes.includes('scopes:write')) return json({error: 'This credential cannot refund payments.'}, 403);
     const {id} = await ctx.params;
-    const project = await db().prepare('SELECT archived,timezone FROM projects WHERE id=? AND owner=?').bind(id, auth.user).first<{archived: string | null; timezone: string | null}>();
+    const project = await db().prepare('SELECT archived,timezone FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<{archived: string | null; timezone: string | null}>();
     if (!project) return json({error: 'Project not found.'}, 404);
     if (project.archived) return json({error: 'This project is archived. Restore it before refunding.', code: 'archived'}, 409);
     if (!await allowWrite('owner:' + auth.user, 10)) return json({error: 'Write limit reached. Try again in a minute.'}, 429);

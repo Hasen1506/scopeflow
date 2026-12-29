@@ -4,7 +4,7 @@ import {getUser} from '@/lib/auth/server';
 import {deleteLogin} from '@/lib/auth/firebase-admin';
 import {sessionCookies} from '@/lib/auth/session';
 import {forgetOwner} from '@/lib/events-store';
-import {db,json,body,hash} from '@/lib/server';
+import {db,json,body,hash,allowWrite} from '@/lib/server';
 import {closeAccountQuery, retainUntil, tombstoneRetentionYears} from '@/lib/retention-sql';
 import {cancelSubscription} from '@/lib/billing';
 
@@ -31,6 +31,7 @@ export async function GET(request:Request){try{
 export async function DELETE(request:Request){try{
  if(request.headers.get('origin')!==appOrigin(request)||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'Delete your data from the ContractLock website.'},403);
  const user=await browserUser(request);if(!user)return json({error:'Sign in to delete your ContractLock data.'},401);
+ if(!await allowWrite('owner:'+user.userId))return json({error:'Try again in a minute.'},429);
  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return json({error:'Confirm deletion with JSON.'},415);
  let raw;try{raw=await body(request);}catch{return json({error:'Provide a valid deletion confirmation.'},400);}
  if(!z.object({confirmation:z.literal('DELETE')}).strict().safeParse(raw).success)return json({error:'Type DELETE to confirm permanent deletion.'},400);

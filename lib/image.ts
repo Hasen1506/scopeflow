@@ -11,6 +11,7 @@ export const LOGO_MAX_SIDE = 2000;
 export type PdfImage = PdfImageData;
 export type Logo = {mime: 'image/png' | 'image/jpeg'; bytes: Uint8Array; width: number; height: number; hash: string};
 export class ImageError extends Error {}
+const tooWide = (width: number, height: number) => new ImageError(`The logo is ${width}×${height} pixels; use one at most ${LOGO_MAX_SIDE} pixels on each side.`);
 
 /** Decodes and checks a data: URL logo. Throws ImageError with a message for the owner. */
 export function parseLogo(dataUrl: string): Logo {
@@ -21,9 +22,14 @@ export function parseLogo(dataUrl: string): Logo {
   if (bytes.length > LOGO_MAX_BYTES) throw new ImageError(`The logo is ${Math.ceil(bytes.length / 1024)} KB; use an image under ${LOGO_MAX_BYTES / 1024} KB.`);
   const mime = m[1] as Logo['mime'];
   const {width, height} = mime === 'image/png' ? pngHeader(bytes) : jpegHeader(bytes);
-  if (width > LOGO_MAX_SIDE || height > LOGO_MAX_SIDE) throw new ImageError(`The logo is ${width}×${height} pixels; use one at most ${LOGO_MAX_SIDE} pixels on each side.`);
+  if (width > LOGO_MAX_SIDE || height > LOGO_MAX_SIDE) throw tooWide(width, height);
   pdfImage({mime, bytes, width, height, hash: ''}); // decodes fully, so a broken file is refused at upload
   return {mime, bytes, width, height, hash: createHash('sha256').update(bytes).digest('hex').slice(0, 32)};
+}
+/** The type and bytes of a logo that parseLogo already checked when it was saved, without decoding the picture again. */
+export function storedLogo(dataUrl: string): Pick<Logo, 'mime' | 'bytes'> | null {
+  const m = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  return m ? {mime: m[1] as Logo['mime'], bytes: new Uint8Array(Buffer.from(m[2], 'base64'))} : null;
 }
 export const logoDataUrl = (logo: Pick<Logo, 'mime' | 'bytes'>) => `data:${logo.mime};base64,${Buffer.from(logo.bytes).toString('base64')}`;
 
@@ -74,9 +80,11 @@ export function decodePng(b: Uint8Array): {width: number; height: number; colors
   const channels = ({0: 1, 2: 3, 3: 1, 4: 2, 6: 4} as Record<number, number>)[type];
   const okDepth = type === 3 ? [1, 2, 4, 8].includes(depth) : [8, 16].includes(depth);
   if (!channels || !okDepth || !width || !height) throw new ImageError('This PNG format is not supported; save the logo as a standard 8-bit PNG.');
-  let raw: Buffer;
-  try { raw = inflateSync(Buffer.concat(chunks.filter(c => c.type === 'IDAT').map(c => Buffer.from(c.data)))); } catch { throw new ImageError('The PNG image data is damaged.'); }
+  if (width > LOGO_MAX_SIDE || height > LOGO_MAX_SIDE) throw tooWide(width, height);
   const bitsPerPixel = channels * depth, stride = Math.ceil(width * bitsPerPixel / 8), bpp = Math.max(1, bitsPerPixel >> 3);
+  let raw: Buffer;
+  // SEC-03: 100 KB can unpack to 100 MB. Never unpack more than the size in the header needs (a little slack for trailing bytes).
+  try { raw = inflateSync(Buffer.concat(chunks.filter(c => c.type === 'IDAT').map(c => Buffer.from(c.data))), {maxOutputLength: height * (stride + 1) + 64 * 1024}); } catch { throw new ImageError('The PNG image data is damaged.'); }
   if (raw.length < height * (stride + 1)) throw new ImageError('The PNG image data is truncated.');
   const out = new Uint8Array(height * stride);
   for (let y = 0; y < height; y++) {

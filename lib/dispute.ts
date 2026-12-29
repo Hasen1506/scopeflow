@@ -1,3 +1,4 @@
+import {csvEscapeCell} from './event-csv';
 import {PdfDocument, wrap, type Font} from './pdf';
 import {stamp, validTimeZone} from './time';
 
@@ -192,6 +193,6 @@ export const MSMED_PACK_FILES: PackManifestEntry[] = [
   {name: 'msmed-interest.json', description: 'The same computation as JSON, with the Bank Rate table and sources'},
   {name: 'acceptance.json', description: 'Delivery and acceptance evidence (s.2(b)): delivery, acceptance or objection dates'},
 ];
-/** CSV cell. */
-export const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+/** CSV cell. SEC-07: text a spreadsheet would run as a formula is made plain text; numbers stay numbers. */
+export const csvCell = (v: unknown) => csvEscapeCell(typeof v === 'number' ? v : v == null ? '' : String(v));
 export const csv = (rows: unknown[][]) => rows.map(r => r.map(csvCell).join(',')).join('\n') + '\n';

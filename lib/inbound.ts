@@ -64,26 +64,33 @@ const verdict = (v: unknown) => { const m = /\b(pass|fail|softfail|neutral|none|
  * SPF/DKIM/DMARC verdicts from the inbound provider: Postmark's Headers (Received-SPF,
  * Authentication-Results), SES receiving (receipt.spfVerdict/dkimVerdict/dmarcVerdict.status) or
  * generic {spf, dkim, dmarc} fields. Null where the provider gave none.
+ * SEC-05: every server puts its header above the ones already there, so only the first of each is
+ * the receiving server's. Anything below it, and any ARC copy, may have been written by the sender.
  */
 export function authVerdicts(r: Record<string, unknown>): AuthVerdicts {
   const out: AuthVerdicts = {spf: verdict(r.spf), dkim: verdict(r.dkim), dmarc: verdict(r.dmarc)};
   const receipt = r.receipt as Record<string, {status?: unknown}> | undefined;
   if (receipt) { out.spf ??= verdict(receipt.spfVerdict?.status); out.dkim ??= verdict(receipt.dkimVerdict?.status); out.dmarc ??= verdict(receipt.dmarcVerdict?.status); }
   const headers = Array.isArray(r.Headers) ? r.Headers as {Name?: unknown; Value?: unknown}[] : [];
-  for (const h of headers) {
-    const name = String(h?.Name ?? '').toLowerCase(), value = String(h?.Value ?? '');
-    if (name === 'received-spf') out.spf ??= verdict(value);
-    if (name === 'authentication-results' || name === 'arc-authentication-results') {
-      out.spf ??= verdict(/\bspf=(\w+)/i.exec(value)?.[1]);
-      out.dkim ??= verdict(/\bdkim=(\w+)/i.exec(value)?.[1]);
-      out.dmarc ??= verdict(/\bdmarc=(\w+)/i.exec(value)?.[1]);
-    }
+  const first = (name: string) => { const h = headers.find(x => String(x?.Name ?? '').toLowerCase() === name); return h ? String(h.Value ?? '') : null; };
+  const receivedSpf = first('received-spf'), results = first('authentication-results');
+  if (receivedSpf !== null) out.spf ??= verdict(receivedSpf);
+  if (results !== null) {
+    out.spf ??= verdict(/\bspf=(\w+)/i.exec(results)?.[1]);
+    // One mail can carry several signatures; one that passes is enough.
+    const dkim = [...results.matchAll(/\bdkim=(\w+)/gi)].map(m => verdict(m[1]));
+    out.dkim ??= dkim.includes('pass') ? 'pass' : dkim[0] ?? null;
+    out.dmarc ??= verdict(/\bdmarc=(\w+)/i.exec(results)?.[1]);
   }
   return out;
 }
-/** "fail" when the provider says the sender is forged (SPF or DMARC fail without a DKIM pass, or a DKIM fail without an SPF pass). */
+/**
+ * "fail" when the provider says the sender is forged: a DMARC fail (nothing that passed belongs to the
+ * domain in From, so a DKIM pass there is somebody else's), an SPF fail without a DKIM pass, or a DKIM
+ * fail without an SPF pass.
+ */
 export function authOutcome(a: AuthVerdicts): 'pass' | 'fail' | 'unknown' {
-  if (a.dmarc === 'fail' && a.dkim !== 'pass') return 'fail';
+  if (a.dmarc === 'fail') return 'fail';
   if ((a.spf === 'fail' || a.spf === 'softfail') && a.dkim !== 'pass') return 'fail';
   if (a.dkim === 'fail' && a.spf !== 'pass') return 'fail';
   return a.spf === 'pass' || a.dkim === 'pass' ? 'pass' : 'unknown';

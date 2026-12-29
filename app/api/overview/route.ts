@@ -1,5 +1,5 @@
 import {IN_FORCE} from '@/lib/ledger-server';
-import {db, json, owner, failure} from '@/lib/server';
+import {db, json, owner, allowRead, failure} from '@/lib/server';
 import {computeAgreement, deliveriesOf, openRequests, paymentAnswers, paymentsOf, refusedDelivery, type LedgerEntry, feeToDate} from '@/lib/ledger';
 import {computeInsights} from '@/lib/insights';
 import {totals} from '@/lib/money';
@@ -25,14 +25,15 @@ export async function GET(request: Request) {
   try {
     const user = await owner(request);
     if (!user) return json({error: 'Sign in or provide a valid API token.'}, 401);
+    if (!await allowRead('owner:' + user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const database = db();
     const [latest, rows, claimed, asked, invoiced] = await Promise.all([
       database.prepare(`SELECT v.project_id,v.version,v.status,v.content,f.version AS in_force,f.content AS in_force_content,p.last_sent,p.sent_version,p.reminders,rv.first_viewed,rv.last_viewed,rv.views FROM versions v JOIN projects p ON p.id=v.project_id AND p.latest=v.version LEFT JOIN versions f ON f.project_id=p.id AND f.version=${IN_FORCE} LEFT JOIN review_views rv ON rv.project_id=v.project_id AND rv.version=v.version WHERE p.owner=? AND p.owner_deleted IS NULL ORDER BY p.created DESC,p.id DESC LIMIT ${MAX_PROJECTS}`).bind(user).all<Row>(),
       database.prepare('SELECT e.project_id,e.seq,e.kind,e.baseline_version,e.actor,e.payload,e.created FROM ledger_entries e JOIN projects p ON p.id=e.project_id WHERE p.owner=? AND p.owner_deleted IS NULL ORDER BY e.project_id,e.seq').bind(user).all<EntryRow>(),
       // Money a client says they sent, waiting for the owner to confirm it arrived.
-      database.prepare("SELECT c.project_id,c.currency,COUNT(*) AS n,SUM(c.amount_minor) AS amount FROM scopeflow.payment_claims c JOIN projects p ON p.id=c.project_id WHERE p.owner=? AND c.status='pending' GROUP BY c.project_id,c.currency").bind(user).all<{project_id: string; currency: string; n: number | string; amount: number | string}>(),
+      database.prepare("SELECT c.project_id,c.currency,COUNT(*) AS n,SUM(c.amount_minor) AS amount FROM scopeflow.payment_claims c JOIN projects p ON p.id=c.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND c.status='pending' GROUP BY c.project_id,c.currency").bind(user).all<{project_id: string; currency: string; n: number | string; amount: number | string}>(),
       // Questions still being settled: whose turn each one is.
-      database.prepare("SELECT s.project_id,s.seq,s.kind,s.actor,s.payload,s.created FROM scopeflow.side_entries s JOIN projects p ON p.id=s.project_id WHERE p.owner=? AND s.kind IN ('point','point_reply') ORDER BY s.project_id,s.seq").bind(user).all<{project_id: string; seq: number; kind: 'point' | 'point_reply'; actor: 'owner' | 'client'; payload: string; created: string}>(),
+      database.prepare("SELECT s.project_id,s.seq,s.kind,s.actor,s.payload,s.created FROM scopeflow.side_entries s JOIN projects p ON p.id=s.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND s.kind IN ('point','point_reply') ORDER BY s.project_id,s.seq").bind(user).all<{project_id: string; seq: number; kind: 'point' | 'point_reply'; actor: 'owner' | 'client'; payload: string; created: string}>(),
       database.prepare('SELECT DISTINCT i.project_id FROM scopeflow.invoices i JOIN projects p ON p.id=i.project_id WHERE p.owner=? AND p.owner_deleted IS NULL').bind(user).all<{project_id: string}>(),
     ]);
     const docs = invoiced.results.length ? await loadDocsOf(readSql(), invoiced.results.map(r => r.project_id)) : null, today = new Date().toISOString().slice(0, 10);
