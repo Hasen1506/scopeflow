@@ -1,6 +1,6 @@
 # Audit of Dec 29: configuration, deployment files, the tests' own quality, the API description, dead code
 
-Proof names are tests. "P" is `tests/property/audit-dec29-setup.test.mjs` (pure), "S" is `tests/ws-audit-dec29-setup.mjs` (server and database). Run against the old code, all of them fail except ARC-04, TST-01 and INF-04, which guard things that already worked.
+Proof names are tests. "P" is `tests/property/audit-dec29-setup.test.mjs` (pure), "S" is `tests/ws-audit-dec29-setup.mjs` (server and database). Run against the old code, all of them fail except ARC-04, TST-01, INF-04 and the one on unsigned tokens, which guard things that already worked.
 
 | ID | What | Verdict | Proof |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Proof names are tests. "P" is `tests/property/audit-dec29-setup.test.mjs` (pure)
 | INF-10 | Tests and scripts are never type-checked | Fixed: `npm run typecheck` checks them too (`tsconfig.tests.json`; kept apart so that `next build` does not need the test tools). It found a scenario that tested a title of "undefined" and a place that does not exist | `npm run typecheck` in CI |
 | TST-01 | Three requirements are proven only by reading configuration files | Fixed where it matters: the deploy step is run with two roles, and what `render.yaml` starts must exist. The 512 MB build is run by CI itself. The hosting plan can only be read from the file | S "TST-01, OP-02...", P "INF-09..." |
 | TST-02 | The sign-in stand-in ignores a disabled account | Fixed | S "TST-02..." |
-| TST-02 | It issues unsigned tokens | Not a bug: Google's own emulator does, and the server takes them only when its address is localhost | `tests/property/ws-02-identity.test.mjs` |
+| TST-02 | It issues unsigned tokens | Not a bug: Google's own emulator does, and the server takes them only when its own address is localhost. That refusal had no test; now it has | P "TST-02: unsigned tokens..." |
 | TST-02 | The payment stand-ins accept any key but one, too large a Stripe refund, a repeated key for something else, any OAuth refresh or revoke, odd amounts | Fixed in both | P "TST-02..." |
 | TST-02 | The Stripe stand-in in `tsa-service.mjs` checks no key | Fixed | same; `tests/operations.mjs` |
 | TST-02 | Exchange rates always dated 2026-10-01 | Not a bug: a fixed rate and date are what make the expected amounts exact | - |

@@ -312,3 +312,14 @@ test('LEFT-2: a refund that names no payment comes off the money received before
   const r = allocate({payments: [{seq: 1, amount: 59000, date}, {seq: 3, amount: -59000, date}, {seq: 5, amount: 118000, date}], receiptVouchers: [{seq: 1, payment_seq: 1, total: 59000}], invoices: [{seq: 1, issued: date, due: date, total: 118000, credited: 0, tds: 0}], today: '2026-10-20'});
   assert.deepEqual([r.receipt_vouchers[0].covered, r.invoices[0].open, r.invoices[0].status, r.unapplied], [0, 0, 'paid', 0]);
 });
+test('TST-02: unsigned tokens of the sign-in stand-in are refused unless the server’s own address is localhost', async () => {
+  const {emulatorMisused, verifyIdToken} = await import('../../lib/auth/firebase-admin.ts'), host = {FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:1'};
+  for (const APP_URL of [undefined, '', 'nonsense', 'https://contractlock.ai.studio', 'https://localhost.evil.example']) assert.equal(emulatorMisused({...host, APP_URL}), true, String(APP_URL));
+  assert.equal(emulatorMisused({...host, APP_URL: 'http://localhost:5173'}), false);
+  assert.equal(emulatorMisused({APP_URL: 'https://contractlock.ai.studio'}), false);
+  const b64 = v => Buffer.from(JSON.stringify(v)).toString('base64url'), {projectId} = JSON.parse(read('firebase-applet-config.json')), now = Math.floor(Date.now() / 1000);
+  const token = `${b64({alg: 'none', typ: 'JWT'})}.${b64({iss: 'https://securetoken.google.com/' + projectId, aud: projectId, iat: now, exp: now + 3600, auth_time: now, sub: 'u1', email: 'a@example.test', email_verified: true})}.`;
+  const kept = {...process.env}, quiet = console.error;
+  try { console.error = () => {}; Object.assign(process.env, host, {APP_URL: 'https://contractlock.ai.studio'}); assert.equal(await verifyIdToken(token), null); }
+  finally { console.error = quiet; for (const k of ['FIREBASE_AUTH_EMULATOR_HOST', 'APP_URL']) if (kept[k] === undefined) delete process.env[k]; else process.env[k] = kept[k]; }
+});
