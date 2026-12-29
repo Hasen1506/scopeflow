@@ -2,9 +2,9 @@ import {z} from 'zod';
 import {db, json, owner, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {checkEntry, computeAgreement, payloadSchemas, type ChangeOrder, type EntryKind, type LedgerEntry, type Actor} from '@/lib/ledger';
 import {changeBlocked, loadLedger, appendEntries, LedgerConflict} from '@/lib/ledger-server';
-import {closingLines, earlierBlocks, openingQuotas, overageOf, periodBounds, periodOf, retainerStatement} from '@/lib/retainer';
+import {beforeRetainer, closingLines, earlierBlocks, openingQuotas, overageOf, periodBounds, periodOf, retainerStatement} from '@/lib/retainer';
 import {rateCardFor, rateItemFor, priceLine} from '@/lib/rate-card';
-import {entryContext} from '@/lib/ledger-math';
+import {dayIn, entryContext} from '@/lib/ledger-math';
 import {fromMinor, timesMinor} from '@/lib/minor';
 import {dateString, itemsOf, type Scope} from '@/lib/scope';
 type Ctx = {params: Promise<{id: string}>};
@@ -96,6 +96,10 @@ export async function POST(request: Request, ctx: Ctx) {
     const current = ledger.entries.filter(e => e.baseline_version === baseline.version);
     const context = entryContext(access.timezone, baseline.decided);
 
+    // LEFT-4: the first retainer this client approved, also when a newer version replaced it since.
+    const first = await db().prepare("SELECT decided FROM versions WHERE project_id=? AND status='approved' AND content::jsonb->>'engagement'='retainer' ORDER BY version LIMIT 1").bind(id).first<{decided: string | null}>();
+    const since = first?.decided ? dayIn(first.decided, access.timezone) : null;
+
     const planned: Planned[] = [];
     const head = ledger.entries.at(-1)?.seq ?? 0; // AGR-06: the project's own last entry, not this version's
     const plannedOpen = (key: string) => {
@@ -114,7 +118,7 @@ export async function POST(request: Request, ctx: Ctx) {
       if (content.retainer!.renewal === 'auto') {
         const [y, m] = req.period.split('-').map(Number);
         const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}`;
-        if (!view.periods.some(x => x.period === next) && !earlierBlocks(ledger.earlier!, next)) plannedOpen(next);
+        if (!view.periods.some(x => x.period === next) && !earlierBlocks(ledger.earlier!, next) && !beforeRetainer(next, since)) plannedOpen(next);
       }
     } else {
       const key = periodOf(req.date);
@@ -154,7 +158,9 @@ export async function POST(request: Request, ctx: Ctx) {
     if (wait) return json({error: `This usage goes over the quota, which needs a change order. ${wait}`, code: 'newer_version_pending'}, 409);
     // AGR-01: a month that a replaced version closed, or went past, is not opened again.
     for (const p of planned) if (p.kind === 'period_open') {
-      const blocked = earlierBlocks(ledger.earlier!, (p.payload as {period: string}).period);
+      const month = (p.payload as {period: string}).period, early = beforeRetainer(month, since);
+      if (early) return json({error: early, code: 'before_retainer'}, 400);
+      const blocked = earlierBlocks(ledger.earlier!, month);
       if (blocked) return json({error: blocked}, 409);
     }
     // Validate each planned entry against the agreement as it will be when that entry lands.

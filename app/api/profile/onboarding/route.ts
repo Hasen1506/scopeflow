@@ -7,7 +7,8 @@ import {COUNTRIES, UDYAM_CATEGORIES, UDYAM_PATTERN, profileFromRow, type Profile
 import {checkGstin} from '@/lib/gstin';
 import {VPA_MESSAGE, VPA_PATTERN, upiLink} from '@/lib/vpa';
 import {MODES, modeDefaults, type Mode} from '@/lib/mode';
-import {DEFAULT_RETENTION_DAYS} from '@/lib/settings';
+import {DEFAULT_RETENTION_DAYS, effectiveRetentionDays, keepsLess} from '@/lib/settings';
+import {websiteOnly} from '@/lib/identity';
 import {auditEvent} from '@/lib/billing';
 // LT-04/SF-11: first-run onboarding in one save: workspace mode, country → currency and time
 // zone, business details (GSTIN optional, Udyam optional), UPI VPA. Fields not sent keep their
@@ -48,6 +49,10 @@ export async function POST(request: Request) {
       gstin = g.gstin; gstState = g.state;
     }
     if (o.udyam_number && o.country !== 'IN') return json({error: 'Udyam registration is for Indian enterprises; choose India or leave it empty.', field: 'udyam_number'}, 400);
+    if (auth.via !== 'session' && modeDefaults(o.mode).retention_required) {
+      const own = (await db().prepare('SELECT context_retention_days FROM account_settings WHERE owner=?').bind(auth.user).first<{context_retention_days: number | null}>())?.context_retention_days ?? null;
+      if (keepsLess(effectiveRetentionDays({context_retention_days: own}), own ?? DEFAULT_RETENTION_DAYS)) return websiteOnly();
+    }
     const now = new Date().toISOString(), orNull = (v: string) => v || null;
     const row = await db().prepare(`INSERT INTO business_profiles (owner,business_name,tax_id,gst_state,upi_vpa,udyam_number,udyam_date,udyam_category,default_currency,default_tax_label,default_tax_pct,default_payment_terms,updated,payment_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT (owner) DO UPDATE SET payment_details=coalesce(excluded.payment_details,business_profiles.payment_details),business_name=coalesce(excluded.business_name,business_profiles.business_name),tax_id=coalesce(excluded.tax_id,business_profiles.tax_id),gst_state=coalesce(excluded.gst_state,business_profiles.gst_state),upi_vpa=coalesce(excluded.upi_vpa,business_profiles.upi_vpa),udyam_number=coalesce(excluded.udyam_number,business_profiles.udyam_number),udyam_date=coalesce(excluded.udyam_date,business_profiles.udyam_date),udyam_category=coalesce(excluded.udyam_category,business_profiles.udyam_category),default_currency=excluded.default_currency,default_tax_label=excluded.default_tax_label,default_tax_pct=excluded.default_tax_pct,default_payment_terms=coalesce(excluded.default_payment_terms,business_profiles.default_payment_terms),updated=excluded.updated RETURNING *`)

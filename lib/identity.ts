@@ -81,6 +81,9 @@ export function isLinkReadonly(v: LinkVersion): boolean {
   return readonlyReason(v) !== null;
 }
 
+/** SEC-10: reply to an API key that would lift a legal hold or keep records for less time. */
+export const websiteOnly = () => json({error: 'An API key cannot lift a legal hold or shorten how long records are kept. Do it on the ContractLock website, signed in.', code: 'session_required'}, 403);
+
 /** M16: reply for identity-field changes from anything but a freshly authenticated browser session. */
 export const REAUTH_WINDOW_MS = 10 * 60_000;
 export async function requireFreshSession(auth: Auth): Promise<Response | null> {

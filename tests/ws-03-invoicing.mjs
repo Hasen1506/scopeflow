@@ -10,7 +10,7 @@ import {execFileSync, spawnSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {signIn, ack, localSql} from './support/local.mjs';
+import {signIn, ack, coAck, localSql} from './support/local.mjs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
@@ -51,7 +51,7 @@ const pay = (x, amount, extra = {}) => call(`${x.P}/ledger`, {method: 'POST', co
 async function changeOrder(x, fee_delta, title = 'Extra pack size') {
   const co = await call(`${x.P}/ledger`, {method: 'POST', cookie: x.cookie, body: {kind: 'change_order', baseline_version: 1, payload: {title, fee_delta}}});
   eq(co.status, 201, JSON.stringify(co.data));
-  eq((await call(`/api/review/${x.token}/change-order`, {method: 'POST', body: {seq: co.data.seq, decision: 'approved', signer: 'Meera', comment: ''}})).status, 200);
+  eq((await call(`/api/review/${x.token}/change-order`, {method: 'POST', body: await coAck(base, x.token, {seq: co.data.seq, decision: 'approved', signer: 'Meera', comment: ''})})).status, 200);
   return co.data.seq;
 }
 

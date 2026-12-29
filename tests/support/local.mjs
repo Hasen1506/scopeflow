@@ -41,6 +41,14 @@ export function localSql(command) {
   assert.equal(result.status, 0, result.stderr + result.stdout);
   return JSON.parse(result.stdout);
 }
+/** The same for a yes to a change order (REC-23): the hash of the change exactly as the client's page got it. */
+export async function coAck(base, token, body) {
+  await import('./ts-resolve.mjs');
+  const { coSha256 } = await import('../../lib/ledger.ts');
+  const { scope, ledger } = await (await fetch(base + '/api/review/' + token)).json();
+  const co = ledger?.agreement?.change_orders.find(c => c.seq === body.seq);
+  return { ...body, acknowledged: true, co_sha256: co ? await coSha256(co, scope.content) : '0'.repeat(64) };
+}
 // SF-15: client decisions must carry the reviewer's acknowledgement and the SHA-256 of
 // the exact content shown. Fetches the version through its review link like a browser.
 export async function ack(base, token, body) {

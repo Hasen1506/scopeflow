@@ -1,5 +1,6 @@
 import {test, expect, type Page, type APIRequestContext} from '@playwright/test';
 import {createHash} from 'node:crypto';
+import {coSha256} from '../../lib/ledger';
 
 // WS-03 in the browser: the invoice panel shows what is left to invoice and it decreases after each
 // invoice (C2); TDS chosen on an invoice shows the expected TDS and the net receivable (H19); an
@@ -58,7 +59,8 @@ test('ws-03: cap, TDS, change-order tax and MSMED interest in the invoice panel'
 
   // M7: an approved change order of +₹7,500.50 is offered with its tax.
   const co = await api(rq, 'POST', `/api/scopes/${project_id}/ledger`, {kind: 'change_order', baseline_version: 1, payload: {title: 'Odd paisa', fee_delta: 7500.50}});
-  await api(rq, 'POST', `/api/review/${token}/change-order`, {seq: co.seq, decision: 'approved', signer: 'Meera', comment: ''});
+  const seen = await api(rq, 'GET', `/api/review/${token}`), change = seen.ledger.agreement.change_orders.find((c: {seq: number}) => c.seq === co.seq);
+  await api(rq, 'POST', `/api/review/${token}/change-order`, {seq: co.seq, decision: 'approved', signer: 'Meera', comment: '', acknowledged: true, co_sha256: await coSha256(change, seen.scope.content)});
   const inv = await api(rq, 'GET', `/api/scopes/${project_id}/invoices`);
   // This seller is GST-registered in Tamil Nadu and the place of supply is the same state, so the CO is
   // taxed per head (CGST + SGST): ₹1,350.10 / ₹8,850.60, plan §9.3. The single-head figure

@@ -1,4 +1,4 @@
-import {signIn,ack} from './support/local.mjs';
+import {signIn,ack,coAck} from './support/local.mjs';
 // Ledger lifecycle against a running local preview: `node tests/ledger.mjs`.
 // Creates disposable fictional fixtures in the local account only.
 import assert from 'node:assert/strict';
@@ -49,13 +49,13 @@ status(await call(L,'POST',{kind:'goodwill',baseline_version:1,payload:{title:'P
 
 // Client decisions through the existing review link.
 const RC='/api/review/'+token+'/change-order';
-status(await call(RC,'POST',{seq:1,decision:'approved',signer:'F',comment:''},false),400);
+status(await call(RC,'POST',await coAck(base,token,{seq:1,decision:'approved',signer:'F',comment:''}),false),400);
 status(await call(RC,'POST',{seq:2,decision:'declined',signer:'Fictional Reviewer',comment:''},false),400);
-status(await call(RC,'POST',{seq:1,decision:'approved',signer:'Fictional Reviewer',comment:'Go ahead'},false),200);
+status(await call(RC,'POST',await coAck(base,token,{seq:1,decision:'approved',signer:'Fictional Reviewer',comment:'Go ahead'}),false),200);
 status(await call(RC,'POST',{seq:1,decision:'declined',signer:'Fictional Reviewer',comment:'Changed my mind'},false),409);
-status(await call(RC,'POST',{seq:3,decision:'approved',signer:'Fictional Reviewer',comment:''},false),409);
+status(await call(RC,'POST',await coAck(base,token,{seq:3,decision:'approved',signer:'Fictional Reviewer',comment:''}),false),409);
 status(await call(L,'POST',{kind:'settle',baseline_version:1,payload:{ref_seq:2,outcome:'withdrawn'}}),201);
-status(await call(RC,'POST',{seq:2,decision:'approved',signer:'Fictional Reviewer',comment:''},false),409);
+status(await call(RC,'POST',await coAck(base,token,{seq:2,decision:'approved',signer:'Fictional Reviewer',comment:''}),false),409);
 
 const owner=await call(L);status(owner,200);
 const a=owner.value.agreement;
@@ -99,7 +99,7 @@ eq(exported.value.ledger_entries.find(e=>e.kind==='goodwill'&&e.payload.visible=
 status(await call('/api/scopes/'+project+'/export','GET',undefined,false),401);
 status(await call('/api/scopes/missing-local-fixture/export'),404);
 status(await call(L,'POST',{kind:'change_order',baseline_version:1,payload:co}),409);
-status(await call(RC,'POST',{seq:1,decision:'approved',signer:'Fictional Reviewer',comment:''},false),409);
+status(await call(RC,'POST',await coAck(base,token,{seq:1,decision:'approved',signer:'Fictional Reviewer',comment:''}),false),409);
 status(await call('/api/review/'+revised.value.scope.token,'POST',await ack(base,revised.value.scope.token,{decision:'approved',signer:'Fictional Reviewer',comment:'',version:2}),false),200);
 status(await call(L,'POST',{kind:'goodwill',baseline_version:1,payload:{title:'Late',value:1}}),409);
 status(await call(L,'POST',{kind:'change_order',baseline_version:2,payload:co,request_id:rid}),409);

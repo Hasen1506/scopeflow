@@ -5,7 +5,7 @@
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {fc} from '../support/property.mjs';
-import {base, call, database, owner, project, changeOrder, clearLimits as clearAllLimits} from './support.mjs';
+import {base, call, database, owner, project, changeOrder, coYes, clearLimits as clearAllLimits} from './support.mjs';
 
 let db, A, F, approved, pending, revoked;
 const clearLimits = () => clearAllLimits(db); // changed by WS-10 (M26): read limits are in server memory
@@ -90,7 +90,7 @@ test('a review-link token can only settle change orders: client-side entries are
   const mine = await call(`/api/scopes/${approved.project_id}/ledger`, {cookie: A.cookie});
   assert.ok(!mine.json.entries.some(e => e.seq === seq), 'the token\'s own ledger has no entry with that number');
   await clearLimits();
-  const res = await call(`/api/review/${approved.token}/change-order`, {method: 'POST', body: {seq, decision: 'approved', signer: 'Fictional Client', comment: ''}});
+  const res = await call(`/api/review/${approved.token}/change-order`, {method: 'POST', body: await coYes(approved.token, seq)});
   assert.equal(res.status, 409, JSON.stringify(res.json));
   const ledger = await call(`/api/scopes/${other.project_id}/ledger`, {cookie: A.cookie});
   assert.equal(ledger.json.agreement.pending, 2);
@@ -104,7 +104,7 @@ const foreignOrigin = fc.oneof(
 test('foreign Origins are rejected on every state-changing route and change nothing', async () => {
   const before = await snapshot(A.id);
   const routes = ownerRoutes().filter(([m]) => m !== 'GET');
-  const review = [['POST', `/api/review/${pending.token}`, {decision: 'approved', signer: 'Forged', comment: '', version: 1, acknowledged: true, content_sha256: '0'.repeat(64)}], ['POST', `/api/review/${approved.token}/change-order`, {seq: 1, decision: 'approved', signer: 'Forged', comment: ''}]];
+  const review = [['POST', `/api/review/${pending.token}`, {decision: 'approved', signer: 'Forged', comment: '', version: 1, acknowledged: true, content_sha256: '0'.repeat(64)}], ['POST', `/api/review/${approved.token}/change-order`, {seq: 1, decision: 'approved', signer: 'Forged', comment: '', acknowledged: true, co_sha256: '0'.repeat(64)}]];
   const all = [...routes, ...review];
   await fc.assert(fc.asyncProperty(fc.integer({min: 0, max: all.length - 1}), foreignOrigin, async (r, origin) => {
     const [method, path, body] = all[r];

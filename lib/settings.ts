@@ -36,6 +36,13 @@ export function effectiveRetentionDays(settings: Pick<Settings, 'context_retenti
   return settings.context_retention_days ?? defaultRetentionDays(env);
 }
 /**
+ * SEC-10: whether a period of `after` days keeps records for less time than `before` (null: until they are deleted).
+ * Shortening one deletes for good, so it is done by the owner on the website, never by an API key.
+ */
+export const keepsLess = (before: number | null, after: number | null) => after !== null && (before === null || after < before);
+/** The period an Enterprise workspace starts with: the owner's own, else the 180-day default, and 30 days at least. */
+export const enterpriseRetention = (own: number | null) => Math.max(own ?? DEFAULT_RETENTION_DAYS, 30);
+/**
  * SF-17: rules a mode adds to the settings. Enterprise requires a retention policy of 30–3650
  * days (no "server default"); other modes accept 1–3650 days or the server default. Returns an
  * error message, or null when the settings are allowed.

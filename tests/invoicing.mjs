@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {signIn, ack, localSql} from './support/local.mjs';
+import {signIn, ack, coAck, localSql} from './support/local.mjs';
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
 assert.ok(process.env.SCOPEFLOW_CRON_SECRET && process.env.SCOPEFLOW_FX_URL, 'Run with SCOPEFLOW_CRON_SECRET and SCOPEFLOW_FX_URL set (server and tests).');
@@ -152,7 +152,7 @@ eq(topUp.status, 201);
 {
   const view = await call('/api/review/' + token);
   ok(view.data.ledger.entries.some(e => e.kind === 'change_order' && e.payload.bank_delta === 5), 'client sees the bank top-up');
-  eq((await call(`/api/review/${token}/change-order`, {method: 'POST', body: {seq: topUp.data.seq, decision: 'approved', signer: 'Meera', comment: ''}})).status, 200);
+  eq((await call(`/api/review/${token}/change-order`, {method: 'POST', body: await coAck(base, token, {seq: topUp.data.seq, decision: 'approved', signer: 'Meera', comment: ''})})).status, 200);
   eq((await call(L, {cookie})).data.agreement.bank.allowed, 15);
   const statement = await pdfText(`${P}/statement`, cookie);
   for (const s of ['PAYMENT SCHEDULE', 'On signature (40%)', 'REVISION HOURS', '11.5h of 15h used']) ok(statement.includes(s), 'statement states ' + s);

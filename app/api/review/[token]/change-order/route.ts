@@ -22,14 +22,9 @@ const decisionSchema = z.object({
   co_sha256: z.string().optional(),
 }).strict();
 
-/**
- * H17 transition: until the client page sends the proof (WS-07 mounts CoCard), a decision in the
- * pre-WS-05 shape (neither `acknowledged` nor `co_sha256`) is still accepted and recorded exactly as
- * before (no proof in the settle payload); the receipt reports the hash of the change order served. SCOPEFLOW_CO_PROOF=strict refuses that shape (400).
- * Any request that carries either field must carry both, and the hash must match (409 co_changed).
- */
-function legacyAllowed(env: Record<string, string | undefined> = process.env) { return env.SCOPEFLOW_CO_PROOF !== 'strict'; }
-
+// REC-23: a yes counts only with the proof of what the client saw (400 co_proof_required). A no changes nothing in the
+// agreement, so it may come without; it is then recorded without the proof fields. Any request that carries either field must
+// carry both, and the hash must match (409 co_changed). Yeses recorded before this rule stay valid as they are.
 // The client settles change orders through the review link of the approved baseline.
 export async function POST(request: Request, ctx: Ctx) {
   try {
@@ -47,7 +42,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const input = decisionSchema.safeParse(raw);
     if (!input.success) return json({error: 'Enter your name and a valid decision.'}, 400);
     const proofSent = input.data.acknowledged !== undefined || input.data.co_sha256 !== undefined;
-    if (proofSent || !legacyAllowed()) {
+    if (proofSent || input.data.decision === 'approved') {
       if (input.data.acknowledged !== true) return json({error: 'Confirm that you reviewed this change order before recording a decision.', code: 'co_proof_required'}, 400);
       if (!input.data.co_sha256 || !/^[a-f0-9]{64}$/.test(input.data.co_sha256)) return json({error: 'Your page did not send the fingerprint of the change order you reviewed. Reload the page and try again.', code: 'co_proof_required'}, 400);
     }
@@ -57,9 +52,8 @@ export async function POST(request: Request, ctx: Ctx) {
     const co = ledger.agreement.change_orders.find(c => c.seq === input.data.seq);
     const proof = co ? {co_sha256: await coSha256(co, ledger.content), total_incl_tax_minor: coTotals(co, ledger.content).total_incl_tax_minor} : null;
     if (proof && proofSent && proof.co_sha256 !== input.data.co_sha256 && co?.status === 'proposed') return json({error: 'This change order is not the one your page showed. Reload to see the current version before deciding.', code: 'co_changed'}, 409);
-    // The proof goes on the record only when the client's page sent it: a legacy-shape decision keeps
-    // the exact pre-WS-05 settle payload (so existing exports and goldens are unchanged); its receipt
-    // still reports the hash the server computed for the change order it served.
+    // The proof goes on the record only when it was sent: a no without it keeps the plain settle payload, and
+    // its receipt still reports the hash the server computed for the change order it served.
     const payload = settleSchema.parse({ref_seq: input.data.seq, outcome: input.data.decision, signer: input.data.signer, comment: input.data.comment, ...(proofSent ? {acknowledged: true, ...(proof ?? {})} : {})});
     // AGR-08: the same answer sent twice (a double tap, a retry after a dropped connection) gets the first receipt back.
     const prior = co && co.status === input.data.decision ? ledger.entries.find(e => e.kind === 'settle' && e.actor === 'client' && e.payload && JSON.stringify(e.payload) === JSON.stringify(payload)) : undefined;

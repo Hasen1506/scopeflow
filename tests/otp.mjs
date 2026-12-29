@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID, createPublicKey, verify, createHash} from 'node:crypto';
 import {readFileSync, existsSync} from 'node:fs';
-import {signIn, ack, localSql} from './support/local.mjs';
+import {signIn, ack, coAck, localSql} from './support/local.mjs';
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
 const LOG = process.env.SCOPEFLOW_OTP_DEV_LOG;
@@ -137,7 +137,7 @@ let session;
   eq(proposed.status, 201);
   const seq = proposed.data.seq;
   eq((await call('/api/review/' + token)).data.identity_check, {method: 'email_otp', channel: 'email', to: 'a***@e***.test', action: 'change_order'}); // changed by WS-02
-  const settle = extra => call(`/api/review/${token}/change-order`, {method: 'POST', body: {seq, decision: 'approved', signer: 'Ada Client', comment: '', ...extra}});
+  const settle = async extra => call(`/api/review/${token}/change-order`, {method: 'POST', body: await coAck(base, token, {seq, decision: 'approved', signer: 'Ada Client', comment: '', ...extra})});
   const refused = await settle({});
   eq(refused.status, 403); eq(refused.data.code, 'otp_required');
   eq((await settle({otp_session: 'f'.repeat(64)})).status, 403);

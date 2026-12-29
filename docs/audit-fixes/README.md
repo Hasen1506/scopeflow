@@ -13,9 +13,10 @@
 | [pages.md](pages.md) | 3.7 pages, languages, accessibility, PDFs |
 | [setup.md](setup.md) | 3.8 configuration, CI, API description, dead code, and four faults found on the way (LEFT-1 to LEFT-4) |
 
-- **Real and fixed, wholly or in part:** 127 entries.
+- **Real and fixed, wholly or in part:** 128 entries.
 - **Not a bug:** 7 entries (MON-01, REC-18, REC-22, SEC-06, INF-03, INF-04, ARC-03). MON-01 was listed as critical.
-- **Owner's choice only:** REC-23. **Information only:** SEC-14.
+- **Information only:** SEC-14.
+- LEFT-4, SEC-10 (API keys) and REC-23 were the owner's to decide; the stricter rule was chosen for each on 29 December 2026.
 - Parts marked "Left open" need a decision of the owner, a tax adviser, or a new version of the public record format. Each says which, with a recommendation.
 
 Not covered: section 6 of the audit (live providers, real devices, native speakers, legal and tax review) and section 7 (suggestions).

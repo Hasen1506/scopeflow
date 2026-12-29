@@ -6,7 +6,7 @@ import {registerHooks} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {randomUUID, createHmac} from 'node:crypto';
-import {signIn, ack, localSql, requireLocalDatabase} from './support/local.mjs';
+import {signIn, ack, coAck, localSql, requireLocalDatabase} from './support/local.mjs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'This suite creates disposable LOCAL fixtures only.');
@@ -94,8 +94,9 @@ eq(co2.value.seq, 2);
   const settle = view.entries.find(e => e.kind === 'settle' && e.payload.ref_seq === 1);
   eq(settle.payload, {ref_seq: 1, outcome: 'approved', signer: 'TEST Client', comment: '', acknowledged: true, co_sha256: hash, total_incl_tax_minor: 885059});
   eq(view.chain.intact, true); eq(view.seal.state, 'valid');
-  // Compat (SCOPEFLOW_CO_PROOF unset in CI): the pre-WS-05 request shape is still accepted and recorded
-  // exactly as before; SCOPEFLOW_CO_PROOF=strict refuses it with 400 co_proof_required (docs/ws-05.md).
+  // REC-23: a yes without the proof is refused; a no changes nothing in the agreement and may come without it
+  // (docs/ws-05.md). It is recorded as before, with no proof fields.
+  eq((status(await call('/api/review/' + P.token + '/change-order', 'POST', {seq: 2, decision: 'approved', signer: 'TEST Client', comment: ''}), 400, 'yes without proof')).value.code, 'co_proof_required');
   const legacy = status(await call('/api/review/' + P.token + '/change-order', 'POST', {seq: 2, decision: 'declined', signer: 'TEST Client', comment: 'Not needed now'}), 200, 'legacy decline');
   eq(legacy.value.receipt.proof_recorded, false);
   ok(/^[a-f0-9]{64}$/.test(legacy.value.receipt.co_sha256), 'the receipt still reports the served CO hash');
@@ -160,7 +161,7 @@ eq(co2.value.seq, 2);
   resetLimits();
   const R = await project(owner, {...inr, title: 'TEST WS-05 revise ' + Date.now()});
   status(await entry(owner, R.ledger, 'change_order', coPayload('TEST approved first', {fee_delta: 100})), 201);
-  status(await call('/api/review/' + R.token + '/change-order', 'POST', {seq: 1, decision: 'approved', signer: 'TEST Client', comment: ''}), 200);
+  status(await call('/api/review/' + R.token + '/change-order', 'POST', await coAck(base, R.token, {seq: 1, decision: 'approved', signer: 'TEST Client', comment: ''})), 200);
   status(await entry(owner, R.ledger, 'change_order', coPayload('TEST to revise', {fee_delta: 500})), 201); // CO-3 (seq 2 is the settle)
   const count = async () => (await call(R.ledger, 'GET', undefined, {auth: owner})).value.entries.length;
   const n0 = await count();

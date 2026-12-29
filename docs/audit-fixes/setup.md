@@ -48,7 +48,7 @@ Proof names are tests. "P" is `tests/property/audit-dec29-setup.test.mjs` (pure)
 | LEFT-2 | Found on the way: a refund that names no payment was taken from a payment made after it, which left a paid invoice open | Fixed in the shared allocation | P "LEFT-2: a refund that names no payment..." |
 | LEFT-2 | No refund voucher is issued when an advance is given back (GST) | Left open, owner's choice (tax wording). Recommended: ask your CA for the text, then add it as a document of its own | - |
 | LEFT-3 | A client asked for a third agreement saw only the money paid under the second | Fixed | S "LEFT-3..." |
-| LEFT-4 | An owner can open retainer months from before the approval, and each adds a month's fee | Left open, owner's choice: the page says only "each month you start adds the monthly fee", and no document says which months count. What speaks against it: work in such a month cannot be recorded (`docs/ws-05.md`, bounded dates), so the client is charged for a month with nothing in it. Recommended: refuse months before the one in which the first retainer was approved; work done earlier belongs in the fee or a change the client approves | - |
+| LEFT-4 | An owner can open retainer months from before the approval, and each adds a month's fee | Fixed, as the owner chose: a month before the one in which the client first approved a retainer cannot be started, by hand, by a usage date or by renewal (400 `before_retainer`). Months already on the record stay | `tests/ws-audit-dec29-stricter.mjs` "LEFT-4..." and P "LEFT-4..." |
 
 ## What the owner has to set
 - On GitHub: Settings, Secrets and variables, Actions, Variables: `SCOPEFLOW_APP_URL`, the same as the live app's `APP_URL`. Without it the hourly run still works, with a warning.

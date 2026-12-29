@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID, createHash, createPublicKey, verify} from 'node:crypto';
 import {readFileSync, existsSync} from 'node:fs';
-import {signIn, ack, localSql} from './support/local.mjs';
+import {signIn, ack, coAck, localSql} from './support/local.mjs';
 import './support/ts-resolve.mjs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
@@ -194,7 +194,7 @@ freshLimits();
   const co = {title: 'TEST banner', reason: '', request_quote: '', add_items: [{id: 'i_banner', title: 'Web banner', qty: 1, unit: '', price: 100, acceptance: ''}], remove_item_ids: [], fee_delta: 100, days_delta: 0, revisions_delta: 0};
   const proposed = await call(`/api/scopes/${s.project_id}/ledger`, {method: 'POST', cookie, body: {kind: 'change_order', baseline_version: 1, payload: co, request_id: 'ws02-m14-' + randomUUID().slice(0, 8)}});
   eq(proposed.status, 201);
-  const reused = await call(`/api/review/${s.token}/change-order`, {method: 'POST', body: {seq: proposed.data.seq, decision: 'approved', signer: 'Ada Client', comment: '', otp_session: otpSession}});
+  const reused = await call(`/api/review/${s.token}/change-order`, {method: 'POST', body: await coAck(base, s.token, {seq: proposed.data.seq, decision: 'approved', signer: 'Ada Client', comment: '', otp_session: otpSession})});
   // 401 through checkDecisionProof (WS-05 moves the change-order route onto it); the base route answers 403. Either way: refused, code otp_required.
   ok([401, 403].includes(reused.status), 'second use refused: ' + reused.status); eq(reused.data.code, 'otp_required');
   eq(Number(localSql(`SELECT COUNT(*) AS n FROM scopeflow.ledger_entries WHERE project_id=${q(s.project_id)} AND kind='settle'`)[0].results[0].n), 0);
@@ -292,7 +292,7 @@ freshLimits();
   eq((await call(`/api/review/${h1.token}/receipt`, {raw: true})).status, 200);
   const dec = await call('/api/review/' + h1.token, {method: 'POST', body: {decision: 'approved', signer: 'X', comment: '', version: 1, acknowledged: true, content_sha256: '0'.repeat(64)}});
   eq(dec.status, 403); eq(dec.data.code, 'link_readonly');
-  const coDecision = await call(`/api/review/${h1.token}/change-order`, {method: 'POST', body: {seq: proposed.data.seq, decision: 'approved', signer: 'Ada Client', comment: ''}});
+  const coDecision = await call(`/api/review/${h1.token}/change-order`, {method: 'POST', body: await coAck(base, h1.token, {seq: proposed.data.seq, decision: 'approved', signer: 'Ada Client', comment: ''})});
   ok([403, 404].includes(coDecision.status), 'no change-order decision through a revoked link: ' + coDecision.status); // 403 link_readonly once WS-05 uses resolveReviewToken
   eq(Number(localSql(`SELECT COUNT(*) AS n FROM scopeflow.ledger_entries WHERE project_id=${q(h1.project_id)} AND kind='settle'`)[0].results[0].n), 0);
   eq((await call(`/api/review/${h1.token}/otp`, {method: 'POST', body: {action: 'send'}})).data.code, 'link_readonly');

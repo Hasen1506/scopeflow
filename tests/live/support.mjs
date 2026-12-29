@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import pg from 'pg';
-import {requireLocalDatabase, signIn} from '../support/local.mjs';
+import {coAck, requireLocalDatabase, signIn} from '../support/local.mjs';
 import {SEED} from '../support/property.mjs';
 
 export const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
@@ -52,6 +52,8 @@ export async function decide(token, decision, signer = 'Fictional Client') {
   assert.equal(r.status, 200, JSON.stringify(r.json));
   return r.json;
 }
+/** The body of a yes to a change order, with the proof of what the client saw. */
+export const coYes = (token, seq) => coAck(base, token, {seq, decision: 'approved', signer: 'Fictional Client', comment: ''});
 export async function changeOrder(o, project_id, fee_delta = 400, title = 'Instagram templates') {
   const r = await call(`/api/scopes/${project_id}/ledger`, {method: 'POST', cookie: o.cookie, body: {kind: 'change_order', baseline_version: 1, payload: {title, add_items: [{id: 'co_' + Math.abs(fee_delta) + '_' + title.length, title}], fee_delta}}});
   assert.equal(r.status, 201, JSON.stringify(r.json));
