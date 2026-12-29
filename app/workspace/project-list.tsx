@@ -12,9 +12,6 @@ import type {Card} from './home-cards';
 // SPD-01: fetched when someone opens the figures, not with every visit to the page.
 const InsightsPanel = dynamic(() => import('../insights-panel').then(m => m.InsightsPanel), {ssr: false, loading: () => <Skeleton lines={3} />});
 
-/** The unsaved draft kept with the account: shown on the Projects home so it is not lost. */
-export function UnsavedCard({title,sync,onOpen}:{title:string;sync:'saving'|'saved'|'error'|null;onOpen:()=>void}){const {w:L}=useWork();return <li className="project-row unsaved-card"><div className="pr-main"><h3 className="pc-title"><button type="button" className="pc-open" onClick={onOpen}>{title.trim()||L('Untitled draft')}</button></h3><p className="pr-sub">{sync==='error'?L('Not saved. Your account could not be reached; kept on this page and retrying'):L('Unsaved draft')}</p></div><div className="pr-action"><button className="secondary" onClick={onOpen}>{L('Continue draft')}</button></div></li>;}
-
 /** Who has to act decides the group, so no row needs a badge to say it. */
 const GROUPS=[{id:'you',title:'Needs you'},{id:'drafts',title:'Not sent yet'},{id:'client',title:'Waiting for the client'},{id:'agreed',title:'Agreed'},{id:'archived',title:'Archived'}] as const;
 export function groupOf(c:Pick<Card,'stage'|'next'>):typeof GROUPS[number]['id']{

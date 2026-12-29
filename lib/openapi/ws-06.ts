@@ -32,7 +32,7 @@ export const fragment: OpenApiFragment = {
     },
     '/api/mail/events/{provider}': {
       parameters: [{name: 'provider', in: 'path', required: true, schema: {type: 'string', enum: ['resend', 'postmark', 'ses']}}],
-      post: {operationId: 'mailProviderEvent', summary: 'Bounce and complaint webhooks from the mail providers (Resend: Svix signature with RESEND_WEBHOOK_SECRET; Postmark: HTTP Basic password SCOPEFLOW_MAIL_WEBHOOK_SECRET; SES via SNS: ?token=SCOPEFLOW_MAIL_WEBHOOK_SECRET). A hard bounce or complaint adds the address to the one suppression list used by every provider.', responses: {'200': {description: 'received, suppressed, reason; duplicate for a retried event'}, '401': {description: 'Invalid signature or password'}, '503': {description: 'Not configured'}}},
+      post: {operationId: 'mailProviderEvent', summary: 'Bounce and complaint webhooks from the mail providers (Resend: Svix signature with RESEND_WEBHOOK_SECRET; Postmark: HTTP Basic password SCOPEFLOW_MAIL_WEBHOOK_SECRET; SES via SNS: ?token=SCOPEFLOW_SES_WEBHOOK_TOKEN). A hard bounce or complaint adds the address to the one suppression list used by every provider.', responses: {'200': {description: 'received, suppressed, reason; duplicate for a retried event'}, '401': {description: 'Invalid signature or password'}, '503': {description: 'Not configured'}}},
     },
     '/api/mail/unsubscribe': {
       get: {operationId: 'unsubscribePage', summary: 'Unsubscribe from reminder emails (signed link from List-Unsubscribe); review links, codes and change-order notices still arrive', parameters: [{name: 't', in: 'query', required: true, schema: {type: 'string'}}], responses: {'200': {description: 'Confirmation page'}, '400': {description: 'Invalid link'}}},

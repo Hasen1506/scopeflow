@@ -1,5 +1,4 @@
 import {expect, type APIRequestContext} from '@playwright/test';
-// @ts-expect-error -- plain JavaScript helper shared with the node suites
 import {firebaseToken} from '../support/local.mjs';
 
 /** Signs `who` in through the API (the account is created when needed); the session cookie lands in the context's cookie jar. */

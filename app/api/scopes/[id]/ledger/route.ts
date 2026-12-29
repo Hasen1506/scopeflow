@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {db, json, owner, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
-import {payloadSchemas, checkEntry, deliveriesOf, requestsOf, verifyChain, paymentsOf, samePayment, type PaymentReceived, type Refund, type Settle, type ChangeOrder} from '@/lib/ledger';
+import {payloadSchemas, OWNER_KINDS, checkEntry, deliveriesOf, requestsOf, verifyChain, paymentsOf, samePayment, type PaymentReceived, type Refund, type Settle, type ChangeOrder} from '@/lib/ledger';
 import {changeBlocked, changesText, loadLedger, appendEntry, appendEntries, LedgerConflict} from '@/lib/ledger-server';
 import {loadSide} from '@/lib/side-record-server';
 import {pointsOf} from '@/lib/side-record';
@@ -11,9 +11,8 @@ type Ctx = {params: Promise<{id: string}>};
 
 // WS-05: tds_credit and delivery_accepted are owner-recordable too; retainer usage goes through
 // /api/scopes/[id]/periods (it proposes overage change orders).
-const ownerKinds = ['change_order', 'goodwill', 'revision_round', 'client_input', 'payment_received', 'refund', 'settle', 'tds_credit', 'delivery', 'delivery_accepted', 'request_answer'] as const;
 const requestSchema = z.object({
-  kind: z.enum(ownerKinds),
+  kind: z.enum(OWNER_KINDS),
   baseline_version: z.number().int().min(1),
   payload: z.unknown(),
   request_id: z.string().regex(/^[A-Za-z0-9_-]{8,120}$/).optional(),

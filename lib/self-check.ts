@@ -4,7 +4,7 @@
 import {randomBytes} from 'node:crypto';
 import {checkModels, llmConfig} from '@/lib/llm';
 import {health, readiness} from '@/lib/readiness';
-import {mailConfig, sendMail} from '@/lib/mail';
+import {MAIL_PROVIDERS, mailConfig, providerConfig, sendMail, type MailProvider} from '@/lib/mail';
 import {razorpayBilling, stripeBilling, type Interval} from '@/lib/billing';
 import {razorpayConfig, checkRazorpayKeys, webhookSecret} from '@/lib/razorpay';
 import {stripeConfig, checkStripeKey, stripeWebhookSecret} from '@/lib/stripe';
@@ -59,6 +59,16 @@ async function billingPrices(env: Env, fetchImpl: typeof fetch): Promise<Result>
   return wrong.length ? broken(wrong.join('. ') + '.', 'Correct the plan or price at the provider, or its id here.') : works(`${right} prices match the Plans page.`);
 }
 
+const MAIL_KEYS: Record<MailProvider, string> = {resend: 'RESEND_API_KEY', postmark: 'POSTMARK_SERVER_TOKEN', ses: 'SCOPEFLOW_SES_ACCESS_KEY_ID, SCOPEFLOW_SES_SECRET_ACCESS_KEY and SCOPEFLOW_SES_REGION'};
+/** INF-08: names what is missing for the provider in use, not always Resend's key. */
+function mailFix(env: Env) {
+  const chosen = env.SCOPEFLOW_MAIL_PROVIDER?.trim().toLowerCase(), one = MAIL_PROVIDERS.find(p => p === chosen);
+  if (chosen && !one) return `SCOPEFLOW_MAIL_PROVIDER must be ${MAIL_PROVIDERS.join(', ')} or empty.`;
+  const keyed = (one ? [one] : MAIL_PROVIDERS).some(p => providerConfig(p, env));
+  const from = env.SCOPEFLOW_MAIL_FROM?.trim() ? '' : 'SCOPEFLOW_MAIL_FROM (an address on a domain you verified at the provider)';
+  return `Set ${[keyed ? '' : one ? MAIL_KEYS[one] : 'your mail provider’s key (RESEND_API_KEY, POSTMARK_SERVER_TOKEN, or the three SCOPEFLOW_SES_ ones)', from].filter(Boolean).join(', and ')}.`;
+}
+
 export async function selfCheck({env = process.env, fetchImpl = fetch, mailTo = null}: {env?: Env; fetchImpl?: typeof fetch; mailTo?: string | null} = {}): Promise<ServiceCheck[]> {
   const origin = configuredOrigin(env);
   const list: [string, string, () => Promise<Result> | Result, boolean?][] = [
@@ -83,7 +93,7 @@ export async function selfCheck({env = process.env, fetchImpl = fetch, mailTo = 
     }, true],
     ['mail', 'Email', async () => {
       const m = mailConfig(env);
-      if (!m) return off('No email is sent: owners copy the link themselves, and clients cannot confirm with a code.', 'Set RESEND_API_KEY and SCOPEFLOW_MAIL_FROM (an address on a domain you verified at the provider).');
+      if (!m) return off('No email is sent: owners copy the link themselves, and clients cannot confirm with a code.', mailFix(env));
       if (!mailTo) return {state: 'unsure', say: `Set up with ${m.provider}, not tried.`, fix: 'Enter your own address above to receive a test message.'};
       try { await sendMail(m, mailTo, {subject: 'ContractLock test message', text: 'This is the test message you asked for. Email works.', html: '<p>This is the test message you asked for. Email works.</p>'}, 'self-check-' + randomBytes(8).toString('hex'), {fetchImpl}); return works(`${m.provider} accepted a test message. Check that it arrived, and not in spam.`); }
       catch (e) { return broken((e as Error).message, 'Check the key, and that the sender address is on a domain verified at the provider.'); }

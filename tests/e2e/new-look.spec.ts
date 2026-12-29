@@ -2,7 +2,6 @@ import {test, expect, type Page} from '@playwright/test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 import {signInApi} from './session';
-// @ts-expect-error -- plain JavaScript helper shared with the node suites
 import {ack} from '../support/local.mjs';
 
 // Two looks, one app: the owner switches whenever they like, nothing about their agreements changes, and a client

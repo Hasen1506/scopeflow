@@ -1,6 +1,6 @@
 import 'server-only';
 import {createHash, randomBytes} from 'node:crypto';
-import {db} from '@/lib/server';
+import {getDatabase as db} from '@/db/client'; // not from lib/server, which asks this file who is signed in
 
 // The app's own session (SEC-01). Firebase is asked who the person is once, at sign-in; from then
 // on this HttpOnly cookie is the only credential the browser holds, so plain links (receipts,

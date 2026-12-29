@@ -20,8 +20,9 @@ const here = (name) => path.join(root, 'scripts', name);
 
 /** Job name → script. `cron-call.mjs <path>` POSTs to the web service with the operator token. */
 export const JOBS = {
+  notify: [here('drain-notifications.mjs')],
   retention: [here('redact-expired.mjs')],
-  reminders: [here('send-reminders.mjs')],
+  reminders: [here('send-reminders.mjs'), '--quiet-at-night'],
   reconcile: [here('reconcile-payments.mjs')],
   'check-models': [here('check-models.mjs')],
   heads: [here('cron-call.mjs'), 'heads'],

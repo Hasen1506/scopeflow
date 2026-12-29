@@ -49,11 +49,14 @@ const routes = {
   'accounts:lookup'({idToken: token, localId}) {
     const u = byUid(localId?.[0] ?? claims(token).sub);
     if (!u) throw new Refused('USER_NOT_FOUND');
+    // The person's own call is refused; the server's (localId) sees the account and that it is turned off.
+    if (u.disabled && !localId) throw new Refused('USER_DISABLED');
     return {users: [view(u)]};
   },
   'accounts:update'({idToken: token, displayName}) {
     const u = byUid(claims(token).sub);
     if (!u) throw new Refused('USER_NOT_FOUND');
+    if (u.disabled) throw new Refused('USER_DISABLED');
     if (displayName !== undefined) u.name = displayName;
     return {localId: u.uid, email: u.email, displayName: u.name, idToken: idToken(u)};
   },
@@ -91,6 +94,7 @@ createServer(async (request, response) => {
     if (url.pathname.endsWith('/securetoken.googleapis.com/v1/token')) {
       const {uid, at} = claims('.' + new URLSearchParams(text).get('refresh_token')), u = byUid(uid);
       if (!u) throw new Refused('INVALID_REFRESH_TOKEN');
+      if (u.disabled) throw new Refused('USER_DISABLED');
       const token = idToken(u, {authTime: at});
       return send(200, {id_token: token, access_token: token, refresh_token: refreshToken(u, at), expires_in: '3600', token_type: 'Bearer', user_id: u.uid, project_id: PROJECT});
     }

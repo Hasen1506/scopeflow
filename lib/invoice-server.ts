@@ -156,6 +156,12 @@ export function allocationOf(docs: Docs, entries: LedgerEntry[], currency: strin
   return main;
 }
 
+/** The documents, with what was given back of each advance: an invoice must not deduct money the client has again. Pure. */
+export function withRefunds(docs: Docs, alloc: Allocation): Docs {
+  const covered = new Map(alloc.receipt_vouchers.map(r => [r.seq, r.covered]));
+  return {...docs, vouchers: docs.vouchers.map(v => ({...v, refunded: Math.max(0, v.amount - (covered.get(v.seq) ?? v.amount))}))};
+}
+
 export function viewsOf(docs: Docs, alloc: Allocation): InvoiceView[] {
   const by = new Map<number, InvoiceAlloc>(alloc.invoices.map(a => [a.seq, a]));
   return docs.invoices.map(i => {
@@ -269,7 +275,7 @@ export async function ensureReceiptVouchers(tx: Sql, ctx: VoucherContext, only?:
     if (inCurrency.get(line.seq) !== ctx.content.currency) continue;
     if (line.amount <= 0 || have.has(line.seq) || (only !== undefined && line.seq !== only)) continue;
     if (only === undefined && !isAdvanceOf(line, firstInvoice)) continue;
-    const cap = computeInvoiceable(ctx.agreement, docs);
+    const cap = computeInvoiceable(ctx.agreement, withRefunds(docs, allocationOf(docs, ctx.entries, ctx.content.currency, todayIn(ctx.project.timezone ?? null))));
     const amount = Math.min(toMinorOf(line.amount, ctx.content.currency), cap.total);
     // Money beyond what is left to invoice is an excess (WS-04), not an advance.
     if (amount <= 0) continue;
@@ -391,11 +397,12 @@ export async function invoicingState(project: ProjectRow, l: Ledger, {tx, issueV
     const content = l.baseline ? l.content : null;
     const agreement = content && l.baseline ? agreementMoney(content, l.entries, l.baseline.version, profile, project, l.earlier) : null;
     if (issueVouchers && content && agreement && l.baseline) await ensureReceiptVouchers(sql, {owner: project.owner, projectId: project.id, version: l.baseline.version, content, entries: l.entries, profile, project, agreement});
-    const docs = await loadDocs(sql, project.id);
+    let docs = await loadDocs(sql, project.id);
     docs.acceptances = withSignedAnswers(docs.acceptances, l.entries);
     const currency = content?.currency ?? docs.invoices[0]?.row.currency ?? 'INR';
     const today = todayIn(project.timezone);
     const alloc = allocationOf(docs, l.entries, currency, today);
+    docs = withRefunds(docs, alloc);
     const views = viewsOf(docs, alloc);
     const cap = agreement ? computeInvoiceable(agreement, docs) : null;
     const frozen = content && l.baseline ? await frozenSchedule(sql, project.id, l.baseline.version, content) : [];

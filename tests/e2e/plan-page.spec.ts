@@ -2,7 +2,6 @@ import {test, expect, type Page} from '@playwright/test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 import {signInApi} from './session';
-// @ts-expect-error -- plain JavaScript helper shared with the node suites
 import {ack} from '../support/local.mjs';
 
 // The plan of an event in the new look, and what clicking through the app as different people turned up (NL-31 on).

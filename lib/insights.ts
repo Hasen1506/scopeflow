@@ -1,14 +1,14 @@
 import {feeToDate, type Agreement} from './ledger';
 import {formatMoney} from './currency';
 import {roundMajor, tidy} from './minor';
-import {invoiceStatuses, type InvoiceFigures} from './invoice-status';
 
 // Cross-project patterns from the creator's own records. Money is grouped by
 // currency because projects can be priced in different currencies.
 
 /** A payment fact (tax-inclusive, refunds negative) on the date the money moved. */
 export type PaymentFact = {date: string; amount: number};
-export type InvoiceFact = InvoiceFigures & {issued: string};
+/** `open`: what the client still has to pay on it, as on their own page (credit notes, advances, TDS and every payment counted). */
+export type InvoiceFact = {seq: number; issued: string; due: string; open: number};
 /**
  * One project's record. The money and flow facts (SF-16) are optional so callers that only have the agreement
  * (MCP, older tests) get exactly the insights they always did; missing facts count as nothing.
@@ -195,14 +195,12 @@ function extend(out: Insights, rows: ProjectAgreement[], today: string, bankRate
     if (p.total !== undefined) { const left = tidy(Math.max(0, p.total - received)); if (left) add(out.money.outstanding, c, left); }
     if (p.invoices?.length) {
       const msmed = p.msmed_days ?? null;
-      const figures = p.invoices.map(i => {
-        if (msmed === null) return i;
-        const statutory = new Date(Date.parse(i.issued.slice(0, 10) + 'T00:00:00Z') + msmed * dayMs).toISOString().slice(0, 10);
-        return {...i, due: statutory < i.due ? statutory : i.due};
-      });
-      for (const st of invoiceStatuses(figures, received, today)) if (st.overdue) {
-        add(out.money.overdue, c, st.open);
-        if (msmed !== null) { add(out.money.msmed_overdue, c, st.open); const i = msmedInterest(st.open, st.days_overdue, bankRatePct); if (i) add(out.money.msmed_interest, c, i); }
+      for (const i of p.invoices) {
+        const statutory = msmed === null ? i.due : new Date(Date.parse(i.issued.slice(0, 10) + 'T00:00:00Z') + msmed * dayMs).toISOString().slice(0, 10);
+        const late = days(statutory < i.due ? statutory : i.due, today);
+        if (!(i.open > 0) || late <= 0) continue;
+        add(out.money.overdue, c, i.open);
+        if (msmed !== null) { add(out.money.msmed_overdue, c, i.open); const interest = msmedInterest(i.open, late, bankRatePct); if (interest) add(out.money.msmed_interest, c, interest); }
       }
     }
     if (p.tds && received > 0) out.money.tds_pending++;

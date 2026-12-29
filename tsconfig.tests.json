@@ -1,0 +1,14 @@
+{
+  // The tests, scripts and Playwright config: `npm run typecheck` checks them too. They stay out of tsconfig.json,
+  // because `next build` checks everything in there, also on hosts that build without the test tools.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.tests.tsbuildinfo"
+  },
+  "exclude": [
+    "node_modules",
+    "build",
+    "dist",
+    ".next/dev"
+  ]
+}

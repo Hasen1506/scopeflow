@@ -1,10 +1,8 @@
 import type {OpenApiFragment} from './types';
 
 // OpenAPI paths and schemas added by WS-03 (invoicing, GST documents, TDS, MSMED, evidence packs).
-// Only WS-03 edits this file. The existing /api/scopes/{id}/invoices, /invoices/{seq}, /statement and
-// /dispute-pack paths stay in app/api/openapi/route.ts (WS-10); their WS-03 changes are described in
-// the schemas below (InvoiceRequestWs03) and in docs/ws-03.md. Change request to WS-10: point the
-// invoice POST requestBody at #/components/schemas/InvoiceRequestWs03 and add ?variant to dispute-pack.
+// The older /api/scopes/{id}/invoices, /invoices/{seq}, /statement and /dispute-pack paths stay in
+// app/api/openapi/route.ts; the invoice POST there uses InvoiceRequestWs03 from below.
 const security = [{bearerAuth: []}];
 const errors = {'400': {description: 'Invalid input'}, '401': {description: 'Missing, expired, or revoked API token'}, '404': {description: 'Not found in this account'}, '409': {description: 'Conflicts with the current state (for example exceeds_uninvoiced)'}, '429': {description: 'Rate limit reached'}};
 const id = {name: 'id', in: 'path', required: true, schema: {type: 'string'}};
@@ -27,6 +25,7 @@ export const fragment: OpenApiFragment = {
     '/api/scopes/{id}/invoices/receipt-vouchers': {
       parameters: [id],
       get: {operationId: 'listReceiptVouchers', summary: 'Receipt vouchers (GST rule 50, RV-0001 …) or plain payment receipts (PR-0001 …) issued for advances; issues any that are due.', security, responses: {'200': {description: 'receipt_vouchers'}, ...errors}},
+      post: {operationId: 'issueReceiptVoucher', summary: 'Issue the voucher for one advance payment on the record; an existing one is returned. 409 exceeds_uninvoiced when nothing is left to invoice, other_currency, not_approved or profile_required.', security, requestBody: json('ReceiptVoucherInput'), responses: {'200': {description: 'Already issued: receipt_voucher, replayed'}, '201': {description: 'receipt_voucher: seq, number, amount'}, ...errors}},
     },
     '/api/scopes/{id}/invoices/receipt-vouchers/{seq}': {parameters: [id, seq], get: {operationId: 'getReceiptVoucherPdf', summary: 'A receipt voucher as PDF.', security, responses: {...pdf, ...errors}}},
     '/api/scopes/{id}/invoices/{seq}/tds-credit': {
@@ -52,6 +51,7 @@ export const fragment: OpenApiFragment = {
       milestone_id: {type: 'string', pattern: '^[A-Za-z0-9_-]{1,40}$'}, change_order_seq: {type: 'integer', minimum: 1},
       tds: {oneOf: [tds, {type: 'null'}]}, adjust_advances: {type: 'boolean'}, request_id: {type: 'string', pattern: '^[A-Za-z0-9_-]{8,120}$'},
     }},
+    ReceiptVoucherInput: {type: 'object', additionalProperties: false, required: ['ledger_seq'], properties: {ledger_seq: {type: 'integer', minimum: 1, description: 'Ledger seq of the payment'}}},
     InvoicingTermsInput: {type: 'object', additionalProperties: false, properties: {
       tds: {oneOf: [tds, {type: 'null'}]},
       msmed: {type: 'object', additionalProperties: false, properties: {agreed_days: {type: ['integer', 'null'], minimum: 0, maximum: 45}, rate_basis: {enum: ['on_due_date', 'per_period']}}},

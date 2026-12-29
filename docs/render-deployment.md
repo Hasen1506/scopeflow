@@ -73,7 +73,7 @@ The Blueprint defines four separate Render cron jobs, each one process running
 | Cron service | Jobs | Notes |
 | --- | --- | --- |
 | retention | `retention`, `heads`, `housekeeping` | daily; `heads` publishes the signed ledger-head digest (`/api/heads/<date>`) |
-| reminders | `reminders` | mail failures never stop the other jobs |
+| reminders | `reminders` | every 4 h, sends only between 8:00 and 20:00 in the project's time zone; mail failures never stop the other jobs |
 | reconcile | `reconcile` | every 6 h; no mail dependency |
 | check-models | `check-models`, `analytics` | model availability, optional PostHog export |
 

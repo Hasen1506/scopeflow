@@ -40,7 +40,7 @@ export function safeProps(props: Record<string, unknown>): Record<string, string
 }
 
 export function distinctId(owner: string, env: Env = process.env) {
-  return createHash('sha256').update('scopeflow-analytics:' + (env.SCOPEFLOW_ANALYTICS_SALT ?? env.SCOPEFLOW_SIGNING_SECRET ?? '') + ':' + owner).digest('hex').slice(0, 32);
+  return createHash('sha256').update('scopeflow-analytics:' + (env.SCOPEFLOW_ANALYTICS_SALT?.trim() || env.SCOPEFLOW_SIGNING_SECRET || '') + ':' + owner).digest('hex').slice(0, 32);
 }
 
 export type EventRow = {id: number; event: string; owner: string; project_id: string; props: Record<string, unknown> | string; created: string};

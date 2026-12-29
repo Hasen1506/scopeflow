@@ -12,7 +12,7 @@ import {fragment as ws10} from './ws-10';
 import {fragment as side} from './side';
 
 // The workstream fragments, merged into the document by app/api/openapi/route.ts after the paths
-// and schemas already there. All fragments are empty in Phase 0, so the document is unchanged.
+// and schemas already there.
 export type {OpenApiFragment};
 export const fragments: readonly OpenApiFragment[] = [ws01, ws02, ws03, ws04, ws05, ws06, ws07, ws08, ws09, ws10, side];
 
