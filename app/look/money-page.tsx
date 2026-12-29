@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {useCallback, useEffect, useState} from 'react';
 import {Header} from '../ui';
 import {Skeleton, api} from '../ui-core';
-import {InsightsPanel} from '../insights-panel';
+import dynamic from 'next/dynamic';
 import {loadScopes} from '../workspace/load-scopes';
 import type {OvProject} from '../workspace/types';
 import {useAuth} from '@/lib/auth/client';
@@ -13,6 +13,9 @@ import {ClaimAnswer, claimAmount, useClaims} from './claims';
 import {MoneyBar, moneyParts, TwoSlips, type Part} from './mark';
 import {useWords} from './words';
 import s from './look.module.css';
+
+// SPD-01: fetched when someone opens the figures, not with every visit to the page.
+const InsightsPanel = dynamic(() => import('../insights-panel').then(m => m.InsightsPanel), {ssr: false, loading: () => <Skeleton lines={3} />});
 
 type Row = {v: Version; o: OvProject};
 const KINDS = ['in', 'said', 'late', 'due'] as const;

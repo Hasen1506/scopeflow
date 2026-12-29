@@ -3,11 +3,14 @@ import {StepTitle} from './next-actions';
 import {useWork} from '../use-work';
 import Link from 'next/link';
 import {MessageSquareText,Plus} from 'lucide-react';
-import {InsightsPanel} from '../insights-panel';
+import dynamic from 'next/dynamic';
 import {EmptyState,Skeleton} from '../ui';
 import {moneyMap} from './state';
 import type {Ws} from './state';
 import type {Card} from './home-cards';
+
+// SPD-01: fetched when someone opens the figures, not with every visit to the page.
+const InsightsPanel = dynamic(() => import('../insights-panel').then(m => m.InsightsPanel), {ssr: false, loading: () => <Skeleton lines={3} />});
 
 /** The unsaved draft kept with the account: shown on the Projects home so it is not lost. */
 export function UnsavedCard({title,sync,onOpen}:{title:string;sync:'saving'|'saved'|'error'|null;onOpen:()=>void}){const {w:L}=useWork();return <li className="project-row unsaved-card"><div className="pr-main"><h3 className="pc-title"><button type="button" className="pc-open" onClick={onOpen}>{title.trim()||L('Untitled draft')}</button></h3><p className="pr-sub">{sync==='error'?L('Not saved. Your account could not be reached; kept on this page and retrying'):L('Unsaved draft')}</p></div><div className="pr-action"><button className="secondary" onClick={onOpen}>{L('Continue draft')}</button></div></li>;}
