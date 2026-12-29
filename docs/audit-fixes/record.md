@@ -1,6 +1,6 @@
 # Audit of 29 December 2026: the signed record
 
-Pure tests (P) are in `tests/property/audit-dec29-record.test.mjs`, server tests (S) in `tests/ws-audit-dec29-record.mjs`. Every test named below starts with its audit ID. Run against the old code all 13 server tests fail, and of the pure tests all but the two that pin what was already right (tokens of real authorities and honest record files keep verifying). Migration: `0037_audit_record.sql`. No string that is hashed or signed was changed, and the record format is the same; `docs/record-format.md` only says more exactly what the checker does.
+Pure tests (P) are in `tests/property/audit-dec29-record.test.mjs`, server tests (S) in `tests/ws-audit-dec29-record.mjs`. Every test named below starts with its audit ID. Run against the old code all 13 server tests fail, and 16 of the 19 pure tests; the other three pin what was already right (tokens of real authorities, elliptic-curve tokens and honest record files keep verifying). Migration: `0037_audit_record.sql`. No string that is hashed or signed was changed, and the record format is the same; `docs/record-format.md` only says more exactly what the checker does.
 
 | ID | What | Verdict | Proof |
 |---|---|---|---|
