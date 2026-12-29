@@ -9,7 +9,7 @@ retried or quarantined: a flaky test is a bug, fixed at its root.
 | `npm run test:live` | Live API properties, fuzzing, DB-trigger immutability, client-vs-server differential | server + auth fixture + `scopeflow_test` | ~20 s |
 | `npm run test:e2e` | Golden Playwright flow in Chromium | server + **fresh** auth fixture | ~30 s |
 | `npm run test:local` | The existing integration suites, then every `tests/ws-*.mjs` workstream suite | server + auth fixture | ~15 s |
-| `node scripts/check-coverage.mjs` | Coverage gate: every `@covers <ID>` tag is a matrix id, every item of a landed workstream is tagged | nothing | <1 s |
+| `node scripts/check-coverage.mjs --strict` | Coverage gate: every `@covers <ID>` tag is a matrix id, every item is tagged | nothing | <1 s |
 
 ## CI pipeline (WS-10)
 
@@ -42,10 +42,8 @@ between suites with `DELETE /api/readiness?scope=read-limits` (operator token; t
 
 Every test that covers an item of `tests/coverage-matrix.json` (IMPLEMENTATION_PLAN.md §14)
 carries a comment `// @covers <ID>` (several ids per line allowed, spaces or commas). The gate
-fails on a tag that is not a matrix id, and on any uncovered item whose primary workstream has
-landed, which a workstream signals by adding `docs/ws-XX.md`. Items of workstreams that have not
-landed are reported only. `npm run test:coverage` (`--strict`) requires every item, for the final
-integration. Files under `tests/fixtures/` and `__golden__` do not count.
+fails on a tag that is not a matrix id, and in CI (`--strict`, `npm run test:coverage`) on any item without a
+test. Without `--strict` an item counts only once its workstream has landed (`docs/ws-XX.md` exists). Files under `tests/fixtures/` and `__golden__` do not count.
 
 ## Determinism
 

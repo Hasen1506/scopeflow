@@ -3,7 +3,11 @@
 The live app runs at `https://contractlock.ai.studio` (Google AI Studio on Cloud Run with Cloud SQL); its settings are
 the service's environment variables, and `APP_URL` must be exactly that address. A set-up on Render is in
 [render-deployment.md](render-deployment.md). This page adds what the features need. Every variable
-below is also listed, with comments, in [`.env.example`](../.env.example), and `render.yaml` declares them.
+the app reads is listed, with comments, in [`.env.example`](../.env.example); `render.yaml` declares the ones that
+switch something on (the rest have a default). A test keeps the three lists together.
+
+A build can be started either way: `npm start`, or `node .next/standalone/server.js` (with `.next/static` copied
+beside it), which Cloud Run images use. Next prints a warning on the first; both serve the same app.
 
 Put the variables on the web service. None of them may be committed. Everything except
 the first table is optional: a feature without its variables is off, and the UI says so.
@@ -118,7 +122,10 @@ only runs `npm start`. The role split (runtime role `scopeflow_app`, C7) and its
 
 The app does its own scheduled work: `POST /api/jobs/tick` runs whatever is due and records it in
 `scopeflow.cron_runs`. The workspace calls it when an owner opens the app, and `.github/workflows/cron.yml`
-calls it every hour. It needs no secret, because a caller can only make due work happen on time.
+calls it every hour. It needs no secret, because a caller can only make due work happen on time. It does need the
+right address: set the repository variable `SCOPEFLOW_APP_URL` (GitHub → Settings → Secrets and variables → Actions →
+Variables) to the same value as `APP_URL`. Without it the published address is called, and the run says when the app
+answers that it lives somewhere else.
 
 | Job | At most every | What it does |
 | --- | --- | --- |

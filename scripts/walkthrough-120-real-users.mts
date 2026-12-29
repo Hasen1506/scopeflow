@@ -5,6 +5,9 @@
  * 120+ distinct real-world scenarios, layout ergonomics checks, 4-theme contrast/alignment
  * checks, 5-viewport responsiveness checks, zero-API clarity lint rewrites, event chains,
  * cryptographic SHA-256 sealing + tamper verification, CLS measurement, and adversarial cases.
+ *
+ * Run by hand; the suites in CI are tests/. Written for the interface of November 2026: some checks look for
+ * parts of it that are gone.
  */
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright';
@@ -13,7 +16,8 @@ const SHOT_DIR = '.audit-walkthrough';
 mkdirSync(SHOT_DIR, { recursive: true });
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
-const CHROME = '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell';
+// Another browser than the one `npx playwright install chromium` put in place.
+const CHROME = process.env.CHROME_PATH || undefined;
 
 type Result = { id: string; group: string; title: string; ok: boolean; detail: string };
 const results: Result[] = [];

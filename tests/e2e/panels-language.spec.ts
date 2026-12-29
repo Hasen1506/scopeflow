@@ -4,7 +4,6 @@ import {signInApi} from './session';
 import {WORK, SAID} from '../../lib/i18n/work-strings';
 import {LOOK_STRINGS} from '../../lib/i18n/look-strings';
 import {sayText, sayWork, type WorkKey} from '../../lib/i18n/work';
-// @ts-expect-error -- plain JavaScript helper shared with the node suites
 import {ack} from '../support/local.mjs';
 
 // The changes, money and invoice panels for an owner who reads Hindi or Tamil. Fictional data only.

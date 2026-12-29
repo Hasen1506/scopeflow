@@ -127,11 +127,121 @@ services:
         sync: false
       # C7: RFC 3161 timestamps for decision anchors and the daily ledger-head digest, on by default.
       # Replace with a commercial TSA if you have one; PAdES-signed PDFs need a certificate and key.
+      # FreeTSA is its own root: its stamps count only with its CA certificate in SCOPEFLOW_TSA_CA. Without that,
+      # name an authority with a public root instead (the app's own default is http://timestamp.digicert.com).
       - key: SCOPEFLOW_TSA_URL
         value: https://freetsa.org/tsr
       - key: SCOPEFLOW_PDF_SIGN_CERT
         sync: false
       - key: SCOPEFLOW_PDF_SIGN_KEY
+        sync: false
+      # Settings with a sensible default (model names, limits, other sources) are listed in .env.example only.
+      # Optional: the signing key inside Google Cloud KMS instead of the secret, and what older records were signed
+      # with after a change of key (docs/signing-key.md).
+      - key: SCOPEFLOW_SIGNING_KMS_KEY
+        sync: false
+      - key: SCOPEFLOW_SIGNING_PUBLIC_KEY
+        sync: false
+      - key: SCOPEFLOW_SIGNING_SECRET_PREVIOUS
+        sync: false
+      - key: SCOPEFLOW_SIGNING_RETIRED_KEYS
+        sync: false
+      - key: SCOPEFLOW_ANALYTICS_SALT
+        sync: false
+      - key: SCOPEFLOW_ENCRYPTION_KEY_PREVIOUS
+        sync: false
+      # Optional: the plan of an account without a subscription, and who sees set-up details on the Plans page.
+      - key: SCOPEFLOW_PLAN
+        sync: false
+      - key: SCOPEFLOW_ADMIN_EMAILS
+        sync: false
+      # Optional: the default period after which client IP addresses are removed. The app runs that job itself too, so
+      # give the retention service below the same number.
+      - key: SCOPEFLOW_CONTEXT_RETENTION_DAYS
+        sync: false
+      # Optional: the secrets of the bounced-mail reports (<APP_URL>/api/mail/events/<provider>); SES has its own token above.
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: SCOPEFLOW_MAIL_WEBHOOK_SECRET
+        sync: false
+      - key: SCOPEFLOW_SES_SNS_TOPIC_ARN
+        sync: false
+      # Optional: WhatsApp through Meta: codes, and messages forwarded to the radar.
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_BOT_NUMBER
+        sync: false
+      - key: WHATSAPP_OTP_TEMPLATE
+        sync: false
+      # Optional: Gemini (also the advisor and the photo reader), and which AI key goes first.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SCOPEFLOW_LLM_PROVIDER
+        sync: false
+      # Optional: owners connecting their own Razorpay account (needs a Razorpay partner app).
+      - key: RAZORPAY_PARTNER_CLIENT_ID
+        sync: false
+      - key: RAZORPAY_PARTNER_CLIENT_SECRET
+        sync: false
+      - key: RAZORPAY_PARTNER_WEBHOOK_SECRET
+        sync: false
+      # Optional: selling ContractLock's own plans: keys, prices, and the seller named on those invoices.
+      - key: RAZORPAY_BILLING_KEY_ID
+        sync: false
+      - key: RAZORPAY_BILLING_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_BILLING_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_BILLING_PLAN_PRO_MONTH
+        sync: false
+      - key: RAZORPAY_BILLING_PLAN_PRO_YEAR
+        sync: false
+      - key: RAZORPAY_BILLING_PLAN_AGENCY_MONTH
+        sync: false
+      - key: RAZORPAY_BILLING_PLAN_AGENCY_YEAR
+        sync: false
+      - key: STRIPE_BILLING_SECRET_KEY
+        sync: false
+      - key: STRIPE_BILLING_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_BILLING_PRICE_PRO_MONTH
+        sync: false
+      - key: STRIPE_BILLING_PRICE_PRO_YEAR
+        sync: false
+      - key: STRIPE_BILLING_PRICE_AGENCY_MONTH
+        sync: false
+      - key: STRIPE_BILLING_PRICE_AGENCY_YEAR
+        sync: false
+      - key: SCOPEFLOW_BILLING_SELLER_NAME
+        sync: false
+      - key: SCOPEFLOW_BILLING_SELLER_ADDRESS
+        sync: false
+      - key: SCOPEFLOW_BILLING_SELLER_GSTIN
+        sync: false
+      - key: SCOPEFLOW_BILLING_LUT_ARN
+        sync: false
+      # Optional: another timestamp authority's certificate and login, the signing key's passphrase, Aadhaar eSign.
+      - key: SCOPEFLOW_TSA_CA
+        sync: false
+      - key: SCOPEFLOW_TSA_AUTH
+        sync: false
+      - key: SCOPEFLOW_PDF_SIGN_KEY_PASSPHRASE
+        sync: false
+      - key: SCOPEFLOW_ESIGN_PROVIDER
+        sync: false
+      - key: LEEGALITY_AUTH_TOKEN
+        sync: false
+      - key: LEEGALITY_PRIVATE_SALT
+        sync: false
+      - key: LEEGALITY_PROFILE_ID
+        sync: false
+      - key: LEEGALITY_BASE_URL
         sync: false
 
   # H15/M31/OP-03: four separate cron services instead of one all-or-nothing chain. Each runs
@@ -167,15 +277,15 @@ services:
           type: web
           name: scopeflow
           envVarKey: SCOPEFLOW_ADMIN_TOKEN
-      # Optional server-wide default for owners who set no retention in Data controls.
+      # Optional server-wide default for owners who set no retention in Data controls. The same number as on the web service.
       - key: SCOPEFLOW_CONTEXT_RETENTION_DAYS
         sync: false
-  # 03:30 UTC = 09:00 IST: automatic reminders and overdue-invoice reminders (needs mail; without it the job sends nothing and says so).
+  # Every 4 hours: automatic reminders and overdue-invoice reminders, only where it is 8:00 to 20:00 (needs mail; without it the job sends nothing and says so).
   - type: cron
     name: scopeflow-reminders
     runtime: node
     plan: starter
-    schedule: "30 3 * * *"
+    schedule: "30 */4 * * *"
     buildCommand: npm ci --omit=dev --ignore-scripts
     startCommand: node scripts/cron.mjs reminders
     envVars:
@@ -333,3 +443,13 @@ services:
           type: web
           name: scopeflow
           envVarKey: SCOPEFLOW_ANALYTICS
+      - key: GEMINI_API_KEY
+        fromService:
+          type: web
+          name: scopeflow
+          envVarKey: GEMINI_API_KEY
+      - key: SCOPEFLOW_LLM_PROVIDER
+        fromService:
+          type: web
+          name: scopeflow
+          envVarKey: SCOPEFLOW_LLM_PROVIDER

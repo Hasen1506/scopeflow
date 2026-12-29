@@ -20,7 +20,7 @@ import {feeCheck} from '@/lib/money';import {withItems} from '@/lib/with-items';
 import {newProjectZone} from '@/lib/time';
 import {type AiStatus} from '../scope-check';
 import {type ProjectSettings,type CosignView,type OtpChannel} from '../trust-settings';
-import {UnsavedCard} from './project-list';
+import {UnsavedCard} from './unsaved-card';
 import {useConfirm} from '../a11y';
 import {SHORTCUTS_KEY,shortcutsEnabled,singleKeyShortcutAllowed} from '@/lib/a11y';
 import {EMAIL,type Overview,type Tpl,type CosignLink} from './types';

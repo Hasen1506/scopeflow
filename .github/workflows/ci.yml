@@ -73,10 +73,10 @@ jobs:
       # One red suite must not hide the others: every suite runs, and any failure still fails the job.
       - name: Property-based, golden and differential tests (pure, no server)
         run: npm run test:props
-      # WS-10 (L14): every matrix item of a landed workstream needs a test tagged @covers <ID>.
+      # WS-10 (L14): every matrix item needs a test tagged @covers <ID>.
       - name: Coverage gate (@covers tags)
         if: ${{ !cancelled() }}
-        run: node scripts/check-coverage.mjs
+        run: node scripts/check-coverage.mjs --strict
       # WS-10 (L10): the production build must fit a 512 MB instance (460 MB heap cap).
       - name: Build under the memory cap
         id: build

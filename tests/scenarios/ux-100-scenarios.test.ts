@@ -211,7 +211,7 @@ test('Scenarios 111–120: Evidence Vault chain sealing with call recordings, ta
     title: 'Initial WhatsApp quote captured',
     summary: 'Vendor promised Rs 34,000 fixed all-inclusive.',
     attachments: [
-      {id: 'att-1', name: 'quote-chat.png', kind: 'photo', size: 120_000, sha256: 'a'.repeat(64)},
+      {id: 'att-1', name: 'quote-chat.png', kind: 'photo', mimeType: 'image/png', size: 120_000, sha256: 'a'.repeat(64)},
     ],
   });
   chain = [...chain, e1];
@@ -221,7 +221,7 @@ test('Scenarios 111–120: Evidence Vault chain sealing with call recordings, ta
     title: 'Phone call recording — vendor confirmed no extra floor charges',
     summary: 'Recorded 2m14s call with SwiftLine dispatch manager.',
     attachments: [
-      {id: 'att-2', name: 'call-rec-swiftline.m4a', kind: 'audio', size: 840_000, sha256: 'b'.repeat(64)},
+      {id: 'att-2', name: 'call-rec-swiftline.m4a', kind: 'audio', mimeType: 'audio/mp4', size: 840_000, sha256: 'b'.repeat(64)},
     ],
   });
   chain = [...chain, e2];
@@ -233,7 +233,7 @@ test('Scenarios 111–120: Evidence Vault chain sealing with call recordings, ta
     utrOrRef: 'UPI9988776655',
     amount: 10200,
     attachments: [
-      {id: 'att-3', name: 'loading-video.mp4', kind: 'video', size: 4_200_000, sha256: 'c'.repeat(64)},
+      {id: 'att-3', name: 'loading-video.mp4', kind: 'video', mimeType: 'video/mp4', size: 4_200_000, sha256: 'c'.repeat(64)},
     ],
   });
   chain = [...chain, e3];
@@ -277,10 +277,8 @@ test('Scenarios 121–128: Events Hub blueprints, filters, totals, CSV export, s
 
   for (const bp of COLLECTION_BLUEPRINTS.slice(0, 4)) {
     const col = createCollectionFromBlueprint(bp.kind, {
-      title: `Apurva's ${bp.label}`,
-      hostName: 'Apurva',
-      currency: 'INR',
-      jurisdiction: 'IN',
+      title: `Apurva's ${bp.kind}`,
+      jurisdiction: 'IN-KA',
     });
     assert.ok(col.subEvents.length >= 2, `${bp.kind} creates sub-events`);
     assert.ok(col.vendors.length >= 1, `${bp.kind} creates starter vendors`);

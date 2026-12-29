@@ -1,34 +1,14 @@
 import {test, expect, type APIRequestContext, type Browser, type BrowserContext, type Page} from '@playwright/test';
 import {signInApi} from './session';
 import {createHash} from 'node:crypto';
-import {existsSync, readdirSync} from 'node:fs';
 
 // WS-09: the final cross-workstream suite. The ten live-test scenarios of the plan (§13), in order, as
-// named tests, replayed against the integrated app. Each scenario needs the workstreams that fixed it; a
-// scenario whose owners have not landed on this build is skipped at runtime with "needs WS-xx merged",
-// so the suite is green on any branch and runs in full once every workstream is merged.
-//
-// Landed detection (runtime, at test start): a workstream has landed when its migration slot
-// (`db/migrations/00NN_ws-NN_*.sql`) or its own browser spec (`tests/e2e/ws-NN-*.spec.ts`) is in the tree
-// under test. SCOPEFLOW_LIVE_ALL=1 forces every scenario to run (post-integration CI).
+// named tests, replayed against the integrated app. Every workstream has been merged since, so nothing here is
+// skipped (TST-04): a scenario that once waited for its owners would otherwise pass by not running.
 // Fictional owners and clients only (TEST data, @example.test); localhost only; no retries.
 // @covers H4
 
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
-const ROOT = new URL('../../', import.meta.url);
-const list = (dir: string) => { const u = new URL(dir, ROOT); return existsSync(u) ? readdirSync(u) : []; };
-
-/** True when workstream `ws` ("WS-02") is part of the build under test. */
-export function landed(ws: string) {
-  if (process.env.SCOPEFLOW_LIVE_ALL === '1') return true;
-  const n = ws.replace(/^WS-/i, '').padStart(2, '0');
-  return list('db/migrations/').some(f => f.includes(`_ws-${n}_`)) || list('tests/e2e/').some(f => f.startsWith(`ws-${n}-`));
-}
-/** Skips the running test unless every named workstream has landed. */
-function needs(...ws: string[]) {
-  const missing = ws.filter(w => !landed(w));
-  test.skip(missing.length > 0, `needs ${missing.join(', ')} merged`);
-}
 
 type Made = {project_id: string; token: string; version: number};
 const scope = (over: Record<string, unknown> = {}) => ({
@@ -101,7 +81,6 @@ test('wiring: workspace quote ₹25,000 + 18% GST; H4 revoke dialog says a decid
 });
 
 test('1: ₹25,000 + 18% GST is ₹29,500.00 on workspace, client page and statement', async ({browser, baseURL}) => {
-  needs('WS-01', 'WS-07');
   const o = await owner(browser, baseURL!, 's1');
   const v = await o.make(scope({tax_label: 'GST', tax_pct: 18}));
   await approve(o.request, baseURL!, v);
@@ -117,7 +96,6 @@ test('1: ₹25,000 + 18% GST is ₹29,500.00 on workspace, client page and state
 });
 
 test('2: CO-1 +₹7,500.50 approved, CO-2 +₹1,000 declined → ₹38,350.59; CO-2 cannot be re-decided', async ({browser, baseURL}) => {
-  needs('WS-05', 'WS-03', 'WS-07');
   const o = await owner(browser, baseURL!, 's2');
   const v = await o.make(scope({tax_label: 'GST', tax_pct: 18}));
   await approve(o.request, baseURL!, v);
@@ -148,7 +126,6 @@ test('2: CO-1 +₹7,500.50 approved, CO-2 +₹1,000 declined → ₹38,350.59; C
 });
 
 test('3: three ₹1,000 invoices on a ₹1,000 fee → INV-0001 201, then 409 exceeds_uninvoiced twice', async ({browser, baseURL}) => {
-  needs('WS-03');
   const o = await owner(browser, baseURL!, 's3');
   await businessProfile(o);
   const v = await o.make(scope({fee: 1000}));
@@ -165,7 +142,6 @@ test('3: three ₹1,000 invoices on a ₹1,000 fee → INV-0001 201, then 409 ex
 });
 
 test('4: supersede keeps payments: ₹3,000 on v1 still counts after v2; deposit covered', async ({browser, baseURL}) => {
-  needs('WS-04', 'WS-05');
   const o = await owner(browser, baseURL!, 's4');
   const v1 = await o.make(scope({fee: 10000, deposit_pct: 30}));
   await approve(o.request, baseURL!, v1);
@@ -182,7 +158,6 @@ test('4: supersede keeps payments: ₹3,000 on v1 still counts after v2; deposit
 });
 
 test('5: draft leak: previous is null for an unsent v1; no internal note in JSON', async ({browser, baseURL}) => {
-  needs('WS-02');
   const o = await owner(browser, baseURL!, 's5');
   const v1 = await o.make(scope({fee: 5000, notes: 'TEST internal: floor price 3,500'}));
   const v2 = await o.revise(v1.project_id, 1, scope({fee: 4000}));
@@ -196,7 +171,6 @@ test('5: draft leak: previous is null for an unsent v1; no internal note in JSON
 });
 
 test('6: cosign role: the client link cannot cosign (403); finance has its own link that asks for its code', async ({browser, baseURL}) => {
-  needs('WS-02');
   const o = await owner(browser, baseURL!, 's6');
   const v = await o.make(scope());
   const patched = await o.request.patch('/api/scopes/' + v.project_id, {headers: o.H, data: {cosigners: [{id: 'finance', role: 'Finance approver', email: 'finance@example.test'}]}});
@@ -215,7 +189,6 @@ test('6: cosign role: the client link cannot cosign (403); finance has its own l
 });
 
 test('7: revoke / delete keeps the client record: read-only 200, closed banner, invoice PDF 200', async ({browser, baseURL}) => {
-  needs('WS-02', 'WS-08', 'WS-03');
   const o = await owner(browser, baseURL!, 's7');
   await businessProfile(o);
   const v = await o.make(scope({fee: 1000}));
@@ -243,7 +216,6 @@ test('7: revoke / delete keeps the client record: read-only 200, closed banner, 
 });
 
 test('8: XFF spoof: a changing spoofed X-Forwarded-For still gets 429 after the limit', async ({browser, baseURL}) => {
-  needs('WS-10');
   const o = await owner(browser, baseURL!, 's8');
   const v = await o.make(scope());
   const real = `198.51.100.${Math.floor(Math.random() * 200) + 20}`;
@@ -255,7 +227,6 @@ test('8: XFF spoof: a changing spoofed X-Forwarded-For still gets 429 after the 
 });
 
 test('9: ₹100 GST split: taxable 84.75, CGST 7.63 = SGST 7.63, round off −0.01', async ({browser, baseURL}) => {
-  needs('WS-01', 'WS-03');
   const o = await owner(browser, baseURL!, 's9');
   await businessProfile(o);
   const v = await o.make(scope({fee: 100, tax_label: 'GST', tax_pct: 18}));
@@ -270,7 +241,6 @@ test('9: ₹100 GST split: taxable 84.75, CGST 7.63 = SGST 7.63, round off −0.
 });
 
 test('10: JPY deposit: ¥1,000 @ 33.333% → deposit ¥333; paying ¥333 covers it, no ¥0.33 residue', async ({browser, baseURL}) => {
-  needs('WS-01', 'WS-04');
   const o = await owner(browser, baseURL!, 's10');
   const v = await o.make(scope({fee: 1000, currency: 'JPY', deposit_pct: 33.333}));
   // integration: /api/overview reports deposit_due only once the scope is approved (unchanged WS-01 behaviour)

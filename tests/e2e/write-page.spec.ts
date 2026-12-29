@@ -4,7 +4,6 @@ import {randomUUID} from 'node:crypto';
 import {signInApi} from './session';
 import {LOOK_STRINGS} from '../../lib/i18n/look-strings';
 import {WORK, SAID} from '../../lib/i18n/work-strings';
-// @ts-expect-error -- plain JavaScript helper, shared with the API suites
 import {ack} from '../support/local.mjs';
 import {sayText, sayWork, type WorkKey} from '../../lib/i18n/work';
 

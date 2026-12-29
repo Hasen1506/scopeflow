@@ -242,7 +242,7 @@ const cookie = await fresh('brand');
 
 // ---- Stripe: deposit and invoice payments, webhook, refunds, reconciliation ----------------------
 const stripeSign = body => { const t = Math.floor(Date.now() / 1000); return `t=${t},v1=${createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(`${t}.${body}`).digest('hex')}`; };
-const stub = (path, method = 'GET') => fetch(process.env.STRIPE_API_URL + path, {method}).then(r => r.json());
+const stub = (path, method = 'GET') => fetch(process.env.STRIPE_API_URL + path, {method, headers: {Authorization: 'Bearer sk_test_reader'}}).then(r => r.json());
 const payer = await fresh('stripe');
 {
   const p = (await call('/api/profile', {cookie: payer})).data.profile;

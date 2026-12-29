@@ -6,16 +6,19 @@
  *  - Severity classification (S0 Blocker, S1 Major, S2 Moderate, S3 Polish)
  *  - 122 concrete, reproducible end-to-end scenarios against the live Next.js app in Chromium
  *    plus full combinatorial domain/schema verification.
+ *
+ * Run by hand; the suites in CI are tests/. Written for the interface of November 2026: some checks look for
+ * parts of it that are gone.
  */
 
+import '../tests/support/ts-resolve.mjs'; // lib/*.ts import each other without extensions
 import {chromium} from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const BASE = process.env.AUDIT_BASE_URL || 'http://localhost:3000';
-const CHROME =
-  process.env.CHROME_PATH ||
-  '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell';
+// Another browser than the one `npx playwright install chromium` put in place.
+const CHROME = process.env.CHROME_PATH || undefined;
 const SHOT_DIR = path.resolve('.audit-shots');
 fs.mkdirSync(SHOT_DIR, {recursive: true});
 

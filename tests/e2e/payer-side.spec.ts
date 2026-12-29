@@ -2,7 +2,6 @@ import {test, expect, type Page} from '@playwright/test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 import {signInApi} from './session';
-// @ts-expect-error -- plain JavaScript helper shared with the node suites
 import {ack} from '../support/local.mjs';
 
 // The person who pays, in the new look: words to worry about, one question to every vendor, what was paid ahead,
