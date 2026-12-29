@@ -127,12 +127,21 @@ export function sniff(b: Uint8Array): (typeof SIDE_MIMES)[number] | null {
 export async function storeFile(o: {projectId: string; owner: string; name: string; bytes: Uint8Array}): Promise<Omit<SideFile, 'sha256'> | {problem: string; status: number}> {
   const mime = sniff(o.bytes);
   if (!mime) return {problem: 'Keep a photo (JPEG, PNG or WebP) or a PDF.', status: 415};
-  const used = await db().prepare('SELECT coalesce(sum(size),0)::float8 AS bytes,(SELECT count(*) FROM scopeflow.side_files WHERE project_id=?) AS files FROM scopeflow.side_files WHERE owner=?').bind(o.projectId, o.owner).first<{bytes: number; files: number}>();
-  if (Number(used?.files ?? 0) >= SIDE_FILES_PER_PROJECT) return {problem: `One agreement holds ${SIDE_FILES_PER_PROJECT} files.`, status: 409};
-  if (Number(used?.bytes ?? 0) + o.bytes.length > SIDE_ACCOUNT_BYTES) return {problem: 'Your account is full. Remove copies you no longer need; their fingerprints stay on the record.', status: 409};
+  const full = async () => {
+    const used = await db().prepare('SELECT coalesce(sum(size),0)::float8 AS bytes,(SELECT count(*) FROM scopeflow.side_files WHERE project_id=?) AS files FROM scopeflow.side_files WHERE owner=?').bind(o.projectId, o.owner).first<{bytes: number; files: number}>();
+    if (Number(used?.files ?? 0) >= SIDE_FILES_PER_PROJECT) return {problem: `One agreement holds ${SIDE_FILES_PER_PROJECT} files.`, status: 409};
+    if (Number(used?.bytes ?? 0) + o.bytes.length > SIDE_ACCOUNT_BYTES) return {problem: 'Your account is full. Remove copies you no longer need; their fingerprints stay on the record.', status: 409};
+    return null;
+  };
+  const refused = await full();
+  if (refused) return refused;
   const id = crypto.randomUUID().replaceAll('-', ''), copy = createHash('sha256').update(o.bytes).digest('hex'), box = encryptFile(o.bytes, id);
-  await db().prepare("INSERT INTO scopeflow.side_files (id,project_id,owner,name,mime,size,copy_sha256,encrypted,data,created) VALUES (?,?,?,?,?,?,?,?,decode(?,'base64'),?)")
-    .bind(id, o.projectId, o.owner, o.name, mime, o.bytes.length, copy, box.encrypted, Buffer.from(box.data).toString('base64'), new Date().toISOString()).run();
+  // SEC-13: the room is checked again under the account's lock, so uploads at the same moment cannot pass the limit together.
+  const saved = await db().prepare(`INSERT INTO scopeflow.side_files (id,project_id,owner,name,mime,size,copy_sha256,encrypted,data,created) SELECT ?,?,?,?,?,?::int,?,?::boolean,decode(?,'base64'),?
+    WHERE (SELECT count(*) FROM scopeflow.side_files WHERE project_id=?) < ? AND (SELECT coalesce(sum(size),0) FROM scopeflow.side_files WHERE owner=?) + ? <= ? RETURNING id`)
+    .bind(id, o.projectId, o.owner, o.name, mime, o.bytes.length, copy, box.encrypted, Buffer.from(box.data).toString('base64'), new Date().toISOString(), o.projectId, SIDE_FILES_PER_PROJECT, o.owner, o.bytes.length, SIDE_ACCOUNT_BYTES)
+    .lock('scopeflow:files:' + o.owner).first<{id: string}>();
+  if (!saved) return await full() ?? {problem: 'The file was not saved. Try again.', status: 409};
   return {id, name: o.name, mime, size: o.bytes.length, copy_sha256: copy};
 }
 /** Files named by an entry must be this project's uploads and exactly what was stored. */
