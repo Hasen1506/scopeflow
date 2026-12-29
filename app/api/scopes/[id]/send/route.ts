@@ -3,7 +3,7 @@ import {getUser} from '@/lib/auth/server';
 import {db, json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {publicUrl} from '@/lib/origin';
 import {brandEmail, clientEmailSchema, mailConfig, mailtoLink, signatureEmail, localMail, reminderEmail, reminderBlock, unsubscribeHeaders, MAX_REMINDERS} from '@/lib/mail';
-import {checkCaps, knownDomain, MailCapError, sendViaOutbox} from '@/lib/mail-outbox';
+import {checkCaps, knownDomain, MailCapError, reminderKey, sendViaOutbox} from '@/lib/mail-outbox';
 import {routeFor} from '@/lib/mail-router';
 import {unsubscribeUrl} from '@/lib/unsubscribe';
 import {markFirstSent, recordOwnerContact} from '@/lib/owner-contact';
@@ -109,14 +109,17 @@ export async function POST(request: Request, ctx: Ctx) {
         headers: reminder ? unsubscribeHeaders(unsubscribeUrl(email, publicUrl(request, '/').replace(/\/$/, ''))) : null,
         // M19: "<Business> via ContractLock" only once the owner's own address is verified.
         fromName: contact?.verified ? brand?.name : null, replyTo: brand?.replyTo || (contact?.verified ? contact.email : null),
-        dedupeKey: `${reminder ? 'remind' : 'send'}:${id}:${row.version}:${email}:${Math.floor(Date.now() / 60000)}`});
+        // JOB-11: two reminders at the same moment, or one beside the daily job's, are one email.
+        dedupeKey: reminder ? reminderKey(id, row.version, email, project.last_sent) : `send:${id}:${row.version}:${email}:${Math.floor(Date.now() / 60000)}`, again: reminder});
+      if (reminder && sent.duplicate && sent.status === 'queued') return json({error: 'This reminder is already on its way.', code: 'recently_sent', queued: true, to: email, ...sendState(project)}, 429);
       if (sent.status !== 'sent') {
         const why = sent.status === 'suppressed' ? 'This address bounced or complained before, so ContractLock will not email it.' : sent.last_error ?? 'The email providers did not accept the message.';
         return json({error: why + ' Copy the link or use your mail app instead.', code: sent.status === 'suppressed' ? 'suppressed' : 'mail_failed', sent: false, configured: true, queued: sent.status === 'queued', to: email, ...fallback}, 502);
       }
       await markFirstSent(id);
-      const tracked = await db().prepare('UPDATE projects SET last_sent=?, reminders=CASE WHEN ? AND sent_version=? THEN reminders+1 WHEN ? THEN 1 ELSE 0 END, sent_version=? WHERE id=? AND owner=? RETURNING last_sent,sent_version,reminders')
-        .bind(new Date().toISOString(), reminder, row.version, reminder, row.version, id, user.userId).first<ProjectRow>();
+      const tracked = await db().prepare('UPDATE projects SET last_sent=?, reminders=CASE WHEN ? AND sent_version=? THEN reminders+1 WHEN ? THEN 1 ELSE 0 END, sent_version=? WHERE id=? AND owner=? AND (NOT ? OR last_sent IS NOT DISTINCT FROM ?) RETURNING last_sent,sent_version,reminders')
+        // One reminder is counted once, whichever request or job gets here first.
+        .bind(new Date().toISOString(), reminder, row.version, reminder, row.version, id, user.userId, reminder, project.last_sent).first<ProjectRow>();
       return json({sent: true, configured: true, reminder, to: email, provider: sent.provider, message_id: sent.provider_message_id, ...sendState(tracked ?? project)});
     } catch (e) {
       if (e instanceof MailCapError) return json({error: e.message, code: e.code}, 429, {'Retry-After': String(e.retryAfter)});

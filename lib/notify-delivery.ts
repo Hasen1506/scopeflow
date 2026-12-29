@@ -1,5 +1,6 @@
 import type {NotifyEvent, NotifyPayload} from './contracts';
 import {db} from './server';
+import {dayInZone} from './evidence';
 import {configuredOrigin} from './origin';
 import {IN_FORCE, loadLedger} from './ledger-server';
 import {loadBrand} from './brand-server';
@@ -7,8 +8,8 @@ import {senderName} from './sender';
 import {totals} from './money';
 import {formatMoney, type Scope} from './scope';
 import {accountClosedEmail, brandEmail, changeOrderEmail, contactChangedEmail, cosignInviteEmail, invoiceIssuedEmail, invoiceReminderEmail, localMail, ownerAlertEmail, unsubscribeHeaders, type SignatureEmail} from './mail';
-import {MailCapError, retryDue, sendViaOutbox} from './mail-outbox';
-import type {MailClass} from './mail-router';
+import {MailCapError, MAX_ATTEMPTS, retryDue, sendViaOutbox} from './mail-outbox';
+import {retryDelayMs, type MailClass} from './mail-router';
 import {shareMessage, waLink, type ShareKind} from './whatsapp-share';
 import {unsubscribeUrl} from './unsubscribe';
 import {ownerNews} from './owner-news';
@@ -35,11 +36,11 @@ const CLASS: Record<NotifyEvent, MailClass> = {
 const OWNER_EVENTS: readonly NotifyEvent[] = ['payment_claim', 'payment_alert', 'client_answered'];
 
 
-type ProjectRow = {id: string; owner: string; latest: number; client_email: string | null; client_phone: string | null; notify_client: boolean; content: string; token: string; status: string};
+type ProjectRow = {id: string; owner: string; latest: number; client_email: string | null; client_phone: string | null; timezone: string | null; notify_client: boolean; content: string; token: string; status: string};
 /** Notices about change orders, invoices and payments point at the agreement in force, never at a newer draft. */
 const ABOUT_AGREEMENT: readonly NotifyEvent[] = ['co_proposed', 'invoice_issued', 'payment_reminder'];
 async function projectOf(id: string, event: NotifyEvent) {
-  return db().prepare(`SELECT p.id,p.owner,p.latest,p.client_email,p.client_phone,p.notify_client,v.content,v.token,v.status FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=${ABOUT_AGREEMENT.includes(event) ? `COALESCE(${IN_FORCE},p.latest)` : 'p.latest'} WHERE p.id=?`).bind(id).first<ProjectRow>();
+  return db().prepare(`SELECT p.id,p.owner,p.latest,p.client_email,p.client_phone,p.timezone,p.notify_client,v.content,v.token,v.status FROM projects p JOIN versions v ON v.project_id=p.id AND v.version=${ABOUT_AGREEMENT.includes(event) ? `COALESCE(${IN_FORCE},p.latest)` : 'p.latest'} WHERE p.id=?`).bind(id).first<ProjectRow>();
 }
 async function senderOf(owner: string) {
   const [profile, contact, brand, name] = await Promise.all([
@@ -101,7 +102,7 @@ async function render(event: NotifyEvent, payload: NotifyPayload, project: Proje
   if (event === 'contact_changed_old_address') {
     if (!payload.to) return {skip: 'no_recipient'};
     if (!payload.to.includes('@')) return {skip: 'not_email'};
-    return {to: payload.to, replyTo: /^[^\s@]+@[^\s@]+$/.test(str(data.reply_to, 254)) ? str(data.reply_to, 254) : null, ref: str(data.ref ?? data.at ?? new Date().toISOString().slice(0, 16), 80), message: contactChangedEmail({title: content?.title ?? str(data.title, 160), client: content?.client ?? str(data.client, 120), seller: sender.seller, toMasked: str(data.to_masked, 80), date: str(data.date ?? (typeof data.at === 'string' ? data.at.slice(0, 10) : new Date().toISOString().slice(0, 10)), 40)})};
+    return {to: payload.to, replyTo: /^[^\s@]+@[^\s@]+$/.test(str(data.reply_to, 254)) ? str(data.reply_to, 254) : null, ref: str(data.ref ?? data.at ?? new Date().toISOString().slice(0, 16), 80), message: contactChangedEmail({title: content?.title ?? str(data.title, 160), client: content?.client ?? str(data.client, 120), seller: sender.seller, toMasked: str(data.to_masked, 80), date: str(data.date ?? dayInZone(typeof data.at === 'string' ? data.at : new Date().toISOString(), project?.timezone), 40)})};
   }
   if (event === 'cosign_invite') {
     const link = str(data.link ?? data.url, 600);
@@ -120,8 +121,15 @@ async function render(event: NotifyEvent, payload: NotifyPayload, project: Proje
   return {to, ref: news.ref ?? crypto.randomUUID(), message: ownerAlertEmail({news, title: content?.title || str(data.title, 160) || 'your project', workspaceUrl: `${origin()}/${project ? '?project=' + encodeURIComponent(project.id) : ''}`})};
 }
 
-/** Delivers one event. Never throws for delivery problems: the outcome says what happened. */
+/** Delivers one event. Never throws: the outcome says what happened. */
 export async function deliverNotify(event: NotifyEvent, payload: NotifyPayload = {}): Promise<NotifyOutcome> {
+  try { return await deliverEvent(event, payload); } catch (e) {
+    // JOB-08: loading or writing the message failed (no unsubscribe secret, a damaged row).
+    console.error('[scopeflow:notify] failed', event, e instanceof Error ? e.message : 'unknown');
+    return {event, delivered: false, channel: 'log', status: 'failed', reason: 'error'};
+  }
+}
+async function deliverEvent(event: NotifyEvent, payload: NotifyPayload): Promise<NotifyOutcome> {
   if (!NOTIFY_EVENTS.includes(event)) return {event, delivered: false, channel: 'log', status: 'skipped', reason: 'unknown_event'};
   const project = payload.project_id ? await projectOf(payload.project_id, event) : null;
   if (payload.project_id && !project) return {event, delivered: false, channel: 'log', status: 'skipped', reason: 'project_not_found'};
@@ -148,18 +156,41 @@ export async function deliverNotify(event: NotifyEvent, payload: NotifyPayload =
   }
 }
 
-/** Sends the change-order and invoice notices the database triggers queued (one project, or all). */
-export async function drainNotifyEvents({projectId, limit = 20}: {projectId?: string; limit?: number} = {}) {
-  const rows = projectId
-    ? await db().prepare("SELECT id,event,project_id,ref FROM scopeflow.notify_events WHERE status='pending' AND project_id=? ORDER BY id LIMIT ?").bind(projectId, limit).all<{id: number; event: NotifyEvent; project_id: string; ref: string}>()
-    : await db().prepare("SELECT id,event,project_id,ref FROM scopeflow.notify_events WHERE status='pending' ORDER BY id LIMIT ?").bind(limit).all<{id: number; event: NotifyEvent; project_id: string; ref: string}>();
+// Longer than one delivery can take; a sender that dies leaves the notice due again (JOB-07).
+const LEASE_MS = 5 * 60_000;
+/** A notice held back by a sending limit is tried again every hour, and dropped as old news after three days. */
+const CAPPED_RETRY_MS = 3600_000, CAPPED_FOR_MS = 3 * 86400_000;
+const DUE = "status='pending' AND (next_attempt IS NULL OR next_attempt<=?)";
+type QueuedEvent = {id: number; event: NotifyEvent; project_id: string; ref: string; created: string; attempts: number};
+
+/** What becomes of a queued notice after one try. Pure. */
+export function afterNotify(outcome: Pick<NotifyOutcome, 'status'>, e: {attempts: number; created: string}, now = Date.now()): {status: 'done' | 'skipped' | 'failed' | 'pending'; attempts: number; next: string | null} {
+  const again = (ms: number, attempts: number) => ({status: 'pending' as const, attempts, next: new Date(now + ms).toISOString()});
+  const end = (status: 'done' | 'skipped' | 'failed') => ({status, attempts: e.attempts, next: null});
+  if (outcome.status === 'skipped') return end('skipped');
+  // A limit is not a failed try.
+  if (outcome.status === 'capped') return now - Date.parse(e.created) < CAPPED_FOR_MS ? again(CAPPED_RETRY_MS, e.attempts - 1) : end('failed');
+  if (outcome.status === 'failed') { const delay = retryDelayMs(e.attempts); return delay === null ? end('failed') : again(delay, e.attempts); }
+  // Everything else has a row in the outbox, which retries the email itself.
+  return end('done');
+}
+
+/** Sends the change-order and invoice notices the database triggers queued (one project, or all). Starts nothing new after `budgetMs`. */
+export async function drainNotifyEvents({projectId, limit = 20, budgetMs = 20_000}: {projectId?: string; limit?: number; budgetMs?: number} = {}) {
+  const begun = Date.now(), iso = (ms = 0) => new Date(Date.now() + ms).toISOString();
+  const rows = await db().prepare(`SELECT id FROM scopeflow.notify_events WHERE ${DUE}${projectId ? ' AND project_id=?' : ''} ORDER BY id LIMIT ?`).bind(iso(), ...(projectId ? [projectId] : []), limit).all<{id: number}>();
   const out: NotifyOutcome[] = [];
-  for (const e of rows.results) {
-    const claimed = await db().prepare("UPDATE scopeflow.notify_events SET status='done', processed=? WHERE id=? AND status='pending' RETURNING id").bind(new Date().toISOString(), e.id).first();
-    if (!claimed) continue;
-    const outcome = await deliverNotify(e.event, {project_id: e.project_id, data: {seq: Number(e.ref)}});
-    if (outcome.status === 'skipped' || outcome.status === 'failed') await db().prepare('UPDATE scopeflow.notify_events SET status=? WHERE id=?').bind(outcome.status, e.id).run();
-    out.push(outcome);
+  for (const {id} of rows.results) {
+    if (Date.now() - begun > budgetMs) break;
+    try {
+      const e = await db().prepare(`UPDATE scopeflow.notify_events SET attempts=attempts+1, next_attempt=? WHERE id=? AND ${DUE} RETURNING id,event,project_id,ref,created,attempts`).bind(iso(LEASE_MS), id, iso()).first<QueuedEvent>();
+      if (!e) continue;
+      // More tries than allowed: the server died in every one of them.
+      const outcome: NotifyOutcome = e.attempts > MAX_ATTEMPTS ? {event: e.event, delivered: false, channel: 'log', status: 'failed', reason: 'error'} : await deliverNotify(e.event, {project_id: e.project_id, data: {seq: Number(e.ref)}});
+      const after = afterNotify(outcome, e);
+      await db().prepare("UPDATE scopeflow.notify_events SET status=?, attempts=?, next_attempt=?, processed=? WHERE id=? AND status='pending'").bind(after.status, after.attempts, after.next, iso(), id).run();
+      out.push(outcome);
+    } catch (e) { console.error('[scopeflow:notify] a queued notice failed', id, e instanceof Error ? e.message : 'unknown'); }
   }
   if (!projectId) await retryDue();
   return out;

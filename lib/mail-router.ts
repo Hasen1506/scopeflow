@@ -9,8 +9,8 @@ import {MAIL_PROVIDERS, MailError, providerConfig, sendMail, type MailConfig, ty
 //
 // SCOPEFLOW_MAIL_ROUTES overrides the order ("auth:postmark>ses;bulk:ses"); providers without
 // credentials are skipped. A message fails over to the next provider on a 5xx answer, a timeout
-// (10 s) or an unreachable provider, and skips a provider whose circuit breaker is open. A 4xx
-// refusal never fails over: the address or message is the problem, not the provider. Each
+// (10 s), a rate limit (429) or an unreachable provider, and skips a provider whose circuit breaker is open.
+// Any other 4xx refusal never fails over: the address or message is the problem, not the provider. Each
 // provider is tried at most once per attempt. Pure apart from the injected `send`.
 
 export const MAIL_CLASSES = ['transactional', 'auth', 'bulk'] as const;
@@ -68,7 +68,8 @@ export class CircuitBreaker {
   failure(provider: string) {
     const s = this.state.get(provider) ?? {failures: 0, openUntil: 0};
     s.failures++;
-    if (s.failures >= this.threshold) { s.openUntil = this.clock() + this.cooldownMs; s.failures = 0; }
+    // The count stays: when the trial after the cooldown fails too, the breaker opens again at once.
+    if (s.failures >= this.threshold) s.openUntil = this.clock() + this.cooldownMs;
     this.state.set(provider, s);
   }
   /** For tests and readiness. */
