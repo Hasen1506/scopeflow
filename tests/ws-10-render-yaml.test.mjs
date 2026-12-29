@@ -52,6 +52,14 @@ test('four separate cron services, each through the recording cron runner', () =
   assert.ok(!('RESEND_API_KEY' in reconcile.env));
 });
 
+test('JOB-02: the reminders service has the secrets that sign its unsubscribe links, taken from the web service', () => {
+  const reminders = crons.find(c => /\breminders\b/.test(c.startCommand));
+  for (const key of ['SCOPEFLOW_SIGNING_SECRET', 'SCOPEFLOW_MAIL_UNSUBSCRIBE_SECRET']) {
+    assert.ok(key in web.env, 'web has ' + key);
+    assert.match(reminders.env[key] ?? '', new RegExp(`fromService:[\\s\\S]*name: scopeflow\\n[\\s\\S]*envVarKey: ${key}`), key);
+  }
+});
+
 // @covers H16 OP-01
 test('APP_URL is set in the dashboard, never hard-coded to the onrender host', () => {
   const text = read('render.yaml');

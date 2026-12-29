@@ -51,6 +51,9 @@ services:
       # when rotating).
       - key: SCOPEFLOW_SIGNING_SECRET
         generateValue: true
+      # Optional: a secret of its own for the unsubscribe links (else they use the signing secret).
+      - key: SCOPEFLOW_MAIL_UNSUBSCRIBE_SECRET
+        sync: false
       # Public support role address shown in the UI (build time).
       - key: NEXT_PUBLIC_SUPPORT_EMAIL
         sync: false
@@ -196,6 +199,17 @@ services:
           type: web
           name: scopeflow
           envVarKey: SCOPEFLOW_ADMIN_TOKEN
+      # JOB-02: every reminder carries an unsubscribe link, signed with one of these; the web service checks it.
+      - key: SCOPEFLOW_SIGNING_SECRET
+        fromService:
+          type: web
+          name: scopeflow
+          envVarKey: SCOPEFLOW_SIGNING_SECRET
+      - key: SCOPEFLOW_MAIL_UNSUBSCRIBE_SECRET
+        fromService:
+          type: web
+          name: scopeflow
+          envVarKey: SCOPEFLOW_MAIL_UNSUBSCRIBE_SECRET
       - key: RESEND_API_KEY
         fromService:
           type: web
