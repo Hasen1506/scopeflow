@@ -11,7 +11,7 @@ import {loadLedger, anchorOf} from '@/lib/ledger-server';
 import {sha256, paymentsOf} from '@/lib/ledger';
 import {publicSigningKey} from '@/lib/signing';
 import {decisionFacts, sealDecision} from '@/lib/decision-seal';
-import {checkedCosigns, decisionDigest} from '@/lib/record-proofs';
+import {checkedContactHistory, checkedCosigns, decisionDigest} from '@/lib/record-proofs';
 import {decisionContext, isOwnerSession} from '@/lib/decision';
 import {depositView} from '@/lib/deposit-server';
 import {clientInvoices} from '@/lib/invoice-server';
@@ -101,7 +101,7 @@ export async function GET(request: Request, ctx: Ctx) {
     const esignRow = await db().prepare('SELECT provider,status,signing_url FROM scopeflow.esign_records WHERE project_id=? AND version=?').bind(row.project_id, row.version).first<{provider: string; status: string; signing_url: string | null}>();
     const evidence = row.status !== 'pending' && row.decided ? await recordEvidence(row, esignRow?.status === 'signed' ? {provider: esignRow.provider} : null) : null;
     // C5: changes of the client contact, shown in the client timeline (masked).
-    const contactHistory = (await db().prepare('SELECT field,from_masked,to_masked,reason,at FROM scopeflow.contact_history WHERE project_id=? ORDER BY at').bind(row.project_id).all<{field: string; from_masked: string | null; to_masked: string | null; reason: string; at: string}>()).results;
+    const contactHistory = await checkedContactHistory(row.project_id);
     // Photos and messages kept with this agreement, and open questions: before there is a yes and after.
     const side = await sideView(row.project_id, {forClient: true});
     const kept_check = !row.readonly && row.require_otp && side.items.some(i => i.by === 'owner' && !i.answer) ? {method: channel + '_otp', channel, to: to ? maskAddress(channel, to) : null} : null;

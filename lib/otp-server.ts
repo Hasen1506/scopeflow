@@ -22,10 +22,14 @@ export type OtpSessionCheck =
  */
 export async function consumeOtpSession(versionId: string, session: string | undefined, bind: OtpBinding = {}): Promise<OtpSessionCheck> {
   if (!session || !/^[a-f0-9]{64}$/.test(session)) return {ok: false, reason: 'missing'};
-  const otp = await db().prepare('SELECT id,email,channel,verified,action,target,consumed FROM review_otps WHERE version_id=? AND session_hash=? AND verified IS NOT NULL').bind(versionId, await hash(session)).first<OtpRow>();
+  const otp = await db().prepare(`SELECT o.id,o.email,o.channel,o.verified,o.action,o.target,o.consumed,
+      o.action='cosign' OR lower(o.email)=lower(CASE WHEN o.channel='email' THEN p.client_email ELSE p.client_phone END) AS on_file
+    FROM review_otps o JOIN versions v ON v.id=o.version_id JOIN projects p ON p.id=v.project_id WHERE o.version_id=? AND o.session_hash=? AND o.verified IS NOT NULL`).bind(versionId, await hash(session)).first<OtpRow & {on_file: boolean | null}>();
   if (!otp) return {ok: false, reason: 'unknown'};
   if (otp.consumed) return {ok: false, reason: 'used'};
   if (Date.now() - Date.parse(otp.verified) > OTP_SESSION_TTL_MS) return {ok: false, reason: 'expired'};
+  // AGR-05: a code proves the client's address only while it is the client's address.
+  if (!otp.on_file) return {ok: false, reason: 'expired'};
   // A countersigner's code (sent to that role's address) never backs anything but that role's signature.
   if ((otp.action === 'cosign') !== (bind.action === 'cosign')) return {ok: false, reason: 'wrong_action'};
   if (bind.action && otp.action && otp.action !== bind.action) return {ok: false, reason: 'wrong_action'};
@@ -43,6 +47,11 @@ export async function consumeOtpSession(versionId: string, session: string | und
 export async function otpEvidence(versionId: string, session: string | undefined, bind: OtpBinding = {}): Promise<IdentityEvidence | null> {
   const r = await consumeOtpSession(versionId, session, bind);
   return r.ok ? r.evidence : null;
+}
+
+/** AGR-05: ends every code and session of the client on this project, for the same batch as a change of their contact. */
+export function endClientCodes(projectId: string, at: string) {
+  return db().prepare("UPDATE review_otps SET expires=least(expires,?),consumed=coalesce(consumed,?) WHERE action<>'cosign' AND version_id IN (SELECT id FROM versions WHERE project_id=?)").bind(at, at, projectId);
 }
 
 type SendLimitInput = {versionId: string; destination: string; owner: string; channel: 'email' | 'sms' | 'whatsapp'; cosignRole?: string | null};

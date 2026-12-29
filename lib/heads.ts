@@ -28,7 +28,7 @@ export function digestOf(heads: Head[]) {
 export async function computeHeads(date: string): Promise<Head[]> {
   const end = new Date(Date.parse(date + 'T00:00:00Z') + 86400_000).toISOString();
   const rows = await db().prepare("SELECT DISTINCT ON (project_id) project_id, seq, hash FROM ledger_entries WHERE created < ? AND created LIKE '____-__-__T%' ORDER BY project_id, seq DESC").bind(end).all<{project_id: string; seq: number; hash: string}>();
-  const side = await db().prepare("SELECT DISTINCT ON (project_id) project_id, seq, hash FROM scopeflow.side_entries WHERE created < ? ORDER BY project_id, seq DESC").bind(end).all<{project_id: string; seq: number; hash: string}>();
+  const side = await db().prepare("SELECT DISTINCT ON (project_id) project_id, seq, hash FROM scopeflow.side_entries WHERE created < ? AND created LIKE '____-__-__T%' ORDER BY project_id, seq DESC").bind(end).all<{project_id: string; seq: number; hash: string}>();
   return [...rows.results.map(r => ({p: projectKey(r.project_id), seq: Number(r.seq), hash: r.hash})), ...side.results.map(r => ({p: sideKey(r.project_id), seq: Number(r.seq), hash: r.hash}))];
 }
 
@@ -41,10 +41,11 @@ export async function keepPublishedHeads(date: string, current: Head[]): Promise
   const before = await db().prepare('SELECT heads FROM scopeflow.head_digests WHERE date<? ORDER BY date DESC LIMIT 1').bind(date).first<{heads: string}>();
   const previous = before ? JSON.parse(before.heads) as Head[] : [];
   if (!previous.length) return {heads: current, missing: []};
-  const ids = new Map<string, string>((await db().prepare('SELECT id FROM projects').all<{id: string}>()).results.map(r => [[projectKey(r.id), r.id], [sideKey(r.id), r.id]] as [string, string][]).flat());
-  const wanted = previous.filter(h => ids.has(h.p)).map(h => ({p: h.p, id: ids.get(h.p)!, seq: h.seq, hash: h.hash}));
-  const kept = new Set((await db().prepare(`SELECT x.p FROM jsonb_to_recordset(?::jsonb) AS x(p text, id text, seq int, hash text)
-    WHERE EXISTS (SELECT 1 FROM scopeflow.ledger_entries l WHERE l.project_id=x.id AND l.seq=x.seq AND l.hash=x.hash) OR EXISTS (SELECT 1 FROM scopeflow.side_entries l WHERE l.project_id=x.id AND l.seq=x.seq AND l.hash=x.hash)`).bind(JSON.stringify(wanted)).all<{p: string}>()).results.map(r => r.p));
+  // A head is looked for in its own chain only: the agreement's in the ledger, the side record's in side_entries.
+  const ids = new Map<string, {id: string; side: boolean}>((await db().prepare('SELECT id FROM projects').all<{id: string}>()).results.map(r => [[projectKey(r.id), {id: r.id, side: false}], [sideKey(r.id), {id: r.id, side: true}]] as [string, {id: string; side: boolean}][]).flat());
+  const wanted = previous.filter(h => ids.has(h.p)).map(h => ({p: h.p, ...ids.get(h.p)!, seq: h.seq, hash: h.hash}));
+  const kept = new Set((await db().prepare(`SELECT x.p FROM jsonb_to_recordset(?::jsonb) AS x(p text, id text, side boolean, seq int, hash text)
+    WHERE (NOT x.side AND EXISTS (SELECT 1 FROM scopeflow.ledger_entries l WHERE l.project_id=x.id AND l.seq=x.seq AND l.hash=x.hash)) OR (x.side AND EXISTS (SELECT 1 FROM scopeflow.side_entries l WHERE l.project_id=x.id AND l.seq=x.seq AND l.hash=x.hash))`).bind(JSON.stringify(wanted)).all<{p: string}>()).results.map(r => r.p));
   const missing = previous.filter(h => ids.has(h.p) && !kept.has(h.p));
   if (!missing.length) return {heads: current, missing};
   const lost = new Set(missing.map(h => h.p));

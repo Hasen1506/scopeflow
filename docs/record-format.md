@@ -52,9 +52,11 @@ Every later event is one entry in a chain. Entry 1 has `prev_hash` = 64 zeros.
     hash         = SHA-256( scopeflow-entry-v1|prev_hash|seq|kind|baseline_version|anchor of that version|actor|created|payload_hash )
     message      = scopeflow-entry-v1:<hash>
 
-`payload` is null where the creator's private note was left out of the client's copy, or where personal
-data was deleted; the fingerprint keeps the chain whole. `actor` is `owner`, `client` or `system`. An
-entry without a seal after a sealed one was not written by ContractLock.
+`payload` is null where the creator's private note (`goodwill`) was left out of the client's copy, or where
+personal data was deleted; the fingerprint keeps the chain whole. The checker passes a missing private note, and
+says of anything else without contents that part is not proved. `actor` is `owner`, `client` or `system`. An
+entry without a seal after a sealed one (a decision counts, with either version of its seal) was not written by
+ContractLock, and neither was any unsealed part dated 1 January 2027 or later.
 
 A delivery is two entries: `delivery` (the creator says what was handed over and when) and the client's
 answer, `delivery_accepted` or `delivery_objected`, whose `delivery_seq` names the delivery it answers and
@@ -111,14 +113,19 @@ A chain that lost its last entries still looks perfect, so each file states how 
 
 Compare a later copy with it (`--earlier-copy`). ContractLock also publishes a daily signed list of
 the latest entry of every record at `/api/heads`, and the client's page remembers on the client's
-device how far the record had got.
+device how far the record had got. `published_head`, when present, is what that list last said about the whole
+record; in a file of an older version it can name an entry later than the ones in the file.
+
+The count does not cover countersignatures. That one was taken out of a file shows only against an earlier copy.
 
 ## Countersignatures and timestamps
 
     message = scopeflow-cosign-v1:<anchor>:<SHA-256(JSON({"cosigner_id","role","signer","signed"}))>
 
 A timestamp's `digest` is the SHA-256 of the decision message (v2), the anchor (v1), the countersign
-message, or an entry's `hash`. `token` is an RFC 3161 token; check the authority's signature with
+message, or an entry's `hash`; its `subject` says which (`decision`, `cosign:<cosigner_id>`, `ledger:<seq>`).
+`token` is an RFC 3161 token. The checker reads the fingerprint and the time from the signed part of the token and
+checks the signature on it, not whose certificate made it. For that, check the authority with
 
     openssl ts -verify -digest <digest> -in token.tst -token_in -CAfile <the authority's CA>
 
