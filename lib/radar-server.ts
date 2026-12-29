@@ -50,7 +50,7 @@ export async function suggestPrice(owner: string, title: string, currency: strin
     const price = typeof card.i.unit_price_minor === 'number' ? card.i.unit_price_minor / 10 ** minorDigits(currency) : Number(card.i.unit_price ?? NaN);
     if (Number.isFinite(price) && price >= 0) return {unit_price: price, currency, source: 'rate_card', matched: card.i.title, ...(typeof card.i.tax_pct === 'number' ? {tax_pct: card.i.tax_pct} : {})};
   }
-  const rows = await db().prepare(`SELECT v.content FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=? AND p.id<>? ORDER BY v.created DESC LIMIT 200`).bind(owner, excludeProject ?? '').all<{content: string}>();
+  const rows = await db().prepare(`SELECT v.content FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND p.id<>? ORDER BY v.created DESC LIMIT 200`).bind(owner, excludeProject ?? '').all<{content: string}>();
   for (const r of rows.results) {
     let s: Scope; try { s = JSON.parse(r.content) as Scope; } catch { continue; }
     if (s.currency !== currency) continue;

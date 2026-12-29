@@ -11,17 +11,17 @@ type Ctx = {params: Promise<{id: string}>};
 // written payment term and interest-rate basis (SF-07), and the owner's Udyam registration.
 const termsSchema = z.object({
   tds: tdsInputSchema.nullable().optional(),
-  msmed: z.object({agreed_days: z.number().int().min(1).max(45).nullable().optional(), rate_basis: z.enum(RATE_BASES).optional()}).strict().optional(),
+  msmed: z.object({agreed_days: z.number().int().min(0).max(45).nullable().optional(), rate_basis: z.enum(RATE_BASES).optional()}).strict().optional(),
   msme_profile: msmeProfileSchema.nullable().optional(),
 }).strict();
 
-async function state(id: string, owner: string) {
+async function state(id: string, owner: string, timezone: string | null) {
   const sql = readSql(), l = await loadLedger(id);
   const {raw} = await loadProfile(sql, owner);
   const terms = await loadTerms(sql, id, l.content), msme = await loadMsmeProfile(sql, owner, raw);
   return {
     tds: terms.tds, tds_banner: TDS_BANNER, tds_table: TDS_TABLE,
-    msmed: {agreed_days: terms.msmed_agreed_days, rate_basis: terms.msmed_rate_basis, clause: msme && msme.category !== 'medium' ? msmedClause(msme, terms.msmed_agreed_days) : null, warnings: msmedWarnings({profile: msme, contract_date: l.baseline?.decided ?? null, agreed_days: terms.msmed_agreed_days}), bank_rates: RBI_BANK_RATE, disclaimer: MSMED_DISCLAIMER},
+    msmed: {agreed_days: terms.msmed_agreed_days, rate_basis: terms.msmed_rate_basis, clause: msme && msme.category !== 'medium' ? msmedClause(msme, terms.msmed_agreed_days) : null, warnings: msmedWarnings({profile: msme, contract_date: l.baseline?.decided ?? null, timezone, agreed_days: terms.msmed_agreed_days}), bank_rates: RBI_BANK_RATE, disclaimer: MSMED_DISCLAIMER},
     msme_profile: msme,
   };
 }
@@ -32,7 +32,7 @@ export async function GET(request: Request, ctx: Ctx) {
     const p = await projectFor(request, id);
     if (p.error) return p.error;
     if (!await allowRead('owner:' + p.auth.user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
-    return json(await state(id, p.auth.user));
+    return json(await state(id, p.auth.user, p.row.timezone));
   } catch (e) { return failure(e); }
 }
 
@@ -60,6 +60,6 @@ export async function PUT(request: Request, ctx: Ctx) {
       if (t.msme_profile === null) await tx.unsafe('DELETE FROM scopeflow.msme_profiles WHERE owner=$1', [owner]);
       else if (t.msme_profile) await tx.unsafe('INSERT INTO scopeflow.msme_profiles (owner,udyam_number,registered_on,category,updated) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (owner) DO UPDATE SET udyam_number=EXCLUDED.udyam_number,registered_on=EXCLUDED.registered_on,category=EXCLUDED.category,updated=EXCLUDED.updated', [owner, t.msme_profile.udyam_number, t.msme_profile.registered_on, t.msme_profile.category, now]);
     });
-    return json(await state(id, owner));
+    return json(await state(id, owner, p.row.timezone));
   } catch (e) { return failure(e); }
 }

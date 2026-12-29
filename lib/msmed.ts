@@ -1,6 +1,8 @@
 import {z} from 'zod';
 import type {Minor} from './contracts';
-import {minorToString} from './minor';
+import {divRound, minorToString, safe, toMinor} from './minor';
+import {dateString} from './scope';
+import {dayIn} from './ledger-math';
 import {RBI_BANK_RATE} from '../config/rbi-bank-rate';
 
 // WS-03 (SF-07): MSMED Act 2006 payment terms and interest, plan §9.1 rows 1–4. Pure.
@@ -35,7 +37,7 @@ export const MSME_CATEGORIES = ['micro', 'small', 'medium'] as const;
 export type MsmeCategory = (typeof MSME_CATEGORIES)[number];
 export const msmeProfileSchema = z.object({
   udyam_number: z.string().trim().toUpperCase().regex(/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, 'Udyam numbers look like UDYAM-TN-02-0012345'),
-  registered_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  registered_on: dateString.refine(Boolean, 'Enter the date of registration'),
   category: z.enum(MSME_CATEGORIES),
 }).strict();
 export type MsmeProfile = z.infer<typeof msmeProfileSchema>;
@@ -53,7 +55,8 @@ export type Acceptance = {delivered_on: string; accepted_on?: string | null; obj
  * 15 days have passed. Pure.
  */
 export function acceptanceDay(a: Acceptance, today: string): {day: string | null; basis: 'accepted' | 'deemed' | 'objection_removed' | 'objection_open' | 'pending'} {
-  const objected = a.objection_on && daysBetween(a.delivered_on, a.objection_on) <= 15;
+  // An objection dated before the delivery is not one to the delivered work.
+  const objected = a.objection_on && a.objection_on >= a.delivered_on && daysBetween(a.delivered_on, a.objection_on) <= 15;
   if (objected) return a.objection_removed_on ? {day: a.objection_removed_on, basis: 'objection_removed'} : {day: null, basis: 'objection_open'};
   if (a.accepted_on) return {day: a.accepted_on, basis: 'accepted'};
   if (daysBetween(a.delivered_on, today) > 15) return {day: a.delivered_on, basis: 'deemed'};
@@ -71,8 +74,11 @@ export function msmedDueDates(acceptance: string, agreed_days?: number | null) {
 export type InterestPeriod = {from: string; to: string; days: number; opening: Minor; rates: {from: string; rate_pa: number; days: number}[]; interest: Minor; closing: Minor};
 export type InterestResult = {principal: Minor; interest_from: string; paid_on: string; rate_basis: RateBasis; periods: InterestPeriod[]; interest: Minor; total: Minor; covered: boolean; note: string};
 
-/** round(n / d) half up, d > 0, n >= 0. */
-const divRound = (n: bigint, d: bigint) => { const q = n / d, r = n % d; return r * BigInt(2) >= d ? q + BigInt(1) : q; };
+/** The stretches of [from, to) with one Bank Rate each, oldest first; `rate` is null before the table starts. */
+function rateStretches(from: string, to: string, table: BankRateTable) {
+  const starts = [from, ...table.map(r => r.from).filter(d => d > from && d < to)];
+  return starts.map((day, i) => ({from: day, days: daysBetween(day, starts[i + 1] ?? to), rate: bankRateOn(day, table)}));
+}
 
 /**
  * s.16 interest on `principal` (minor units) from `interest_from` until `paid_on` (the payment day
@@ -81,12 +87,15 @@ const divRound = (n: bigint, d: bigint) => { const q = n / d, r = n % d; return 
  * daily, at 3 × the Bank Rate / 365, rounded half up to the minor unit at each rest. `rate_basis`:
  * 'on_due_date' (default) uses the Bank Rate on interest_from throughout; 'per_period' uses each day's
  * own rate. `covered` is false when the rate table does not reach back to a day that needs it.
+ * Throws a RangeError for a date that is not one, or a sum too large to compute exactly.
  */
 export function msmedInterest({principal, interest_from, paid_on, rate_basis = 'on_due_date', table = RBI_BANK_RATE}: {principal: Minor; interest_from: string; paid_on: string; rate_basis?: RateBasis; table?: BankRateTable}): InterestResult {
   const base = {principal, interest_from, paid_on, rate_basis, note: 'Estimate based on the rules as we understand them; confirm with your CA.'};
-  if (!(principal > 0) || paid_on <= interest_from) return {...base, periods: [], interest: 0, total: principal, covered: true};
+  for (const day of [interest_from, paid_on]) if (!day || !dateString.safeParse(day).success) throw new RangeError(`Not a date: ${JSON.stringify(day)}`);
+  // Nothing owed (a credit is not a debt), or paid in time.
+  if (!(principal > 0)) return {...base, principal: 0, periods: [], interest: 0, total: 0, covered: true};
+  if (paid_on <= interest_from) return {...base, periods: [], interest: 0, total: principal, covered: true};
   const fixed = bankRateOn(interest_from, table);
-  const rateFor = (day: string) => (rate_basis === 'on_due_date' ? fixed : bankRateOn(day, table));
   let covered = !!fixed, balance = BigInt(principal);
   const periods: InterestPeriod[] = [];
   const [y0, m0, d0] = interest_from.split('-').map(Number);
@@ -99,36 +108,50 @@ export function msmedInterest({principal, interest_from, paid_on, rate_basis = '
     // Σ over the days of (3 × Bank Rate) in basis points, grouped by rate for the worksheet.
     const rates: InterestPeriod['rates'] = [];
     let bpDays = BigInt(0);
-    for (let d = from; d < to; d = addDays(d, 1)) {
-      const r = rateFor(d);
-      if (!r) { covered = false; continue; }
-      const pa = Math.round(r.rate * 3 * 100) / 100;
+    for (const s of rate_basis === 'on_due_date' ? [{from, days: daysBetween(from, to), rate: fixed}] : rateStretches(from, to, table)) {
+      if (!s.rate) { covered = false; continue; }
+      const pa = Math.round(s.rate.rate * 3 * 100) / 100;
       const g = rates.at(-1);
-      if (g && g.rate_pa === pa) g.days++; else rates.push({from: d, rate_pa: pa, days: 1});
-      bpDays += BigInt(Math.round(pa * 100));
+      if (g && g.rate_pa === pa) g.days += s.days; else rates.push({from: s.from, rate_pa: pa, days: s.days});
+      bpDays += BigInt(Math.round(pa * 100)) * BigInt(s.days);
     }
     const interest = divRound(balance * bpDays, BigInt(10000) * BigInt(365));
     const opening = balance;
     balance += interest;
-    periods.push({from, to, days: daysBetween(from, to), opening: Number(opening), rates, interest: Number(interest), closing: Number(balance)});
+    periods.push({from, to, days: daysBetween(from, to), opening: safe(opening), rates, interest: safe(interest), closing: safe(balance)});
     from = to;
   }
-  const interest = Number(balance) - principal;
-  return {...base, periods, interest, total: Number(balance), covered};
+  const total = safe(balance);
+  return {...base, periods, interest: total - principal, total, covered};
 }
 
 export type MsmedWarning = {code: 'medium_excluded' | 'registered_after_contract' | 'no_udyam' | 'over_45_days' | 'rate_table_gap'; message: string};
-/** Warnings for a project: medium enterprises are excluded; registration after the contract may lose the benefit. */
-export function msmedWarnings(p: {profile: MsmeProfile | null; contract_date: string | null; agreed_days?: number | null; covered?: boolean}): MsmedWarning[] {
+/**
+ * Warnings for a project: medium enterprises are excluded; registration after the contract may lose the
+ * benefit. Udyam dates are Indian dates, so an instant in `contract_date` is read as the day in `timezone`
+ * (India when the project has none), never the UTC day.
+ */
+export function msmedWarnings(p: {profile: MsmeProfile | null; contract_date: string | null; timezone?: string | null; agreed_days?: number | null; covered?: boolean}): MsmedWarning[] {
   const out: MsmedWarning[] = [];
   if (!p.profile) out.push({code: 'no_udyam', message: 'Add your Udyam registration (number, date and category) to use MSMED Act terms and interest.'});
   else {
+    const agreed = !p.contract_date ? null : p.contract_date.length <= 10 ? p.contract_date : dayIn(p.contract_date, p.timezone || 'Asia/Kolkata');
     if (p.profile.category === 'medium') out.push({code: 'medium_excluded', message: 'MSMED Act payment terms and interest (ss.15–16) protect micro and small enterprises only; medium enterprises are excluded.'});
-    if (p.contract_date && p.profile.registered_on > p.contract_date.slice(0, 10)) out.push({code: 'registered_after_contract', message: `MSMED benefits may not apply to work agreed before your Udyam registration (registered ${p.profile.registered_on}, agreement approved ${p.contract_date.slice(0, 10)}) (Silpi/Mahakali; NBCC reference pending).`});
+    if (agreed && p.profile.registered_on > agreed) out.push({code: 'registered_after_contract', message: `MSMED benefits may not apply to work agreed before your Udyam registration (registered ${p.profile.registered_on}, agreement approved ${agreed}) (Silpi/Mahakali; NBCC reference pending).`});
   }
   if (p.agreed_days && p.agreed_days > 45) out.push({code: 'over_45_days', message: 'The MSMED Act caps the agreed payment period at 45 days from acceptance.'});
   if (p.covered === false) out.push({code: 'rate_table_gap', message: 'The Bank Rate table does not reach back to the due date; the interest shown is incomplete.'});
   return out;
+}
+/** The public calculator (/msme-interest): what its fields work out to in rupees, or null while they do not make sense. */
+export function msmeQuote(p: {amount: string; accepted: string; days: string; paid: string; basis: RateBasis}) {
+  if (!Number.isFinite(Number(p.amount))) return null;
+  try {
+    const principal = toMinor(p.amount, 'INR'), days = p.days.trim() === '' ? null : Number(p.days);
+    if (!(principal > 0) || (days !== null && !(days >= 0)) || !p.accepted || !dateString.safeParse(p.accepted).success) return null;
+    const due = msmedDueDates(p.accepted, days);
+    return {due, r: msmedInterest({principal, interest_from: due.interest_from, paid_on: p.paid, rate_basis: p.basis})};
+  } catch { return null; } // a half-typed amount or date, or a sum too large to compute exactly
 }
 /** Whether MSMED terms apply at all (a micro or small enterprise with Udyam details). */
 export const msmedApplies = (profile: MsmeProfile | null) => !!profile && profile.category !== 'medium';

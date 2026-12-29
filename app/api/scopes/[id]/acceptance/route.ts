@@ -6,6 +6,7 @@ import {appendEntries, loadLedger, LedgerConflict} from '@/lib/ledger-server';
 import {projectFor} from '@/lib/invoice-api';
 import {invoicingState, msmedSummary, withProjectLock} from '@/lib/invoice-server';
 import {MSMED_DISCLAIMER} from '@/lib/msmed';
+import {dateString} from '@/lib/scope';
 import {zoneOrUtc} from '@/lib/time';
 type Ctx = {params: Promise<{id: string}>};
 
@@ -15,7 +16,7 @@ type Ctx = {params: Promise<{id: string}>};
 // deemed on the delivery day. The due date (s.15) and the interest (s.16) run from acceptance, not from
 // the invoice. Append-only: a later record supersedes an earlier one. Each delivery is also a signed
 // `delivery` entry, which the client accepts or objects to on their review link.
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date (YYYY-MM-DD)');
+const day = dateString.refine(Boolean, 'Use a date (YYYY-MM-DD)');
 const acceptanceSchema = z.object({
   delivered_on: day,
   accepted_on: day.nullable().optional(),
@@ -31,7 +32,7 @@ const acceptanceSchema = z.object({
 
 async function view(p: Awaited<ReturnType<typeof projectFor>> & {error: null}, id: string) {
   const l = await loadLedger(id), s = await invoicingState(p.row, l);
-  return {...msmedSummary({profile: s.msme, contract_date: l.baseline?.decided ?? null, acceptances: s.docs.acceptances, terms: s.terms, views: s.views, currency: s.currency, today: s.today}), history: s.docs.acceptances, disclaimer: MSMED_DISCLAIMER};
+  return {...msmedSummary({profile: s.msme, contract_date: l.baseline?.decided ?? null, timezone: p.row.timezone, acceptances: s.docs.acceptances, terms: s.terms, views: s.views, currency: s.currency, today: s.today}), history: s.docs.acceptances, disclaimer: MSMED_DISCLAIMER};
 }
 
 export async function GET(request: Request, ctx: Ctx) {

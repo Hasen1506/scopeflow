@@ -1,7 +1,8 @@
 import {db} from './server';
 import {appendEntry, LedgerConflict, type SignedEntry} from './ledger-server';
 import {isMoneyKind, payloadSchemas, type Actor, type EntryKind, type LedgerEntry} from './ledger';
-import {toMinor} from './minor';
+import {sumMinor, toMinor} from './minor';
+import {foreignPaymentSeqs, isForeign, refundOf} from './money-ledger';
 
 // Ledger hooks (owner: WS-05).
 //
@@ -72,13 +73,17 @@ export async function appendMoneyEntry(opts: AppendEntryOptions, {attempts = 5}:
   throw new MoneyEntryError('The ledger kept changing; the entry was not recorded.', 'conflict');
 }
 
-/** The money on a project's record across every baseline, in minor units (C4: money is project-scoped). */
-export function moneyOnRecord(entries: Pick<LedgerEntry, 'kind' | 'payload'>[], currency: string) {
+/**
+ * The money on a project's record across every baseline, in minor units (C4: money is project-scoped).
+ * Money in another currency, and a refund of it, is left out, as in moneyState() and carryForwardOk().
+ */
+export function moneyOnRecord(entries: Pick<LedgerEntry, 'seq' | 'kind' | 'payload'>[], currency: string) {
+  const foreign = foreignPaymentSeqs(entries, currency);
   let received = 0, refunded = 0, tds = 0;
   const m = (n: unknown) => toMinor(Number(n) || 0, currency);
   for (const e of entries) {
     const p = e.payload as Record<string, unknown> | null;
-    if (!p) continue;
+    if (!p || foreign.has(e.seq) || (e.kind === 'refund' && foreign.has(refundOf(p))) || (e.kind === 'tds_credit' && isForeign(p, currency))) continue;
     if (e.kind === 'payment' || e.kind === 'payment_received') received += m(p.amount);
     else if (e.kind === 'payment_claim_confirmed') received += Number(p.amount_minor) || 0;
     else if (e.kind === 'refund') refunded += m(p.amount);
@@ -86,6 +91,9 @@ export function moneyOnRecord(entries: Pick<LedgerEntry, 'kind' | 'payload'>[], 
   }
   return {received_minor: received, refunded_minor: refunded, paid_minor: received - refunded, tds_minor: tds};
 }
+
+/** What invoices (decimal amounts) ask for after the credit notes against them (minor units), never below zero. */
+export const invoicedOnRecord = (invoices: number[], credits: number[], currency: string) => Math.max(0, sumMinor(invoices.map(a => toMinor(a, currency))) - sumMinor(credits));
 
 /**
  * Called once version `to` of `project` is approved. `from` is the approved version being replaced
@@ -96,12 +104,14 @@ export async function onBaselineApproved(project: string, from: number | null, t
   const version = await db().prepare("SELECT content FROM versions WHERE project_id=? AND version=? AND status='approved'").bind(project, to).first<{content: string}>();
   if (!version) return;
   const currency = (JSON.parse(version.content) as {currency: string}).currency;
-  const rows = await db().prepare('SELECT kind,payload FROM ledger_entries WHERE project_id=? ORDER BY seq').bind(project).all<{kind: EntryKind; payload: string}>();
-  const entries = rows.results.map(r => ({kind: r.kind, payload: JSON.parse(r.payload)}));
-  const invoiced = await db().prepare('SELECT COALESCE(SUM(amount),0) AS total FROM invoices WHERE project_id=? AND currency=?').bind(project, currency).first<{total: number | string}>();
+  const rows = await db().prepare('SELECT seq,kind,payload FROM ledger_entries WHERE project_id=? ORDER BY seq').bind(project).all<{seq: number; kind: EntryKind; payload: string}>();
+  const entries = rows.results.map(r => ({seq: r.seq, kind: r.kind, payload: JSON.parse(r.payload)}));
+  // What the invoices still ask for: less the credit notes against them, so a cancelled invoice counts for nothing.
+  const issued = await db().prepare('SELECT amount FROM invoices WHERE project_id=? AND currency=?').bind(project, currency).all<{amount: number}>();
+  const credited = await db().prepare('SELECT amount_minor FROM scopeflow.credit_notes WHERE project_id=? AND currency=?').bind(project, currency).all<{amount_minor: number | string}>();
   const money = moneyOnRecord(entries, currency);
   await appendMoneyEntry({
     baseline: {project_id: project, version: to}, kind: 'baseline_superseded', actor: 'system', ref: `superseded:${from}:${to}`,
-    payload: {from, to, currency, ...money, invoiced_minor: toMinor(Number(invoiced?.total ?? 0), currency), entries_before: entries.length},
+    payload: {from, to, currency, ...money, invoiced_minor: invoicedOnRecord(issued.results.map(i => i.amount), credited.results.map(c => Number(c.amount_minor)), currency), entries_before: entries.length},
   });
 }

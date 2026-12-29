@@ -1,6 +1,6 @@
 import {after} from 'next/server';
 import {z} from 'zod';
-import {db, json, owner, body, safeOrigin, allowRead, allowWrite, failure} from '@/lib/server';
+import {db, json, owner, ownerAuth, body, safeOrigin, allowRead, allowWrite, failure} from '@/lib/server';
 import {signingBlocked, signingUnavailable} from '@/lib/identity';
 import {LedgerConflict} from '@/lib/ledger-server';
 import {addSide, dateSide, loadSide} from '@/lib/side-record-server';
@@ -35,8 +35,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
-    const user = await owner(request);
-    if (!user) return json({error: 'Sign in or provide a valid API token.'}, 401);
+    const auth = await ownerAuth(request);
+    if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
+    if (!auth.scopes.includes('scopes:write')) return json({error: 'This credential cannot change projects.'}, 403);
+    const user = auth.user;
     if (signingBlocked()) return signingUnavailable();
     if (!await allowWrite('owner:' + user)) return json({error: 'Write limit reached. Try again in a minute.'}, 429);
     let raw;

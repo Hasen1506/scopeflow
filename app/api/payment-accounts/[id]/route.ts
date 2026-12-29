@@ -1,4 +1,4 @@
-import {json, ownerAuth, safeOrigin, failure} from '@/lib/server';
+import {json, ownerAuth, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {accountById, accountSecret, disconnectAccount, setProfileUpi, PROFILE_UPI} from '@/lib/payment-accounts-server';
 import {partnerConfig} from '@/lib/payment-accounts';
 import {revokeToken} from '@/lib/razorpay';
@@ -12,6 +12,7 @@ export async function DELETE(request: Request, ctx: Ctx) {
     const auth = await ownerAuth(request);
     if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
     if (!auth.scopes.includes('scopes:write')) return json({error: 'This credential cannot change payment accounts.'}, 403);
+    if (!await allowWrite('owner:' + auth.user)) return json({error: 'Write limit reached. Try again in a minute.'}, 429);
     const {id} = await ctx.params;
     if (id === PROFILE_UPI) { await setProfileUpi(auth.user, null); return json({disconnected: true}); }
     const account = await accountById(id);

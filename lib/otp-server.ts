@@ -50,7 +50,9 @@ type SendLimitInput = {versionId: string; destination: string; owner: string; ch
 const versionWhere = (cosignRole?: string | null) => cosignRole ? "version_id=? AND action='cosign' AND target=?" : "version_id=? AND action<>'cosign'";
 const versionArgs = (o: SendLimitInput) => o.cosignRole ? [o.versionId, o.cosignRole] : [o.versionId];
 // S6: the per-address limit counts only this owner's projects; a higher cap applies across owners.
-const OWNER_DESTINATION = 'email=? AND version_id IN (SELECT v.id FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=?)';
+// An address is the same address in any letter case, as in the lock key below.
+const SAME_ADDRESS = 'lower(email)=lower(?)';
+const OWNER_DESTINATION = SAME_ADDRESS + ' AND version_id IN (SELECT v.id FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=?)';
 /** S7: advisory lock keys that serialize the limit check and the insert for one version / one address. */
 export const otpSendLockKeys = (o: {versionId: string; destination: string}) => [`scopeflow:otp-version:${o.versionId}`, `scopeflow:otp-destination:${o.destination.toLowerCase()}`] as const;
 
@@ -62,7 +64,7 @@ export async function otpSendLimit(o: SendLimitInput): Promise<OtpLimit & {count
   const now = Date.now(), since = new Date(now - OTP_WINDOW_MS).toISOString();
   const version = await db().prepare(`SELECT created,verified FROM review_otps WHERE ${versionWhere(o.cosignRole)} AND created > ? ORDER BY created`).bind(...versionArgs(o), since).all<{created: string; verified: string | null}>();
   const destination = await db().prepare(`SELECT created,verified FROM review_otps WHERE ${OWNER_DESTINATION} AND created > ? ORDER BY created`).bind(o.destination, o.owner, since).all<{created: string; verified: string | null}>();
-  const global = await db().prepare('SELECT created FROM review_otps WHERE email=? AND created > ? ORDER BY created').bind(o.destination, since).all<{created: string}>();
+  const global = await db().prepare(`SELECT created FROM review_otps WHERE ${SAME_ADDRESS} AND created > ? ORDER BY created`).bind(o.destination, since).all<{created: string}>();
   const spent = await otpSpendToday(o.owner);
   const verdict = otpSendAllowed({now, version: untyped(version), destination: untyped(destination), destinationGlobal: global.results.map(r => Date.parse(r.created)), spent: spent.units, cost: OTP_UNIT_COST[o.channel], budget: otpDailyBudget()});
   return verdict.ok ? {...verdict, counts: {version: version.results.length, destination: global.results.length, since}} : verdict;
@@ -77,7 +79,7 @@ export async function claimOtpSlot(o: SendLimitInput & {counts: {version: number
   const [versionKey, destinationKey] = otpSendLockKeys(o);
   const insert = db().prepare(`INSERT INTO review_otps (id,version_id,email,channel,code_hash,expires,created,action,target)
     SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM review_otps WHERE ${versionWhere(o.cosignRole)} AND created > ?) = ?
-      AND (SELECT COUNT(*) FROM review_otps WHERE email=? AND created > ?) = ? RETURNING id`)
+      AND (SELECT COUNT(*) FROM review_otps WHERE ${SAME_ADDRESS} AND created > ?) = ? RETURNING id`)
     .bind(row.id, o.versionId, o.destination, o.channel, row.codeHash, row.expires, row.created, row.action, row.target, ...versionArgs(o), o.counts.since, o.counts.version, o.destination, o.counts.since, o.counts.destination);
   const lock = db().prepare('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))').bind(destinationKey);
   const [, inserted] = await db().batch<{id: string}>([lock, insert], {lock: versionKey});

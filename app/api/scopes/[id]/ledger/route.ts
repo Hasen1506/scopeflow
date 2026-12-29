@@ -25,7 +25,7 @@ function unsalted(payload: string) { const {salt: _salt, ...rest} = JSON.parse(p
 async function ownedProject(request: Request, id: string) {
   const user = await owner(request);
   if (!user) return {error: json({error: 'Sign in or provide a valid API token.'}, 401)};
-  const project = await db().prepare('SELECT id,archived,timezone FROM projects WHERE id=? AND owner=?').bind(id, user).first<{id: string; archived: string | null; timezone: string | null}>();
+  const project = await db().prepare('SELECT id,archived,timezone FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user).first<{id: string; archived: string | null; timezone: string | null}>();
   if (!project) return {error: json({error: 'Project not found.'}, 404)};
   return {user, archived: !!project.archived, timezone: project.timezone};
 }
@@ -125,7 +125,7 @@ export async function POST(request: Request, ctx: Ctx) {
       const r = parsed.data as Refund;
       if (r.method === 'razorpay' || r.method === 'stripe' || r.provider_refund_id) return json({error: 'Refund an online payment with Refund on that payment, so the provider returns the money.'}, 400);
       // AGR-02: money belongs to the project; what was paid under an earlier version can be refunded under this one.
-      const {paid} = paymentsOf(ledger.entries);
+      const {paid} = paymentsOf(ledger.entries, ledger.content.currency);
       if (r.amount > paid) return json({error: `A refund cannot be more than the ${formatMoney(paid, ledger.content.currency)} paid so far.`, code: 'refund_exceeds_paid'}, 400);
     }
     try {

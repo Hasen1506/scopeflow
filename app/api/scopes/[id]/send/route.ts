@@ -42,7 +42,7 @@ export async function GET(request: Request, ctx: Ctx) {
     const user = await browserUser(request);
     if (!user) return json({error: 'Sign in to send review links.'}, 401);
     const {id} = await ctx.params;
-    const project = await db().prepare('SELECT client_email,last_sent,sent_version,reminders FROM projects WHERE id=? AND owner=?').bind(id, user.userId).first<ProjectRow>();
+    const project = await db().prepare('SELECT client_email,last_sent,sent_version,reminders FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user.userId).first<ProjectRow>();
     if (!project) return json({error: 'Project not found.'}, 404);
     return json({configured: mailConfig() !== null, client_email: project.client_email ?? '', ...sendState(project)});
   } catch (e) { return failure(e); }
@@ -54,7 +54,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const user = await browserUser(request);
     if (!user) return json({error: 'Sign in to send review links.'}, 401);
     const {id} = await ctx.params;
-    const project = await db().prepare('SELECT latest,archived,client_email,last_sent,sent_version,reminders FROM projects WHERE id=? AND owner=?').bind(id, user.userId).first<ProjectRow>();
+    const project = await db().prepare('SELECT latest,archived,client_email,last_sent,sent_version,reminders FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user.userId).first<ProjectRow>();
     if (!project) return json({error: 'Project not found.'}, 404);
     if (project.archived) return json({error: 'This project is archived. Restore it before sending it for signature.'}, 409);
     let raw;
@@ -117,7 +117,7 @@ export async function POST(request: Request, ctx: Ctx) {
         return json({error: why + ' Copy the link or use your mail app instead.', code: sent.status === 'suppressed' ? 'suppressed' : 'mail_failed', sent: false, configured: true, queued: sent.status === 'queued', to: email, ...fallback}, 502);
       }
       await markFirstSent(id);
-      const tracked = await db().prepare('UPDATE projects SET last_sent=?, reminders=CASE WHEN ? AND sent_version=? THEN reminders+1 WHEN ? THEN 1 ELSE 0 END, sent_version=? WHERE id=? AND owner=? AND (NOT ? OR last_sent IS NOT DISTINCT FROM ?) RETURNING last_sent,sent_version,reminders')
+      const tracked = await db().prepare('UPDATE projects SET last_sent=?, reminders=CASE WHEN ? AND sent_version=? THEN reminders+1 WHEN ? THEN 1 ELSE 0 END, sent_version=? WHERE id=? AND owner=? AND owner_deleted IS NULL AND (NOT ? OR last_sent IS NOT DISTINCT FROM ?) RETURNING last_sent,sent_version,reminders')
         // One reminder is counted once, whichever request or job gets here first.
         .bind(new Date().toISOString(), reminder, row.version, reminder, row.version, id, user.userId, reminder, project.last_sent).first<ProjectRow>();
       return json({sent: true, configured: true, reminder, to: email, provider: sent.provider, message_id: sent.provider_message_id, ...sendState(tracked ?? project)});

@@ -1,4 +1,4 @@
-import {db, json, owner, failure} from '@/lib/server';
+import {db, json, owner, allowRead, failure} from '@/lib/server';
 import {computeAgreement, paymentsOf, type LedgerEntry, feeToDate} from '@/lib/ledger';
 import {computeInsights, filterOptions, filterProjects, insightsCsv, mergeBaselines, RBI_BANK_RATE_PCT, type InsightsFilter, type InvoiceFact, type ProjectAgreement} from '@/lib/insights';
 import {totals} from '@/lib/money';
@@ -12,12 +12,13 @@ export async function GET(request: Request) {
   try {
     const user = await owner(request);
     if (!user) return json({error: 'Sign in or provide a valid API token.'}, 401);
+    if (!await allowRead('owner:' + user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
     const database = db();
     const [baselines, rows, invoices, inbound] = await Promise.all([
-      database.prepare("SELECT v.project_id,v.version,v.content,v.decided FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=? AND v.status='approved' ORDER BY v.project_id,v.version").bind(user).all<{project_id: string; version: number; content: string; decided: string | null}>(),
-      database.prepare('SELECT e.project_id,e.seq,e.kind,e.baseline_version,e.actor,e.payload,e.created FROM ledger_entries e JOIN projects p ON p.id=e.project_id WHERE p.owner=? ORDER BY e.project_id,e.seq').bind(user).all<{project_id: string; seq: number; kind: LedgerEntry['kind']; baseline_version: number; actor: LedgerEntry['actor']; payload: string; created: string}>(),
+      database.prepare("SELECT v.project_id,v.version,v.content,v.decided FROM versions v JOIN projects p ON p.id=v.project_id WHERE p.owner=? AND p.owner_deleted IS NULL AND v.status='approved' ORDER BY v.project_id,v.version").bind(user).all<{project_id: string; version: number; content: string; decided: string | null}>(),
+      database.prepare('SELECT e.project_id,e.seq,e.kind,e.baseline_version,e.actor,e.payload,e.created FROM ledger_entries e JOIN projects p ON p.id=e.project_id WHERE p.owner=? AND p.owner_deleted IS NULL ORDER BY e.project_id,e.seq').bind(user).all<{project_id: string; seq: number; kind: LedgerEntry['kind']; baseline_version: number; actor: LedgerEntry['actor']; payload: string; created: string}>(),
       database.prepare('SELECT project_id,seq,amount,issued,content FROM invoices WHERE owner=?').bind(user).all<{project_id: string; seq: number; amount: number; issued: string; content: string}>(),
-      database.prepare('SELECT m.project_id,m.status,m.radar FROM inbound_messages m JOIN projects p ON p.id=m.project_id WHERE p.owner=?').bind(user).all<{project_id: string; status: string; radar: string | null}>(),
+      database.prepare('SELECT m.project_id,m.status,m.radar FROM inbound_messages m JOIN projects p ON p.id=m.project_id WHERE p.owner=? AND p.owner_deleted IS NULL').bind(user).all<{project_id: string; status: string; radar: string | null}>(),
     ]);
     const byProject = new Map<string, LedgerEntry[]>();
     for (const r of rows.results) {
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
       return {
         project_id: projectId, title: content.title, client: content.client, agreement,
         approved_at: versions[0].decided ?? undefined, tax_pct: content.tax_pct ?? 0, total: totals(content, feeToDate(agreement)).total,
-        payments: paymentsOf(entries).lines.map(l => ({date: l.received, amount: l.amount})),
+        payments: paymentsOf(entries, content.currency).lines.filter(l => !l.currency).map(l => ({date: l.received, amount: l.amount})),
         invoices: invoicesBy.get(projectId) ?? [],
         msmed_days: content.msmed ? content.msmed.agreed_days ?? 15 : null,
         tds: !!content.tds, fx_inr: content.fx?.currency === 'INR' ? content.fx.rate : null,

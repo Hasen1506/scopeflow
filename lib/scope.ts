@@ -82,7 +82,7 @@ export const tdsSchema = z.object({
 export type Tds = z.infer<typeof tdsSchema>;
 // MSMED Act payment terms (WS-03): days after acceptance agreed in writing (at most 45 by law).
 export const msmedSchema = z.object({
-  agreed_days: z.number().int().min(1).max(45).optional(),
+  agreed_days: z.number().int().min(0).max(45).optional(), // 0: payment on acceptance
 }).strict();
 export type Msmed = z.infer<typeof msmedSchema>;
 

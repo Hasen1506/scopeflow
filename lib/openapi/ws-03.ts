@@ -22,7 +22,7 @@ export const fragment: OpenApiFragment = {
     '/api/scopes/{id}/invoices/terms': {
       parameters: [id],
       get: {operationId: 'getInvoicingTerms', summary: 'The project’s TDS default, MSMED payment term and rate basis, the owner’s Udyam registration, the s.393 reference table, the MSMED clause and warnings.', security, responses: {'200': {description: 'terms'}, ...errors}},
-      put: {operationId: 'putInvoicingTerms', summary: 'Set the project’s TDS default (or null), the MSMED written payment term (1–45 days) and interest rate basis, and the owner’s Udyam registration.', security, requestBody: json('InvoicingTermsInput'), responses: {'200': {description: 'terms'}, ...errors}},
+      put: {operationId: 'putInvoicingTerms', summary: 'Set the project’s TDS default (or null), the MSMED written payment term (0–45 days) and interest rate basis, and the owner’s Udyam registration.', security, requestBody: json('InvoicingTermsInput'), responses: {'200': {description: 'terms'}, ...errors}},
     },
     '/api/scopes/{id}/invoices/receipt-vouchers': {
       parameters: [id],
@@ -54,7 +54,7 @@ export const fragment: OpenApiFragment = {
     }},
     InvoicingTermsInput: {type: 'object', additionalProperties: false, properties: {
       tds: {oneOf: [tds, {type: 'null'}]},
-      msmed: {type: 'object', additionalProperties: false, properties: {agreed_days: {type: ['integer', 'null'], minimum: 1, maximum: 45}, rate_basis: {enum: ['on_due_date', 'per_period']}}},
+      msmed: {type: 'object', additionalProperties: false, properties: {agreed_days: {type: ['integer', 'null'], minimum: 0, maximum: 45}, rate_basis: {enum: ['on_due_date', 'per_period']}}},
       msme_profile: {oneOf: [{type: 'null'}, {type: 'object', additionalProperties: false, required: ['udyam_number', 'registered_on', 'category'], properties: {udyam_number: {type: 'string', pattern: '^UDYAM-[A-Z]{2}-\\d{2}-\\d{7}$'}, registered_on: day, category: {enum: ['micro', 'small', 'medium']}}}]},
     }},
     TdsCreditInput: {type: 'object', additionalProperties: false, required: ['amount', 'certificate_no', 'quarter', 'received'], properties: {amount: {type: 'number', exclusiveMinimum: 0}, certificate_no: {type: 'string', minLength: 3, maxLength: 40}, form: {enum: ['16A', '131'], default: '16A'}, quarter: {type: 'string', pattern: '^Q[1-4] FY \\d{4}-\\d{2}$'}, received: day}},

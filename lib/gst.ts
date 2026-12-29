@@ -168,8 +168,9 @@ const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 
 const below100 = (n: number) => (n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : ''));
 const below1000 = (n: number) => [n >= 100 ? ONES[Math.floor(n / 100)] + ' hundred' : '', below100(n % 100)].filter(Boolean).join(' and ');
 /** Whole rupees in words with Indian grouping (lakh, crore): 125000.5 → "One lakh twenty-five thousand rupees and fifty paise only". */
-export function rupeesInWords(amount: number) {
+export function rupeesInWords(amount: number): string {
   const total = toMinor(amount, 'INR'); // exact paise (M3), not Math.round(amount * 100)
+  if (total < 0) { const words = rupeesInWords(-amount); return 'Minus ' + words.charAt(0).toLowerCase() + words.slice(1); }
   const paise = total % 100;
   let n = Math.floor(total / 100);
   if (n === 0 && paise === 0) return 'Zero rupees only';

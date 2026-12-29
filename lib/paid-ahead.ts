@@ -16,7 +16,7 @@ export type PaidAhead = {
  */
 export function paidAhead(content: Scope, agreement: Agreement, entries: LedgerEntry[], today: string, adding = 0): PaidAhead | null {
   if (!senderPays(content) || agreement.months) return null;
-  const t = totals(content, feeToDate(agreement)), {paid: before} = paymentsOf(entries), paid = roundMajor(before + (Number.isFinite(adding) && adding > 0 ? adding : 0), content.currency);
+  const t = totals(content, feeToDate(agreement)), {paid: before} = paymentsOf(entries, content.currency), paid = roundMajor(before + (Number.isFinite(adding) && adding > 0 ? adding : 0), content.currency);
   if (!(paid > 0) || !(t.total > 0)) return null;
   const done = deliveriesOf(entries).filter(d => d.state !== 'objected'), whole = done.some(d => !d.milestone_id), handedOver = done.length > 0;
   const steps = schedule(content, t.total);

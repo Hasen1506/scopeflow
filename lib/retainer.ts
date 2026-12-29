@@ -6,9 +6,9 @@
 // `usage` (n units of a quota item) and `period_close` (the period's statement lines). Usage past
 // a quota is billed through an automatically proposed change order that carries `overage`.
 // The scope fee is the fee for one period.
-import type {ChangeOrder, CoStatus, LedgerEntry, PeriodClose, PeriodOpen, Usage} from './ledger';
+import type {ChangeOrder, CoStatus, LedgerEntry, PeriodClose, PeriodOpen, Settle, Usage} from './ledger';
 import {itemsOf, type Scope} from './scope';
-import {toMinor} from './minor';
+import {sumMinor, toMinor} from './minor';
 import {pctOfMinor} from './ledger-math';
 
 export type RetainerLine = {item_id: string; title: string; unit: string; quota: number; carried: number; allowance: number; used: number; over: number; left: number};
@@ -99,14 +99,23 @@ export type RetainerStatement = {
   lines: (RetainerLine & {usage: {seq: number; date: string; qty: number; note: string}[]})[];
   overage: {seq: number; title: string; status: CoStatus; item_id: string; qty: number; fee_delta_minor: number}[];
   overage_approved_minor: number; overage_pending_minor: number;
+  /** Other approved change orders with a price, on the month that was open when the client approved them. Left out when there are none. */
+  changes?: {seq: number; title: string; fee_delta_minor: number}[];
   subtotal_minor: number;
   tax: {label: string; pct: number; amount_minor: number};
   total_incl_tax_minor: number;
 };
 
+/** The period a change order belongs to: the one open when it was approved, else the next one opened, else the last. */
+function periodOfChange(periods: RetainerPeriod[], entries: LedgerEntry[], co: number): RetainerPeriod | undefined {
+  const at = entries.find(e => e.kind === 'settle' && (e.payload as Settle | null)?.ref_seq === co)?.seq ?? co;
+  return periods.find(p => p.closed_seq === null || p.closed_seq > at) ?? periods.at(-1);
+}
+
 /**
  * Monthly retainer statement data (SF-05; WS-03 renders it as a statement and invoice). The
- * subtotal is the period fee plus approved overage change orders; tax uses the scope's rate.
+ * subtotal is the period fee plus approved change orders (overage of the period, and any other change
+ * approved while it was open), so the months together add up to the agreement; tax uses the scope's rate.
  */
 export function retainerStatement(baseline: Scope, entries: LedgerEntry[], change_orders: CoLike[], period: string): RetainerStatement | null {
   if (baseline.engagement !== 'retainer' || !baseline.retainer) return null;
@@ -118,15 +127,17 @@ export function retainerStatement(baseline: Scope, entries: LedgerEntry[], chang
   const overage = p.overage_cos.map(o => ({seq: o.seq, title: change_orders.find(c => c.seq === o.seq)?.title ?? `CO-${o.seq}`, status: o.status, item_id: o.item_id, qty: o.qty, fee_delta_minor: toMinor(o.fee_delta, cur)}));
   const approved = overage.filter(o => o.status === 'approved').reduce((s, o) => s + o.fee_delta_minor, 0);
   const pending = overage.filter(o => o.status === 'proposed').reduce((s, o) => s + o.fee_delta_minor, 0);
+  const changes = change_orders.filter(c => c.status === 'approved' && !c.overage && c.fee_delta && periodOfChange(state.periods, entries, c.seq) === p)
+    .map(c => ({seq: c.seq, title: c.title, fee_delta_minor: toMinor(c.fee_delta, cur)}));
   const fee = toMinor(baseline.fee, cur);
-  const subtotal = fee + approved;
+  const subtotal = sumMinor([fee, approved, ...changes.map(c => c.fee_delta_minor)]);
   const pct = baseline.tax_pct ?? 0;
   const tax = pct ? pctOfMinor(subtotal, pct) : 0;
   return {
     period: p.period, starts: p.starts, ends: p.ends, closed: p.closed_seq !== null, currency: cur,
     retainer_fee_minor: fee,
     lines: p.lines.map(l => ({...l, usage: usage.filter(e => (e.payload as Usage).item_id === l.item_id).map(e => { const u = e.payload as Usage; return {seq: e.seq, date: u.date, qty: u.qty, note: u.note}; })})),
-    overage, overage_approved_minor: approved, overage_pending_minor: pending,
+    overage, overage_approved_minor: approved, overage_pending_minor: pending, ...(changes.length ? {changes} : {}),
     subtotal_minor: subtotal,
     tax: {label: baseline.tax_label || 'Tax', pct, amount_minor: tax},
     total_incl_tax_minor: subtotal + tax,

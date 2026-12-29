@@ -170,8 +170,8 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   for (const c of m.content.client_inputs ?? []) row('Client provides', c.title + (c.due ? ` (by ${c.due})` : ''));
   if (m.payments?.length) {
     heading('Payments on the record');
-    for (const p of m.payments) row(formatDay(p.received), `${formatMoney(p.amount, m.content.currency)} · ${p.source === 'razorpay' || p.source === 'stripe' ? `${p.note} paid through ${p.method} (payment ${p.reference})` : p.source === 'refund' ? `${p.method}${p.reference ? ` · ref. ${p.reference}` : ''}` : `${p.method}${p.reference ? ` · ref. ${p.reference}` : ''} · recorded by the creator`} · entry ${p.seq}`);
-    const paid = tidy(m.payments.reduce((s, p) => s + p.amount, 0));
+    for (const p of m.payments) row(formatDay(p.received), `${formatMoney(p.amount, p.currency ?? m.content.currency)} · ${p.source === 'razorpay' || p.source === 'stripe' ? `${p.note} paid through ${p.method} (payment ${p.reference})` : p.source === 'refund' ? `${p.method}${p.reference ? ` · ref. ${p.reference}` : ''}` : `${p.method}${p.reference ? ` · ref. ${p.reference}` : ''} · recorded by the creator`} · entry ${p.seq}`);
+    const paid = tidy(m.payments.reduce((s, p) => p.currency ? s : s + p.amount, 0));
     row('Received in total', formatMoney(paid, m.content.currency), 'bold');
   }
   if (m.content.exclusions) { heading('Outside this scope'); para(m.content.exclusions); }

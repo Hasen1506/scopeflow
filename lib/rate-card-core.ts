@@ -6,6 +6,7 @@ import {z} from 'zod';
 import {currencyCodes} from './currency';
 import {fromMinor} from './minor';
 import {pctOfMinor} from './ledger-math';
+import {mulDecimal} from './minor';
 import type {ChangeOrder} from './ledger';
 
 const stableId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Use 1–40 letters, numbers, dashes or underscores');
@@ -55,7 +56,7 @@ export type PricedLine = {
  */
 export function priceLine(item: RateItem, qty: number, multiplierIds: string[], card: Pick<RateCard, 'multipliers'>, taxPct?: number): PricedLine {
   if (!(qty > 0)) throw new RangeError('Quantity must be positive');
-  const base = pctOfMinor(item.unit_price_minor, qty * 100);
+  const base = mulDecimal(item.unit_price_minor, qty);
   const adjustments: PricedLine['adjustments'] = [];
   let running = base;
   for (const id of multiplierIds) {
