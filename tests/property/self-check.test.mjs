@@ -24,6 +24,14 @@ test('sign-in: the app’s address must be on Firebase’s list', async () => {
   assert.ok(!local.asked.some(u => u.includes('identitytoolkit')), 'a test server asks Google nothing');
 });
 
+test('INF-08: when email is off, the hint names what is missing for the provider in use', async () => {
+  const fix = async env => (await run({...LIVE, ...env})).of.mail.fix, from = {SCOPEFLOW_MAIL_FROM: 'agree@contractlock.example'};
+  assert.match(await fix({}), /RESEND_API_KEY, POSTMARK_SERVER_TOKEN.*SCOPEFLOW_MAIL_FROM/);
+  const keyed = await fix({POSTMARK_SERVER_TOKEN: 'fixture'});
+  assert.match(keyed, /SCOPEFLOW_MAIL_FROM/); assert.doesNotMatch(keyed, /RESEND/);
+  assert.equal(await fix({SCOPEFLOW_MAIL_PROVIDER: 'postmark', RESEND_API_KEY: 're_fixture', ...from}), 'Set POSTMARK_SERVER_TOKEN.');
+  assert.match(await fix({SCOPEFLOW_MAIL_PROVIDER: 'mailgun', RESEND_API_KEY: 're_fixture', ...from}), /must be resend, postmark, ses or empty/);
+});
 test('email: off, set up, sent and refused are four different answers', async () => {
   assert.equal((await run(LIVE)).of.mail.state, 'off');
   const env = {...LIVE, RESEND_API_KEY: 're_fixture_key', SCOPEFLOW_MAIL_FROM: 'agree@contractlock.example'};
