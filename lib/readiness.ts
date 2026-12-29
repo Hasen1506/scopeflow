@@ -15,6 +15,7 @@ import {smsConfig} from '@/lib/sms';
 import {otpDevMode} from '@/lib/otp';
 import {llmStatus} from '@/lib/llm';
 import {razorpayConfig, webhookSecret} from '@/lib/razorpay';
+import {STUCK_AFTER} from '@/lib/payment-record-pure';
 import {stripeConfig, stripeWebhookSecret} from '@/lib/stripe';
 import {authorityTrusted, tsaConfig} from '@/lib/tsa';
 import {encryptionConfigured} from '@/lib/crypto-box';
@@ -92,7 +93,10 @@ const checks: Record<string, (env: Env) => Promise<Check> | Check> = {
       accounts = {total: Number(r?.total ?? 0), without_webhook: Number(r?.missing ?? 0)};
       if (accounts.without_webhook) warnings.push(`${accounts.without_webhook} payment account(s) have no webhook secret.`);
     }
-    const any = razorpay.keys || stripe.keys || (accounts?.total ?? 0) > 0;
+    // MON-PAY-02, JOB-16: money the provider took that the record still does not hold.
+    const stuck = Number((await db().prepare('SELECT COUNT(*) AS n FROM scopeflow.payment_events WHERE processed_at IS NULL AND attempts>=?').bind(STUCK_AFTER).first<{n: number}>())?.n ?? 0);
+    if (stuck) warnings.push(`${stuck} payment event(s) could not be recorded after ${STUCK_AFTER} tries; see scopeflow.payment_events (last_error).`);
+    const any = razorpay.keys || stripe.keys || (accounts?.total ?? 0) > 0 || stuck > 0;
     return {status: !any ? 'off' : warnings.length ? 'warn' : 'ok', razorpay, stripe, ...(accounts ? {accounts} : {}), ...(warnings.length ? {warnings} : {})};
   },
   cron: async () => {

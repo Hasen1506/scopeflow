@@ -5,7 +5,7 @@ import {EncryptionUnavailable, ROUTE_ACCOUNT, RAZORPAY_KEY_ID, STRIPE_KEY, STRIP
 import {ownerAccounts, saveAccount, setProfileUpi} from '@/lib/payment-accounts-server';
 import {RazorpayError, checkRazorpayKeys} from '@/lib/razorpay';
 import {StripeError, checkStripeKey} from '@/lib/stripe';
-import {isValidVpa} from '@/lib/upi';
+import {isValidVpa} from '@/lib/vpa';
 
 // The freelancer's own payment accounts (C3, SF-20). GET lists them (no secrets), what each
 // currency would use, and the webhook URL each provider account must be pointed at. POST connects

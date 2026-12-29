@@ -206,7 +206,7 @@ export default function Review({token, first, early = null}: {token: string; fir
   async function payDeposit() { setDepositNote(''); setPaying(true); try { await pay(`/api/review/${token}/deposit`, t('deposit.title'), setDepositNote); } catch (e) { setDepositNote(sayError(e, t)); } finally { setPaying(false); } }
   async function payInvoice(seq: number, number: string) { setInvoiceNote(''); setPayingInvoice(seq); try { await pay(`/api/review/${token}/invoices/${seq}/pay`, number, setInvoiceNote); } catch (e) { setInvoiceNote(sayError(e, t)); } finally { setPayingInvoice(null); } }
   // Back from Stripe Checkout: say what happened while the webhook catches up.
-  useEffect(() => { const p = new URLSearchParams(location.search).get('payment'); if (!p) return; queueMicrotask(() => setReturned(p === 'success' ? 'ok' : 'cancel')); const url = new URL(location.href); url.searchParams.delete('payment'); history.replaceState(null, '', url.pathname + url.search); const tm = setTimeout(() => { void load(); }, 5000); return () => clearTimeout(tm); }, [load]);
+  useEffect(() => { const p = new URLSearchParams(location.search).get('payment'); if (!p) return; queueMicrotask(() => setReturned(p === 'cancel' ? 'cancel' : 'ok')); const url = new URL(location.href); url.searchParams.delete('payment'); history.replaceState(null, '', url.pathname + url.search); const tm = setTimeout(() => { void load(); }, 5000); return () => clearTimeout(tm); }, [load]);
 
   // Payments the creator recorded (bank transfer, UPI…) count toward the deposit too, not only Razorpay.
   // Money belongs to the project (AGR-01): what was paid under an earlier version counts toward this one's deposit.

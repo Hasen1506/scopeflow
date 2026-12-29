@@ -15,8 +15,8 @@ export function upiLink(p: {vpa: string; name?: string; amount?: number | null; 
   const vpa = normalizeVpa(p.vpa);
   if (!isValidVpa(vpa)) return null;
   const q = new URLSearchParams({pa: vpa});
-  if (p.name?.trim()) q.set('pn', p.name.trim().slice(0, 99));
+  if (p.name?.trim()) q.set('pn', [...p.name.trim()].slice(0, 99).join(''));
   if (p.amount != null && Number.isFinite(p.amount) && p.amount > 0) { q.set('am', p.amount.toFixed(2)); q.set('cu', 'INR'); }
-  if (p.note?.trim()) q.set('tn', p.note.trim().slice(0, 80));
+  if (p.note?.trim()) q.set('tn', [...p.note.trim()].slice(0, 80).join(''));
   return 'upi://pay?' + q.toString().replace(/\+/g, '%20');
 }

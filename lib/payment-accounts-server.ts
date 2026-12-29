@@ -1,8 +1,10 @@
 import {db} from './server';
+import {getConnection} from '@/db/connection.mjs';
+import type {Sql} from './jobs/sql';
 import {notify} from './notify';
 import {chooseRoute, openSecret, partnerConfig, sealSecret, type AccountKind, type AccountPublic, type AccountSecret, type PaymentAccount, type PaymentRoute} from './payment-accounts';
 import {isValidVpa} from './upi';
-import {razorpayConfig, refreshAccessToken, type RazorpayCredential} from './razorpay';
+import {RazorpayError, razorpayConfig, refreshAccessToken, type PartnerConfig, type RazorpayCredential} from './razorpay';
 import {stripeConfig, type StripeConfig} from './stripe';
 
 // Database side of the freelancer's payment accounts (C3, SF-20) and payment alerts (H6).
@@ -104,12 +106,8 @@ export async function razorpayFor(accountId: string | null): Promise<RazorpayDes
   if (account.kind === 'razorpay_oauth' && secret.access_token && account.public.public_token) {
     const partner = partnerConfig();
     let token = secret.access_token;
-    if (partner && secret.refresh_token && account.public.token_expires && Date.parse(account.public.token_expires) - Date.now() < 60_000) {
-      const fresh = await refreshAccessToken(partner, secret.refresh_token);
-      token = fresh.access_token;
-      const pub = {...account.public, public_token: fresh.public_token, token_expires: fresh.expires_at};
-      await db().prepare('UPDATE scopeflow.payment_accounts SET public=?,secret_enc=?,updated=? WHERE id=?').bind(JSON.stringify(pub), sealSecret({access_token: fresh.access_token, refresh_token: fresh.refresh_token ?? secret.refresh_token}), new Date().toISOString(), accountId).run();
-      account.public = pub;
+    if (partner && secret.refresh_token && expiresSoon(account.public)) {
+      ({token, pub: account.public} = await refreshed(partner, accountId));
     }
     return {credential: {accessToken: token, keyId: account.public.public_token!}, webhookSecret: secret.webhook_secret ?? partner?.webhookSecret ?? null, signatureSecret: partner?.clientSecret ?? null, account};
   }
@@ -118,6 +116,20 @@ export async function razorpayFor(accountId: string | null): Promise<RazorpayDes
     return op ? {credential: op, webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || null, signatureSecret: op.keySecret, account, transferTo: account.public.linked_account_id} : null;
   }
   return null;
+}
+const expiresSoon = (a: AccountPublic) => !!a.token_expires && Date.parse(a.token_expires) - Date.now() < 60_000;
+/** MON-PAY-11: a refresh token works once, so one caller at a time uses it (the row is locked); the next one finds the new token. */
+function refreshed(partner: PartnerConfig, id: string): Promise<{token: string; pub: AccountPublic}> {
+  return (getConnection() as unknown as Sql).begin(async tx => {
+    const [row] = await tx.unsafe(`SELECT ${COLUMNS} FROM scopeflow.payment_accounts WHERE id=$1 FOR UPDATE`, [id]) as unknown as Row[];
+    if (!row) throw new RazorpayError('This Razorpay account is no longer connected.');
+    const pub = toAccount(row).public, secret = secretsOf(row);
+    if (!expiresSoon(pub) || !secret.refresh_token) return {token: secret.access_token!, pub};
+    const fresh = await refreshAccessToken(partner, secret.refresh_token);
+    const next = {...pub, public_token: fresh.public_token, token_expires: fresh.expires_at};
+    await tx.unsafe('UPDATE scopeflow.payment_accounts SET public=$1,secret_enc=$2,updated=$3 WHERE id=$4', [JSON.stringify(next), sealSecret({access_token: fresh.access_token, refresh_token: fresh.refresh_token ?? secret.refresh_token}), new Date().toISOString(), id]);
+    return {token: fresh.access_token, pub: next};
+  });
 }
 export type StripeDestination = {config: StripeConfig; webhookSecret: string | null; account: PaymentAccount | null};
 /** Credentials for a Stripe call on behalf of `accountId` (null = the operator's key, legacy sessions only). */

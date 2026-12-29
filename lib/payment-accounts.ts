@@ -1,4 +1,5 @@
 import {createCipheriv, createDecipheriv, hkdfSync, randomBytes} from 'node:crypto';
+import {localServer} from './origin';
 
 // Payment routing without custody (C3, SF-20; IMPLEMENTATION_PLAN §11). Pure: no database.
 //
@@ -121,6 +122,7 @@ export function chooseRoute(accounts: Pick<PaymentAccount, 'id' | 'kind' | 'stat
       return {upi, online: null, status: upi ? 'upi_only' : ownProblem ? 'misconfigured' : 'operator_refused', warnings};
     }
     const hook = opProvider === 'razorpay' ? env.RAZORPAY_WEBHOOK_SECRET?.trim() : env.STRIPE_WEBHOOK_SECRET?.trim();
+    // Stripe is confirmed by the return page and the reconcile job as well; Razorpay only by its webhook and the Checkout widget.
     if (opProvider === 'razorpay' && !hook) {
       warnings.push('This server’s Razorpay keys have no webhook secret: payments could not be confirmed.');
       return {upi, online: null, status: upi ? 'upi_only' : 'misconfigured', warnings};
@@ -132,12 +134,11 @@ export function chooseRoute(accounts: Pick<PaymentAccount, 'id' | 'kind' | 'stat
 
 // ---------------------------------------------------------------------------
 // Sealing secrets at rest (AES-256-GCM). SCOPEFLOW_ENCRYPTION_KEY is 32 bytes, base64. On a local
-// server (APP_URL on localhost) a key is derived from SCOPEFLOW_SIGNING_SECRET so tests and dev
+// server (lib/origin.ts localServer) a key is derived from SCOPEFLOW_SIGNING_SECRET so tests and dev
 // work without one; anywhere else a missing key refuses to store secrets.
 // ---------------------------------------------------------------------------
 
 export class EncryptionUnavailable extends Error {}
-const LOCAL = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\/?$/;
 export function encryptionKey(env: Env = process.env): Buffer {
   const raw = env.SCOPEFLOW_ENCRYPTION_KEY?.trim();
   if (raw) {
@@ -145,7 +146,7 @@ export function encryptionKey(env: Env = process.env): Buffer {
     if (key.length !== 32) throw new EncryptionUnavailable('SCOPEFLOW_ENCRYPTION_KEY must be 32 bytes, base64.');
     return key;
   }
-  if (LOCAL.test(env.APP_URL?.trim() ?? '')) return Buffer.from(hkdfSync('sha256', env.SCOPEFLOW_SIGNING_SECRET || 'scopeflow-local-only', 'scopeflow', 'payment-accounts-v1', 32));
+  if (localServer(env)) return Buffer.from(hkdfSync('sha256', env.SCOPEFLOW_SIGNING_SECRET || 'scopeflow-local-only', 'scopeflow', 'payment-accounts-v1', 32));
   throw new EncryptionUnavailable('Set SCOPEFLOW_ENCRYPTION_KEY to store payment account secrets.');
 }
 export function sealSecret(value: AccountSecret, env: Env = process.env): string {
@@ -156,10 +157,12 @@ export function sealSecret(value: AccountSecret, env: Env = process.env): string
 export function openSecret(sealed: string | null | undefined, env: Env = process.env): AccountSecret {
   if (!sealed) return {};
   if (!sealed.startsWith('v1.')) throw new EncryptionUnavailable('Unknown secret format.');
-  const raw = Buffer.from(sealed.slice(3), 'base64url');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(env), raw.subarray(0, 12), {authTagLength: 16});
-  decipher.setAuthTag(raw.subarray(12, 28));
-  return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')) as AccountSecret;
+  const raw = Buffer.from(sealed.slice(3), 'base64url'), key = encryptionKey(env);
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12), {authTagLength: 16});
+    decipher.setAuthTag(raw.subarray(12, 28));
+    return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')) as AccountSecret;
+  } catch { throw new EncryptionUnavailable('A stored payment secret could not be opened: it is damaged, or was sealed with another key.'); }
 }
 
 /** Key formats accepted for BYO accounts (checked before any provider call). */

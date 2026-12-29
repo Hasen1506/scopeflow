@@ -11,7 +11,7 @@ import {fromMinor, toMinor} from './minor';
 import {publicUrl} from './origin';
 import {senderPays, type Scope} from './scope';
 
-type Row = {id: string; project_id: string; version: number; status: string; content: string; in_force: number | null; timezone: string | null; owner: string};
+type Row = {id: string; project_id: string; version: number; status: string; content: string; in_force: number | null; timezone: string | null; owner: string; owner_deleted: string | null};
 export type CheckoutTarget = {purpose: 'deposit'} | {purpose: 'invoice'; seq: number};
 type OpenOrder = {id: string; order_id: string; amount_minor: number | string; open_version: string | null; account_id: string | null; session_url: string | null; return_ref: string | null};
 
@@ -41,8 +41,9 @@ export async function openAmount(projectId: string, version: number, content: Sc
  */
 export async function startCheckout(request: Request, token: string, target: CheckoutTarget): Promise<Response> {
   if (!/^[a-f0-9]{64}$/.test(token)) return json({error: 'This review link was not found.'}, 404);
-  const row = await db().prepare(`SELECT v.id,v.project_id,v.version,v.status,v.content,${IN_FORCE} AS in_force,p.timezone,p.owner FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.token=? AND v.revoked=0`).bind(token).first<Row>();
+  const row = await db().prepare(`SELECT v.id,v.project_id,v.version,v.status,v.content,${IN_FORCE} AS in_force,p.timezone,p.owner,p.owner_deleted FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.token=? AND v.revoked=0`).bind(token).first<Row>();
   if (!row) return json({error: 'This review link was not found.'}, 404);
+  if (row.owner_deleted) return json({error: 'The creator closed their ContractLock account; this record is read-only.', code: 'account_closed'}, 409);
   if (row.status !== 'approved' || row.version !== row.in_force) return json({error: `${target.purpose === 'deposit' ? 'A deposit' : 'An invoice'} can be paid once this version is approved.`, code: 'not_approved'}, 409);
   const content = JSON.parse(row.content) as Scope, currency = content.currency;
   if (senderPays(content)) return json({error: 'Under this agreement the person who sent it pays you.', code: 'sender_pays'}, 409);
@@ -78,8 +79,11 @@ export async function startCheckout(request: Request, token: string, target: Che
   for (const s of stale.results) if (s.provider === 'stripe') { const d = await stripeFor(s.account_id); if (d) await expireCheckoutSession(d.config, s.order_id); }
   const current = () => database.prepare("SELECT id,order_id,amount_minor,open_version,account_id,session_url,return_ref FROM payments WHERE project_id=? AND provider=? AND purpose=? AND invoice_seq IS NOT DISTINCT FROM ? AND status='created' AND superseded_at IS NULL AND amount_minor=? AND currency=? AND account_id IS NOT DISTINCT FROM ? ORDER BY created DESC LIMIT 1")
     .bind(row.project_id, provider, target.purpose, seq, amount_minor, currency, account_id).first<OpenOrder>();
-  const store = (orderId: string, extra: {idem_key?: string; expires_at?: string; session_url?: string; return_ref?: string} = {}) => database.prepare('INSERT INTO payments (id,project_id,version,provider,order_id,amount_minor,currency,status,created,purpose,invoice_seq,account_id,open_version,idem_key,expires_at,session_url,return_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING')
-    .bind(crypto.randomUUID(), row.project_id, row.version, provider, orderId, amount_minor, currency, 'created', new Date().toISOString(), target.purpose, seq, account_id, open.open_version, extra.idem_key ?? null, extra.expires_at ?? null, extra.session_url ?? null, extra.return_ref ?? null).run();
+  // MON-PAY-11: two clicks at once: only one of the two orders is kept (under the project lock), and both are given that one.
+  const store = (orderId: string, extra: {idem_key?: string; expires_at?: string; session_url?: string; return_ref?: string} = {}) => database.prepare(`INSERT INTO payments (id,project_id,version,provider,order_id,amount_minor,currency,status,created,purpose,invoice_seq,account_id,open_version,idem_key,expires_at,session_url,return_ref) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+    WHERE NOT EXISTS (SELECT 1 FROM payments WHERE project_id=? AND provider=? AND purpose=? AND invoice_seq IS NOT DISTINCT FROM ? AND status='created' AND superseded_at IS NULL AND amount_minor=? AND currency=? AND account_id IS NOT DISTINCT FROM ?) ON CONFLICT DO NOTHING`)
+    .bind(crypto.randomUUID(), row.project_id, row.version, provider, orderId, amount_minor, currency, 'created', new Date().toISOString(), target.purpose, seq, account_id, open.open_version, extra.idem_key ?? null, extra.expires_at ?? null, extra.session_url ?? null, extra.return_ref ?? null,
+      row.project_id, provider, target.purpose, seq, amount_minor, currency, account_id).lock('scopeflow:project:' + row.project_id).run();
   try {
     if (provider === 'stripe') {
       const dest = await stripeFor(account_id);
@@ -100,7 +104,7 @@ export async function startCheckout(request: Request, token: string, target: Che
         generation = Number((await database.prepare('SELECT COUNT(*)::int AS n FROM payments WHERE project_id=? AND provider=? AND purpose=? AND invoice_seq IS NOT DISTINCT FROM ?').bind(row.project_id, provider, target.purpose, seq).first<{n: number}>())?.n ?? 0);
       }
       const idem = await stripeIdempotencyKey({project_id: row.project_id, purpose: target.purpose, seq, amount_minor, open_version: open.open_version, account_id, generation});
-      const ref = (await sha256Hex(idem + ':' + (process.env.SCOPEFLOW_SIGNING_SECRET ?? ''))).slice(0, 32);
+      const ref = (await sha256Hex(idem + ':' + (process.env.SCOPEFLOW_SIGNING_SECRET || dest.config.secretKey))).slice(0, 32);
       const expires = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
       // L5: the return URL carries Stripe's session id and an opaque reference (never the review token).
       const success = publicUrl(request, '/payment-return') + `?status=success&ref=${ref}&session_id={CHECKOUT_SESSION_ID}`;
@@ -117,6 +121,7 @@ export async function startCheckout(request: Request, token: string, target: Che
       orderId = (await createOrder(dest.credential, {amount_minor, currency, receipt: `sf-${row.project_id.slice(0, 20)}-v${row.version}${seq ? '-i' + seq : ''}`, notes,
         ...(dest.transferTo ? {transfers: [{account: dest.transferTo, amount: amount_minor, currency, on_hold: true, notes: {project_id: row.project_id, purpose: target.purpose}}]} : {})})).id;
       await store(orderId);
+      orderId = (await current())?.order_id ?? orderId;
     }
     return json({provider, key_id: checkoutKey(dest.credential), order_id: orderId, amount_minor, currency, amount: fromMinor(amount_minor, currency),
       name: target.purpose === 'deposit' ? 'Deposit' : `Invoice ${invoiceNumber}`, description, verify_path: `/api/review/${token}/payments/razorpay/verify`});
@@ -124,4 +129,14 @@ export async function startCheckout(request: Request, token: string, target: Che
     if (e instanceof RazorpayError || e instanceof StripeError) return json({error: e.message, code: 'provider_error'}, 502);
     throw e;
   }
+}
+
+/**
+ * MON-PAY-02: before an account closes, its clients' open Stripe checkouts end (best effort), so nobody pays into an
+ * agreement whose record can no longer take the payment. A Razorpay order cannot be ended; the page offers it no more.
+ */
+export async function endOpenCheckouts(owner: string) {
+  const open = await db().prepare("SELECT m.order_id,m.account_id FROM payments m JOIN projects p ON p.id=m.project_id WHERE p.owner=? AND m.provider='stripe' AND m.status='created' AND m.expires_at>? ORDER BY m.created DESC LIMIT 50")
+    .bind(owner, new Date().toISOString()).all<{order_id: string; account_id: string | null}>();
+  await Promise.all(open.results.map(async o => { try { const d = await stripeFor(o.account_id); if (d) await expireCheckoutSession(d.config, o.order_id); } catch { /* best effort */ } }));
 }

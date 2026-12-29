@@ -20,6 +20,7 @@ export default function BillingInvoice() {
       <p className="terms-line"><span>ContractLock {inv.plan}{inv.interval ? ` (${inv.interval}ly)` : ''}{inv.period.start ? `, ${inv.period.start.slice(0, 10)} to ${inv.period.end?.slice(0, 10) ?? ''}` : ''} · SAC {inv.seller.sac}</span><strong>{m(inv.tax.taxable_minor, inv.currency)}</strong></p>
       {inv.tax.cgst_minor > 0 && <><p className="terms-line"><span>CGST ({inv.tax.rate / 2}%)</span><strong>{m(inv.tax.cgst_minor, inv.currency)}</strong></p><p className="terms-line"><span>SGST ({inv.tax.rate / 2}%)</span><strong>{m(inv.tax.sgst_minor, inv.currency)}</strong></p></>}
       {inv.tax.igst_minor > 0 && <p className="terms-line"><span>IGST ({inv.tax.rate}%)</span><strong>{m(inv.tax.igst_minor, inv.currency)}</strong></p>}
+      {!!inv.tax.round_off_minor && <p className="terms-line"><span>Round-off</span><strong>{inv.tax.round_off_minor < 0 ? '−' : ''}{m(Math.abs(inv.tax.round_off_minor), inv.currency)}</strong></p>}
       <p className="terms-line"><span>Total paid ({inv.provider}, {inv.payment})</span><strong>{m(inv.total_minor, inv.currency)}</strong></p>
       {inv.notes.map(n => <p key={n} className="fine">{n}</p>)}
       <button className="secondary" onClick={() => print()}>Print or save as PDF</button>

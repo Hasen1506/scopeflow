@@ -7,6 +7,7 @@ import {forgetOwner} from '@/lib/events-store';
 import {db,json,body,hash,allowWrite} from '@/lib/server';
 import {closeAccountQuery, retainUntil, tombstoneRetentionYears} from '@/lib/retention-sql';
 import {cancelSubscription} from '@/lib/billing';
+import {endOpenCheckouts} from '@/lib/checkout-server';
 
 // Account destruction is available only to the signed-in website user, never an API token.
 async function browserUser(request:Request){
@@ -39,6 +40,7 @@ export async function DELETE(request:Request){try{
  const held=await database.prepare('SELECT COUNT(*) AS n FROM projects WHERE owner=? AND legal_hold').bind(id).first<{n:number}>();
  if(Number(held?.n)>0)return json({error:`${held!.n} project${Number(held!.n)===1?' is':'s are'} on legal hold. Lift the hold (in the project’s Retention settings) before deleting your account.`,code:'legal_hold'},409);
  if(!await cancelSubscription(id))return json({error:'Your ContractLock subscription could not be cancelled, so nothing was deleted. Try again in a minute or contact support.',code:'subscription_cancel_failed'},503);
+ await endOpenCheckouts(id);
  const now=new Date().toISOString(),until=retainUntil(now,tombstoneRetentionYears(process.env));
  // One SECURITY DEFINER call (migration 0022a) does the whole closure in one transaction under the
  // owner lock; the app never sets the deletion bypass itself (WS-10 C7).
