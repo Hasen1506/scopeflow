@@ -1,7 +1,8 @@
 import {z} from 'zod';
 import {db, json, ownerAuth, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {MODES, currentMode, featuresFor, modeDefaults, type Mode} from '@/lib/mode';
-import {DEFAULT_RETENTION_DAYS} from '@/lib/settings';
+import {DEFAULT_RETENTION_DAYS, effectiveRetentionDays, enterpriseRetention, keepsLess} from '@/lib/settings';
+import {websiteOnly} from '@/lib/identity';
 import {auditEvent} from '@/lib/billing';
 // SF-17: the workspace mode (Freelancer / Agency / Consumer / Enterprise) of the account, or the
 // override of one project (?project=<id>). GET returns the mode, its defaults and every feature
@@ -38,6 +39,10 @@ export async function PUT(request: Request) {
       await auditEvent(auth.user, 'mode.project_changed', {project_id, mode}, auth.via);
     } else {
       const before = await currentMode(auth.user);
+      if (auth.via !== 'session' && mode === 'enterprise') {
+        const own = (await db().prepare('SELECT context_retention_days FROM account_settings WHERE owner=?').bind(auth.user).first<{context_retention_days: number | null}>())?.context_retention_days ?? null;
+        if (keepsLess(effectiveRetentionDays({context_retention_days: own}), enterpriseRetention(own))) return websiteOnly();
+      }
       // Enterprise needs a retention policy; keep the owner's own period, else set the 180-day default.
       await db().prepare(`INSERT INTO account_settings (owner,mode,context_retention_days,updated) VALUES (?,?,?,?) ON CONFLICT (owner) DO UPDATE SET mode=excluded.mode,context_retention_days=CASE WHEN excluded.mode='enterprise' THEN greatest(coalesce(account_settings.context_retention_days, ?), 30) ELSE account_settings.context_retention_days END,updated=excluded.updated`)
         .bind(auth.user, mode, mode === 'enterprise' ? DEFAULT_RETENTION_DAYS : null, now, DEFAULT_RETENTION_DAYS).run();

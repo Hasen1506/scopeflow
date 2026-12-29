@@ -1,5 +1,6 @@
 import {test, expect, type Page} from '@playwright/test';
 import {createHash} from 'node:crypto';
+import {coSha256} from '../../lib/ledger';
 
 // WS-09 SF-16 in a real browser: the Insights panel leads with ₹ recovered and still shows every earlier
 // card, the observations and the by-client list; filters and the CSV export are there.
@@ -27,7 +28,8 @@ test('ws-09: insights lead with ₹ recovered and keep every earlier card', asyn
   const shown = (await (await client.request.get('/api/review/' + made.token)).json()).scope;
   expect((await client.request.post('/api/review/' + made.token, {headers: H, data: {decision: 'approved', signer: 'Fictional Client', comment: '', version: made.version, acknowledged: true, content_sha256: sha(JSON.stringify(shown.content))}})).ok()).toBe(true);
   const co = await (await page.request.post(`/api/scopes/${made.project_id}/ledger`, {headers: H, data: {kind: 'change_order', baseline_version: 1, payload: {title: 'Extra social kit', fee_delta: 5000}}})).json();
-  expect((await client.request.post(`/api/review/${made.token}/change-order`, {headers: H, data: {seq: co.seq, decision: 'approved', signer: 'Fictional Client', comment: ''}})).ok()).toBe(true);
+  const seen = (await (await client.request.get('/api/review/' + made.token)).json()).ledger.agreement.change_orders.find((c: {seq: number}) => c.seq === co.seq);
+  expect((await client.request.post(`/api/review/${made.token}/change-order`, {headers: H, data: {seq: co.seq, decision: 'approved', signer: 'Fictional Client', comment: '', acknowledged: true, co_sha256: await coSha256(seen, shown.content)}})).ok()).toBe(true);
   await client.close();
   expect((await page.request.post(`/api/scopes/${made.project_id}/ledger`, {headers: H, data: {kind: 'payment_received', baseline_version: 1, payload: {amount: 15000, method: 'upi', received: new Date().toISOString().slice(0, 10)}}})).ok()).toBe(true);
 

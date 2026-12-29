@@ -45,6 +45,14 @@ export function earlierBlocks(earlier: EarlierRetainer, period: string): string 
   return earlier.months.some(m => m.period.period > period) ? 'A later period is already open.' : null;
 }
 
+/**
+ * LEFT-4: a month before the one in which the client first approved a retainer cannot be started, because each month
+ * started adds its fee. `since` is that approval's date in the project's zone. Months already on the record stay.
+ */
+export function beforeRetainer(period: string, since: string | null): string | null {
+  return since && period < periodOf(since) ? `The client approved this retainer in ${periodOf(since)}, so ${period} cannot be started. Put work done before that in a change order.` : null;
+}
+
 /** The calendar month a date falls in ('2026-10-14' → '2026-10'). */
 export function periodOf(date: string): string { return date.slice(0, 7); }
 /** First and last day of a monthly period. */

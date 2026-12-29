@@ -3,7 +3,7 @@
 //  2. per-project archive / delete, consistent with the SF-04 immutability triggers;
 //  3. optional client email and "Send for signature" (copy-link / mailto fallback without a provider).
 // Runs against the local preview with disposable fictional data only.
-import {signIn, localSql, ack} from './support/local.mjs';
+import {signIn, localSql, ack, coAck} from './support/local.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
@@ -43,7 +43,7 @@ let review = await call('/api/review/' + token, 'GET', undefined, {auth: null});
 eq(review.value.ledger.agreement.change_orders.map(c => [c.seq, c.title, c.status]), [[1, 'Instagram templates', 'proposed'], [2, '6 Instagram templates', 'proposed']]);
 eq(review.value.ledger.agreement.pending, 2);
 // The client approves CO-1 on the link.
-const approved = await call('/api/review/' + token + '/change-order', 'POST', {seq: 1, decision: 'approved', signer: 'Fictional Client', comment: ''}, {auth: null});
+const approved = await call('/api/review/' + token + '/change-order', 'POST', await coAck(base, token, {seq: 1, decision: 'approved', signer: 'Fictional Client', comment: ''}), {auth: null});
 status(approved, 200); eq(approved.value.status, 'approved'); assert.ok(approved.value.receipt.signature); passed++;
 review = await call('/api/review/' + token, 'GET', undefined, {auth: null});
 eq(review.value.ledger.agreement.change_orders[0].status, 'approved'); eq(review.value.ledger.agreement.fee, 1400); eq(review.value.ledger.agreement.pending, 1);

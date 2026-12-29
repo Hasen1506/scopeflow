@@ -10,7 +10,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {cookiesOf, exchange, firebaseToken, requireLocalDatabase} from './support/local.mjs';
+import {coAck, cookiesOf, exchange, firebaseToken, requireLocalDatabase} from './support/local.mjs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
@@ -83,7 +83,7 @@ async function live(o, n, rnd) {
       const delta = rnd.chance(0.2) ? -Math.min(my.fee, rnd.int(1, 40) * unit) : rnd.int(1, 300) * unit, days = rnd.int(0, 5);
       const c = await ledger('change_order', {title: `Change ${turn}`, reason: '', request_quote: '', add_items: [], remove_item_ids: [], fee_delta: delta / unit, days_delta: days, revisions_delta: 0});
       same(c.status, 201, 'change proposed: ' + JSON.stringify(c.data).slice(0, 200)); count('changes');
-      const seq = c.data.seq, yes = () => client(`/api/review/${token}/change-order`, 'POST', {seq, decision: 'approved', signer: who, comment: ''}), no = () => client(`/api/review/${token}/change-order`, 'POST', {seq, decision: 'declined', signer: who, comment: 'No'}), back = () => ledger('settle', {ref_seq: seq, outcome: 'withdrawn', signer: '', comment: ''});
+      const seq = c.data.seq, seen = await coAck(base, token, {seq, decision: 'approved', signer: who, comment: ''}), yes = () => client(`/api/review/${token}/change-order`, 'POST', seen), no = () => client(`/api/review/${token}/change-order`, 'POST', {seq, decision: 'declined', signer: who, comment: 'No'}), back = () => ledger('settle', {ref_seq: seq, outcome: 'withdrawn', signer: '', comment: ''});
       const how = rnd.next();
       // The client says yes at the moment the owner takes it back: one of the two counts, never both and never neither.
       const [a, b] = how < 0.25 ? await Promise.all([yes(), back()]) : how < 0.8 ? [await yes(), null] : [null, await (rnd.chance(0.5) ? no() : back())];

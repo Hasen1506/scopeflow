@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {signIn, localSql, ack} from './support/local.mjs';
+import {signIn, localSql, ack, coAck} from './support/local.mjs';
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173', LOG = process.env.SCOPEFLOW_OTP_DEV_LOG;
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
 assert.ok(LOG && process.env.SCOPEFLOW_OTP_DEV === '1', 'Run with the development code log, as in CI.');
@@ -53,7 +53,7 @@ test('one code backs one answer, and a client with several answers does not wait
   const first = await code(s);
   is(await decide(s, {otp_session: first}), 200);
   for (const title of ['One', 'Two', 'Three', 'Four', 'Five', 'Six']) seqs.push(is(await entry(s, 'change_order', {title, reason: '', request_quote: '', add_items: [], remove_item_ids: [], fee_delta: 100, days_delta: 0, revisions_delta: 0}), 201).seq);
-  const answer = (seq, otp_session) => call(`/api/review/${s.token}/change-order`, {body: {seq, decision: 'approved', signer: 'Ada Client', comment: '', ...(otp_session ? {otp_session} : {})}});
+  const answer = async (seq, otp_session) => call(`/api/review/${s.token}/change-order`, {body: await coAck(base, s.token, {seq, decision: 'approved', signer: 'Ada Client', comment: '', ...(otp_session ? {otp_session} : {})})});
   assert.equal((await answer(seqs[0], first)).data.code, 'otp_required', 'a used code is spent');
   for (const seq of seqs) is(await answer(seq, await code(s, {target: seq})), 200);
   // Codes nobody types back still make the next one wait.

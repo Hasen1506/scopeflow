@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
 import './support/ts-resolve.mjs';
-import {signIn, ack, localSql} from './support/local.mjs';
+import {signIn, ack, coAck, localSql} from './support/local.mjs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
@@ -33,7 +33,7 @@ const decide = async (token, version, decision = 'approved') => is(await call('/
 const revise = async (id, from, over = {fee: 12000}, extra = {supersede_agreement: true}) => call('/api/scopes/' + id, {cookie: owner, body: {expected_version: from, content: content(over), ...extra}});
 const entry = (id, version, kind, payload, extra = {}) => call(`/api/scopes/${id}/ledger`, {cookie: owner, body: {kind, baseline_version: version, payload, ...extra}});
 const paid = (id, version, amount) => entry(id, version, 'payment_received', {amount, method: 'upi', received: day(), reference: 'UTR' + randomUUID().slice(0, 8), note: ''});
-const settle = (token, seq, decision = 'approved') => call(`/api/review/${token}/change-order`, {body: {seq, decision, signer: 'Ada Client', comment: decision === 'approved' ? '' : 'No'}});
+const settle = async (token, seq, decision = 'approved') => call(`/api/review/${token}/change-order`, {body: await coAck(base, token, {seq, decision, signer: 'Ada Client', comment: decision === 'approved' ? '' : 'No'})});
 const answer = (token, body) => call(`/api/review/${token}/delivery`, {body: {answer: 'accepted', signer: 'Ada Client', comment: '', delivered: day(), ...body}});
 
 test('AGR-03: while a new version waits for the client, the signed one stays in force; only its text is frozen', async () => {

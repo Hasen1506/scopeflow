@@ -13,7 +13,8 @@ import { inboundAddress, inboundToken } from '@/lib/inbound';
 import { getUser } from '@/lib/auth/server';
 import { lockKey } from '@/db/client';
 import { db,json,ownerAuth,body,safeOrigin,allowWrite,allowRead,parseRow,secret,failure,hash } from '@/lib/server';
-import { requireFreshSession } from '@/lib/identity';
+import { requireFreshSession, websiteOnly } from '@/lib/identity';
+import { effectiveRetentionDays, keepsLess } from '@/lib/settings';
 import { contactLocked, freezeRoles, invitesFor } from '@/lib/review-link';
 import { otpSpendToday } from '@/lib/otp-server';
 import { maskAddress } from '@/lib/evidence';
@@ -78,8 +79,11 @@ export async function PATCH(request:Request,ctx:Ctx){try{
  // PR B: requiring a code needs somewhere to send it (the client email, or the client phone for
  // SMS/WhatsApp) and a way to deliver it on that channel.
  const d=input.data;
- const current=await db().prepare('SELECT latest,client_email,client_phone,otp_channel,require_otp,otp_chosen,legal_hold_set,inbound_token FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id,auth.user).first<{latest:number;client_email:string|null;client_phone:string|null;otp_channel:string|null;require_otp:boolean;otp_chosen:boolean;legal_hold_set:string|null;inbound_token:string|null}>();
+ const current=await db().prepare('SELECT latest,client_email,client_phone,otp_channel,require_otp,otp_chosen,legal_hold,legal_hold_set,retention_days,inbound_token,(SELECT context_retention_days FROM account_settings s WHERE s.owner=projects.owner) AS account_days FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id,auth.user).first<{latest:number;client_email:string|null;client_phone:string|null;otp_channel:string|null;require_otp:boolean;otp_chosen:boolean;legal_hold:boolean;legal_hold_set:string|null;retention_days:number|null;inbound_token:string|null;account_days:number|null}>();
  if(!current)return json({error:'Project not found.'},404);
+ // SEC-10: an API key may place a hold and keep records longer; lifting a hold or keeping them for less time is the owner's, on the website.
+ const keptFor=(own:number|null)=>effectiveRetentionDays({context_retention_days:own??current.account_days}),byKey=auth.via!=='session';
+ if(byKey&&((d.legal_hold===false&&current.legal_hold)||(d.retention_days!==undefined&&keepsLess(keptFor(current.retention_days),keptFor(d.retention_days)))))return websiteOnly();
  // M16: who confirms decisions (client contact, identity check, countersigners) is changed only from a
  // freshly signed-in browser session; API tokens, OAuth and MCP get 403 session_required.
  if(d.client_email!==undefined||d.client_phone!==undefined||d.require_otp!==undefined||d.otp_channel!==undefined||d.cosigners!==undefined){const refused=await requireFreshSession(auth);if(refused)return refused;}
@@ -121,7 +125,9 @@ export async function PATCH(request:Request,ctx:Ctx){try{
  // Nothing to change (e.g. turning on an inbound address that is already on): answer with the current settings.
  // AGR-12: a send since the checks above fixed the contact or the roles; the project lock orders the two.
  const unsent=[...(changesEmail||changesPhone?['']:[]),...(d.cosigners!==undefined?[' AND l.version=projects.latest']:[])];
- const row=await (sets.length?db().prepare(`UPDATE projects SET ${sets.join(',')} WHERE id=? AND owner=?${unsent.map(v=>` AND NOT EXISTS (SELECT 1 FROM scopeflow.version_links l WHERE l.project_id=projects.id AND l.first_sent IS NOT NULL${v})`).join('')} RETURNING ${PROJECT_COLUMNS}`).bind(...values,id,auth.user).lock(lockKey('project',id)):db().prepare(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE id=? AND owner=?`).bind(id,auth.user)).first<ProjectRow>();
+ const lift=byKey&&d.legal_hold===false,days=byKey&&d.retention_days!==undefined; // a change by the owner at the same moment wins
+ const row=await (sets.length?db().prepare(`UPDATE projects SET ${sets.join(',')} WHERE id=? AND owner=?${unsent.map(v=>` AND NOT EXISTS (SELECT 1 FROM scopeflow.version_links l WHERE l.project_id=projects.id AND l.first_sent IS NOT NULL${v})`).join('')}${lift?' AND NOT legal_hold':''}${days?' AND retention_days IS NOT DISTINCT FROM ?::int':''} RETURNING ${PROJECT_COLUMNS}`).bind(...values,id,auth.user,...(days?[current.retention_days]:[])).lock(lockKey('project',id)):db().prepare(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE id=? AND owner=?`).bind(id,auth.user)).first<ProjectRow>();
+ if(!row&&(lift||days)&&await db().prepare('SELECT 1 FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id,auth.user).first())return json({error:'These settings were changed at the same moment. Read them again before saving.',code:'settings_changed'},409);
  if(!row)return (changesEmail||changesPhone)&&await contactLocked(id)?contactFixed():unsent.length&&d.cosigners!==undefined?rolesFixed():json({error:'Project not found.'},404);
  return json({project:{id,...projectSettings(row)}});
 }catch(e){return closed(e)??failure(e);}}

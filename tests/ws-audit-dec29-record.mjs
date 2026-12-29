@@ -5,7 +5,7 @@ import {test, before, beforeEach, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, createHmac, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {signIn, ack, requireLocalDatabase} from './support/local.mjs';
+import {signIn, ack, coAck, requireLocalDatabase} from './support/local.mjs';
 import {verifyRecordFile} from '../public/contractlock-verify.mjs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173', LOG = process.env.SCOPEFLOW_OTP_DEV_LOG;
@@ -163,7 +163,7 @@ test('REC-04: without the signing key no entry is written, a code is not spent, 
 test('REC-05: a code backs only the change order it was asked for', async () => {
   const s = await create(); await patch(s, {client_email: `e-${tag}@example.test`, require_otp: true}); is(await decide(s, {otp_session: await session(s)}));
   await db`UPDATE scopeflow.review_otps SET created='2026-01-01T00:00:00.000Z' WHERE version_id=${s.id}`;
-  const settle = (seq, otp_session) => call(`/api/review/${s.token}/change-order`, {body: {seq, decision: 'approved', signer: 'Ada Client', comment: '', otp_session}});
+  const settle = async (seq, otp_session) => call(`/api/review/${s.token}/change-order`, {body: await coAck(base, s.token, {seq, decision: 'approved', signer: 'Ada Client', comment: '', otp_session})});
   const first = (await change(s, 'First')).seq ?? 1;
   const alone = await session(s);
   assert.equal((await one('SELECT target FROM scopeflow.review_otps WHERE version_id=$1 ORDER BY created DESC LIMIT 1', s.id)).target, String(first), 'one is waiting, so the code is for that one');

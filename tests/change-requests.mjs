@@ -1,6 +1,6 @@
 // The client's own requests over HTTP: who may ask, who may answer, replays, the cap, a closed link, and the
 // file check that runs without ContractLock. Disposable local data only.
-import {signIn, ack} from './support/local.mjs';
+import {signIn, ack, coAck} from './support/local.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
@@ -46,7 +46,7 @@ const priced = is(await entry(p, 'change_order', co({request_seq: first.seq})), 
 is(await entry(p, 'request_answer', {request_seq: first.seq, answer: 'included', note: ''}), 409);
 is(await entry(p, 'change_order', co({request_seq: first.seq, fee_delta: 300})), 400);
 const revised = is(await entry(p, 'change_order', co({request_seq: first.seq, fee_delta: 300, revises: priced.seq})), 201);
-is(await call(`/api/review/${p.token}/change-order`, 'POST', {seq: revised.seq, decision: 'approved', signer: 'Priya Nair', comment: ''}, {auth: null}), 200);
+is(await call(`/api/review/${p.token}/change-order`, 'POST', await coAck(base, p.token, {seq: revised.seq, decision: 'approved', signer: 'Priya Nair', comment: ''}), {auth: null}), 200);
 const seen = is(await call('/api/review/' + p.token, 'GET', undefined, {auth: null}), 200).ledger;
 eq(seen.agreement.fee, 1300);
 eq(is(await call(`/api/scopes/${p.id}/ledger`), 200).chain.intact, true);

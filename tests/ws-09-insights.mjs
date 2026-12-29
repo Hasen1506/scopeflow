@@ -3,7 +3,7 @@
 // from the same route. Localhost fixtures only; fictional accounts.
 // @covers SF-16
 import assert from 'node:assert/strict';
-import {signIn, ack} from './support/local.mjs';
+import {signIn, ack, coAck} from './support/local.mjs';
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
 let passed = 0;
@@ -25,7 +25,7 @@ const approve = async token => st(await call('/api/review/' + token, {method: 'P
 const changeOrder = async (p, v, token, fee) => {
   const co = await call(`/api/scopes/${p}/ledger`, {method: 'POST', cookie, body: {kind: 'change_order', baseline_version: v, payload: {title: 'Extra work ' + fee, fee_delta: fee}}});
   st(co, 201);
-  st(await call('/api/review/' + token + '/change-order', {method: 'POST', body: {seq: co.data.seq, decision: 'approved', signer: 'Fictional Client', comment: ''}}), 200);
+  st(await call('/api/review/' + token + '/change-order', {method: 'POST', body: await coAck(base, token, {seq: co.data.seq, decision: 'approved', signer: 'Fictional Client', comment: ''})}), 200);
 };
 const pay = async (p, v, amount) => st(await call(`/api/scopes/${p}/ledger`, {method: 'POST', cookie, body: {kind: 'payment_received', baseline_version: v, payload: {amount, method: 'bank_transfer', received: today}}}), 201);
 

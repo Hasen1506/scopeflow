@@ -53,11 +53,10 @@ CI on 92f093b failed 13 e2e tests. Every one passed on its own WS branch, so eac
   anchors, no `co-impact` lines (M7), no translations, and lowercase status ("approved", where tests expect "Approved").
   `agreement.tsx` now renders the page's translated pending and decided cards directly. The pending card sends WS-05's
   H17 proof: `acknowledged: true` and `co_sha256 = coSha256(co, scope.content)`, the same hash CoCard sends and the
-  route checks (409 `co_changed`). It sends the proof when the reviewer ticked the review box. A decline without the tick
-  goes in the pre-WS-05 shape, which the route still accepts.
-  **Left over:** under `SCOPEFLOW_CO_PROOF=strict`, an un-ticked decline would get a 400. Before turning strict on, make the
-  tick required for declines too, or merge CoCard's client mode into the page card. CoCard stays in use for the owner
-  workspace (WS-09).
+  route checks (409 `co_changed`). It sends the proof with every answer: the sentence above the buttons says what an
+  answer confirms, so there is no box to tick. Since 29 December 2026 the route refuses a yes without the proof
+  (audit REC-23, `docs/ws-05.md`); a decline may still come without it. CoCard stays in use for the owner workspace
+  (WS-09).
 - **One seal chip (WS-02 × WS-07).** WS-02's `EvidenceBlock` showed its server chip ("Verified · sealed by ContractLock").
   The agreement view showed the chip it verifies in the browser ("Verified · sealed by ContractLock"). That made two chips,
   and the tests failed on a strict-mode error. The page keeps WS-02's `EvidenceBlock` as its one evidence block: seal line,

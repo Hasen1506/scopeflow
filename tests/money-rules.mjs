@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
 import './support/ts-resolve.mjs';
-import {signIn, ack, localSql} from './support/local.mjs';
+import {signIn, ack, coAck, localSql} from './support/local.mjs';
 
 const base = process.env.SCOPEFLOW_TEST_URL || 'http://localhost:5173';
 assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
@@ -81,7 +81,7 @@ test('MON-07: a price cut after full invoicing: the client is asked for the new 
   const p = await agreed({fee: 1000});
   is(await invoice(p, {amount: 1000}), 201);
   const seq = is(await call(`/api/scopes/${p.id}/ledger`, {cookie: p.cookie, body: {kind: 'change_order', baseline_version: 1, payload: {title: 'Drop the poster', reason: '', request_quote: '', add_items: [], remove_item_ids: [], fee_delta: -300, days_delta: 0, revisions_delta: 0}}}), 201).seq;
-  is(await call(`/api/review/${p.token}/change-order`, {body: {seq, decision: 'approved', signer: 'Ada Client', comment: ''}}), 200);
+  is(await call(`/api/review/${p.token}/change-order`, {body: await coAck(base, p.token, {seq, decision: 'approved', signer: 'Ada Client', comment: ''})}), 200);
   const target = (await options(p)).targets.find(t => t.purpose === 'invoice');
   assert.equal(target.open_minor, 70000);
   assert.equal((await review(p)).ledger.invoices[0].open, 700);
