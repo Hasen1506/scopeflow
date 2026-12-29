@@ -104,14 +104,16 @@ export function verifyPaymentSignature(orderId: string, paymentId: string, signa
 }
 
 export type PaidEvent = {event_id: string | null; order_id: string; payment_id: string; amount_minor: number; currency: string};
+/** A whole, positive number of minor units in a currency code: the only amount that can go on the record. */
+const isMoney = (p: Record<string, unknown>): p is Record<string, unknown> & {amount: number; currency: string} => Number.isSafeInteger(p.amount) && (p.amount as number) > 0 && typeof p.currency === 'string' && /^[A-Za-z]{3}$/.test(p.currency);
 /** The paid payment in a payment.captured / order.paid webhook, or null for anything else. */
 export function paidEvent(payload: unknown, eventId: string | null): PaidEvent | null {
   const p = payload as {event?: string; payload?: {payment?: {entity?: Record<string, unknown>}}};
   if (!p || (p.event !== 'payment.captured' && p.event !== 'order.paid')) return null;
   const e = p.payload?.payment?.entity;
-  if (!e || typeof e.order_id !== 'string' || typeof e.id !== 'string' || typeof e.amount !== 'number' || typeof e.currency !== 'string') return null;
+  if (!e || typeof e.order_id !== 'string' || typeof e.id !== 'string' || !isMoney(e)) return null;
   if (e.status !== undefined && e.status !== 'captured') return null;
-  return {event_id: eventId, order_id: e.order_id, payment_id: e.id, amount_minor: e.amount, currency: e.currency};
+  return {event_id: eventId, order_id: e.order_id, payment_id: e.id, amount_minor: e.amount, currency: e.currency.toUpperCase()};
 }
 /** The connected (sub-merchant) account a partner webhook is about, when Razorpay names it. */
 export function webhookAccountId(payload: unknown): string | null {
@@ -121,15 +123,18 @@ export function webhookAccountId(payload: unknown): string | null {
 
 type PaymentEntity = Record<string, unknown>;
 const asPaid = (orderId: string, p: PaymentEntity | undefined): PaidEvent | null =>
-  p && p.status === 'captured' && p.order_id === orderId && typeof p.id === 'string' && typeof p.amount === 'number' && typeof p.currency === 'string'
-    ? {event_id: null, order_id: orderId, payment_id: p.id, amount_minor: p.amount, currency: p.currency} : null;
+  p && p.status === 'captured' && p.order_id === orderId && typeof p.id === 'string' && isMoney(p)
+    ? {event_id: null, order_id: orderId, payment_id: p.id, amount_minor: p.amount, currency: p.currency.toUpperCase()} : null;
 
-/** The captured payment of an order (GET /v1/orders/:id/payments), or null when none is captured. For reconciliation. */
+/** The captured payment of an order, or null when none is captured. */
 export async function capturedPayment(config: RazorpayCredential, orderId: string, fetchImpl: typeof fetch = fetch, env: Env = process.env): Promise<PaidEvent | null> {
+  return (await capturedPayments(config, orderId, fetchImpl, env))[0] ?? null;
+}
+/** Every captured payment of an order (GET /v1/orders/:id/payments): a client can pay one twice (MON-PAY-01). For reconciliation. */
+export async function capturedPayments(config: RazorpayCredential, orderId: string, fetchImpl: typeof fetch = fetch, env: Env = process.env): Promise<PaidEvent[]> {
   const data = await call<{items?: PaymentEntity[]}>(config, 'GET', `/v1/orders/${encodeURIComponent(orderId)}/payments`, undefined, 'lookup', {fetchImpl, env});
   if (!Array.isArray(data.items)) throw new RazorpayError('Razorpay refused the lookup.');
-  for (const i of data.items) { const paid = asPaid(orderId, i); if (paid) return paid; }
-  return null;
+  return data.items.map(i => asPaid(orderId, i)).filter(p => p !== null);
 }
 /** One payment (GET /v1/payments/:id): the Checkout verify route confirms it was captured for its order. */
 export async function fetchPayment(config: RazorpayCredential, paymentId: string, fetchImpl: typeof fetch = fetch, env: Env = process.env) {
@@ -148,8 +153,14 @@ export async function razorpayRefund(config: RazorpayCredential, paymentId: stri
 }
 /** The refunds of a payment (reconcile looks for one carrying our request key). */
 export async function razorpayRefunds(config: RazorpayCredential, paymentId: string, fetchImpl: typeof fetch = fetch, env: Env = process.env) {
-  const data = await call<{items?: {id?: unknown; amount?: unknown; receipt?: unknown; notes?: {scopeflow_request?: unknown}}[]}>(config, 'GET', `/v1/payments/${encodeURIComponent(paymentId)}/refunds`, undefined, 'lookup', {fetchImpl, env});
-  return (data.items ?? []).filter(i => typeof i.id === 'string').map(i => ({id: i.id as string, amount: Number(i.amount), receipt: typeof i.receipt === 'string' ? i.receipt : '', request: typeof i.notes?.scopeflow_request === 'string' ? i.notes.scopeflow_request : null}));
+  type Item = {id?: unknown; amount?: unknown; receipt?: unknown; notes?: {scopeflow_request?: unknown}};
+  const items: Item[] = [];
+  // Razorpay lists ten unless asked for more, and at most 100 at a time.
+  for (let page: Item[] | null = null; items.length < 5000 && (page === null || page.length === 100);) {
+    page = (await call<{items?: Item[]}>(config, 'GET', `/v1/payments/${encodeURIComponent(paymentId)}/refunds?count=100&skip=${items.length}`, undefined, 'lookup', {fetchImpl, env})).items ?? [];
+    items.push(...page);
+  }
+  return items.filter(i => typeof i.id === 'string').map(i => ({id: i.id as string, amount: Number(i.amount), receipt: typeof i.receipt === 'string' ? i.receipt : '', request: typeof i.notes?.scopeflow_request === 'string' ? i.notes.scopeflow_request : null}));
 }
 /** Settlements to the connected account's bank (read-only view, newest first). */
 export async function razorpaySettlements(config: RazorpayCredential, fetchImpl: typeof fetch = fetch, env: Env = process.env) {
@@ -181,7 +192,7 @@ async function tokenCall(p: PartnerConfig, body: Record<string, string>, fetchIm
 }
 /** Exchanges the authorization code for the connected account's tokens. */
 export function exchangeCode(p: PartnerConfig, code: string, redirectUri: string, fetchImpl: typeof fetch = fetch, env: Env = process.env, now = Date.now()) {
-  return tokenCall(p, {grant_type: 'authorization_code', code, redirect_uri: redirectUri, mode: env.RAZORPAY_PARTNER_MODE === 'live' ? 'live' : 'test'}, fetchImpl, env, now);
+  return tokenCall(p, {grant_type: 'authorization_code', code, redirect_uri: redirectUri, mode: env.RAZORPAY_PARTNER_MODE?.trim().toLowerCase() === 'live' ? 'live' : 'test'}, fetchImpl, env, now);
 }
 /** A new access token from the refresh token (access tokens expire). */
 export function refreshAccessToken(p: PartnerConfig, refreshToken: string, fetchImpl: typeof fetch = fetch, env: Env = process.env, now = Date.now()) {

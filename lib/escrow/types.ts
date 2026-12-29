@@ -1,3 +1,5 @@
+import {deliveriesOf, type LedgerEntry} from '../ledger';
+
 // Third-party escrow (IMPLEMENTATION_PLAN §11.3 tier 3, SF-20). Money sits in an escrow account at
 // a bank, under a trustee, and is released per milestone; ContractLock never holds it. Pure types.
 
@@ -6,8 +8,8 @@ export type EscrowParty = {name: string; email?: string; phone?: string};
 export type EscrowCreate = {project_id: string; currency: string; milestones: EscrowMilestone[]; buyer: EscrowParty; seller: EscrowParty & {vpa?: string; bank?: string}};
 export type EscrowMilestoneState = 'awaiting_funds' | 'funded' | 'released' | 'refunded';
 export type EscrowState = {escrow_id: string; provider: string; currency: string; milestones: (EscrowMilestone & {state: EscrowMilestoneState; funded_minor: number; released_minor: number; refunded_minor: number})[]};
-/** The signed record a release is checked against: ledger entries with kind and payload. */
-export type EscrowEvidence = {entries: {seq: number; kind: string; payload: unknown}[]};
+/** The signed record a release is checked against: its ledger entries, with who wrote each one. */
+export type EscrowEvidence = {entries: Pick<LedgerEntry, 'seq' | 'kind' | 'actor' | 'payload'>[]};
 
 export interface EscrowProvider {
   readonly name: string;
@@ -27,13 +29,9 @@ export class EscrowError extends Error {
 }
 
 /**
- * The release rule every adapter applies: a milestone is released only after the signed record
- * holds the client's acceptance of it: a `delivery_accepted` entry naming the milestone (WS-05),
- * or an approved `settle` of a change order that marks the milestone accepted.
+ * The release rule every adapter applies: a milestone is released only after the client accepted, on their own
+ * link, a recorded delivery of it or of the whole work. The creator saying so (deliveriesOf: `recorded`) is not enough.
  */
 export function milestoneApproved(evidence: EscrowEvidence, milestoneId: string): boolean {
-  return evidence.entries.some(e => {
-    const p = (e.payload ?? {}) as {milestone_id?: unknown; outcome?: unknown};
-    return e.kind === 'delivery_accepted' && p.milestone_id === milestoneId && (p.outcome === undefined || p.outcome === 'accepted');
-  });
+  return deliveriesOf(evidence.entries).some(d => d.state === 'accepted' && (d.milestone_id === undefined || d.milestone_id === milestoneId));
 }

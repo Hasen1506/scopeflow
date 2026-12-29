@@ -1,7 +1,7 @@
 import {db, json, failure, readText} from '@/lib/server';
 import {paidEvent, verifyWebhookSignature, webhookAccountId, webhookSecret} from '@/lib/razorpay';
 import {partnerConfig} from '@/lib/payment-accounts';
-import {eventIdOf, handleVerifiedEvent} from '@/lib/payment-record';
+import {eventIdOf, handleVerifiedEvent, ordersOf} from '@/lib/payment-record';
 
 // Razorpay platform webhook (payment.captured / order.paid), signed with either
 //  - RAZORPAY_WEBHOOK_SECRET (ContractLock's own Razorpay account): orders created on the operator's
@@ -11,6 +11,7 @@ import {eventIdOf, handleVerifiedEvent} from '@/lib/payment-record';
 // Freelancers who connected their own API keys point their own webhook at
 // /api/payments/razorpay/webhook/<account id> instead. M21: the verified event is stored before
 // anything else; 200 only once it is stored; a recording failure answers 500 so Razorpay retries.
+// MON-PAY-09: when both secrets are the same, `account_id` says which of the two an event is.
 export async function POST(request: Request) {
   try {
     const operator = webhookSecret(), partner = partnerConfig()?.webhookSecret ?? null;
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     const raw = await readText(request, 100_000); // H1: bounded read; over the limit → 413
     const signature = request.headers.get('x-razorpay-signature');
     const viaOperator = !!operator && verifyWebhookSignature(raw, signature, operator);
-    const viaPartner = !viaOperator && !!partner && verifyWebhookSignature(raw, signature, partner);
+    const viaPartner = !!partner && verifyWebhookSignature(raw, signature, partner);
     if (!viaOperator && !viaPartner) return json({error: 'Invalid signature.'}, 400);
     let payload: unknown;
     try { payload = JSON.parse(raw); } catch { return json({error: 'Invalid JSON.'}, 400); }
@@ -27,12 +28,10 @@ export async function POST(request: Request) {
     if (viaPartner) {
       const rzp = webhookAccountId(payload);
       const row = rzp ? await db().prepare("SELECT id FROM scopeflow.payment_accounts WHERE kind='razorpay_oauth' AND public::jsonb->>'razorpay_account_id'=? ORDER BY status='active' DESC, created DESC LIMIT 1").bind(rzp).first<{id: string}>() : null;
-      if (!row) return json({ignored: 'unknown_account'});
-      accountId = row.id;
+      if (!row && !viaOperator) return json({ignored: 'unknown_account'});
+      accountId = row?.id ?? null;
     }
-    const routeIds = viaOperator ? new Set((await db().prepare("SELECT id FROM scopeflow.payment_accounts WHERE kind='razorpay_route'").all<{id: string}>()).results.map(r => r.id)) : null;
-    const accept = viaPartner ? (o: {account_id: string | null}) => o.account_id === accountId : (o: {account_id: string | null}) => o.account_id === null || routeIds!.has(o.account_id);
     const type = String((payload as {event?: unknown})?.event ?? '');
-    return await handleVerifiedEvent({provider: 'razorpay', event_id: eventId, account_id: accountId, type, paid: paidEvent(payload, eventId)}, accept);
+    return await handleVerifiedEvent({provider: 'razorpay', event_id: eventId, account_id: accountId, type, paid: paidEvent(payload, eventId)}, await ordersOf('razorpay', accountId));
   } catch (e) { return failure(e); }
 }

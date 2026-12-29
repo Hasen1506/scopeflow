@@ -10,6 +10,8 @@ const SITES: [RegExp, string][] = [
   [/^(?:link\.)?mercadopago\.com(?:\.[a-z]{2})?$|^mpago\.la$/, 'Mercado Pago'], [/^paystack\.(?:com|shop)$/, 'Paystack'], [/^flutterwave\.com$/, 'Flutterwave'], [/^(?:www\.)?payoneer\.com$|^link\.payoneer\.com$/, 'Payoneer'],
   [/^pay\.gocardless\.com$/, 'GoCardless'], [/^(?:pay\.)?mollie\.com$/, 'Mollie'], [/^tikkie\.me$/, 'Tikkie'], [/^(?:app\.)?swish\.nu$/, 'Swish'], [/^(?:www\.)?bunq\.me$/, 'bunq'], [/^(?:www\.)?lydia-app\.com$/, 'Lydia'],
 ];
+/** Pages of those sites where nobody can be paid: signing in or out, settings, help. */
+const NOT_PAY = /^\/(?:[a-z]{2}(?:[-_][a-z]{2})?\/)?(?:(?:web)?apps\/)?(?:log-?(?:out|in)|sign-?(?:out|in|up)|register|settings|account|myaccount|home|help|legal|security)(?:[/.]|$)/i;
 /** The payment links written in `text`, at most three, https only and without a user name in the address. */
 export function payLinks(text: string | null | undefined): PayLink[] {
   const out: PayLink[] = [];
@@ -18,7 +20,7 @@ export function payLinks(text: string | null | undefined): PayLink[] {
     if (at > 0 && /[@\w]/.test(text![at - 1])) continue;
     let u: URL;
     try { u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw); } catch { continue; }
-    if (u.username || u.password || u.port || u.pathname.length < 2) continue;
+    if (u.username || u.password || u.port || u.pathname.length < 2 || NOT_PAY.test(u.pathname)) continue;
     u.protocol = 'https:';
     const site = SITES.find(([r]) => r.test(u.hostname.toLowerCase()))?.[1];
     if (site && !out.some(x => x.url === u.href)) out.push({site, url: u.href});

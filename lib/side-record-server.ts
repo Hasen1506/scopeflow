@@ -42,6 +42,8 @@ export async function loadSide(projectId: string, {forClient = false} = {}): Pro
   if (!chain.intact) return {...base, state: 'invalid', reason: `Entry ${chain.at}: ${chain.reason}.`};
   if (published?.state === 'missing') return {...base, state: 'invalid', reason: `On ${published.date} this held ${published.seq} ${published.seq === 1 ? 'entry' : 'entries'}, and the one it ended with is no longer there.`};
   if (seal === 'invalid') return {...base, state: 'invalid', reason: 'At least one entry has a missing or broken seal.'};
+  // REC-11: as for the agreement's own ledger (lib/ledger-integrity.ts).
+  if (seal !== 'unknown_key' && published?.state === 'digest_invalid') return {...base, state: 'invalid', reason: `The list of records published on ${published.date} does not verify, so entries could be missing.`};
   return {...base, state: seal, reason: null};
 }
 async function publishedSideHead(projectId: string, entries: Pick<SideEntry, 'seq' | 'hash'>[]): Promise<PublishedHead | null> {
@@ -183,7 +185,7 @@ export async function sideFileSection(projectId: string, {forClient}: {forClient
   return {
     format: 'contractlock-side-v1', project_id: projectId, entries,
     checkpoint: {count: entries.length, head, at, signature: await sealRecord(sideHeadMessage(projectId, entries.length, head, at))},
-    timestamps: (await timestampsFor(projectId, 0)).filter(t => t.subject.startsWith('side:') && entries.some(e => t.subject === 'side:' + e.seq && t.digest === e.hash)),
+    timestamps: (await timestampsFor(projectId, 0)).filter(t => t.subject.startsWith('side:') && entries.some(e => t.subject === 'side:' + e.seq && t.digest === e.hash) && tokenHolds(t)),
     published_head: published,
   };
 }

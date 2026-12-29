@@ -6,8 +6,11 @@
 // freelancer confirms it, and only then a payment_received entry goes on the record.
 // UPI is INR only: other currencies never get a UPI option.
 
-/** A UPI ID: handle@psp, as NPCI allows (letters, digits, dot, hyphen, underscore). */
-const VPA = /^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z][A-Za-z0-9]{1,63}$/;
+/**
+ * A UPI ID that can be paid: handle@psp. New ones are checked by lib/vpa.ts, in Settings and in Payments alike; this
+ * reads what is stored, so it also takes a bank handle with a digit, which Payments accepted before (MON-PAY-13).
+ */
+const VPA = /^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/;
 export const isValidVpa = (vpa: string) => VPA.test(vpa.trim());
 
 /** NPCI caps the transaction note; long project titles are cut so the whole note stays within it. */
@@ -15,8 +18,8 @@ export const UPI_NOTE_MAX = 80;
 /** Transaction reference (tr): letters and digits, at most 35 characters. */
 export const UPI_REF_MAX = 35;
 
-/** Percent-encodes a value for the UPI URI; '@' stays readable (every UPI app accepts it raw). */
-const enc = (v: string) => encodeURIComponent(v).replace(/%40/g, '@');
+/** Percent-encodes a value for the UPI URI; '@' stays readable (every UPI app accepts it raw). Half a character (a lone surrogate) is dropped: it cannot be encoded. */
+const enc = (v: string) => encodeURIComponent([...v].filter(c => !/^[\ud800-\udfff]$/.test(c)).join('')).replace(/%40/g, '@');
 
 /** Minor units (paise) as a rupee string with exactly two decimals, without floating point. */
 export function rupees(minor: number): string {
@@ -46,7 +49,7 @@ export function upiUri(r: UpiRequest): string | null {
   if (r.currency !== 'INR' || !isValidVpa(r.vpa) || !(r.amount_minor > 0)) return null;
   const tn = [...r.note].slice(0, UPI_NOTE_MAX).join('');
   const tr = r.ref.replace(/[^A-Za-z0-9]/g, '').slice(0, UPI_REF_MAX);
-  const pn = r.payee.replace(/\s+/g, ' ').trim().slice(0, 50) || r.vpa.trim();
+  const pn = [...r.payee.replace(/\s+/g, ' ').trim()].slice(0, 50).join('') || r.vpa.trim();
   return `upi://pay?pa=${enc(r.vpa.trim())}&pn=${enc(pn)}&am=${rupees(r.amount_minor)}&cu=INR&tn=${enc(tn)}${tr ? `&tr=${tr}` : ''}`;
 }
 

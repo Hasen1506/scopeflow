@@ -146,7 +146,7 @@ test('JOB-03: credit notes and receipt vouchers count, as on the client’s page
   // 50,000 was an advance with its own voucher: it does not pay this invoice.
   await pay(advance, 50000); await invoice(advance, {total: 68000});
   const entry = await one("SELECT seq FROM scopeflow.ledger_entries WHERE project_id=$1 AND kind='payment_received'", [advance.id]);
-  await db`INSERT INTO scopeflow.receipt_vouchers (id,owner,project_id,seq,number,ledger_seq,amount_minor,taxable_minor,currency,issued,content) VALUES (${randomUUID()},${owner},${advance.id},${++numbers},${'RV-' + numbers},${entry.seq},5000000,5000000,'INR',${iso()},'{}') ON CONFLICT (project_id, ledger_seq) DO UPDATE SET amount_minor = 5000000`.catch(async e => { if (!/unique or exclusion|duplicate/.test(String(e))) throw e; });
+  await db`INSERT INTO scopeflow.receipt_vouchers (id,owner,project_id,seq,number,ledger_seq,amount_minor,taxable_minor,currency,issued,content) VALUES (${randomUUID()},${owner},${advance.id},${++numbers},${'RV-' + numbers},${entry.seq},5000000,5000000,'INR',${iso()},'{"currency":"INR"}') ON CONFLICT (project_id, ledger_seq) DO UPDATE SET amount_minor = 5000000`.catch(async e => { if (!/unique or exclusion|duplicate/.test(String(e))) throw e; });
   await remind();
   assert.equal(mails(gone.to).length, 0, 'a cancelled invoice is not chased');
   assert.match(mails(part.to)[0].text, /₹1,00,000\.00 is still open/);
@@ -421,6 +421,7 @@ test('JOB-16: replaced subscriptions that keep failing do not keep the others fr
   await db`INSERT INTO scopeflow.billing_superseded (provider,subscription,owner,replaced_by,superseded_at) VALUES ('stripe',${'sub_local_' + tag},'x','y',${iso()})`;
   const quiet = console.error; console.error = () => {};
   try { for (let k = 0; k < 30 && !(await one('SELECT cancelled_at AS c FROM scopeflow.billing_superseded WHERE subscription=$1', ['sub_local_' + tag])).c; k++) await billing.cancelSuperseded(); }
-  finally { console.error = quiet; await db`DELETE FROM scopeflow.billing_superseded WHERE provider = 'nowhere'`; }
+  finally { console.error = quiet; // Such rows cannot be deleted any more (VER-05); the disposable database's owner clears the fixtures.
+    await db.begin(async tx => { await tx`SELECT set_config('scopeflow.allow_delete','on',true)`; await tx`DELETE FROM scopeflow.billing_superseded WHERE provider = 'nowhere'`; }); }
   assert.ok((await one('SELECT cancelled_at AS c FROM scopeflow.billing_superseded WHERE subscription=$1', ['sub_local_' + tag])).c);
 });

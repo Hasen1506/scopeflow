@@ -65,8 +65,8 @@ export async function createCheckoutSession(config: StripeConfig, s: {amount_min
 export function verifyStripeSignature(rawBody: string, header: string | null, secret: string, now = Date.now(), toleranceSec = 300) {
   if (!header) return false;
   const fields = header.split(',').map(p => p.trim().split('=') as [string, string]);
-  const t = Number(fields.find(([k]) => k === 't')?.[1]);
-  if (!Number.isFinite(t) || Math.abs(now / 1000 - t) > toleranceSec) return false;
+  const t = fields.find(([k]) => k === 't')?.[1] ?? '';
+  if (!/^\d{1,12}$/.test(t) || Math.abs(now / 1000 - Number(t)) > toleranceSec) return false;
   const expected = Buffer.from(createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex'));
   return fields.filter(([k]) => k === 'v1').some(([, v]) => { const got = Buffer.from(v ?? ''); return got.length === expected.length && timingSafeEqual(got, expected); });
 }
@@ -112,8 +112,14 @@ export async function expireCheckoutSession(config: StripeConfig, sessionId: str
 }
 /** Refunds already made on a payment (reconcile looks for one carrying our request key). */
 export async function stripeRefunds(config: StripeConfig, paymentIntent: string, opts: {fetchImpl?: typeof fetch; env?: Env} = {}) {
-  const d = await call<{data?: {id?: unknown; amount?: unknown; metadata?: {scopeflow_request?: unknown}}[]}>(config, 'GET', `/v1/refunds?payment_intent=${encodeURIComponent(paymentIntent)}&limit=100`, null, opts);
-  return (d.data ?? []).filter(r => typeof r.id === 'string').map(r => ({id: r.id as string, amount: Number(r.amount), request: typeof r.metadata?.scopeflow_request === 'string' ? r.metadata.scopeflow_request : null}));
+  type Item = {id?: unknown; amount?: unknown; metadata?: {scopeflow_request?: unknown}};
+  const items: Item[] = [];
+  for (let more = true; more && items.length < 5000;) {
+    const after = items.at(-1)?.id, d = await call<{data?: Item[]; has_more?: boolean}>(config, 'GET', `/v1/refunds?payment_intent=${encodeURIComponent(paymentIntent)}&limit=100${typeof after === 'string' ? '&starting_after=' + encodeURIComponent(after) : ''}`, null, opts);
+    items.push(...(d.data ?? []));
+    more = d.has_more === true && !!d.data?.length;
+  }
+  return items.filter(r => typeof r.id === 'string').map(r => ({id: r.id as string, amount: Number(r.amount), request: typeof r.metadata?.scopeflow_request === 'string' ? r.metadata.scopeflow_request : null}));
 }
 /** Payouts to the connected account's bank (read-only view, newest first). */
 export async function stripePayouts(config: StripeConfig, opts: {fetchImpl?: typeof fetch; env?: Env} = {}) {

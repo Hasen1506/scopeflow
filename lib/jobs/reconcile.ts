@@ -1,5 +1,5 @@
 import {db} from '../server';
-import {capturedPayment, RazorpayError, razorpayRefunds} from '../razorpay';
+import {capturedPayments, RazorpayError, razorpayRefunds} from '../razorpay';
 import {StripeError, stripeRefunds, stripeSessionPaid} from '../stripe';
 import {razorpayFor, raiseAlert, stripeFor} from '../payment-accounts-server';
 import {drainInbox, finalizeRefund, PaymentRecordError, recordPaidPayment, REFUND_COLUMNS, type PendingRefund, type RecordResult} from '../payment-record';
@@ -10,7 +10,7 @@ import {entryKindEnabled} from '../ledger';
 // Payment reconciliation for Razorpay and Stripe (run by the app itself, lib/jobs/index.ts, or by POST /api/payments/razorpay/reconcile), the
 // third line of defence after the webhook and the Checkout verify route / return page:
 //  0. stored webhook events that were never processed are processed again (M21);
-//  1. orders marked paid whose ledger entry (or excess flag) is missing get it appended (H6);
+//  1. orders marked paid whose ledger entry (or excess flag, or the owner's alert) is missing get it (H6);
 //  2. refunds reserved or issued but not on the record are finalised (H9/H14): an 'issued' row is
 //     appended; a 'pending' one is looked up at the provider by its request key;
 //  3. unpaid orders of the last 90 days are looked up, NEWEST first, at most 200 per run, through
@@ -33,13 +33,14 @@ export async function reconcilePayments() {
   // MON-01: replaced ContractLock subscriptions the provider has not ended yet.
   const subscriptions_running = await cancelSuperseded();
   // 1. Paid orders without their ledger entry, or an excess payment without its flag.
-  const missing = await database.prepare(`SELECT p.provider,p.order_id,p.payment_id,p.amount_minor,p.received_minor,p.currency,p.account_id FROM payments p WHERE p.provider IN ('razorpay','stripe') AND p.status='paid' AND p.payment_id IS NOT NULL
+  const missing = await database.prepare(`SELECT p.provider,p.order_id,p.payment_id,p.amount_minor,p.received_minor,coalesce(p.received_currency,p.currency) AS currency,p.account_id FROM payments p JOIN projects j ON j.id=p.project_id AND j.owner_deleted IS NULL WHERE p.provider IN ('razorpay','stripe') AND p.status='paid' AND p.payment_id IS NOT NULL
     AND (NOT EXISTS (SELECT 1 FROM ledger_entries l WHERE l.project_id=p.project_id AND l.ref='payment:'||p.order_id)
+      OR (p.outcome IN ('excess','short') AND NOT EXISTS (SELECT 1 FROM scopeflow.payment_alerts a WHERE a.dedupe=p.outcome||':'||p.provider||':'||p.order_id))
       ${entryKindEnabled('excess_payment') ? "OR (p.outcome='excess' AND NOT EXISTS (SELECT 1 FROM ledger_entries l WHERE l.project_id=p.project_id AND l.ref='excess:'||p.order_id))" : ''})`).all<{provider: 'razorpay' | 'stripe'; order_id: string; payment_id: string; amount_minor: number | string; received_minor: number | string | null; currency: string; account_id: string | null}>();
   for (const m of missing.results) await record({event_id: null, order_id: m.order_id, payment_id: m.payment_id, amount_minor: Number(m.received_minor ?? m.amount_minor), currency: m.currency}, m.provider === 'stripe' ? 'stripe_reconcile' : 'razorpay_reconcile', {ensureLedger: true, provider: m.provider});
   // 2. Refunds not yet on the record.
   const refunds: {request_id: string; status: string; seq?: number | null}[] = [];
-  const open = await database.prepare(`SELECT ${REFUND_COLUMNS} FROM scopeflow.refunds_pending WHERE status IN ('pending','issued') ORDER BY created LIMIT 200`).all<PendingRefund>();
+  const open = await database.prepare(`SELECT ${REFUND_COLUMNS} FROM scopeflow.refunds_pending WHERE status IN ('pending','issued') AND project_id IN (SELECT id FROM projects WHERE owner_deleted IS NULL) ORDER BY created LIMIT 200`).all<PendingRefund>();
   for (const p of open.results) {
     try {
       if (p.status === 'pending') {
@@ -76,12 +77,12 @@ export async function reconcilePayments() {
   let checked = 0, unreachable = 0;
   for (const o of todo) {
     try {
-      let paid = null;
-      if (o.provider === 'stripe') { const d = await stripeFor(o.account_id); if (!d) continue; paid = await stripeSessionPaid(d.config, o.order_id); }
-      else { const d = await razorpayFor(o.account_id); if (!d) continue; paid = await capturedPayment(d.credential, o.order_id); }
+      let paid;
+      if (o.provider === 'stripe') { const d = await stripeFor(o.account_id); if (!d) continue; paid = [await stripeSessionPaid(d.config, o.order_id)]; }
+      else { const d = await razorpayFor(o.account_id); if (!d) continue; paid = await capturedPayments(d.credential, o.order_id); }
       checked++;
       await database.prepare('UPDATE payments SET checked=? WHERE id=?').bind(new Date().toISOString(), o.id).run();
-      if (paid) await record(paid, o.provider === 'stripe' ? 'stripe_reconcile' : 'razorpay_reconcile', {provider: o.provider});
+      for (const p of paid) if (p) await record(p, o.provider === 'stripe' ? 'stripe_reconcile' : 'razorpay_reconcile', {provider: o.provider});
     } catch (e) { if (!(e instanceof RazorpayError) && !(e instanceof StripeError)) throw e; unreachable++; }
   }
   const last = todo.at(-1);

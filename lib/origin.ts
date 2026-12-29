@@ -48,6 +48,17 @@ export function requestOrigin(request: Request) {
   return url.origin;
 }
 
+/**
+ * MON-PAY-03: a developer's or a test server: APP_URL on this machine, and either not a production build or one
+ * with a stand-in for sign-in or for one-time codes switched on (CI and the local suites run `next start`). A
+ * deployment whose APP_URL was left on localhost has neither, so nothing that only suits a test runs there.
+ */
+export function localServer(env: Record<string, string | undefined> = process.env) {
+  const origin = configuredOrigin(env);
+  if (!origin || env.RENDER || !['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname)) return false;
+  return env.NODE_ENV !== 'production' || env.SCOPEFLOW_OTP_DEV === '1' || !!env.FIREBASE_AUTH_EMULATOR_HOST?.trim();
+}
+
 let warned = false;
 /** Canonical public origin: APP_URL when set, otherwise the forwarded request origin. */
 export function appOrigin(request: Request) {

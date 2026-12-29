@@ -90,11 +90,13 @@ export function activePlan(env: Env = process.env): Plan {
 /** The server default limits. Per-account limits: limitsFor(owner) in lib/billing.ts. */
 export function limits(env: Env = process.env): Limits { return activePlan(env).limits; }
 
-export type PlanRow = {plan: string; status: string; period_end: string | null; grace_until: string | null};
+export type PlanRow = {plan: string; status: string; period_end: string | null; grace_until: string | null; /** Of the stored row. */ updated?: string; interval?: string | null; provider?: string | null};
 export type PlanState = {plan: Plan; source: 'server_default' | 'subscription' | 'lapsed'; status: string | null; until: string | null};
 /**
  * The plan an account is entitled to now. No row (or a checkout not completed yet): the server
- * default. Active: the plan, until 7 days past the paid period (a missed renewal webhook). Halted
+ * default. Active: the plan, until 7 days past the paid period (a missed renewal webhook); while the
+ * provider has not said when that ends, one month or year from its last word on it (MON-PAY-04; a plan given
+ * by hand has no provider and no end). Halted
  * (payment failed): the plan until grace_until (7 days), then Free. Cancelled: the plan until the
  * end of the paid period, then Free. Expired: Free. Pure.
  */
@@ -105,8 +107,8 @@ export function resolvePlan(row: PlanRow | null, now: number, env: Env = process
   const paid = PLANS[row.plan], lapsed: PlanState = {plan: PLANS.free, source: 'lapsed', status: row.status, until: null};
   switch (row.status) {
     case 'active': {
-      const end = t(row.period_end);
-      if (Number.isNaN(end) || now <= end + GRACE_DAYS * 86400_000) return {plan: paid, source: 'subscription', status: 'active', until: row.period_end};
+      const end = row.period_end || !row.provider ? t(row.period_end) : t(row.updated ?? null) + (row.interval === 'year' ? 366 : 31) * 86400_000;
+      if ((!row.period_end && !row.provider) || now <= end + GRACE_DAYS * 86400_000) return {plan: paid, source: 'subscription', status: 'active', until: row.period_end};
       return lapsed;
     }
     case 'halted': return now < t(row.grace_until) ? {plan: paid, source: 'subscription', status: 'halted', until: row.grace_until} : lapsed;

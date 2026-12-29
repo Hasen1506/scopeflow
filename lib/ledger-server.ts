@@ -2,7 +2,7 @@ import {db} from './server';
 import {postgresQuery} from '@/db/client';
 import type {Scope} from './scope';
 import {anchorHash, computeAgreement, countsTowardCap, earlierRetainer, entryHash, sha256, GENESIS, type Actor, type EntryKind, type LedgerEntry} from './ledger';
-import {entryMessage, sealRecord, verifyRecordDetailed, publicSigningKey, type SignatureCheck} from './signing';
+import {entryMessage, sealRecord, signingBlocked, SigningFailed, verifyRecordDetailed, publicSigningKey, type SignatureCheck} from './signing';
 import {checkDecision, unsealedIsForged} from './decision-seal';
 
 import {ledgerCapError, limits} from './plans';
@@ -166,6 +166,9 @@ export async function appendEntry(opts: {baseline: VersionRow; expectedHead: str
 export async function appendEntries(opts: {baseline: VersionRow; expectedHead: string; entries: NewEntry[]; lock?: boolean; also?: ReturnType<ReturnType<typeof db>['prepare']>[]}) {
   const database = db();
   const {baseline} = opts;
+  // REC-04: an entry that cannot be sealed would mark the whole record as altered for good. Every route answers
+  // 503 (lib/errors.ts); a payment stays an unrecorded event, which its provider or the reconcile job sends again.
+  if (signingBlocked()) throw new SigningFailed();
   const last = await database.prepare('SELECT seq,hash,(SELECT COUNT(*) FROM ledger_entries WHERE project_id=?) AS n FROM ledger_entries WHERE project_id=? ORDER BY seq DESC LIMIT 1').bind(baseline.project_id, baseline.project_id).first<{seq: number; hash: string; n: number}>();
   if ((last?.hash ?? GENESIS) !== opts.expectedHead) throw new LedgerConflict('The ledger changed. Reload before trying again.');
   await capCheck(baseline.project_id, opts.entries, Number(last?.n ?? 0));

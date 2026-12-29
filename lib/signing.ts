@@ -119,9 +119,10 @@ export type SignatureCheck = 'valid' | 'legacy_key' | 'unknown_key' | 'invalid' 
 /** C6: the full answer: which kind of key sealed it, if any we trust. */
 export function verifyRecordDetailed(message: string, signature: string | null | undefined, env: Env = process.env): SignatureCheck {
   if (!signature) return 'unsigned';
-  const [kid, value] = signature.split('.');
+  const [kid, value, ...more] = signature.split('.');
   const k = verificationKeys(env).get(kid);
-  if (!value) return 'invalid';
+  // REC-16: exactly <key id>.<signature>, so one record has one seal.
+  if (!value || more.length || !/^[A-Za-z0-9_-]{86}$/.test(value)) return 'invalid';
   if (!k) return 'unknown_key';
   try {
     return verify(null, Buffer.from(message), k.key.publicKey, Buffer.from(value, 'base64url')) ? (k.trust === 'current' ? 'valid' : 'legacy_key') : 'invalid';
@@ -135,13 +136,13 @@ export function verifyRecord(message: string, signature: string | null | undefin
   return state === 'legacy_key' ? 'valid' : state === 'unknown_key' ? 'invalid' : state;
 }
 
-export function publicSigningKey() {
-  const k = signingSource() === 'off' ? null : kmsKey(process.env)?.key ?? derive(process.env.SCOPEFLOW_SIGNING_SECRET!);
+export function publicSigningKey(env: Env = process.env) {
+  const k = signingSource(env) === 'off' ? null : kmsKey(env)?.key ?? derive(env.SCOPEFLOW_SIGNING_SECRET!);
   return k ? {kty: 'OKP', crv: 'Ed25519', x: k.x, kid: k.kid, alg: 'EdDSA', use: 'sig'} : null;
 }
 /** Every key a receipt may have been sealed with (current first), each marked current or legacy, for /api/signing-key. */
 export function publishedKeys(env: Env = process.env) {
-  const current = publicSigningKey();
+  const current = publicSigningKey(env);
   const rest = [...verificationKeys(env).entries()].filter(([kid]) => kid !== current?.kid).map(([kid, {key, trust}]) => ({kty: 'OKP', crv: 'Ed25519', x: key.x, kid, alg: 'EdDSA', use: 'sig', status: trust === 'current' ? 'retired' : 'legacy'}));
   return [...(current ? [current] : []), ...rest];
 }
