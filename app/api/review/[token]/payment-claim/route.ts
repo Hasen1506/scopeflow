@@ -4,6 +4,7 @@ import {IN_FORCE} from '@/lib/ledger-server';
 import {notify} from '@/lib/notify';
 import {paymentOptions} from '@/lib/deposit-server';
 import {maskRef, parseUtr} from '@/lib/upi';
+import {rejectClaim} from '@/lib/payment-record';
 import type {Scope} from '@/lib/scope';
 type Ctx = {params: Promise<{token: string}>};
 // utr min(1): a too-short reference reaches parseUtr and gets code invalid_utr (not the generic schema error)
@@ -45,8 +46,8 @@ export async function POST(request: Request, ctx: Ctx) {
       .bind(id, row.project_id, row.version, c.purpose, c.purpose === 'invoice' ? c.invoice_seq ?? null : null, c.amount_minor, content.currency, c.method, utr, c.payer_name, c.note, 'pending', new Date().toISOString()).first();
     if (!inserted) return json({error: 'A payment with this reference was already reported.', code: 'duplicate_claim'}, 409);
     // The corrected reference stands in for the wrong one, so one transfer is never reported as two.
-    if (c.replaces) await db().prepare("UPDATE scopeflow.payment_claims SET status='rejected',decided_at=? WHERE id=? AND project_id=? AND status='pending'").bind(new Date().toISOString(), c.replaces, row.project_id).run();
-    await notify('payment_claim', {project_id: row.project_id, owner: row.owner, data: {claim_id: id, purpose: c.purpose, invoice_seq: c.invoice_seq ?? null, invoice_number: 'number' in target ? target.number : null, amount_minor: c.amount_minor, currency: content.currency, method: c.method, utr: maskRef(utr)}});
+    if (c.replaces) await rejectClaim(row.project_id, c.replaces);
+    await notify('payment_claim', {project_id: row.project_id, owner: row.owner, data: {claim_id: id, purpose: c.purpose, invoice_seq: c.invoice_seq ?? null, invoice_number: c.purpose === 'invoice' ? target.label.replace(/^Invoice /, '') : null, amount_minor: c.amount_minor, currency: content.currency, method: c.method, utr: maskRef(utr)}});
     return json({claim: {id, purpose: c.purpose, invoice_seq: c.invoice_seq ?? null, amount_minor: c.amount_minor, currency: content.currency, method: c.method, utr: maskRef(utr), status: 'pending'}}, 201);
   } catch (e) { return failure(e); }
 }

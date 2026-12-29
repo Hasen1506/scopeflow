@@ -1,11 +1,12 @@
-import {json, ownerAuth, safeOrigin, allowWrite, failure} from '@/lib/server';
+import {db, json, ownerAuth, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {accountById, accountSecret, disconnectAccount, setProfileUpi, PROFILE_UPI} from '@/lib/payment-accounts-server';
 import {partnerConfig} from '@/lib/payment-accounts';
 import {revokeToken} from '@/lib/razorpay';
 type Ctx = {params: Promise<{id: string}>};
 
 // Disconnects one of the owner's payment accounts: no new charges go to it. Payments it already
-// took can still be looked up and refunded through it; a connected Razorpay OAuth grant is revoked.
+// took can still be looked up and refunded through it, so a connected Razorpay OAuth grant is revoked
+// only when no order was ever made with it (MON-PAY-11); otherwise its sealed token stays, as keys do.
 export async function DELETE(request: Request, ctx: Ctx) {
   try {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
@@ -20,7 +21,8 @@ export async function DELETE(request: Request, ctx: Ctx) {
     if (!await disconnectAccount(auth.user, id)) return json({disconnected: true, replayed: true});
     if (account.kind === 'upi') await setProfileUpi(auth.user, null);
     const partner = partnerConfig();
-    if (account.kind === 'razorpay_oauth' && partner) { const s = await accountSecret(id); if (s.access_token) await revokeToken(partner, s.access_token); }
+    const used = !!await db().prepare('SELECT 1 AS x FROM payments WHERE account_id=? LIMIT 1').bind(id).first();
+    if (account.kind === 'razorpay_oauth' && partner && !used) { const s = await accountSecret(id); if (s.access_token) await revokeToken(partner, s.access_token); }
     return json({disconnected: true});
   } catch (e) { return failure(e); }
 }

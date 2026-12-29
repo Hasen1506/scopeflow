@@ -6,3 +6,6 @@ export type RecordResult = {recorded: boolean; ledger: boolean; seq?: number; du
 
 /** M1: a known order whose payment did not reach the ledger (never stamp its event processed). */
 export const notOnLedger = (r: RecordResult | null) => !!r && !r.ignored && r.ledger === false;
+
+/** An event tried this often is stuck: the owner and the operator (/api/readiness) are told; it is still retried (JOB-16). */
+export const STUCK_AFTER = 20;

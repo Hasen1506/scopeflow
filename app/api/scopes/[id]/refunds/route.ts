@@ -88,9 +88,11 @@ export async function POST(request: Request, ctx: Ctx) {
       }
     } catch (e) {
       if (e instanceof RazorpayError || e instanceof StripeError) {
-        // A clear refusal moved no money: release the reservation. Unreachable: keep it pending for reconcile.
-        if (e.status >= 400 && e.status < 500) await database.prepare("UPDATE scopeflow.refunds_pending SET status='failed',error=?,updated=? WHERE id=?").bind(e.message.slice(0, 300), new Date().toISOString(), p.id).run();
-        return json({error: e.message, code: 'provider_error', ...(e.status ? {} : {pending: true})}, 502);
+        // A clear refusal moved no money: release the reservation. Unreachable, or an answer that leaves it open whether
+        // the refund was made (408 timed out, 409 the same request is still running): keep it pending for reconcile.
+        const refused = e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 409;
+        if (refused) await database.prepare("UPDATE scopeflow.refunds_pending SET status='failed',error=?,updated=? WHERE id=?").bind(e.message.slice(0, 300), new Date().toISOString(), p.id).run();
+        return json({error: e.message, code: 'provider_error', ...(refused ? {} : {pending: true})}, 502);
       }
       throw e;
     }
