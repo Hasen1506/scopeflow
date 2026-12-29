@@ -1,6 +1,6 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
-import {toast} from 'sonner';
+import {toast} from './toast';
 import {ArrowDown, ArrowUp, Plus, X} from 'lucide-react';
 import {formatMoney, newId, type ClientInput, type Item} from '@/lib/scope';
 import {amountProblem, parseQty, QTY_MAX, toLineTotal, toPerUnit, withLinePrice, withUnitPrice, type ScopeFieldCopy} from '@/lib/editor';

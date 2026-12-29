@@ -13,6 +13,8 @@ export const currencyList: CurrencyInfo[] = configured;
 const byCode = new Map(currencyList.map(c => [c.code, c]));
 /** Every configured code; the scope schema accepts exactly these. */
 export const currencyCodes = currencyList.map(c => c.code) as [string, ...string[]];
+/** A currency's name in the reader's language, where their browser knows it. */
+export const currencyName = (c: {code: string; name: string}, lang: string) => { try { return (lang !== 'en' && new Intl.DisplayNames(lang, {type: 'currency'}).of(c.code)) || c.name; } catch { return c.name; } };
 export function currencyInfo(code: string): CurrencyInfo | undefined { return byCode.get(code); }
 
 // "$2,400" on a contract between two countries is not an amount until you know whose dollar it is, and

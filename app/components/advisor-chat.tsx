@@ -17,7 +17,9 @@ import {
   CalendarHeart,
   FileSignature,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../toast';
+import { useWork } from '@/app/use-work';
+import type { WorkKey } from '@/lib/i18n/work';
 import { useAuth } from '@/lib/auth/client';
 import { advisorAllowedOn, useAdvisorAvailable, type AdvisorPersona, type OpenAdvisorDetail } from './advisor';
 import { api } from '@/app/ui-core';
@@ -35,10 +37,10 @@ interface ChatMessage {
 
 const PERSONAS: {
   id: AdvisorPersona;
-  label: string;
+  label: WorkKey;
   icon: typeof CalendarHeart;
-  blurb: string;
-  starters: string[];
+  blurb: WorkKey;
+  starters: WorkKey[];
 }[] = [
   {
     id: 'wedding-planner',
@@ -75,7 +77,7 @@ const PERSONAS: {
   },
 ];
 
-const EDITOR_STARTERS = [
+const EDITOR_STARTERS: WorkKey[] = [
   'Tighten the exclusions, payment terms, and Done-when criteria in my current draft and return a ready-to-apply patch.',
   'Draft a complete wedding vendor agreement with overtime cap, setup deadline, and tiered cancellation terms.',
   'Draft a full rental deposit & Day-1 handover agreement with itemized-bill-only deductions.',
@@ -84,6 +86,7 @@ const EDITOR_STARTERS = [
 export default function AdvisorChat() {
   const router = useRouter();
   const { user } = useAuth();
+  const { w: L, say } = useWork();
   const path = usePathname();
   const available = useAdvisorAvailable() && advisorAllowedOn(path);
   const reduced = useReducedMotion();
@@ -103,6 +106,21 @@ export default function AdvisorChat() {
 
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // A11Y-01: closing gives the focus back to what opened it. It is not a modal box: the editor beside it stays usable.
+  const opener = useRef<HTMLElement | null>(null), fab = useRef<HTMLButtonElement>(null);
+  const show = () => {
+    opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    setOpen(true);
+    window.setTimeout(() => inputRef.current?.focus(), 120);
+  };
+  const close = () => {
+    setOpen(false);
+    const back = opener.current?.isConnected ? opener.current : fab.current;
+    window.setTimeout(() => back?.focus(), 0);
+  };
+  // What was attached belongs to the page it was attached on.
+  const [at, setAt] = useState(path);
+  if (at !== path) { setAt(path); setContextSummary(''); setCollectionId(null); setMode('events'); }
 
   const activePersona = PERSONAS.find((p) => p.id === persona) ?? PERSONAS[0];
 
@@ -116,17 +134,18 @@ export default function AdvisorChat() {
       if (typeof detail?.contextSummary === 'string') setContextSummary(detail.contextSummary);
       if (detail?.collectionId !== undefined) setCollectionId(detail.collectionId);
       if (detail?.prompt) setInput(detail.prompt);
-      setOpen(true);
-      window.setTimeout(() => inputRef.current?.focus(), 120);
+      show();
     };
     window.addEventListener('termslock:open-advisor', onOpen);
     return () => window.removeEventListener('termslock:open-advisor', onOpen);
   }, []);
 
+  const closeRef = useRef(close);
+  useEffect(() => { closeRef.current = close; });
   useEffect(() => {
     if (!open) return;
     const onEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape' && !e.defaultPrevented) closeRef.current();
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
@@ -163,8 +182,10 @@ export default function AdvisorChat() {
       cancelable: true,
     });
     const handledByLiveEditor = !window.dispatchEvent(ev);
-    setAppliedIds((prev) => ({ ...prev, [msgId]: true }));
+    // UX-14: said to be applied only once it is.
+    const applied = () => setAppliedIds((prev) => ({ ...prev, [msgId]: true }));
     if (handledByLiveEditor) {
+      applied();
       toast.success('Applied AI draft to your editor (Undo available).');
       return;
     }
@@ -172,6 +193,7 @@ export default function AdvisorChat() {
     try {
       const built = mergeDraftPatch(blank, patch);
       if (!handToEditor(built, location.pathname)) throw new Error('storage');
+      applied();
       setOpen(false);
       router.push('/?guided=1');
       toast.success('Opening your AI-drafted agreement in the editor.');
@@ -180,12 +202,15 @@ export default function AdvisorChat() {
     }
   };
 
+  /** Goes up when the conversation is cleared. */
+  const asked = useRef(0);
   const sendText = useCallback(
     async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || busy) return;
       setError('');
       setBusy(true);
+      const mine = asked.current;
 
       const userMsg: ChatMessage = {
         id: `u_${Date.now()}`,
@@ -209,16 +234,23 @@ export default function AdvisorChat() {
             history: messages.slice(-16).map((m) => ({ role: m.role, content: m.content })),
           }),
         })) as { reply?: string; model?: string };
+        if (asked.current !== mine) return; // the conversation was cleared while it was being answered
+        const reply = data.reply;
+        if (!reply) throw new Error('Something went wrong. Please try again.');
         setMessages((prev) => [
           ...prev,
           {
             id: `a_${Date.now()}`,
             role: 'assistant',
-            content: data.reply!,
+            content: reply,
             model: data.model,
           },
         ]);
       } catch (err) {
+        if (asked.current !== mine) return;
+        // UX-14: an unanswered question goes back into the box, so it can be sent again without typing it again.
+        setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+        setInput((now) => now || trimmed);
         setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       } finally {
         setBusy(false);
@@ -241,11 +273,12 @@ export default function AdvisorChat() {
   };
 
   const clearThread = async () => {
+    asked.current++;
     setMessages([]);
     setAppliedIds({});
     setError('');
     if (user) {
-      await api('/api/ai/chat', { method: 'DELETE' }).catch(() => {});
+      await api('/api/ai/chat', { method: 'DELETE' }).catch((e: Error) => setError(e.message));
     }
   };
 
@@ -257,12 +290,13 @@ export default function AdvisorChat() {
       <button
         type="button"
         className="advisor-fab"
-        aria-label="Open ContractLock AI Advisor"
+        aria-label={L('Open ContractLock AI Advisor')}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        ref={fab}
+        onClick={() => (open ? close() : show())}
       >
         <Sparkles size={16} aria-hidden="true" />
-        <span>AI Advisor</span>
+        <span>{L('AI Advisor')}</span>
       </button>
 
       <AnimatePresence>
@@ -270,7 +304,7 @@ export default function AdvisorChat() {
           <motion.aside
             className="advisor-drawer"
             role="dialog"
-            aria-label="ContractLock AI Advisor"
+            aria-label={L('ContractLock AI Advisor')}
             initial={reduced ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
@@ -280,13 +314,13 @@ export default function AdvisorChat() {
               <div className="advisor-title-wrap">
                 <MessageSquareText size={18} aria-hidden="true" />
                 <div>
-                  <strong>ContractLock AI Advisor</strong>
+                  <strong>{L('ContractLock AI Advisor')}</strong>
                   <span className="advisor-sub">
                     {mode === 'editor' && contextSummary
-                      ? 'Linked to your active Agreement Editor · 1-click apply'
+                      ? L('Linked to your active Agreement Editor · 1-click apply')
                       : contextSummary
-                        ? 'Linked to your active Event Hub'
-                        : activePersona.blurb}
+                        ? L('Linked to your active Event Hub')
+                        : L(activePersona.blurb)}
                   </span>
                 </div>
               </div>
@@ -294,18 +328,18 @@ export default function AdvisorChat() {
                 <button
                   type="button"
                   className={`advisor-speed-btn${speed === 'fast' ? ' is-fast' : ''}`}
-                  title={speed === 'fast' ? 'Fast replies' : 'Balanced reasoning'}
+                  title={speed === 'fast' ? L('Fast replies') : L('Balanced reasoning')}
                   onClick={() => setSpeed((s) => (s === 'fast' ? 'balanced' : 'fast'))}
                 >
                   <Zap size={13} aria-hidden="true" />
-                  <span>{speed === 'fast' ? 'Fast' : 'Deep'}</span>
+                  <span>{speed === 'fast' ? L('Fast') : L('Deep')}</span>
                 </button>
                 {messages.length > 0 && (
                   <button
                     type="button"
                     className="advisor-icon-btn"
-                    aria-label="Clear conversation"
-                    title="Clear conversation"
+                    aria-label={L('Clear conversation')}
+                    title={L('Clear conversation')}
                     onClick={() => void clearThread()}
                   >
                     <Trash2 size={15} aria-hidden="true" />
@@ -314,15 +348,15 @@ export default function AdvisorChat() {
                 <button
                   type="button"
                   className="advisor-icon-btn"
-                  aria-label="Close advisor"
-                  onClick={() => setOpen(false)}
+                  aria-label={L('Close advisor')}
+                  onClick={close}
                 >
                   <X size={17} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            <div className="advisor-personas" role="tablist" aria-label="Advisor role">
+            <div className="advisor-personas" role="group" aria-label={L('Advisor role')}>
               {PERSONAS.map((p) => {
                 const Icon = p.icon;
                 const active = p.id === persona;
@@ -330,13 +364,12 @@ export default function AdvisorChat() {
                   <button
                     key={p.id}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
+                    aria-pressed={active}
                     className={`advisor-persona-tab${active ? ' is-active' : ''}`}
                     onClick={() => setPersona(p.id)}
                   >
                     <Icon size={13} aria-hidden="true" />
-                    <span>{p.label}</span>
+                    <span>{L(p.label)}</span>
                   </button>
                 );
               })}
@@ -346,14 +379,14 @@ export default function AdvisorChat() {
               {messages.length === 0 ? (
                 <div className="advisor-empty">
                   <p className="eyebrow flush">
-                    {mode === 'editor' ? 'DRAFT ENTIRE AGREEMENTS OR SINGLE CLAUSES' : 'ASK ABOUT ANY EVENT, VENDOR OR CLAUSE'}
+                    {mode === 'editor' ? L('DRAFT ENTIRE AGREEMENTS OR SINGLE CLAUSES') : L('ASK ABOUT ANY EVENT, VENDOR OR CLAUSE')}
                   </p>
                   <p className="fine">
                     {mode === 'editor'
-                      ? 'Describe any deal or ask me to tighten exclusions, milestones, or Done-when criteria — then apply directly into your editor in one click.'
+                      ? L('Describe any deal or ask me to tighten exclusions, milestones, or Done-when criteria — then apply directly into your editor in one click.')
                       : contextSummary
-                        ? 'Your active event sub-events, vendors, and balances are attached. Ask me to check gaps or draft a vendor confirmation.'
-                        : activePersona.blurb}
+                        ? L('Your active event sub-events, vendors, and balances are attached. Ask me to check gaps or draft a vendor confirmation.')
+                        : L(activePersona.blurb)}
                   </p>
                   <div className="advisor-starters">
                     {starterList.map((s) => (
@@ -362,9 +395,9 @@ export default function AdvisorChat() {
                         type="button"
                         className="advisor-starter-btn"
                         disabled={busy}
-                        onClick={() => void sendText(s)}
+                        onClick={() => void sendText(L(s))}
                       >
-                        {s}
+                        {L(s)}
                       </button>
                     ))}
                   </div>
@@ -375,7 +408,7 @@ export default function AdvisorChat() {
                   const applied = Boolean(appliedIds[m.id]);
                   return (
                     <div key={m.id} className={`advisor-msg is-${m.role}`}>
-                      <span className="advisor-msg-role">{m.role === 'user' ? 'You' : 'ContractLock Advisor'}</span>
+                      <span className="advisor-msg-role">{m.role === 'user' ? L('You') : L('ContractLock Advisor')}</span>
                       <div className="advisor-msg-body">
                         {m.role === 'assistant' ? (
                           <Markdown>{parsed?.cleanMarkdown || m.content}</Markdown>
@@ -386,8 +419,8 @@ export default function AdvisorChat() {
                       {parsed?.patch && (
                         <div className="advisor-patch-card">
                           <div className="advisor-patch-info">
-                            <strong>Ready for your editor</strong>
-                            <span className="fine flush">Updates: {parsed.summary.join(' · ')}</span>
+                            <strong>{L('Ready for your editor')}</strong>
+                            <span className="fine flush">{L('Updates: {list}', {list: parsed.summary.join(' · ')})}</span>
                           </div>
                           <button
                             type="button"
@@ -395,7 +428,7 @@ export default function AdvisorChat() {
                             onClick={() => applyPatchToEditor(m.id, parsed.patch!)}
                           >
                             {applied ? <Check size={14} aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
-                            <span>{applied ? 'Applied' : 'Apply to editor'}</span>
+                            <span>{applied ? L('Applied') : L('Apply to editor')}</span>
                           </button>
                         </div>
                       )}
@@ -406,9 +439,9 @@ export default function AdvisorChat() {
 
               {busy && (
                 <div className="advisor-msg is-assistant is-thinking">
-                  <span className="advisor-msg-role">ContractLock Advisor</span>
+                  <span className="advisor-msg-role">{L('ContractLock Advisor')}</span>
                   <div className="advisor-msg-body">
-                    <p>Drafting your terms…</p>
+                    <p>{L('Drafting your terms…')}</p>
                   </div>
                 </div>
               )}
@@ -416,13 +449,13 @@ export default function AdvisorChat() {
 
             {error && (
               <p className="advisor-error" role="alert">
-                {error}
+                {say(error)}
               </p>
             )}
 
             <form className="advisor-form" onSubmit={onSubmit}>
               <label htmlFor="advisor-input" className="sr-only">
-                Ask the ContractLock Advisor
+                {L('Ask the ContractLock Advisor')}
               </label>
               <textarea
                 id="advisor-input"
@@ -431,12 +464,12 @@ export default function AdvisorChat() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Draft a full agreement, tighten a clause, or ask about vendor terms…"
+                placeholder={L('Draft a full agreement, tighten a clause, or ask about vendor terms…')}
                 disabled={busy}
               />
               <button type="submit" className="primary advisor-send" disabled={busy || !input.trim()}>
                 <Send size={15} aria-hidden="true" />
-                <span>Send</span>
+                <span>{L('Send')}</span>
               </button>
             </form>
           </motion.aside>

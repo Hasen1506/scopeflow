@@ -3,6 +3,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore} from 'react';
 import {APP_LANGS, isAppLang, LANG_STORAGE_KEY, type AppLang as Lang} from '@/lib/i18n/core';
 import {getAppStrings, type AppStrings} from '@/lib/i18n/app-strings';
+import {setAppPageLang} from '@/lib/page-lang';
 
 interface AppLangContextValue {
   lang: Lang;
@@ -54,13 +55,13 @@ export function AppLangProvider({children}: {children: React.ReactNode}) {
   const lang = useSyncExternalStore(subscribeLang, getClientLangSnapshot, getServerLangSnapshot);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
+    setAppPageLang(lang);
   }, [lang]);
 
   const setLang = useCallback((next: Lang) => {
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, next);
-      document.documentElement.lang = next;
+      setAppPageLang(next);
     } catch {
       /* ignore storage errors */
     }

@@ -4,7 +4,7 @@
 // (at most 45 days from acceptance), the interest-rate basis, and the delivery / acceptance record
 // that starts the clock. Shows the clause for micro and small suppliers and every warning.
 import {useCallback, useEffect, useId, useState} from 'react';
-import {toast} from 'sonner';
+import {toast} from '../../toast';
 import styles from '../ws03-slots.module.css';
 import {api, post} from '@/app/ui';
 import {useWork} from '@/app/use-work';

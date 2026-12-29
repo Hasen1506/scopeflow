@@ -2,7 +2,7 @@
 
 import {useEffect, useRef, useState} from 'react';
 import {Mic, Square} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 
 type Props = {
   onRecorded: (file: File) => void | Promise<void>;

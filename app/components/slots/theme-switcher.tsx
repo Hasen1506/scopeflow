@@ -70,7 +70,7 @@ export default function ThemeSwitcher({className = ''}: ThemeSwitcherProps) {
           <DropdownMenuPrimitive.RadioGroup value={now.id} aria-label={N.look} onValueChange={v => { const next = normalizeTheme(v); void (isNewLook(next) && !isNewLook(theme) ? switchLook() : saveChoice({theme: next, mode})); }}>
             {THEMES.map(t => (
               <DropdownMenuPrimitive.RadioItem key={t.id} value={t.id} onSelect={e => e.preventDefault()}>
-                {chip(t)}<span><span className="menu-label">{t.name}</span><span className="menu-hint">{N.lookHints[t.id]}</span></span>{t.id === theme && <Check size={16} aria-hidden="true"/>}
+                {chip(t)}<span><span className="menu-label">{N.lookNames[t.id]}</span><span className="menu-hint">{N.lookHints[t.id]}</span></span>{t.id === theme && <Check size={16} aria-hidden="true"/>}
               </DropdownMenuPrimitive.RadioItem>
             ))}
           </DropdownMenuPrimitive.RadioGroup>

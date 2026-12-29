@@ -1,7 +1,7 @@
 'use client';
 import {useCallback, useEffect, useState} from 'react';
 import {Copy, Inbox} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from './toast';
 import {COPY_FAILED, copyText} from '@/lib/clipboard';
 import {api, post} from './ui';
 import {useWork} from './use-work';
