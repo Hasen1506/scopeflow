@@ -1,4 +1,4 @@
-import {db, json, allowWrite, failure, readText} from '@/lib/server';
+import {db, json, allowWrite, failure, parseMessageJson, readText} from '@/lib/server';
 import {authOutcome, clientMessage, inboundAuthorized, inboundConfig, parseInbound, tokenFrom} from '@/lib/inbound';
 import {projectAllowList, storeInboundMessage} from '@/lib/inbound-server';
 export const runtime = 'nodejs';
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     let text: string;
     try { text = await readText(request, MAX); } catch { return json({error: 'Message too large.'}, 413); }
     let raw: unknown;
-    try { raw = JSON.parse(text); } catch { return json({error: 'Provide the inbound email as JSON.'}, 400); }
+    try { raw = parseMessageJson(text); } catch { return json({error: 'Provide the inbound email as JSON.'}, 400); }
     const mail = parseInbound(raw);
     if (!mail) return json({error: 'The email has no recipient or no text.'}, 400);
     if (!mail.envelope.length) return json({error: 'The email has no envelope recipient (OriginalRecipient, envelope_to or receipt.recipients).', code: 'no_envelope_recipient'}, 400);

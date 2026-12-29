@@ -4,7 +4,7 @@
 // client registration, Client ID Metadata Documents for allowlisted hosts,
 // authorization code + PKCE (S256 only), RFC 8707 resource binding, RFC 9207 `iss`
 // in every authorization response, and rotating refresh tokens.
-import {db, hash, mcpResource, readText, BODY_LIMITS} from '@/lib/server';
+import {db, hash, mcpResource, parseJson, readText, BODY_LIMITS} from '@/lib/server';
 import {appOrigin} from '@/lib/origin';
 
 export const OAUTH_SCOPES = ['scopes:read', 'scopes:write'] as const;
@@ -120,12 +120,29 @@ export function verifiedDomains(env: Record<string, string | undefined> = proces
   return [...new Set([...list, ...cimdHosts(env)].map(x => x.trim().toLowerCase()).filter(Boolean))];
 }
 const onDomain = (host: string, domain: string) => host === domain || host.endsWith('.' + domain);
+// Letters of other alphabets that look like the Latin ones in the names above.
+const LOOKALIKES: Record<string, string> = Object.fromEntries([
+  ['a', 'аαɑ'], ['c', 'сϲᴄ'], ['d', 'ԁ'], ['e', 'еєε'], ['f', 'ғ'], ['g', 'ɡց'], ['h', 'һнհ'], ['k', 'кκ'], ['l', 'іӏιıłӀ'], ['m', 'мм'], ['n', 'пոη'],
+  ['o', 'оοօ'], ['p', 'рρ'], ['r', 'г'], ['s', 'ѕ'], ['t', 'тτ'], ['u', 'υսц'], ['w', 'ԝ'],
+].flatMap(([latin, others]) => [...others].map(x => [x, latin])));
+/** A name as the eye reads it: lower case, no accents or spaces, look-alike letters and digits folded together. A letter of another alphabet that is not known stays as "?". */
+const seenAs = (name: string) => name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').replace(/[^a-z0-9]/gu, x => LOOKALIKES[x] ?? '?').replace(/0/g, 'o').replace(/[1i]/g, 'l');
+/** SEC-10: whether the brand reads anywhere in the name; "?" may stand for any letter as long as most of the brand is there. */
+function namesBrand(seen: string, brand: string) {
+  const want = seenAs(brand);
+  for (let i = 0; i + want.length <= seen.length; i++) {
+    let unknown = 0, j = 0;
+    while (j < want.length && (seen[i + j] === want[j] || (seen[i + j] === '?' && ++unknown))) j++;
+    if (j === want.length && unknown * 2 < want.length) return true;
+  }
+  return false;
+}
 /** The reason a client name is refused, or null. Exported for tests. */
 export function reservedNameViolation(name: string, redirectUris: string[], env: Record<string, string | undefined> = process.env): string | null {
-  const flat = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '').replace(/0/g, 'o').replace(/1/g, 'l');
+  const seen = seenAs(name);
   const canonical = configuredHost(env), ours = (brand: string) => ['contractlock', 'termslock', 'scopeflow'].includes(brand);
   for (const [brand, domains] of Object.entries(BRANDS)) {
-    if (!flat.includes(brand)) continue;
+    if (!namesBrand(seen, brand)) continue;
     const allowed = (ours(brand) ? [canonical].filter((d): d is string => !!d) : domains).filter(d => ours(brand) || verifiedDomains(env).some(v => onDomain(d, v) || onDomain(v, d)));
     const hosts = redirectUris.map(u => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } });
     if (!allowed.length || !hosts.every(h => allowed.some(d => onDomain(h, d)))) return `The name "${name}" is reserved. Register with your own app name; ${ours(brand) ? 'ContractLock' : brand[0].toUpperCase() + brand.slice(1)} clients connect from their own verified domain.`;
@@ -146,11 +163,12 @@ function cimdHosts(env: Record<string, string | undefined> = process.env) {
   return (env.OAUTH_CIMD_HOSTS ?? 'chatgpt.com').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 }
 const cimdCache = new Map<string, {client: OAuthClient; until: number}>();
+const CIMD_CACHE_MAX = 100;
 /** Client ID Metadata Document: the client_id is an https URL on an allowlisted host. */
 async function metadataDocumentClient(clientId: string): Promise<OAuthClient | null> {
   let url: URL;
   try { url = new URL(clientId); } catch { return null; }
-  if (url.protocol !== 'https:' || url.port || url.username || url.hash || !cimdHosts().includes(url.hostname.toLowerCase())) return null;
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash || !cimdHosts().includes(url.hostname.toLowerCase())) return null;
   const cached = cimdCache.get(clientId);
   if (cached && cached.until > Date.now()) return cached.client;
   try {
@@ -163,6 +181,9 @@ async function metadataDocumentClient(clientId: string): Promise<OAuthClient | n
     const supported: unknown[] = Array.isArray(doc.token_endpoint_auth_methods_supported) ? doc.token_endpoint_auth_methods_supported : [doc.token_endpoint_auth_method ?? 'none'];
     if (!supported.includes('none')) return null; // private_key_jwt is not implemented; PKCE public client only.
     const client: OAuthClient = {id: clientId, name: typeof doc.client_name === 'string' ? doc.client_name.slice(0, 100) : url.hostname, redirect_uris: doc.redirect_uris, auth_method: 'none', secret_hash: null, kind: 'cimd'};
+    // The address is the caller's to choose (any path or query on the host), so the oldest entries make room.
+    cimdCache.delete(clientId);
+    while (cimdCache.size >= CIMD_CACHE_MAX) cimdCache.delete(cimdCache.keys().next().value!);
     cimdCache.set(clientId, {client, until: Date.now() + 600_000});
     return client;
   } catch { return null; }
@@ -249,8 +270,10 @@ export async function authenticateClient(request: Request, form: URLSearchParams
     const decoded = Buffer.from(basic[1], 'base64').toString('utf8');
     const split = decoded.indexOf(':');
     if (split < 0) return null;
-    id = decodeURIComponent(decoded.slice(0, split));
-    secretValue = decodeURIComponent(decoded.slice(split + 1));
+    try {
+      id = decodeURIComponent(decoded.slice(0, split));
+      secretValue = decodeURIComponent(decoded.slice(split + 1));
+    } catch { return null; } // malformed percent-encoding
     method = 'client_secret_basic';
   }
   const client = await getClient(id);
@@ -340,7 +363,8 @@ export async function readForm(request: Request) {
   const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   const text = await readText(request, BODY_LIMITS.oauth); // H1: bounded read
   if (type === 'application/json') {
-    const value = JSON.parse(text);
+    const value = parseJson(text);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new SyntaxError('Not an object');
     return new URLSearchParams(Object.entries(value).map(([k, v]) => [k, String(v)]));
   }
   return new URLSearchParams(text);

@@ -10,14 +10,15 @@ export async function aiAllowance(user: string): Promise<Response | null> {
 }
 /**
  * Every call to the AI Advisor goes through here (SEC): this site's own pages, signed in, at most a
- * few a minute and the plan's allowance a day. Returns the account id, or the refusal to send.
+ * few a minute. Returns the account id, or the refusal to send. The day's allowance is counted with
+ * aiAllowance() just before the model is asked, so a request that is refused costs nothing (SEC-11).
  */
 export async function aiGate(request: Request): Promise<string | Response> {
   if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
   const auth = await ownerAuth(request);
   if (auth?.via !== 'session') return json({error: 'Sign in to use the AI advisor. It’s free, and the clause check works without an account.', code: 'sign_in'}, 401);
   if (!await allowWrite('ai:' + auth.user, limits().ai_per_minute)) return json({error: 'That’s a lot of questions at once. Wait a minute, then try again.', code: 'rate_limited'}, 429);
-  return await aiAllowance(auth.user) ?? auth.user;
+  return auth.user;
 }
 /** What a visitor sees when the model fails: never the provider's own text, never setup instructions. */
 export function aiFailure(e: unknown, what: string) {

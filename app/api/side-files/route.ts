@@ -1,5 +1,6 @@
-import {db, json, owner, safeOrigin, allowWrite, failure, BodyTooLarge} from '@/lib/server';
+import {db, json, ownerAuth, safeOrigin, allowWrite, failure, BodyTooLarge} from '@/lib/server';
 import {readBytes, BODY_LIMITS} from '@/lib/body-limit';
+import {misdirected} from '@/lib/origin';
 import {storeFile} from '@/lib/side-record-server';
 
 /**
@@ -11,8 +12,12 @@ import {storeFile} from '@/lib/side-record-server';
 export async function POST(request: Request) {
   try {
     if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
-    const user = await owner(request);
-    if (!user) return json({error: 'Sign in or provide a valid API token.'}, 401);
+    const wrongHost = misdirected(request);
+    if (wrongHost) return wrongHost;
+    const auth = await ownerAuth(request);
+    if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
+    if (!auth.scopes.includes('scopes:write')) return json({error: 'This credential cannot change projects.'}, 403);
+    const user = auth.user;
     const q = new URL(request.url).searchParams, id = q.get('project') ?? '', name = (q.get('name') ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 160);
     if (!name) return json({error: 'Give the file a name.'}, 400);
     const project = await db().prepare('SELECT archived FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, user).first<{archived: string | null}>();

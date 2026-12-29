@@ -7,7 +7,7 @@ import { Conflict, errorResponse } from '@/lib/errors';
 import '@/lib/zod-messages';
 import { memoryLimiter } from '@/lib/rate-memory';
 import { BODY_LIMITS, parseJson, readText } from '@/lib/body-limit';
-export { BODY_LIMITS, BodyTooLarge, parseJson, readText, readFormData } from '@/lib/body-limit';
+export { BODY_LIMITS, BodyTooLarge, parseJson, parseMessageJson, readText, readFormData } from '@/lib/body-limit';
 export function db(){return getDatabase();}
 export function json(data:unknown,status=200,headers:Record<string,string>={}){return Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',...headers}});}
 export async function hash(value:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,'0')).join('');}
