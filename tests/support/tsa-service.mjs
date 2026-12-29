@@ -12,19 +12,22 @@ import {randomUUID} from 'node:crypto';
 import {makeTsa} from './tsa.mjs';
 
 const tsa = makeTsa();
-const sessions = new Map(), idempotent = new Map(), refunded = new Map();
+const sessions = new Map(), idempotent = new Map(), refunded = new Map(), refundKeys = new Map();
 // Embeddings double: a bag of concepts, so Hindi and English words for the same thing share an axis.
 const CONCEPTS = [['hosting', 'होस्टिंग', 'server'], ['logo', 'लोगो'], ['card', 'कार्ड'], ['seo', 'search engine']];
 const vector = t => CONCEPTS.map(words => words.filter(w => t.toLowerCase().includes(w)).length + 0.01);
 const send = (res, status, body) => { res.writeHead(status, {'Content-Type': 'application/json'}); res.end(JSON.stringify(body)); };
 function stripe(req, res, body) {
   const path = req.url.replace(/^\/stripe/, '').split('?')[0];
+  // As Stripe: no answer without a secret key, and a repeated idempotency key must repeat the request.
+  if (path.startsWith('/v1/') && !/^Bearer (?:sk|rk)_test_\w+$/.test(req.headers.authorization ?? '')) return send(res, 401, {error: {message: 'Invalid API Key provided'}});
+  const reused = () => send(res, 400, {error: {type: 'idempotency_error', message: 'Keys for idempotent requests can only be used with the same parameters they were first used with.'}});
   if (req.method === 'POST' && path === '/v1/checkout/sessions') {
     const key = req.headers['idempotency-key'];
-    if (key && idempotent.has(key)) return send(res, 200, sessions.get(idempotent.get(key)));
+    if (key && idempotent.has(key)) return idempotent.get(key).body === body ? send(res, 200, sessions.get(idempotent.get(key).id)) : reused();
     const f = new URLSearchParams(body), id = 'cs_test_' + randomUUID().replaceAll('-', '');
     const session = {id, object: 'checkout.session', url: 'https://checkout.stripe.test/c/' + id, payment_status: 'unpaid', payment_intent: null, amount_total: Number(f.get('line_items[0][price_data][unit_amount]')), currency: f.get('line_items[0][price_data][currency]'), metadata: Object.fromEntries([...f].filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v]))};
-    sessions.set(id, session); if (key) idempotent.set(key, id);
+    sessions.set(id, session); if (key) idempotent.set(key, {id, body});
     return send(res, 200, session);
   }
   const pay = path.match(/^\/_pay\/(cs_test_\w+)$/);
@@ -32,12 +35,17 @@ function stripe(req, res, body) {
   const get = path.match(/^\/v1\/checkout\/sessions\/(cs_test_\w+)$/);
   if (req.method === 'GET' && get) return sessions.has(get[1]) ? send(res, 200, sessions.get(get[1])) : send(res, 404, {error: {message: 'No such checkout session'}});
   if (req.method === 'POST' && path === '/v1/refunds') {
+    const key = req.headers['idempotency-key'];
+    if (key && refundKeys.has(key)) return refundKeys.get(key).body === body ? send(res, 200, refundKeys.get(key).refund) : reused();
     const f = new URLSearchParams(body), pi = f.get('payment_intent'), amount = Number(f.get('amount'));
     const s = [...sessions.values()].find(x => x.payment_intent === pi);
     if (!s) return send(res, 400, {error: {message: 'No such payment_intent'}});
+    if (!Number.isInteger(amount) || amount < 1) return send(res, 400, {error: {message: 'Invalid integer: amount'}});
     if ((refunded.get(pi) ?? 0) + amount > s.amount_total) return send(res, 400, {error: {message: 'Refund amount is greater than unrefunded amount on charge'}});
     refunded.set(pi, (refunded.get(pi) ?? 0) + amount);
-    return send(res, 200, {id: 're_' + randomUUID().slice(0, 12), object: 'refund', amount, status: 'succeeded'});
+    const refund = {id: 're_' + randomUUID().slice(0, 12), object: 'refund', amount, status: 'succeeded'};
+    if (key) refundKeys.set(key, {refund, body});
+    return send(res, 200, refund);
   }
   return send(res, 404, {error: {message: 'Unrecognized request URL'}});
 }

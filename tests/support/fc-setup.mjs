@@ -8,5 +8,6 @@ import fc from 'fast-check';
 
 export const SEED = Number(process.env.FC_SEED ?? 20261007);
 export const RUNS = Number(process.env.FC_RUNS ?? 100);
-fc.configureGlobal({seed: SEED, numRuns: RUNS, endOnFailure: true});
+// No endOnFailure: it would report the first random failure instead of the smallest one.
+fc.configureGlobal({seed: SEED, numRuns: RUNS});
 export {fc};
