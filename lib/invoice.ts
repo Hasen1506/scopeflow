@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import type {GstBreakdown, Minor} from './contracts';
-import {PdfDocument, textWidth, wrap, type Font} from './pdf';
+import {PdfDocument, textWidth, UNPRINTABLE_NOTE_PROJECT, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
 import {formatMoney} from './currency';
 import {formatDay} from './time';
@@ -383,6 +383,7 @@ export function renderInvoicePdf(c: InvoiceContent, brand: PdfBrand | null = nul
   if (c.seller.payment_details) { section('How to pay'); lines(c.seller.payment_details, MARGIN, W, {size: 9.5}); y -= 6; }
   if (c.payment_terms) { section('Payment terms'); lines(c.payment_terms, MARGIN, W, {size: 9.5}); y -= 6; }
   lines(`Please quote ${c.number} with your payment.`, MARGIN, W, {size: 8.5, gray: 0.4});
+  if (doc.unprintable) lines(UNPRINTABLE_NOTE_PROJECT, MARGIN, W, {size: 8, gray: 0.35});
   if (g) { y -= 18; lines(`For ${c.seller.name}`, MARGIN + W / 2, W / 2, {size: 9.5}); y -= 22; lines('Authorised signatory', MARGIN + W / 2, W / 2, {size: 8.5, gray: 0.4}); }
   return doc.toBytes();
 }

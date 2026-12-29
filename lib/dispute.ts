@@ -1,5 +1,5 @@
 import {csvEscapeCell} from './event-csv';
-import {PdfDocument, wrap, type Font} from './pdf';
+import {PdfDocument, UNPRINTABLE_NOTE_PROJECT, wrap, type Font} from './pdf';
 import {stamp, validTimeZone} from './time';
 
 /**
@@ -55,6 +55,7 @@ export function renderSection63Pdf(m: Section63Model): Uint8Array {
     para(f.sha256, {size: 8.5, font: 'mono', gray: 0.2, gap: 4, indent: 10});
   }
   para('Algorithm: SHA-256. The same values are listed in SHA256SUMS.txt in this pack (check with `sha256sum -c SHA256SUMS.txt`).', {size: 8.5, gray: 0.4});
+  if (doc.unprintable) para(UNPRINTABLE_NOTE_PROJECT, {size: 8, gray: 0.35});
 
   heading('Part A · to be filled by the party');
   para('I, the undersigned, solemnly affirm and state as follows:');
