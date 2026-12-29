@@ -1,3 +1,4 @@
+import {roundMajor} from './minor';
 import {classifyVertical, verticalById, type VerticalId} from './universal-verticals';
 
 export type ExtractedDeal = {
@@ -16,38 +17,31 @@ export type ExtractedDeal = {
   aiCounterMessage?: string;
 };
 
-/** Parse Indian & US money tokens: Rs 1,50,000 | ₹6.8L | 2.5 lakh | $4,200 | 45k */
+type Money = {currency: 'INR' | 'USD'; amount: number};
+const SCALE: Record<string, number> = {k: 1e3, lakh: 1e5, lac: 1e5, l: 1e5, crore: 1e7, cr: 1e7};
+const LITRES = /^\s*(?:of\s+)?(?:water|milk|oil|petrol|diesel|fuel|paint|primer|juice|can|cans|jars?|bottles?|tanks?|buckets?|cookers?|capacity|geysers?)\b/i;
+/**
+ * The amounts written in a text, in order: ₹1,50,000 | Rs 6.8L | 2.5 lakh | 1.5 crore | $4,200 | $12.50 | ₹45k. A bare
+ * number is not money, and neither is "5L water": L means lakh after ₹ or Rs, or where the words do not say litres.
+ */
+export function moneyIn(text: string): Money[] {
+  const out: Money[] = [];
+  for (const m of text.matchAll(/(₹|\b(?:rs\.?|inr)|\$|\busd)?\s*(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(k|lakhs?|lacs?|l|crores?|cr)?(?![\p{L}\d])/giu)) {
+    const mark = m[1]?.toLowerCase(), unit = m[3]?.toLowerCase().replace(/s$/, '') ?? '';
+    if (!mark && (!unit || unit === 'k' || (unit === 'l' && LITRES.test(text.slice(m.index + m[0].length))))) continue;
+    const amount = roundMajor(Number(m[2].replaceAll(',', '')) * (SCALE[unit] ?? 1), 'INR');
+    if (Number.isFinite(amount) && amount > 0) out.push({currency: mark === '$' || mark === 'usd' ? 'USD' : 'INR', amount});
+  }
+  return out;
+}
+
+/** The deal total in a quote: its largest amount, in rupees when the quote names both currencies. */
 export function parseMoneyFromText(text: string): {currency: 'INR' | 'USD'; amount: number | null} {
-  const hasUsd = /\$\s*\d|USD\s*\d/i.test(text);
-  const hasInr = /₹|\bRs\.?\s*\d|\bINR\s*\d|\blakh|\blac|\bcrore/i.test(text);
-  const currency: 'INR' | 'USD' = hasUsd && !hasInr ? 'USD' : 'INR';
-
-  // Lakh / L shorthand (e.g. "6.8L", "1.5 lakh", "2 lac")
-  const lakhMatch = text.match(/(?:₹|Rs\.?|INR)?\s*(\d+(?:\.\d+)?)\s*(?:lakhs?|lacs?|L)\b/i);
-  if (lakhMatch) {
-    const val = Math.round(parseFloat(lakhMatch[1]) * 100000);
-    if (Number.isFinite(val) && val > 0) return {currency: 'INR', amount: val};
-  }
-
-  // Explicit currency prefix with commas (pick the largest plausible deal total)
-  const moneyRegex = /(?:₹|Rs\.?|INR|\$|USD)\s*(\d[\d,]*(?:\.\d{1,2})?)\s*([kK])?\b/g;
-  let best = 0;
-  for (const m of text.matchAll(moneyRegex)) {
-    const num = parseFloat(m[1].replace(/,/g, ''));
-    if (!Number.isFinite(num)) continue;
-    const scaled = m[2] ? num * 1000 : num;
-    if (scaled > best) best = Math.round(scaled);
-  }
-  if (best > 0) return {currency, amount: best};
-
+  const all = moneyIn(text), currency = all.length && all.every(m => m.currency === 'USD') ? 'USD' : 'INR';
+  if (all.length) return {currency, amount: Math.max(...all.filter(m => m.currency === currency).map(m => m.amount))};
   // Fallback "45k" token
-  const kMatch = text.match(/\b(\d+(?:\.\d+)?)\s*k\b/i);
-  if (kMatch) {
-    const val = Math.round(parseFloat(kMatch[1]) * 1000);
-    if (Number.isFinite(val) && val >= 500) return {currency, amount: val};
-  }
-
-  return {currency, amount: null};
+  const k = Number(text.match(/\b(\d+(?:\.\d+)?)\s*k\b/i)?.[1] ?? NaN) * 1000;
+  return {currency, amount: k >= 500 ? roundMajor(k, 'INR') : null};
 }
 
 /** Deterministic offline extractor for raw WhatsApp chats, voice-note transcripts, or OCR text. */

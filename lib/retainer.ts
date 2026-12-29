@@ -68,7 +68,7 @@ function takeBack(periods: RetainerPeriod[], from: number, item: string, want: n
   return got;
 }
 /** Counts `qty` against a month and returns how much of it is past the allowance. */
-function use(periods: RetainerPeriod[], at: number, item: string, qty: number): number {
+function spend(periods: RetainerPeriod[], at: number, item: string, qty: number): number {
   const line = periods[at].lines.find(l => l.item_id === item);
   if (!line) return 0;
   let free = r4(Math.max(0, line.left - (line.moved ?? 0)));
@@ -109,7 +109,7 @@ export function retainerState(baseline: Scope, entries: LedgerEntry[], change_or
     } else if (e.kind === 'usage') {
       const u = e.payload as Usage;
       const at = periods.findIndex(p => p.period === u.period);
-      if (at >= 0) use(periods, at, u.item_id, u.qty);
+      if (at >= 0) spend(periods, at, u.item_id, u.qty);
     } else if (e.kind === 'period_close') {
       const c = e.payload as PeriodClose, view = byKey.get(c.period);
       if (!view) continue;
@@ -149,7 +149,7 @@ export function openingQuotas(baseline: Scope, state: RetainerView, period: stri
 /** How many of `qty` new units go past the allowance (0 while within quota). One overage event per usage entry. */
 export function overageOf(state: RetainerView, usage: Pick<Usage, 'period' | 'item_id' | 'qty'>): number {
   const periods = structuredClone(state.periods), at = periods.findIndex(p => p.period === usage.period);
-  return at < 0 ? 0 : use(periods, at, usage.item_id, usage.qty);
+  return at < 0 ? 0 : spend(periods, at, usage.item_id, usage.qty);
 }
 
 /** The lines a `period_close` entry records. */

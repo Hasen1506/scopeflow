@@ -38,6 +38,6 @@ export async function POST(request: Request) {
     }
     let line;
     try { line = priceLine(item, input.data.qty, input.data.multipliers, card, taxPct); } catch (e) { return json({error: (e as Error).message}, 400); }
-    return json({line, tax_label: taxLabel, change_order: coFromLine(line, newId('rc'), {multiplierIds: input.data.multipliers})});
+    return json({line, tax_label: taxLabel, change_order: coFromLine(line, newId('rc'))});
   } catch (e) { return failure(e); }
 }

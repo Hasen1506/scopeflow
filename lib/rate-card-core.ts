@@ -55,11 +55,11 @@ export type PricedLine = {
  * agreed tax applies to its change orders).
  */
 export function priceLine(item: RateItem, qty: number, multiplierIds: string[], card: Pick<RateCard, 'multipliers'>, taxPct?: number): PricedLine {
-  if (!(qty > 0)) throw new RangeError('Quantity must be positive');
+  if (!(qty > 0) || !Number.isFinite(qty)) throw new RangeError('Quantity must be positive');
   const base = mulDecimal(item.unit_price_minor, qty);
   const adjustments: PricedLine['adjustments'] = [];
   let running = base;
-  for (const id of multiplierIds) {
+  for (const id of new Set(multiplierIds)) {
     const m = card.multipliers.find(x => x.id === id);
     if (!m) throw new RangeError(`Unknown multiplier: ${id}`);
     const amount = pctOfMinor(running, m.pct);

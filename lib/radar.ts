@@ -1,4 +1,4 @@
-import {checkRequest, exclusionClauses, type CheckResult, type Verdict} from './check';
+import {checkRequest, exclusionClauses, roundReply, type CheckResult, type Verdict} from './check';
 import {completeJson, type LlmConfig} from './llm';
 import {embed, rankBySimilarity, type EmbeddingConfig, type SemanticMatch} from './embeddings';
 import type {Agreement} from './ledger';
@@ -56,6 +56,11 @@ export function radarPrompt(message: string, clauses: Clause[], hints: SemanticM
   return {system, user};
 }
 
+/** What to answer when the model gave a verdict but no reply, and the check's own reply is about another verdict. */
+const standInReply = (v: Verdict, agreement: AgreementView) => v === 'revision' ? roundReply(agreement) : v === 'in_scope' ? 'Thanks, this is part of what we agreed.'
+  : v === 'out_of_scope' ? 'Thanks for this. It falls outside what we agreed, so I can quote it separately as a change order.' : 'Thanks! Could you tell me a bit more about what you have in mind? Then I can confirm whether it’s covered by our current agreement.';
+const extraRound = (message: string) => ({title: 'Additional revision round', request_quote: message.trim().slice(0, 2000), reason: 'All included revision rounds have been used.', revisions_delta: 1});
+
 /** Validates model output against the clause list; returns null when it must be discarded. */
 export function parseAdjudication(raw: unknown, clauses: Clause[]): {verdict: Verdict; citations: string[]; reason: string; reply: string} | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -96,8 +101,8 @@ export function semanticRadar(keyword: RadarResult, matches: SemanticMatch[], me
   const verdict: Verdict = clause.kind === 'exclusion' ? 'out_of_scope' : clause.kind === 'revisions' ? 'revision' : 'in_scope';
   const why = `Closest in meaning to this clause (similarity ${top.score.toFixed(2)}).`;
   const citations: Citation[] = [{...clause, why}];
-  const changeOrder = verdict === 'out_of_scope' ? keywordRadar('also ' + message, scope, agreement).change_order ?? {title: message.trim().split(/[.!?\n]/)[0].slice(0, 120) || 'Additional work', request_quote: message.trim().slice(0, 2000), reason: `Excluded by ${clause.id}: ${clause.text}`} : null;
-  const reply = verdict === 'out_of_scope' ? `Thanks for this. It falls outside what we agreed (${clause.text}), so I can quote it separately as a change order.` : verdict === 'revision' ? keyword.reply : `Thanks, this is part of what we agreed (${clause.text}).`;
+  const changeOrder = verdict === 'out_of_scope' ? keywordRadar('also ' + message, scope, agreement).change_order ?? {title: message.trim().split(/[.!?\n]/)[0].slice(0, 120) || 'Additional work', request_quote: message.trim().slice(0, 2000), reason: `Excluded by ${clause.id}: ${clause.text}`} : verdict === 'revision' && !keyword.rounds_left ? extraRound(message) : null;
+  const reply = verdict === 'out_of_scope' ? `Thanks for this. It falls outside what we agreed (${clause.text}), so I can quote it separately as a change order.` : verdict === 'revision' ? roundReply(agreement) : `Thanks, this is part of what we agreed (${clause.text}).`;
   return {...withSemantic, engine: 'embedding', verdict, covered: coveredOf(verdict), confidence: 'low', reasons: [`${why} The keywords found no clear match.`], citations, reply, change_order: changeOrder,
     note: 'Matched by meaning, not by the exact words: check the cited clause before replying.'};
 }
@@ -119,21 +124,23 @@ export async function scopeRadar(message: string, scope: Scope, agreement: Agree
     } catch { keyword = {...keyword, note: 'The meaning match was unavailable, so this is the keyword check.'}; }
   }
   if (!config) return keyword;
+  // The result that stands without the AI is named for what it is: by the words, or by the meaning.
+  const check = keyword.engine === 'embedding' ? 'meaning match' : 'keyword check';
   const clauses = clausesOf(scope, agreement);
   let judged: ReturnType<typeof parseAdjudication> = null;
   try { judged = parseAdjudication(await completeJson(radarPrompt(message, clauses, hints.slice(0, 3)), {config, fetchImpl, timeoutMs: 20000}), clauses); }
-  catch { return {...keyword, note: 'The AI check was unavailable, so this is the keyword check.'}; }
-  if (!judged) return {...keyword, note: 'The AI answer did not cite the agreement correctly and was discarded; this is the keyword check.'};
+  catch { return {...keyword, note: `The AI check was unavailable, so this is the ${check}.`}; }
+  if (!judged) return {...keyword, note: `The AI answer did not cite the agreement correctly and was discarded; this is the ${check}.`};
   const citations = judged.citations.map(id => ({...clauses.find(c => c.id === id)!, why: judged.reason}));
   // The change order draft still comes from the keyword checker (it knows quantities and units);
   // if only the model says "out of scope", draft a one-item change order from the request.
   const changeOrder = judged.verdict === 'out_of_scope'
     ? keyword.change_order ?? keywordRadar(message.includes('also') ? message : 'also ' + message, scope, agreement).change_order
-    : judged.verdict === 'revision' && !keyword.rounds_left ? {title: 'Additional revision round', request_quote: message.trim().slice(0, 2000), reason: 'All included revision rounds have been used.', revisions_delta: 1} : null;
+    : judged.verdict === 'revision' && !keyword.rounds_left ? extraRound(message) : null;
   return {
     ...keyword, engine: 'llm', verdict: judged.verdict, covered: coveredOf(judged.verdict), confidence: 'medium',
-    reasons: [judged.reason || keyword.reasons[0]], citations, reply: judged.reply || keyword.reply,
+    reasons: [judged.reason || keyword.reasons[0]], citations, reply: judged.reply || (judged.verdict === keyword.verdict ? keyword.reply : standInReply(judged.verdict, agreement)),
     change_order: changeOrder ? {...changeOrder, reason: judged.reason || changeOrder.reason} : null,
-    note: judged.verdict !== keyword.verdict ? `The keyword check said “${keyword.verdict.replace('_', ' ')}”.` : null,
+    note: judged.verdict !== keyword.verdict ? `The ${check} said “${keyword.verdict.replaceAll('_', ' ')}”.` : null,
   };
 }

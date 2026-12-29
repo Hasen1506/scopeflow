@@ -6,7 +6,7 @@ export type ItemField = 'title' | 'qty' | 'unit' | 'price' | 'acceptance';
 export type ScopeChange =
   | {kind: 'item_added'; item: Item}
   | {kind: 'item_removed'; item: Item}
-  | {kind: 'item_changed'; before: Item; after: Item; fields: ItemField[]}
+  | {kind: 'item_changed'; before: Item; after: Item; fields: ItemField[]; /** Only when the currency changed: the one `before` is priced in. */ currency_before?: string}
   | {kind: 'input_added'; input: ClientInput}
   | {kind: 'input_removed'; input: ClientInput}
   | {kind: 'input_changed'; before: ClientInput; after: ClientInput}
@@ -88,7 +88,7 @@ export function semanticDiff(prev: Scope, next: Scope): ScopeChange[] {
   for (const [before, after] of items.pairs) {
     // R4-02: "price" is the line's money as the client sees it (qty × unit_price when a unit price is set).
     const fields = itemFields.filter(f => f === 'price' ? safeLine(before, prev.currency) !== safeLine(after, next.currency) : (before[f] ?? null) !== (after[f] ?? null));
-    if (fields.length) changes.push({kind: 'item_changed', before, after, fields});
+    if (fields.length) changes.push({kind: 'item_changed', before, after, fields, ...(prev.currency !== next.currency ? {currency_before: prev.currency} : {})});
   }
   for (const item of items.added) changes.push({kind: 'item_added', item});
   for (const item of items.removed) changes.push({kind: 'item_removed', item});
@@ -110,7 +110,7 @@ const safeLine = (i: Item, currency: string) => { try { return lineTotal(i, curr
 
 /** Plain-language one-liner per change, used by the review page and MCP responses. */
 export function describeChange(c: ScopeChange, currency: string): string {
-  const line = (i: Item) => { const v = safeLine(i, currency); return v == null ? 'unpriced' : formatMoney(v, currency); };
+  const line = (i: Item, cur = currency) => { const v = safeLine(i, cur); return v == null ? 'unpriced' : formatMoney(v, cur); };
   const amount = (i: Item) => (i.qty > 1 || i.unit ? ` ×${i.qty}${i.unit ? ' ' + i.unit : ''}` : '');
   switch (c.kind) {
     case 'item_added': return `Added: ${c.item.title}${amount(c.item)}${itemPriceText(c.item, currency)}`;
@@ -120,7 +120,7 @@ export function describeChange(c: ScopeChange, currency: string): string {
         if (f === 'title') return `renamed from “${c.before.title}”`;
         if (f === 'qty') return `quantity ${c.before.qty} → ${c.after.qty}`;
         if (f === 'unit') return `unit “${c.before.unit || '—'}” → “${c.after.unit || '—'}”`;
-        if (f === 'price') return `price ${line(c.before)} → ${line(c.after)}`;
+        if (f === 'price') return `price ${line(c.before, c.currency_before)} → ${line(c.after)}`;
         return 'acceptance criteria updated';
       });
       return `Changed: ${c.after.title} (${parts.join('; ')})`;

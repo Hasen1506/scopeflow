@@ -3,7 +3,7 @@ import {consumeOtpSession, type OtpBinding} from './otp-server';
 import {signingBlocked as blocked, signingStatus as status} from './signing';
 import {maskAddress as mask} from './evidence';
 import {getUser} from './auth/server';
-import {json, type Auth} from './server';
+import {db, hash, json, type Auth} from './server';
 
 // Client identity and signing status (owner: WS-02). Server-side; the pure, client-safe wording
 // and masking live in lib/evidence.ts and are re-exported here for the Phase 0 contract.
@@ -43,6 +43,14 @@ export async function checkDecisionProof(opts: {versionId: string; requireOtp: b
   if (r.ok) return {ok: true, evidence: r.evidence};
   if (r.reason === 'used' || r.reason === 'wrong_action') return {ok: false, status: 401, code: 'otp_required', error: 'That code was already used for another step. Send a new code for this one.'};
   return {ok: false, status: 403, code: 'otp_required', error: 'Your email confirmation expired. Send a new code and try again.'};
+}
+
+/**
+ * AGR-21: gives a confirmed code back when the record it was for was refused and nothing was written (something
+ * else landed at the same moment), so the client can answer again with it. It stays bound to the same step.
+ */
+export async function releaseDecisionProof(versionId: string, otpSession: string | undefined, proof: DecisionProof) {
+  if (proof.ok && proof.evidence && otpSession) await db().prepare('UPDATE review_otps SET consumed=NULL WHERE version_id=? AND session_hash=?').bind(versionId, await hash(otpSession)).run();
 }
 
 /** The masked destination shown to a reviewer and on receipts (§6.2.6): "s***@e***.com", "+91 ****4044". */

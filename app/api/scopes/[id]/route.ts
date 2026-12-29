@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {versionCapError} from '@/lib/plans';
 import {limitsFor} from '@/lib/billing';
-import { scopeSchema } from '@/lib/scope';
+import { newScopeSchema } from '@/lib/scope';
 import { clientEmailSchema } from '@/lib/mail';
 import { canonicalZone, validTimeZone } from '@/lib/time';
 import { otpAvailable, otpUnavailableMessage, type OtpChannel } from '@/lib/otp';
@@ -42,7 +42,7 @@ export async function POST(request:Request,ctx:Ctx){try{
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return json({error:'Provide a revision object.'},400);
  if(raw.expected_version!==p.latest)return json({error:'A newer version exists. Refresh the project before revising.',code:'newer_version'},409);
  if(raw.supersede_agreement!==undefined&&typeof raw.supersede_agreement!=='boolean')return json({error:'supersede_agreement must be true or false.'},400);
- const input=scopeSchema.safeParse(raw.content);if(!input.success)return json({error:input.error.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join('; ')},400);
+ const input=newScopeSchema.safeParse(raw.content);if(!input.success)return json({error:input.error.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join('; ')},400);
  // R4-01: the version cap is the owner's own plan (limitsFor), like the project cap, not the server default.
  {const lim=await limitsFor(user),capped=versionCapError(p.latest,lim);if(capped)return json({error:capped,code:'plan_limit',limit:lim.versions},429);}
  // SF-06: a new version replaces the approved agreement, including approved change

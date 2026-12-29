@@ -29,10 +29,10 @@ type RateRow = {title: string; unit?: string; unit_price_minor?: number; unit_pr
 const minorDigits = (currency: string) => { try { return new Intl.NumberFormat('en', {style: 'currency', currency}).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; } };
 const score = (want: Set<string>, text: string) => { const t = tokens(text); let n = 0; for (const w of want) if (t.has(w)) n++; return n; };
 
-let rateTable: boolean | null = null;
+let rateTable = false; // only a table that is there is remembered
 async function rateCardItems(owner: string): Promise<RateRow[]> {
   try {
-    if (rateTable === null) rateTable = !!(await db().prepare("SELECT to_regclass('scopeflow.rate_cards') IS NOT NULL AS ok").first<{ok: boolean}>())?.ok;
+    if (!rateTable) rateTable = !!(await db().prepare("SELECT to_regclass('scopeflow.rate_cards') IS NOT NULL AS ok").first<{ok: boolean}>())?.ok;
     if (!rateTable) return [];
     const row = await db().prepare('SELECT items FROM scopeflow.rate_cards WHERE owner=?').bind(owner).first<{items: string}>();
     const items = row ? JSON.parse(row.items) : [];

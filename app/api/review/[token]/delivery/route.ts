@@ -8,7 +8,7 @@ import {appendEntry, loadLedger, LedgerConflict} from '@/lib/ledger-server';
 import {entryContext} from '@/lib/ledger-math';
 import {decisionContext} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
-import {checkDecisionProof} from '@/lib/identity';
+import {checkDecisionProof, releaseDecisionProof} from '@/lib/identity';
 import {resolveReviewToken, linkStateOf} from '@/lib/review-link';
 import {linkExpired} from '@/lib/link';
 type Ctx = {params: Promise<{token: string}>};
@@ -72,7 +72,7 @@ export async function POST(request: Request, ctx: Ctx) {
     try {
       entry = await appendEntry({baseline: ledger.baseline, expectedHead: ledger.head, kind, payload, actor: 'client', context: await decisionContext(request, row.owner, identity), also: [copy]});
     } catch (e) {
-      if (e instanceof LedgerConflict) return json({error: e.message}, 409);
+      if (e instanceof LedgerConflict) { await releaseDecisionProof(row.id, input.data.otp_session, otp); return json({error: e.message}, 409); }
       throw e;
     }
     after(() => notify('client_answered', {project_id: row.project_id, owner: row.owner, data: {answer: kind, signer, comment, ref: `e${entry.seq}`}}));

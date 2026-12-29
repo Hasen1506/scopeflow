@@ -1,3 +1,4 @@
+import {moneyIn} from './deal-extractor';
 import {normalizeDraft} from './editor';
 import {GUIDED_STASH_KEY} from './protection-packs';
 import {scopeSchema, type Scope} from './scope';
@@ -54,13 +55,9 @@ export function parseDeal(raw: string | null, owner: string | null, kinds: reado
   } catch { return null; }
 }
 
-/** The first amount written in a quote, with its currency. */
+/** The first amount written in a quote, with its currency. A single digit ("$5 a plate") is not taken for the total. */
 export function quoteMoney(raw: string, fallback: 'INR' | 'USD'): {currency: 'INR' | 'USD'; amount: number | null} {
-  const read = (m: RegExpMatchArray | null) => { const n = m ? Number(m[1].replace(/,/g, '')) : NaN; return Number.isFinite(n) && n > 0 ? n : null; };
-  const usd = read(raw.match(/\$\s*([0-9][0-9,]{1,9})/));
-  if (usd) return {currency: 'USD', amount: usd};
-  const inr = read(raw.match(/(?:rs\.?|inr|₹)\s*([0-9][0-9,]{1,10})/i));
-  return inr ? {currency: 'INR', amount: inr} : {currency: fallback, amount: null};
+  return moneyIn(raw).find(m => m.amount >= 10) ?? {currency: fallback, amount: null};
 }
 
 /** Hands an unsaved agreement to the full editor (/?guided=1) and remembers the page to go back to. False when this browser refuses storage. */
