@@ -3,7 +3,6 @@ import {ClientFooter} from './client-footer';
 import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {brandNameInk, readableOn, serverThemeSnapshot, subscribeTheme, themeSnapshot} from '@/lib/theme';
-import {openCheckout} from '@/lib/razorpay-checkout';
 import {paymentReturned} from '@/lib/payment-return';
 import {sha256, paymentAnswers, paymentsOf, computeAgreement, deliveriesOf} from '@/lib/ledger';
 import {Scope, Version, formatMoney, senderPays} from '@/lib/scope';
@@ -176,6 +175,7 @@ export default function Review({token, first, early = null}: {token: string; fir
   async function pay(path: string, label: string, done: (note: string) => void) {
     const o = await api(path, post({}));
     if (o.provider === 'stripe') { try { sessionStorage.setItem('scopeflow:payment-return', token); } catch { /* the return page then explains how to come back */ } location.assign(o.url); return; }
+    const {openCheckout} = await import('@/lib/razorpay-checkout');
     await openCheckout(o, {
       paid: () => { done(t('deposit.submitted', {label})); if (reloadTimer.current) clearTimeout(reloadTimer.current); reloadTimer.current = setTimeout(() => { reloadTimer.current = null; void load(); }, 4000); },
       closed: () => done(t('deposit.returnCancel')), failed: reason => done(reason || t('deposit.returnCancel')),

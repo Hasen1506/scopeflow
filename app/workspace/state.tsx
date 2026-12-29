@@ -179,12 +179,14 @@ export function useWorkspace(){
  async function canReplace(o:{nameOk?:boolean;keptOk?:boolean}={}){return !dirty||(o.nameOk&&nameOnly())||(o.keptOk&&draftKept())||await confirm({title:'Replace this unsaved draft?',body:'Your saved versions will stay in project history.',confirmLabel:'Replace draft',cancelLabel:'Keep editing'});}
  async function newScope(o:{nameOk?:boolean}={}){if(!(await canReplace(o)))return false;if(!(o.nameOk&&nameOnly()))stash();leaveEditorFrom();setShowLanding(false);clearLandingUrl();setReviseOpen(false);setLedgerView(null);creationRequest.current=null;setActive(null);setHistory([]);setClientEmail('');setSavedEmail('');setArchived(null);setFromTemplate(null);setTimeZone(null);setTrust(null);setCosigns([]);setCosignLinks([]);setLinkExpiresAt(null);setSendFallback(null);setDraft({...blank,...defaults});setIsSample(false);setLink('');setNotice('');setError('');setTrying(true);setTab('project');return true;}
  /** Starts a fresh scope without forcing the user to drop or finish an in-progress draft: auto-parks the current unsaved draft under Projects. */
- async function parkAndNewScope(){
+ /** `ready` runs in the same step as the new page appears; it does not run when the draft on screen has to stay. */
+ async function parkAndNewScope(ready?:()=>void){
   if(active&&dirty){if(!(await canReplace()))return false;}
   const shouldPark=!active&&!isSample&&meaningfulDraft(draft,sample,blank,{...blank,...defaults});
   if(shouldPark&&parkingIsFull(parkedDrafts,draft,clientEmail))return notParked(PARKING_FULL);
   if(shouldPark&&!persistParked(upsertParkedDraft(parkedDrafts,draft,clientEmail)))return notParked(PARKING_REFUSED);
   setShowLanding(false);clearLandingUrl();setReviseOpen(false);setLedgerView(null);creationRequest.current=null;setActive(null);setHistory([]);setClientEmail('');setSavedEmail('');setArchived(null);setFromTemplate(null);setTimeZone(null);setTrust(null);setCosigns([]);setCosignLinks([]);setLinkExpiresAt(null);setSendFallback(null);setDraft({...blank,...defaults});setIsSample(false);setLink('');setError('');setTrying(true);setTab('project');
+  ready?.();
   setNotice(shouldPark?'Previous draft parked under Projects so nothing was lost. Starting a fresh scope.':'');
   return true;
  }

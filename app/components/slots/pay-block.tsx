@@ -6,13 +6,11 @@
 // connected Razorpay or Stripe, and an "I've paid" claim with the UTR that the freelancer
 // confirms. Usage: <PayBlock token={token} /> (optionally purpose/seq to preselect a target).
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import QRCode from 'qrcode';
 import {formatMoney} from '@/lib/currency';
 import {copyText} from '@/lib/clipboard';
 import {exponentOf, fromMinor} from '@/lib/minor';
 import {sayError, translator, type Lang, type Translate} from '@/lib/i18n';
 import {payLinkFor, payLinks} from '@/lib/pay-links';
-import {openCheckout} from '@/lib/razorpay-checkout';
 import styles from './pay-block.module.css';
 
 export type PayBlockProps = {token: string; purpose?: 'deposit' | 'invoice' | 'balance'; seq?: number; onPaid?: () => void; /** The reader's language (client page); English when unset. */ lang?: Lang; /** The name the client agreed with, offered as the payer. */ signer?: string};
@@ -61,7 +59,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
   const uri = target?.upi_uri ?? null;
   useEffect(() => {
     let live = true;
-    if (uri) QRCode.toDataURL(uri, {errorCorrectionLevel: 'M', margin: 4, scale: 6}).then(url => { if (live) setQr({uri, url}); }, () => { /* no QR: the link still works */ });
+    if (uri) import('qrcode').then(q => q.default.toDataURL(uri, {errorCorrectionLevel: 'M', margin: 4, scale: 6})).then(url => { if (live) setQr({uri, url}); }, () => { /* no QR: the link still works */ });
     return () => { live = false; };
   }, [uri]);
 
@@ -85,6 +83,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
       const o = await call(path, postJson({}));
       if (o.provider === 'stripe') { try { sessionStorage.setItem('scopeflow:payment-return', token); } catch { /* the return page finds the payment anyway */ } location.assign(o.url); return; }
       // UX-08: the button stays busy until the widget closes, and closing it or a declined card says so.
+      const {openCheckout} = await import('@/lib/razorpay-checkout');
       await openCheckout(o, {
         closed: () => setNote(tr('deposit.returnCancel')), failed: reason => setNote(reason || tr('deposit.returnCancel')),
         paid: async r => {

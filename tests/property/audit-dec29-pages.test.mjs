@@ -184,7 +184,7 @@ test('UX-08: the payment window loads once, a failed load can be tried again, an
   widgets[0].h['payment.failed']({error: {description: 'Card declined'}}); await tick(); assert.equal(settled, false, 'they may try again in the window');
   widgets[0].o.modal.ondismiss(); await next; assert.deepEqual(said, ['failed Card declined', 'closed']);
   const paid = openCheckout(order, on); await tick(); widgets[1].o.handler({razorpay_payment_id: 'pay_1'}); widgets[1].o.modal.ondismiss(); await paid; assert.deepEqual(said.slice(2), ['paid pay_1']);
-  for (const page of ['app/components/slots/pay-block.tsx', 'app/review/[token]/review.tsx']) assert.match(src(page), /await openCheckout\(o, \{/);
+  for (const page of ['app/components/slots/pay-block.tsx', 'app/review/[token]/review.tsx']) { assert.match(src(page), /await openCheckout\(o, \{/); assert.doesNotMatch(src(page), /^import .*(razorpay-checkout|from 'qrcode')/m, page + ': the payment code comes with the payment, not with the page'); }
 });
 
 // ---- Writing an agreement ---------------------------------------------------------------------------------------------
@@ -237,7 +237,10 @@ test('UX-12: a thirteenth draft or a full browser is said, and nothing is droppe
   assert.equal(parked.writeParkedDrafts(store(), 'me', list), true); assert.equal(parked.writeParkedDrafts(store({}, true), 'me', list), false); assert.equal(parked.writeParkedDrafts(null, 'me', list), false);
   const state = src('app/workspace/state.tsx'), park = state.slice(state.indexOf('async function parkAndNewScope'), state.indexOf('async function resumeParkedDraft'));
   assert.ok(park.indexOf('return notParked(PARKING_FULL)') > 0 && park.lastIndexOf('return notParked(') < park.indexOf('setDraft('), 'the draft on screen is only replaced once it is kept');
-  assert.match(src('app/look/start.tsx'), /if \(!\(await w\.parkAndNewScope\(\)\)\) return; close\(\);/);
+  // UX-14: the start page closes in the same step as the new page appears, after the last refusal. A step later the address still says ?new=1 and Today opens instead.
+  assert.ok(park.lastIndexOf('return notParked(') < park.indexOf('ready?.()') && park.indexOf('ready?.()') > park.indexOf('setDraft('));
+  assert.doesNotMatch(park.slice(park.indexOf('setShowLanding(')), /await/, 'nothing waits between the new page and closing the start page');
+  assert.match(src('app/look/start.tsx'), /const blank = \(\) => void w\.parkAndNewScope\(\(\) => \{ close\(\); w\.setDraft\(/);
 });
 
 // ---- Small ones --------------------------------------------------------------------------------------------------------------

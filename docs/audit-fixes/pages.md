@@ -40,7 +40,7 @@ The new Hindi and Tamil sentences were written by the assistant; **no native spe
 | UX-13 | The address of a download is taken back at once (project export, private record, events) | Fixed, one shared helper | P "UX-13…" |
 | UX-14 | `project.tsx`: an answer with words and an amount shows only the words in the history | Fixed. Nothing else found on those lines | P "UX-14: a point…" (source) |
 | UX-14 | `you-page.tsx`: a failed read of the payment accounts hides the whole page; two equal ways to pay share a key | Fixed | P "UX-14: what fails…" (source) |
-| UX-14 | `start.tsx`: the page closes before "park this draft" has worked | Fixed | P "UX-12: a thirteenth…" (source) |
+| UX-14 | `start.tsx`: the page closes before "park this draft" has worked | Fixed | P "UX-12: a thirteenth…" (source); browser test `new-look.spec.ts` "a new agreement starts…" |
 | UX-14 | `plan-page.tsx`: where the day is typed last, the first digit already saves the date | Fixed: saved when typing stops | no test: needs a browser |
 | UX-14 | `plan-page.tsx`: two quick dates, and one is lost (found while fixing) | Fixed | P "UX-14: two quick changes…" |
 | UX-14 | `client-preview-modal.tsx`: the deposit in the WhatsApp message is rounded to whole units; a deposit of 0 hid the first milestone | Fixed | P "UX-14: the message for WhatsApp…" (source) |
