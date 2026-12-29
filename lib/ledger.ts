@@ -261,6 +261,8 @@ export const payloadSchemas = {
   request_answer: requestAnswerSchema,
   payment_answer: paymentAnswerSchema,
 } as const;
+/** Kinds an owner may add with POST /api/scopes/{id}/ledger; the others come from the client or the app's own routes. */
+export const OWNER_KINDS = ['change_order', 'goodwill', 'revision_round', 'client_input', 'payment_received', 'refund', 'settle', 'tds_credit', 'delivery', 'delivery_accepted', 'request_answer'] as const satisfies readonly (keyof typeof payloadSchemas)[];
 /** Kinds the ledger accepts today. */
 export type ActiveEntryKind = keyof typeof payloadSchemas;
 /**
