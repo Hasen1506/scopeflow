@@ -53,12 +53,12 @@ export async function POST(request: Request, ctx: Ctx) {
       event = parseSes(envelope);
     }
     if (!event || !event.addresses.length) return json({received: true, suppressed: 0});
-    if (event.id) {
-      const fresh = await db().prepare('INSERT INTO scopeflow.mail_provider_events (provider,event_id,created) VALUES (?,?,?) ON CONFLICT DO NOTHING RETURNING event_id').bind(provider, event.id.slice(0, 200), new Date().toISOString()).first();
-      if (!fresh) return json({received: true, duplicate: true});
-    }
+    const id = event.id.slice(0, 200);
+    if (id && await db().prepare('SELECT 1 AS x FROM scopeflow.mail_provider_events WHERE provider=? AND event_id=?').bind(provider, id).first()) return json({received: true, duplicate: true});
     let n = 0;
-    for (const a of event.addresses.slice(0, 50)) if (await suppress(a, event.reason, provider)) n++;
+    for (const a of event.addresses) if (await suppress(a, event.reason, provider)) n++;
+    // JOB-12: processed only once every address is on the list; if one fails, the provider's retry finishes the work.
+    if (id) await db().prepare('INSERT INTO scopeflow.mail_provider_events (provider,event_id,created) VALUES (?,?,?) ON CONFLICT DO NOTHING').bind(provider, id, new Date().toISOString()).run();
     return json({received: true, suppressed: n, reason: event.reason});
   } catch (e) { return failure(e); }
 }

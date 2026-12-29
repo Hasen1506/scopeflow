@@ -45,7 +45,8 @@ export async function POST(request: Request) {
       if (taken && taken.owner !== user.userId) return json({error: 'This number is linked to another ContractLock account.', code: 'phone_taken'}, 409);
       const now = new Date().toISOString();
       await db().prepare('INSERT INTO scopeflow.wa_links (owner,phone,verified,consent) VALUES (?,?,?,?) ON CONFLICT (owner) DO UPDATE SET phone=excluded.phone, verified=excluded.verified, consent=excluded.consent').bind(user.userId, phone, now, now).run();
-      await db().prepare('DELETE FROM scopeflow.wa_link_codes WHERE owner=?').bind(user.userId).run();
+      // The code is used up; the row stays for the hourly limit (JOB-16).
+      await db().prepare("UPDATE scopeflow.wa_link_codes SET code_hash='', expires=? WHERE owner=?").bind(new Date(0).toISOString(), user.userId).run();
       return json({linked: {phone: maskPhone(phone), since: now}}, 201);
     }
     const input = start.safeParse(raw);
