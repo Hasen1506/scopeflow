@@ -12,14 +12,14 @@ import {formatInZone, formatDay} from '@/lib/time';
 import {sayError, tEn, type Translate} from '@/lib/i18n';
 import {api, post} from '@/app/ui-core';
 import RetainerCounter from '@/app/components/slots/retainer-counter';
-import type {RetainerView} from '@/lib/retainer'; // integration: WS-05's real RetainerCounter props replace the placeholder's Record<string, unknown>
+import type {EarlierRetainer, RetainerView} from '@/lib/retainer'; // integration: WS-05's real RetainerCounter props replace the placeholder's Record<string, unknown>
 import {CodeNote, OtpGate, type CodeCheck} from './otp-gate';
 import {SlotOr} from './slot';
 import {lastSeen, rememberHead, stillContains} from './last-seen';
 import {agreementNow, coImpact, type AgreementNow, type CoImpact} from './money-view';
 import styles from './client.module.css';
 
-export type ClientLedger = {entries: LedgerEntry[]; agreement: Agreement; anchors: Record<number, string>; head: string; /** AGR-03: a newer version still waiting for the client's answer. */ waiting_version?: number | null; seal?: {state: SealState}; invoices?: InvoiceView[]; online_payments?: boolean; retainer?: RetainerView | null}; // integration: was `unknown` against the Phase 0 placeholder
+export type ClientLedger = {entries: LedgerEntry[]; agreement: Agreement; earlier?: EarlierRetainer; anchors: Record<number, string>; head: string; /** AGR-03: a newer version still waiting for the client's answer. */ waiting_version?: number | null; seal?: {state: SealState}; invoices?: InvoiceView[]; online_payments?: boolean; retainer?: RetainerView | null}; // integration: was `unknown` against the Phase 0 placeholder
 /** WS-05 may attach a preformatted one-line summary to a change order; shown when present. */
 type CoShown = CoView & {display?: string};
 export type Check = {state: 'checking'} | RecordCheck;
@@ -52,7 +52,7 @@ export function AgreementNowCard({now, t, toYou = false}: {now: AgreementNow; t:
       <h3 id="agreement-now-title">{t('now.title')}</h3>
       <p className="fine">{t('now.sub')}</p>
       <dl>
-        <dt>{now.months ? t(now.months === 1 ? 'now.feeMonth' : 'now.feeMonths', {count: now.months, amount: fmt(now.month_fee!, cur)}) : now.approved_cos === 0 ? t('now.fee') : now.approved_cos === 1 ? t('now.feeCo') : t('now.feeCos', {count: now.approved_cos})}</dt><dd data-row="fee">{fmt(now.fee, cur)}</dd>
+        <dt>{now.months ? [...now.earlier?.at ?? [], {months: now.months, fee_minor: now.month_fee!}].map(m => t(m.months === 1 ? 'now.feeMonth' : 'now.feeMonths', {count: m.months, amount: fmt(m.fee_minor, cur)})).join(' + ') : now.approved_cos === 0 ? t('now.fee') : now.approved_cos === 1 ? t('now.feeCo') : t('now.feeCos', {count: now.approved_cos})}</dt><dd data-row="fee">{fmt(now.fee, cur)}</dd>
         {now.heads.map((h, i) => <FragmentRow key={h.label + i} label={t('now.tax', {label: taxWord(h.label, t), rate: h.rate})} value={fmt(h.amount, cur)} row={'tax-' + h.label.toLowerCase()} />)}
         <dt className={styles.total}>{now.heads.length ? t('now.total') : t('now.totalNoTax')}</dt><dd className={styles.total} data-row="total">{fmt(now.total, cur)}</dd>
         <dt>{t(toYou ? 'now.paidToYou' : 'now.paid')}</dt><dd data-row="paid">{fmt(now.paid, cur)}</dd>
@@ -89,7 +89,7 @@ type Shared = {token: string; scope: Version; ledger: ClientLedger; check: Check
  */
 export function ClientChanges({token, scope, ledger, check, onChanged, identity = null, t, readonly = false}: Shared & {onChanged: () => Promise<void>; identity?: CodeCheck; readonly?: boolean}) {
   const visible = ledger.entries.filter(e => e.baseline_version === scope.version);
-  const a = computeAgreement(scope.content, scope.version, visible);
+  const a = computeAgreement(scope.content, scope.version, visible, ledger.earlier);
   const pending = a.change_orders.filter(c => c.status === 'proposed');
   // A priced or decided request is told by its change order; the list holds what has no change order.
   const asked = requestsOf(visible).filter(q => q.co === null).reverse();
@@ -98,7 +98,7 @@ export function ClientChanges({token, scope, ledger, check, onChanged, identity 
     <section className="editor agreement-view client-changes" id="changes" aria-labelledby="h-client-changes" data-testid="client-changes">
       <h2 id="h-client-changes">{t('ask.heading')}</h2>
       {/* The client page keeps its own translated card (not WS-05's CoCard) and sends the H17 proof: acknowledged + co_sha256. */}
-      {pending.map(co => <PendingChangeOrder key={co.seq} token={token} co={co} agreement={a} scope={scope.content} signer={scope.signer ?? ''} impact={coImpact(scope.content, visible, co)} verified={check.state === 'ok'} onChanged={onChanged} identity={identity} waiting={ledger.waiting_version ?? null} t={t} readonly={readonly} />)}
+      {pending.map(co => <PendingChangeOrder key={co.seq} token={token} co={co} agreement={a} scope={scope.content} signer={scope.signer ?? ''} impact={coImpact(scope.content, visible, co, ledger.earlier)} verified={check.state === 'ok'} onChanged={onChanged} identity={identity} waiting={ledger.waiting_version ?? null} t={t} readonly={readonly} />)}
       {asked.length > 0 && <>
         <h3 className="section-gap">{t('ask.yours')}</h3>
         <ul className="receipt-list" data-testid="asked">{asked.map(q => <li key={q.seq}><span>“{q.text}”{q.note && <span className="fine block">{q.note}</span>}</span><span className={q.state === 'included' ? 'ok-text' : 'quiet'}>{t('ask.' + q.state)}</span></li>)}</ul>
@@ -134,13 +134,13 @@ function AskForMore({token, signer, t, onChanged}: {token: string; signer: strin
 
 export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}: Shared & {timeZone?: string}) {
   const visible = ledger.entries.filter(e => e.baseline_version === scope.version);
-  const a = computeAgreement(scope.content, scope.version, visible), cur = a.currency;
+  const a = computeAgreement(scope.content, scope.version, visible, ledger.earlier), cur = a.currency;
   const decided = a.change_orders.filter(c => c.status !== 'proposed');
   const allItems = [...a.items, ...a.removed];
   // AGR-01: money belongs to the project, so what was paid under an earlier version still counts here (as on the statement).
   const {paid} = paymentsOf(ledger.entries, cur);
   const record = ledger.entries.filter(e => e.baseline_version === scope.version || (e.payload && (MONEY_KINDS as readonly string[]).includes(e.kind)));
-  const now = agreementNow(scope.content, visible, paid, a.change_orders.filter(c => c.status === 'approved').length);
+  const now = agreementNow(scope.content, visible, paid, a.change_orders.filter(c => c.status === 'approved').length, ledger.earlier);
   return (
     <section className="editor agreement-view" data-gap="top">
       <p className="eyebrow">{t('agreement.eyebrow')}</p>
@@ -166,7 +166,7 @@ export function AgreementView({scope, ledger, check, timeZone = 'UTC', t = tEn}:
         <h3 className="section-gap">{t('co.history')}</h3>
         <ul className={styles.coList}>
           {decided.map(co => {
-            const impact = coImpact(scope.content, visible, co);
+            const impact = coImpact(scope.content, visible, co, ledger.earlier);
             return (
               <li key={co.seq} className={styles.coItem} id={'co-' + co.seq} data-testid={'co-decided-' + co.seq}>
                 <DecidedChangeOrder co={co} impact={impact} t={t} />{/* integration: see the pending cards above */}

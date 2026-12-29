@@ -24,13 +24,3 @@ export async function ownerContact(owner: string): Promise<OwnerContact | null> 
   const row = await db().prepare('SELECT email,email_verified FROM scopeflow.owner_contacts WHERE owner=?').bind(owner).first<{email: string; email_verified: boolean}>();
   return row ? {email: row.email, verified: !!row.email_verified} : null;
 }
-
-// WS-02's contact lock reads projects.first_sent (migration 0017, merged before WS-06). Until it
-// exists in a database, marking is skipped; the column check is cached per process.
-let firstSentColumn: boolean | null = null;
-export async function markFirstSent(projectId: string) {
-  try {
-    if (firstSentColumn === null) firstSentColumn = !!(await db().prepare("SELECT 1 AS ok FROM information_schema.columns WHERE table_schema='scopeflow' AND table_name='projects' AND column_name='first_sent'").first());
-    if (firstSentColumn) await db().prepare('UPDATE projects SET first_sent=COALESCE(first_sent, ?) WHERE id=?').bind(new Date().toISOString(), projectId).run();
-  } catch { /* advisory */ }
-}

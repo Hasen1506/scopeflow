@@ -81,7 +81,7 @@ async function appendPayment(order: OrderRow, event: PaidEvent, channel: Payment
     if (!ledger.baseline || !ledger.content) throw new Error('There is no approved agreement to record the payment on (a new version is out for review).');
     const content = ledger.content as Scope;
     const own = ledger.entries.filter(e => e.baseline_version === ledger.baseline!.version);
-    const t = agreementTotals(content, own);
+    const t = agreementTotals(content, own, {earlier: ledger.earlier});
     const state = moneyState(ledger.entries, {baseline_version: ledger.baseline.version, currency: content.currency, total: t.total, deposit: t.deposit});
     let open: number;
     if (order.purpose === 'invoice') {

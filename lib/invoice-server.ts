@@ -1,7 +1,8 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {maybeSignPdf} from './pades';
 import {getConnection} from '@/db/connection.mjs';
-import {paymentsOf, entryKindEnabled, type LedgerEntry, type PaymentLine} from './ledger';
+import {deliveriesOf, earlierRetainer, paymentsOf, entryKindEnabled, type LedgerEntry, type PaymentLine} from './ledger';
+import type {EarlierRetainer} from './retainer';
 import {allocate, type Allocation, type InvoiceAlloc, type InvoiceAllocStatus} from './invoice-status';
 import {sumMinor} from './minor';
 import {coDisplay, fromMinorOf, invoiceGross, isAdvanceOf, toMinorOf, taxPlacement, type InvoiceContent, type Invoiceable} from './invoice';
@@ -108,8 +109,8 @@ export const gstContext = (profile: Profile, project: ProjectBilling, scope: Pic
  * where CGST and SGST round separately to a paisa more or less, the last invoice and the statement carry
  * the difference as a round-off, so the client never sees two totals.
  */
-export function agreementMoney(content: Scope, entries: LedgerEntry[], version: number, profile: Profile, project: ProjectBilling): AgreementMoney {
-  const t = agreementTotals(content, entries.filter(e => e.baseline_version === version));
+export function agreementMoney(content: Scope, entries: LedgerEntry[], version: number, profile: Profile, project: ProjectBilling, earlier?: EarlierRetainer): AgreementMoney {
+  const t = agreementTotals(content, entries.filter(e => e.baseline_version === version), {earlier});
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
   const {kind, pos, gstInvoice} = taxPlacement({gst: gstContext(profile, project, content), currency: content.currency, tax_label: label, tax_pct: rate});
   return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos?.basis === 'supplier' && pos.warnings.length ? {warnings: pos.warnings} : {})};
@@ -202,7 +203,10 @@ export async function clientInvoices(projectId: string, version: number, entries
   const currency = content.currency;
   // Invoices in another currency belong to an agreement this one replaced; they are not part of its balance.
   const views = viewsOf(docs, allocationOf(docs, entries, currency, todayIn(timezone))).filter(v => v.currency === currency);
-  const t = agreementTotals(content, entries.filter(e => e.baseline_version === version));
+  // AGR-01: the months under the retainers this version replaced are part of its balance.
+  const approved = content.engagement === 'retainer' ? await readSql().unsafe("SELECT version,content FROM scopeflow.versions WHERE project_id=$1 AND status='approved' AND version<=$2", [projectId, version]) : [];
+  const earlier = earlierRetainer(approved.map(v => ({version: Number(v.version), content: JSON.parse(String(v.content)) as Scope})), entries, version);
+  const t = agreementTotals(content, entries.filter(e => e.baseline_version === version), {earlier});
   const balance = balanceOpen(moneyState(entries, {baseline_version: version, currency, total: t.total, deposit: t.deposit}), t.total);
   return capToBalance(views, balance, currency).filter(v => v.version <= version);
 }
@@ -309,6 +313,22 @@ export function acceptanceFor<A extends AcceptanceDoc>(acceptances: A[], milesto
   if (own && (!whole || acceptanceDay(own, today).day)) return own;
   return whole ?? (milestone ? null : acceptances.at(-1) ?? null);
 }
+/**
+ * AGR-03: the client's signed answers are the record; the dated copy the rules above read is written with them.
+ * An answer whose copy failed in the past (before the two were one write) is read from its entry.
+ */
+export function withSignedAnswers(rows: AcceptanceDoc[], entries: LedgerEntry[]): AcceptanceDoc[] {
+  const missing: AcceptanceDoc[] = [], deliveries = deliveriesOf(entries);
+  for (const [n, e] of entries.entries()) {
+    if (e.actor !== 'client' || !e.payload || (e.kind !== 'delivery_accepted' && e.kind !== 'delivery_objected')) continue;
+    const p = e.payload as {delivery_seq?: number; signer?: string; accepted?: string; objected?: string}, d = deliveries.find(x => x.seq === p.delivery_seq);
+    if (!d || rows.some(r => r.evidence.endsWith(` on the review link, entry ${e.seq}`))) continue;
+    const before = deliveriesOf(entries.slice(0, n)).find(x => x.seq === d.seq), refused = before?.state === 'objected' ? before.on : null;
+    missing.push({milestone_id: d.milestone_id ?? null, delivered_on: d.delivered, accepted_on: p.accepted ?? null, objection_on: p.objected ?? refused, objection_removed_on: p.accepted && refused ? p.accepted : null,
+      evidence: `Answered by ${p.signer} on the review link, entry ${e.seq}`, created: e.created});
+  }
+  return missing.length ? [...rows, ...missing].sort((a, b) => a.created.localeCompare(b.created)) : rows;
+}
 /** The overdue invoices with the s.16 computation of each (minor units), for the summary and the worksheet of the pack. */
 export function msmedInvoices(p: MsmedInput): {view: InvoiceView; acceptance: AcceptanceDoc; pay_by: string; interest_from: string; computation: InterestResult}[] {
   if (!msmedApplies(p.profile)) return [];
@@ -354,7 +374,7 @@ export function tdsCertificatesPending(views: InvoiceView[], entries: LedgerEntr
 export function ledgerKindReady(kind: 'tds_credit' | 'delivery_accepted') { return entryKindEnabled(kind); }
 
 // ---- The whole invoicing state of a project ------------------------------------------------------
-type Ledger = {baseline: {id: string; version: number; decided?: string | null} | null; content: Scope | null; entries: LedgerEntry[]; agreement: {change_orders: {seq: number; title: string; fee_delta: number; status: string; [k: string]: unknown}[]} | null};
+type Ledger = {earlier?: EarlierRetainer; baseline: {id: string; version: number; decided?: string | null} | null; content: Scope | null; entries: LedgerEntry[]; agreement: {change_orders: {seq: number; title: string; fee_delta: number; status: string; [k: string]: unknown}[]} | null};
 export type ProjectRow = ProjectBilling & {id: string; owner: string; client_email: string | null; timezone: string | null; archived?: string | null};
 export type InvoicingState = {
   docs: Docs; alloc: Allocation; views: InvoiceView[]; agreement: AgreementMoney | null; cap: Invoiceable | null;
@@ -369,9 +389,10 @@ export async function invoicingState(project: ProjectRow, l: Ledger, {tx, issueV
   const run = async (sql: Sql) => {
     const {profile, raw} = await loadProfile(sql, project.owner);
     const content = l.baseline ? l.content : null;
-    const agreement = content && l.baseline ? agreementMoney(content, l.entries, l.baseline.version, profile, project) : null;
+    const agreement = content && l.baseline ? agreementMoney(content, l.entries, l.baseline.version, profile, project, l.earlier) : null;
     if (issueVouchers && content && agreement && l.baseline) await ensureReceiptVouchers(sql, {owner: project.owner, projectId: project.id, version: l.baseline.version, content, entries: l.entries, profile, project, agreement});
     const docs = await loadDocs(sql, project.id);
+    docs.acceptances = withSignedAnswers(docs.acceptances, l.entries);
     const currency = content?.currency ?? docs.invoices[0]?.row.currency ?? 'INR';
     const today = todayIn(project.timezone);
     const alloc = allocationOf(docs, l.entries, currency, today);

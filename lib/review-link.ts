@@ -1,4 +1,5 @@
 import {senderName} from './sender';
+import {lockKey} from '@/db/client';
 import {db, secret} from './server';
 import {parseCosigners, type Cosigner} from './cosign';
 import {diffBaseVersion, type VersionHistory} from './diff';
@@ -58,7 +59,7 @@ export async function setLinkIssued(projectId: string, version: number, at: stri
 
 /** H2/C5: marks a version as handed to the client (email send, copied or shared link, decision), then freezes its roles (M17). */
 export async function markSent(projectId: string, version: number, via: 'email' | 'copy' | 'whatsapp' | 'share' | 'decision', at = new Date().toISOString()) {
-  await db().prepare('INSERT INTO scopeflow.version_links (project_id,version,first_sent,sent_via) VALUES (?,?,?,?) ON CONFLICT (project_id,version) DO UPDATE SET first_sent=coalesce(version_links.first_sent,excluded.first_sent),sent_via=coalesce(version_links.sent_via,excluded.sent_via)').bind(projectId, version, at, via).run();
+  await db().prepare('INSERT INTO scopeflow.version_links (project_id,version,first_sent,sent_via) VALUES (?,?,?,?) ON CONFLICT (project_id,version) DO UPDATE SET first_sent=coalesce(version_links.first_sent,excluded.first_sent),sent_via=coalesce(version_links.sent_via,excluded.sent_via)').bind(projectId, version, at, via).lock(lockKey('project', projectId)).run();
   return freezeRoles(projectId, version);
 }
 

@@ -2,10 +2,9 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {after} from 'next/server';
 import {notify} from '@/lib/notify';
-import {json, body, safeOrigin, allowWrite, CLIENT_WRITES, failure} from '@/lib/server';
+import {db, json, body, safeOrigin, allowWrite, CLIENT_WRITES, failure} from '@/lib/server';
 import {checkEntry, deliveriesOf, payloadSchemas} from '@/lib/ledger';
 import {appendEntry, loadLedger, LedgerConflict} from '@/lib/ledger-server';
-import {withProjectLock} from '@/lib/invoice-server';
 import {entryContext} from '@/lib/ledger-math';
 import {decisionContext} from '@/lib/decision';
 import {signEvidence} from '@/lib/otp';
@@ -64,20 +63,18 @@ export async function POST(request: Request, ctx: Ctx) {
     const otp = await checkDecisionProof({versionId: row.id, requireOtp: !!row.require_otp, otpSession: input.data.otp_session, action: 'delivery', target: delivery_seq});
     if (!otp.ok) return json({error: otp.error, code: otp.code}, otp.status);
     const identity = otp.evidence ? {identity: otp.evidence, identity_signature: await signEvidence(`${ledger.anchors[row.version]}:delivery:${delivery_seq}`, otp.evidence)} : {};
+    // The dated facts the invoicing rules read (acceptance day, open objection) are written with the signed entry, or neither is (AGR-03).
+    const copy = db().prepare('INSERT INTO scopeflow.delivery_acceptances (id,owner,project_id,milestone_id,delivered_on,accepted_on,objection_on,objection_removed_on,evidence,created) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(
+      randomUUID(), row.owner, row.project_id, delivery.milestone_id ?? null, delivery.delivered,
+      answer === 'accepted' ? context.today : null, answer === 'objected' ? context.today : delivery.state === 'objected' ? delivery.on : null, answer === 'accepted' && delivery.state === 'objected' ? context.today : null,
+      `Answered by ${signer} on the review link, entry ${(ledger.entries.at(-1)?.seq ?? 0) + 1}`, new Date().toISOString());
     let entry;
     try {
-      entry = await appendEntry({baseline: ledger.baseline, expectedHead: ledger.head, kind, payload, actor: 'client', context: await decisionContext(request, row.owner, identity)});
+      entry = await appendEntry({baseline: ledger.baseline, expectedHead: ledger.head, kind, payload, actor: 'client', context: await decisionContext(request, row.owner, identity), also: [copy]});
     } catch (e) {
       if (e instanceof LedgerConflict) return json({error: e.message}, 409);
       throw e;
     }
-    // The dated facts the invoicing rules read (acceptance day, open objection). The signed entry above is
-    // the record; if this copy fails the answer still stands, and the failure is logged.
-    await withProjectLock(row.project_id, tx => tx.unsafe('INSERT INTO scopeflow.delivery_acceptances (id,owner,project_id,milestone_id,delivered_on,accepted_on,objection_on,objection_removed_on,evidence,created) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [randomUUID(), row.owner, row.project_id, delivery.milestone_id ?? null, delivery.delivered,
-        answer === 'accepted' ? context.today : null, answer === 'objected' ? context.today : delivery.state === 'objected' ? delivery.on : null, answer === 'accepted' && delivery.state === 'objected' ? context.today : null,
-        `Answered by ${signer} on the review link, entry ${entry.seq}`, new Date().toISOString()]))
-      .catch(e => { console.error('delivery answer copy failed', JSON.stringify({project_id: row.project_id, seq: entry.seq, error: e instanceof Error ? e.message.slice(0, 200) : 'unknown'})); });
     after(() => notify('client_answered', {project_id: row.project_id, owner: row.owner, data: {answer: kind, signer, comment, ref: `e${entry.seq}`}}));
     return json({answer, delivery_seq, receipt: receipt(entry)}, 201);
   } catch (e) { return failure(e); }

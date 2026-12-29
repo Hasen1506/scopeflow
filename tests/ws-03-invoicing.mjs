@@ -195,7 +195,8 @@ async function changeOrder(x, fee_delta, title = 'Extra pack size') {
 // ---- SF-07: MSMED terms, interest and the Samadhaan pack -------------------------------------------
 // @covers SF-07
 {
-  const x = await approved('msmed', {fee: 100000}, gstSeller);
+  // AGR-15: an acceptance names a milestone of the agreement, so this one has it.
+  const x = await approved('msmed', {fee: 100000, milestones: [{id: 'm1', title: 'Everything', pct: 100, due: ''}]}, gstSeller);
   const terms = `${x.I}/terms`;
   eq((await call(terms, {method: 'PUT', cookie: x.cookie, body: {msme_profile: {udyam_number: 'UDYAM-TN-02-1', registered_on: '2026-01-01', category: 'micro'}}})).status, 400);
   eq((await call(terms, {method: 'PUT', cookie: x.cookie, body: {msme_profile: {udyam_number: 'UDYAM-TN-02-0012345', registered_on: '2026-01-01', category: 'micro'}, msmed: {agreed_days: 30}}})).status, 200);

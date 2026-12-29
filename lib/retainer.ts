@@ -11,12 +11,39 @@ import {itemsOf, type Scope} from './scope';
 import {sumMinor, toMinor} from './minor';
 import {pctOfMinor} from './ledger-math';
 
-export type RetainerLine = {item_id: string; title: string; unit: string; quota: number; carried: number; allowance: number; used: number; over: number; left: number};
+export type RetainerLine = {item_id: string; title: string; unit: string; quota: number; carried: number; allowance: number; used: number; over: number; left: number; /** AGR-02: units of `left` the next month already counts as carried over, while this one is still open. */ moved?: number};
 export type RetainerOverageCo = {seq: number; status: CoStatus; item_id: string; qty: number; fee_delta: number; usage_seq: number};
 export type RetainerPeriod = {period: string; starts: string; ends: string; open_seq: number; closed_seq: number | null; lines: RetainerLine[]; overage_cos: RetainerOverageCo[]};
 export type RetainerView = {period: 'monthly'; carry_over: 'none' | 'cap'; current: string | null; periods: RetainerPeriod[]};
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
+
+/** AGR-01: the months started under the retainer versions a newer one replaced, and what was agreed for them. */
+export type EarlierMonth = {version: number; carry_over: 'none' | 'cap'; /** The fee of the month in minor units, or null when that version was in another currency. */ fee_minor: number | null; period: RetainerPeriod};
+export type EarlierRetainer = {months: EarlierMonth[]; /** Their approved change orders: each is charged once. */ changes_minor: number};
+/** Those months as money: `at` lists how many were at which fee, oldest first. */
+export type EarlierMoney = {months: number; fee_minor: number; at: {months: number; fee_minor: number}[]};
+
+/**
+ * AGR-01: what the replaced versions add to the current one. A month both versions opened is one month, at the
+ * newer fee; until the newer version opens its first month, that is the old one's month still open.
+ */
+export function earlierMoney(state: RetainerView, earlier: EarlierRetainer): EarlierMoney {
+  const last = earlier.months.at(-1)?.period, open = !state.periods.length && last?.closed_seq === null ? last.period : null;
+  const at: EarlierMoney['at'] = [];
+  for (const m of earlier.months) {
+    if (m.fee_minor === null || m.period.period === open || state.periods.some(p => p.period === m.period.period)) continue;
+    const same = at.at(-1);
+    if (same?.fee_minor === m.fee_minor) same.months++; else at.push({months: 1, fee_minor: m.fee_minor});
+  }
+  return {months: at.reduce((n, x) => n + x.months, 0), fee_minor: sumMinor([earlier.changes_minor, ...at.map(x => x.fee_minor * x.months)]), at};
+}
+/** Why the current version cannot open `period` after what a replaced version recorded, or null. */
+export function earlierBlocks(earlier: EarlierRetainer, period: string): string | null {
+  const same = earlier.months.find(m => m.period.period === period);
+  if (same) return same.period.closed_seq ? `Period ${period} is closed: it was closed under version ${same.version}.` : null;
+  return earlier.months.some(m => m.period.period > period) ? 'A later period is already open.' : null;
+}
 
 /** The calendar month a date falls in ('2026-10-14' → '2026-10'). */
 export function periodOf(date: string): string { return date.slice(0, 7); }
@@ -28,6 +55,31 @@ export function periodBounds(period: string): {starts: string; ends: string} {
 }
 
 type CoLike = ChangeOrder & {seq: number; status: CoStatus};
+
+/** What the month after `from` still has unused of what it took from `item`, taken back (AGR-02). */
+function takeBack(periods: RetainerPeriod[], from: number, item: string, want: number): number {
+  const line = periods[from].lines.find(l => l.item_id === item), next = periods[from + 1], to = next?.lines.find(l => l.item_id === item);
+  want = Math.min(want, line?.moved ?? 0);
+  if (!line || !to || next.closed_seq !== null || want <= 0) return 0;
+  const free = r4(to.left - (to.moved ?? 0));
+  const got = r4(Math.min(want, free + (want > free ? takeBack(periods, from + 1, item, r4(want - free)) : 0)));
+  to.carried = r4(to.carried - got); to.allowance = r4(to.allowance - got); to.left = r4(to.left - got);
+  line.moved = r4(line.moved! - got);
+  return got;
+}
+/** Counts `qty` against a month and returns how much of it is past the allowance. */
+function use(periods: RetainerPeriod[], at: number, item: string, qty: number): number {
+  const line = periods[at].lines.find(l => l.item_id === item);
+  if (!line) return 0;
+  let free = r4(Math.max(0, line.left - (line.moved ?? 0)));
+  if (qty > free) free = r4(free + takeBack(periods, at, item, r4(qty - free)));
+  const over = r4(Math.max(0, qty - free));
+  line.used = r4(line.used + qty);
+  line.over = r4(line.over + over);
+  line.left = r4(Math.max(0, line.allowance - line.used + line.over));
+  if (!line.moved) delete line.moved;
+  return over;
+}
 
 /** Folds the retainer entries of one baseline. `change_orders` are the folded change orders (for overage status). */
 export function retainerState(baseline: Scope, entries: LedgerEntry[], change_orders: CoLike[] = []): RetainerView {
@@ -47,17 +99,27 @@ export function retainerState(baseline: Scope, entries: LedgerEntry[], change_or
           return {item_id: q.item_id, title: item?.title ?? q.item_id, unit: item?.unit ?? '', quota: q.qty, carried: q.carried, allowance, used: 0, over: 0, left: allowance};
         }),
       };
+      // AGR-02: units carried from a month that is still open can be used once, in either month.
+      const prev = periods.at(-1);
+      if (prev && prev.closed_seq === null) for (const q of p.quotas) {
+        const line = prev.lines.find(l => l.item_id === q.item_id);
+        if (line?.left && q.carried > 0) line.moved = r4(Math.min(q.carried, line.left));
+      }
       periods.push(view); byKey.set(p.period, view);
     } else if (e.kind === 'usage') {
       const u = e.payload as Usage;
-      const line = byKey.get(u.period)?.lines.find(l => l.item_id === u.item_id);
-      if (!line) continue;
-      line.used = r4(line.used + u.qty);
-      line.over = r4(Math.max(0, line.used - line.allowance));
-      line.left = r4(Math.max(0, line.allowance - line.used));
+      const at = periods.findIndex(p => p.period === u.period);
+      if (at >= 0) use(periods, at, u.item_id, u.qty);
     } else if (e.kind === 'period_close') {
-      const view = byKey.get((e.payload as PeriodClose).period);
-      if (view) view.closed_seq = e.seq;
+      const c = e.payload as PeriodClose, view = byKey.get(c.period);
+      if (!view) continue;
+      view.closed_seq = e.seq;
+      // A closed month reads as it was closed; nothing is taken from it or given to it any more.
+      for (const l of view.lines) {
+        const closed = c.lines.find(x => x.item_id === l.item_id);
+        if (closed) Object.assign(l, {carried: closed.carried, allowance: r4(closed.quota + closed.carried), used: closed.used, over: closed.over, left: closed.carry_out});
+        delete l.moved;
+      }
     }
   }
   for (const co of change_orders) {
@@ -67,24 +129,27 @@ export function retainerState(baseline: Scope, entries: LedgerEntry[], change_or
   return {period: r.period, carry_over: r.carry_over, current: periods.at(-1)?.period ?? null, periods};
 }
 
-/** The quotas a new period grants, with the carry-over from the period before it. */
-export function openingQuotas(baseline: Scope, state: RetainerView, period: string): PeriodOpen['quotas'] {
+/**
+ * The quotas a new period grants, with the carry-over from the month before it. AGR-01: that month may be one of
+ * a replaced version, and what such a version already gave out of this same month comes off (carried units first).
+ */
+export function openingQuotas(baseline: Scope, state: RetainerView, period: string, earlier: EarlierRetainer = {months: [], changes_minor: 0}): PeriodOpen['quotas'] {
   const r = baseline.retainer!;
-  const previous = [...state.periods].reverse().find(p => p.period < period);
+  const own = state.periods.findLast(p => p.period < period), before = earlier.months.findLast(m => m.period.period < period);
+  const previous = own && (!before || own.period >= before.period.period) ? own : before?.carry_over === 'cap' ? before.period : undefined;
+  const same = earlier.months.find(m => m.period.period === period)?.period;
   return r.quotas.map(q => {
-    const prev = previous?.lines.find(l => l.item_id === q.item_id);
+    const prev = previous?.lines.find(l => l.item_id === q.item_id), given = same?.lines.find(l => l.item_id === q.item_id);
     const carried = r.carry_over === 'cap' && prev ? r4(Math.min(prev.left, q.qty)) : 0;
-    return {item_id: q.item_id, qty: q.qty, carried};
+    const spent = given ? r4(given.used - given.over) : 0;
+    return {item_id: q.item_id, qty: r4(Math.max(0, q.qty - Math.max(0, spent - carried))), carried: r4(Math.max(0, carried - spent))};
   });
 }
 
 /** How many of `qty` new units go past the allowance (0 while within quota). One overage event per usage entry. */
 export function overageOf(state: RetainerView, usage: Pick<Usage, 'period' | 'item_id' | 'qty'>): number {
-  const line = state.periods.find(p => p.period === usage.period)?.lines.find(l => l.item_id === usage.item_id);
-  if (!line) return 0;
-  const before = Math.max(0, line.used - line.allowance);
-  const after = Math.max(0, line.used + usage.qty - line.allowance);
-  return r4(after - before);
+  const periods = structuredClone(state.periods), at = periods.findIndex(p => p.period === usage.period);
+  return at < 0 ? 0 : use(periods, at, usage.item_id, usage.qty);
 }
 
 /** The lines a `period_close` entry records. */

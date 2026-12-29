@@ -3,6 +3,7 @@ import {gstFromExclusive, isGstLabel, placeOfSupply, type PlaceOfSupply, type Su
 import {computeAgreement, type LedgerEntry} from './ledger';
 import {scheduleMinor} from './money';
 import {mulPct, safe, sumMinor, toMinor} from './minor';
+import type {EarlierMoney, EarlierRetainer} from './retainer';
 import type {Scope} from './scope';
 
 // One set of agreement figures for the client page, statement, workspace and insights (owner: WS-01).
@@ -29,8 +30,8 @@ export type AgreementTotals = {
   currency: string;
   /** Fee after approved change orders, before tax; for a retainer, every month started so far. */
   fee: Minor;
-  /** Retainers only: months started so far. */
-  months?: number;
+  /** Retainers only: months started so far, and those started under the versions this one replaced (AGR-01). */
+  months?: number; earlier?: EarlierMoney;
   heads: AgreementTaxHead[];
   tax: Minor;
   total: Minor;
@@ -57,6 +58,8 @@ export type AgreementTotalsOptions = {
   supply?: SupplyType;
   /** Or what decides it: the seller's GST state and the client's location (lib/gst.ts placeOfSupply). */
   place?: Parameters<typeof placeOfSupply>[0];
+  /** AGR-01: what the retainer versions this one replaced leave behind (earlierRetainer). */
+  earlier?: EarlierRetainer;
 };
 
 /** `entries` are those of the baseline whose `content` is given, in sequence order. */
@@ -64,10 +67,10 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
   const currency = content.currency;
   const version = entries[0]?.baseline_version ?? 0;
   const own = entries.filter(e => e.baseline_version === version);
-  const agreement = computeAgreement(content, version, own);
+  const agreement = computeAgreement(content, version, own, opts.earlier);
   const baseFee = toMinor(content.fee, currency);
   const change_orders = sumMinor(agreement.change_orders.filter(c => c.status === 'approved').map(c => toMinor(c.fee_delta, currency)));
-  const fee = sumMinor([safe(BigInt(baseFee) * BigInt(agreement.months ?? 1)), change_orders]); // MON-18: a retainer's fee is per month started
+  const fee = sumMinor([safe(BigInt(baseFee) * BigInt(agreement.months ?? 1)), change_orders, agreement.earlier?.fee_minor ?? 0]); // MON-18: a retainer's fee is per month started
 
   const place = opts.place?.seller_state ? placeOfSupply(opts.place) : null;
   const supply: SupplyType = opts.supply ?? place?.supply ?? 'none';
@@ -86,7 +89,7 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
   const total = sumMinor([fee, tax]), baseTotal = sumMinor([baseFee, baseTax]);
   const milestones = scheduleMinor(content, baseTotal);
   return {
-    currency, fee, ...(agreement.months ? {months: agreement.months} : {}), heads: now.heads, tax, total,
+    currency, fee, ...(agreement.months ? {months: agreement.months} : {}), ...(agreement.earlier ? {earlier: agreement.earlier} : {}), heads: now.heads, tax, total,
     deposit: mulPct(baseTotal, content.deposit_pct ?? 0),
     milestones,
     baseline: {fee: baseFee, tax: baseTax, total: baseTotal},

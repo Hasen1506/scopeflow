@@ -64,7 +64,7 @@ export async function GET(request: Request, ctx: Ctx) {
     let ledger = null;
     if (inForce) {
       const l = await loadLedger(row.project_id, {forClient: true});
-      if (l.baseline?.id === row.id) ledger = {entries: l.entries, agreement: l.agreement, anchors: l.anchors, head: l.head, seal: l.seal, signatures: l.signatures, waiting_version: l.superseding?.status === 'pending' ? l.superseding.version : null, invoices: await clientInvoices(row.project_id, row.version, l.entries, timezone, JSON.parse(row.content)), online_payments: !row.readonly && paymentsStatus(process.env, content.currency).enabled};
+      if (l.baseline?.id === row.id) ledger = {entries: l.entries, agreement: l.agreement, earlier: l.earlier, anchors: l.anchors, head: l.head, seal: l.seal, signatures: l.signatures, waiting_version: l.superseding?.status === 'pending' ? l.superseding.version : null, invoices: await clientInvoices(row.project_id, row.version, l.entries, timezone, JSON.parse(row.content)), online_payments: !row.readonly && paymentsStatus(process.env, content.currency).enabled};
     }
     // AGR-10: a client asked for a second answer sees which agreement it replaces and that their money carries over.
     let replaces: {version: number; paid: number; currency: string} | null = null;

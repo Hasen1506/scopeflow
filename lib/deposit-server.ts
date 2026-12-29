@@ -17,7 +17,7 @@ export type DepositRow = {id: string; order_id: string; amount_minor: number | s
 async function money(projectId: string, version: number, content: Scope) {
   const ledger = await loadLedger(projectId, {forClient: true});
   const own = ledger.entries.filter(e => e.baseline_version === version);
-  const totals = agreementTotals(content, own);
+  const totals = agreementTotals(content, own, {earlier: ledger.earlier});
   const state = moneyState(ledger.entries, {baseline_version: version, currency: content.currency, total: totals.total, deposit: totals.deposit});
   return {ledger, totals, state};
 }

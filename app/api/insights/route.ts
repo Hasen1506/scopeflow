@@ -1,5 +1,5 @@
 import {db, json, owner, allowRead, failure} from '@/lib/server';
-import {computeAgreement, paymentsOf, type LedgerEntry, feeToDate} from '@/lib/ledger';
+import {computeAgreement, earlierRetainer, paymentsOf, type LedgerEntry, feeToDate} from '@/lib/ledger';
 import {computeInsights, filterOptions, filterProjects, insightsCsv, mergeBaselines, RBI_BANK_RATE_PCT, type InsightsFilter, type InvoiceFact, type ProjectAgreement} from '@/lib/insights';
 import {totals} from '@/lib/money';
 import {senderPays, type Scope} from '@/lib/scope';
@@ -49,7 +49,8 @@ export async function GET(request: Request) {
     // MON-14: insights are about work you are paid for. Agreements where you are the one paying are left out.
     const all: ProjectAgreement[] = [...versionsBy.entries()].filter(([, versions]) => !senderPays(JSON.parse(versions[versions.length - 1].content) as Scope)).map(([projectId, versions]) => {
       const entries = byProject.get(projectId) ?? [];
-      const folded = versions.map(v => ({content: JSON.parse(v.content) as Scope, agreement: computeAgreement(JSON.parse(v.content) as Scope, v.version, entries.filter(e => e.baseline_version === v.version))}));
+      const signed = versions.map(v => ({version: v.version, content: JSON.parse(v.content) as Scope}));
+      const folded = signed.map(v => ({content: v.content, agreement: computeAgreement(v.content, v.version, entries.filter(e => e.baseline_version === v.version), earlierRetainer(signed, entries, v.version))}));
       const content = folded[folded.length - 1].content, agreement = mergeBaselines(folded.map(f => f.agreement));
       return {
         project_id: projectId, title: content.title, client: content.client, agreement,

@@ -35,7 +35,8 @@ export async function GET(request:Request,ctx:Ctx){try{const auth=await ownerAut
 export async function POST(request:Request,ctx:Ctx){try{
  if(!safeOrigin(request))return json({error:'Origin not allowed.'},403);const auth=await ownerAuth(request);if(!auth)return json({error:'Sign in required.'},401);if(!auth.scopes.includes('scopes:write'))return json({error:'This credential cannot save versions.'},403);const user=auth.user,session=auth.via==='session';const {id}=await ctx.params;
  const p=await db().prepare('SELECT latest,archived FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id,user).first<{latest:number;archived:string|null}>();if(!p)return json({error:'Project not found.'},404);
- if(p.archived)return json({error:'This project is archived. Restore it before saving a new version.',code:'archived'},409);
+ const isArchived=()=>json({error:'This project is archived. Restore it before saving a new version.',code:'archived'},409);
+ if(p.archived)return isArchived();
  if(!await allowWrite('owner:'+user))return json({error:'Write limit reached. Try again in a minute.'},429);
  let raw;try{raw=await body(request);}catch{return json({error:'Provide valid JSON under 24 KB.'},400);}
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return json({error:'Provide a revision object.'},400);
@@ -47,13 +48,18 @@ export async function POST(request:Request,ctx:Ctx){try{
  // SF-06: a new version replaces the approved agreement, including approved change
  // orders and recorded rounds. Never do that silently.
  // AGR-04: the agreement at stake is the newest approved version, also when a draft or a refused version came after it.
- const latest=await db().prepare("SELECT v.version,(SELECT COUNT(*) FROM ledger_entries e WHERE e.project_id=v.project_id AND e.baseline_version=v.version) AS entries FROM versions v WHERE v.project_id=? AND v.status='approved' ORDER BY v.version DESC LIMIT 1").bind(id).first<{version:number;entries:number}>();
- if(latest&&Number(latest.entries)>0&&raw.supersede_agreement!==true)return json({error:`Version ${latest.version} is an approved agreement with ${latest.entries} ledger ${Number(latest.entries)===1?'entry':'entries'} (change orders, rounds or delays). A new version replaces that agreement once approved. Start the revision from the current agreement, then confirm with supersede_agreement: true.`,code:'agreement_has_ledger',ledger_entries:Number(latest.entries),agreement_version:latest.version},409);
+ const replaces=async()=>{const latest=await db().prepare("SELECT v.version,(SELECT COUNT(*) FROM ledger_entries e WHERE e.project_id=v.project_id AND e.baseline_version=v.version) AS entries FROM versions v WHERE v.project_id=? AND v.status='approved' ORDER BY v.version DESC LIMIT 1").bind(id).first<{version:number;entries:number}>();
+  return latest&&Number(latest.entries)>0&&raw.supersede_agreement!==true?json({error:`Version ${latest.version} is an approved agreement with ${latest.entries} ledger ${Number(latest.entries)===1?'entry':'entries'} (change orders, rounds or delays). A new version replaces that agreement once approved. Start the revision from the current agreement, then confirm with supersede_agreement: true.`,code:'agreement_has_ledger',ledger_entries:Number(latest.entries),agreement_version:latest.version},409):null;};
+ {const refused=await replaces();if(refused)return refused;}
  const version=p.latest+1,vid=crypto.randomUUID(),token=secret(),now=new Date().toISOString();
  let result;
+ // AGR-12: archiving, an approval or a new entry since the checks above is seen here, under the project lock.
  // Advance `latest` first; the version row is inserted only if that succeeded (no orphan rows).
- try{result=await db().batch([db().prepare('UPDATE projects SET latest=?,link_issued=NULL WHERE id=? AND owner=? AND latest=?').bind(version,id,user,p.latest),db().prepare('INSERT INTO versions (id,project_id,version,token,content,status,created) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE id=? AND latest=?)').bind(vid,id,version,token,JSON.stringify(input.data),'pending',now,id,version)],{lock:lockKey('project',id)});}catch(e){if(String(e).includes('UNIQUE'))return json({error:'Another revision was saved. Refresh before retrying.'},409);throw e;}
- if(!result[0].meta.changes||!result[1].meta.changes)return json({error:'Another revision was saved. Refresh before retrying.'},409);
+ try{result=await db().batch([db().prepare(`UPDATE projects SET latest=?,link_issued=NULL WHERE id=? AND owner=? AND latest=? AND archived IS NULL${raw.supersede_agreement===true?'':" AND NOT EXISTS (SELECT 1 FROM ledger_entries e WHERE e.project_id=projects.id AND e.baseline_version=(SELECT MAX(version) FROM versions WHERE project_id=projects.id AND status='approved'))"}`).bind(version,id,user,p.latest),db().prepare('INSERT INTO versions (id,project_id,version,token,content,status,created) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE id=? AND latest=?)').bind(vid,id,version,token,JSON.stringify(input.data),'pending',now,id,version)],{lock:lockKey('project',id)});}catch(e){if(String(e).includes('UNIQUE'))return json({error:'Another revision was saved. Refresh before retrying.'},409);throw e;}
+ if(!result[0].meta.changes||!result[1].meta.changes){
+  const now=await db().prepare('SELECT latest,archived FROM projects WHERE id=?').bind(id).first<{latest:number;archived:string|null}>();
+  return now?.archived?isArchived():now?.latest===p.latest&&await replaces()||json({error:'Another revision was saved. Refresh before retrying.'},409);
+ }
  const scope={id:vid,project_id:id,version,revoked:0,content:input.data,status:'pending',created:now,signer:null,comment:null,decided:null,sealed:false};
  return json({scope:session?{...scope,token}:scope,review_path:session?`/review/${token}`:null,...(session?{}:{review_link:LINK_HINT})},201);
 }catch(e){return closed(e)??failure(e);}}
@@ -79,9 +85,11 @@ export async function PATCH(request:Request,ctx:Ctx){try{
  if(d.client_email!==undefined||d.client_phone!==undefined||d.require_otp!==undefined||d.otp_channel!==undefined||d.cosigners!==undefined){const refused=await requireFreshSession(auth);if(refused)return refused;}
  // C5: once any version was sent, the client contact changes only through POST /contact-change (old address notified, signed record).
  const changesEmail=d.client_email!==undefined&&(d.client_email||null)!==(current.client_email??null),changesPhone=d.client_phone!==undefined&&(d.client_phone||null)!==(current.client_phone??null);
- if((changesEmail||changesPhone)&&await contactLocked(id))return json({error:'The client contact is locked because this project was already sent. Use “Change client contact”: the old address is told about the change and it is recorded.',code:'contact_locked'},409);
+ const contactFixed=()=>json({error:'The client contact is locked because this project was already sent. Use “Change client contact”: the old address is told about the change and it is recorded.',code:'contact_locked'},409);
+ if((changesEmail||changesPhone)&&await contactLocked(id))return contactFixed();
  // M17: countersigning roles are frozen into the version at first send; change them with a new version.
- if(d.cosigners!==undefined&&await freezeRoles(id,current.latest)!==null)return json({error:'Countersigning roles were fixed when this version was sent. Save a new version to change them.',code:'roles_frozen'},409);
+ const rolesFixed=()=>json({error:'Countersigning roles were fixed when this version was sent. Save a new version to change them.',code:'roles_frozen'},409);
+ if(d.cosigners!==undefined&&await freezeRoles(id,current.latest)!==null)return rolesFixed();
  const email=d.client_email!==undefined?d.client_email:(current.client_email??'');
  const phone=d.client_phone!==undefined?d.client_phone:(current.client_phone??'');
  const channel=(d.otp_channel??current.otp_channel??'email') as OtpChannel;
@@ -111,8 +119,10 @@ export async function PATCH(request:Request,ctx:Ctx){try{
  if(d.legal_hold_reason!==undefined){sets.push('legal_hold_reason=?');values.push(d.legal_hold_reason||null);}
  if(d.inbound!==undefined&&!(d.inbound==='on'&&current.inbound_token)){sets.push('inbound_token=?');values.push(d.inbound==='off'?null:inboundToken());}
  // Nothing to change (e.g. turning on an inbound address that is already on): answer with the current settings.
- const row=await (sets.length?db().prepare(`UPDATE projects SET ${sets.join(',')} WHERE id=? AND owner=? RETURNING ${PROJECT_COLUMNS}`).bind(...values,id,auth.user):db().prepare(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE id=? AND owner=?`).bind(id,auth.user)).first<ProjectRow>();
- if(!row)return json({error:'Project not found.'},404);
+ // AGR-12: a send since the checks above fixed the contact or the roles; the project lock orders the two.
+ const unsent=[...(changesEmail||changesPhone?['']:[]),...(d.cosigners!==undefined?[' AND l.version=projects.latest']:[])];
+ const row=await (sets.length?db().prepare(`UPDATE projects SET ${sets.join(',')} WHERE id=? AND owner=?${unsent.map(v=>` AND NOT EXISTS (SELECT 1 FROM scopeflow.version_links l WHERE l.project_id=projects.id AND l.first_sent IS NOT NULL${v})`).join('')} RETURNING ${PROJECT_COLUMNS}`).bind(...values,id,auth.user).lock(lockKey('project',id)):db().prepare(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE id=? AND owner=?`).bind(id,auth.user)).first<ProjectRow>();
+ if(!row)return (changesEmail||changesPhone)&&await contactLocked(id)?contactFixed():unsent.length&&d.cosigners!==undefined?rolesFixed():json({error:'Project not found.'},404);
  return json({project:{id,...projectSettings(row)}});
 }catch(e){return closed(e)??failure(e);}}
 

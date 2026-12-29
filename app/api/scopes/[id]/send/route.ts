@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {lockKey} from '@/db/client';
 import {getUser} from '@/lib/auth/server';
 import {db, json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {publicUrl} from '@/lib/origin';
@@ -6,7 +7,8 @@ import {brandEmail, clientEmailSchema, mailConfig, mailtoLink, signatureEmail, l
 import {checkCaps, knownDomain, MailCapError, reminderKey, sendViaOutbox} from '@/lib/mail-outbox';
 import {routeFor} from '@/lib/mail-router';
 import {unsubscribeUrl} from '@/lib/unsubscribe';
-import {markFirstSent, recordOwnerContact} from '@/lib/owner-contact';
+import {recordOwnerContact} from '@/lib/owner-contact';
+import {markSent} from '@/lib/review-link';
 import {loadBrand} from '@/lib/brand-server';
 import type {Scope} from '@/lib/scope';
 type Ctx = {params: Promise<{id: string}>};
@@ -97,7 +99,8 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     const cls = reminder ? 'bulk' as const : 'transactional' as const;
     if (!routeFor(cls).length) {
-      await markFirstSent(id);
+      // AGR-07: the owner sends it from their own mail app, so the client has the link: contact and roles are fixed now.
+      await markSent(id, row.version, 'email');
       return json({sent: false, configured: false, reminder, to: email, ...fallback, ...sendState(project)});
     }
     const domain = email.split('@')[1] ?? '';
@@ -116,10 +119,9 @@ export async function POST(request: Request, ctx: Ctx) {
         const why = sent.status === 'suppressed' ? 'This address bounced or complained before, so ContractLock will not email it.' : sent.last_error ?? 'The email providers did not accept the message.';
         return json({error: why + ' Copy the link or use your mail app instead.', code: sent.status === 'suppressed' ? 'suppressed' : 'mail_failed', sent: false, configured: true, queued: sent.status === 'queued', to: email, ...fallback}, 502);
       }
-      await markFirstSent(id);
       const tracked = await db().prepare('UPDATE projects SET last_sent=?, reminders=CASE WHEN ? AND sent_version=? THEN reminders+1 WHEN ? THEN 1 ELSE 0 END, sent_version=? WHERE id=? AND owner=? AND owner_deleted IS NULL AND (NOT ? OR last_sent IS NOT DISTINCT FROM ?) RETURNING last_sent,sent_version,reminders')
         // One reminder is counted once, whichever request or job gets here first.
-        .bind(new Date().toISOString(), reminder, row.version, reminder, row.version, id, user.userId, reminder, project.last_sent).first<ProjectRow>();
+        .bind(new Date().toISOString(), reminder, row.version, reminder, row.version, id, user.userId, reminder, project.last_sent).lock(lockKey('project', id)).first<ProjectRow>();
       return json({sent: true, configured: true, reminder, to: email, provider: sent.provider, message_id: sent.provider_message_id, ...sendState(tracked ?? project)});
     } catch (e) {
       if (e instanceof MailCapError) return json({error: e.message, code: e.code}, 429, {'Retry-After': String(e.retryAfter)});

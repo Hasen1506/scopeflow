@@ -3,7 +3,7 @@ import {z} from 'zod';
 import {db, json, ownerAuth, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {publicUrl} from '@/lib/origin';
 import {drainNotifyEvents} from '@/lib/notify';
-import {markFirstSent} from '@/lib/owner-contact';
+import {markSent} from '@/lib/review-link';
 import {loadLedger} from '@/lib/ledger-server';
 import {totals} from '@/lib/money';
 import {formatMoney} from '@/lib/scope';
@@ -77,8 +77,11 @@ export async function POST(request: Request, ctx: Ctx) {
   try {
     const a = await access(request, ctx);
     if ('error' in a) return a.error;
-    if (!shared.safeParse(a.raw).success) return json({error: 'Provide shared: whatsapp or link.'}, 400);
-    await markFirstSent(a.id);
+    const input = shared.safeParse(a.raw);
+    if (!input.success) return json({error: 'Provide shared: whatsapp or link.'}, 400);
+    // AGR-07: the link shared is the one GET gave: the version in force, else the latest.
+    const v = await db().prepare(`SELECT COALESCE(${IN_FORCE},p.latest) AS version FROM projects p WHERE p.id=?`).bind(a.id).first<{version: number}>();
+    await markSent(a.id, v!.version, input.data.shared === 'whatsapp' ? 'whatsapp' : 'copy');
     return json({recorded: true});
   } catch (e) { return failure(e); }
 }
