@@ -233,14 +233,14 @@ test('MON-01, TRU-08: cancelling keeps the paid period, and a last charge does n
   assert.equal(plan(account).status, 'cancelled');
 });
 
-test('MON-01: days left on a plan become days on the next one, before its first charge', async () => {
+test('MON-01, MON-PAY-17m: time left on a plan becomes time on the next one, to the second, before its first charge', async () => {
   const account = 'fixture-' + randomUUID(), day = 86400_000;
   Object.assign(process.env, {RAZORPAY_BILLING_PLAN_AGENCY_MONTH: 'plan_agency', RAZORPAY_BILLING_PLAN_PRO_YEAR: 'plan_year'});
   await B.applyPlanUpdate('razorpay', randomUUID(), 'subscription.activated', event({owner: account, subscription: 'sub_old' + account.slice(-6), period_end: new Date(Date.now() + 20 * day).toISOString()}));
   asked = []; failing = false;
-  // 20 of 30 days of Pro at 299 are worth 199.33, which buys 5.99 days of Studio & Agency at 999: 6 days.
+  // 20 of 30 days of Pro at 299 are worth 199.33, which buys 5.99 days of Studio & Agency at 999: 517,190 seconds.
   const c = await B.startCheckout(account, 'agency', 'month', 'INR', 'http://localhost:5173');
-  assert.ok(Math.abs(Date.parse(c.first_charge) - (Date.now() + 6 * day)) < 60_000, c.first_charge);
+  assert.ok(Math.abs(Date.parse(c.first_charge) - (Date.now() + 517_190_000)) < 60_000, c.first_charge);
   const sent = JSON.parse(asked[0].slice(asked[0].indexOf('{')));
   assert.equal(new Date(sent.start_at * 1000).toISOString(), c.first_charge);
   assert.equal(plan(account).plan, 'pro', 'an unfinished checkout changes nothing');

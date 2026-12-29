@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {selfCheck} from '@/lib/self-check';
 import {sayOwnerError} from '@/lib/i18n/owner-errors';
-import {planCreditDays} from '@/lib/plans';
+import {planCreditSeconds} from '@/lib/plans';
 
 const reply = (data, status = 200) => new Response(JSON.stringify(data), {status, headers: {'Content-Type': 'application/json'}});
 async function run(env, answers = {}, mailTo = null) {
@@ -69,10 +69,10 @@ test('an owner reads common failures in the app’s language, and the exact word
 
 test('MON-01: unused plan days are worth what was paid for them', () => {
   const now = Date.parse('2027-01-10T00:00:00Z'), row = (plan, interval, days, status = 'active') => ({plan, interval, status, period_end: new Date(now + days * 86400_000).toISOString()});
-  assert.equal(planCreditDays(row('pro', 'month', 20), 'agency', 'month', 'INR', now), 6); // 20 × 9.967 / 33.3 = 5.99
-  assert.equal(planCreditDays(row('agency', 'month', 15), 'pro', 'month', 'INR', now), 51); // 15 × 33.3 / 9.967 = 50.1
-  assert.equal(planCreditDays(row('pro', 'month', 30), 'pro', 'year', 'INR', now), 37); // 299 / (2990/365) = 36.5
-  assert.equal(planCreditDays(row('pro', 'month', -1), 'agency', 'month', 'INR', now), 0);
-  assert.equal(planCreditDays(row('pro', 'month', 20, 'halted'), 'agency', 'month', 'INR', now), 0, 'a failed payment bought nothing');
-  assert.equal(planCreditDays(null, 'pro', 'month', 'INR', now), 0);
+  assert.equal(planCreditSeconds(row('pro', 'month', 20), 'agency', 'month', 'INR', now), 517190); // 20 × 9.967 / 33.3 = 5.99 days
+  assert.equal(planCreditSeconds(row('agency', 'month', 15), 'pro', 'month', 'INR', now), 4330114); // 15 × 33.3 / 9.967 = 50.1 days
+  assert.equal(planCreditSeconds(row('pro', 'month', 30), 'pro', 'year', 'INR', now), 3153600); // 299 / (2990/365) = 36.5 days
+  assert.equal(planCreditSeconds(row('pro', 'month', -1), 'agency', 'month', 'INR', now), 0);
+  assert.equal(planCreditSeconds(row('pro', 'month', 20, 'halted'), 'agency', 'month', 'INR', now), 0, 'a failed payment bought nothing');
+  assert.equal(planCreditSeconds(null, 'pro', 'month', 'INR', now), 0);
 });

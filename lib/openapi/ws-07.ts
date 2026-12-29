@@ -23,6 +23,7 @@ export const fragment: OpenApiFragment = {
         evidence: {$ref: '#/components/schemas/ClientReviewEvidence'},
         newer_version: {type: 'integer', nullable: true, description: 'L12 (WS-02): the newer version number.'},
         newer_url: nstr,
+        currency_fixed: {...nstr, description: 'Set on a waiting version in another currency than the agreement it would replace, once money is on the record: the agreement’s currency. Such a version cannot be approved (409 currency_fixed); asking for changes works.'},
         link_expires_text: {...nstr, description: 'WS-02: server-written expiry wording.'},
         readonly: {type: 'boolean', description: 'H4/H10: the link is closed for new changes.'},
         readonly_reason: {type: 'string', enum: ['revoked', 'rotated', 'account_closed'], nullable: true},

@@ -100,7 +100,7 @@ Set these values securely in the Render service:
 | `DATABASE_MIGRATION_URL` | Owner-role connection string for migrations (C7); secret. |
 | `SCOPEFLOW_TRUSTED_PROXY` / `SCOPEFLOW_TRUSTED_HOPS` | `cloudflare` / `1` (H3): the client address is `cf-connecting-ip` from a Cloudflare edge, else the right-most X-Forwarded-For hop Render appended. Never the left-most value. |
 | `SCOPEFLOW_ADMIN_TOKEN` | Operator token for `/api/readiness`, `/api/analytics` and the cron callbacks (falls back to `SCOPEFLOW_CRON_SECRET`). |
-| `SCOPEFLOW_TSA_URL` | RFC 3161 timestamp authority; the Blueprint defaults to `https://freetsa.org/tsr`. |
+| `SCOPEFLOW_TSA_URL` | RFC 3161 timestamp authority; the Blueprint defaults to DigiCert, `http://timestamp.digicert.com`, as the app does. A service made from an older Blueprint has FreeTSA here until the Blueprint is synced; its stamps count only with FreeTSA's certificate in `SCOPEFLOW_TSA_CA`. |
 | `SCOPEFLOW_ENCRYPTION_KEY` | 32-byte base64 key-encryption key for secrets at rest (`lib/crypto-box.ts`). |
 | `SCOPEFLOW_ANALYTICS`, `POSTHOG_KEY`, `POSTHOG_HOST` | Product analytics (SF-14): `on`/`off`; optional PostHog EU export. |
 | `SCOPEFLOW_SIGNING_SECRET` | Random value of at least 32 characters (`openssl rand -base64 48`); the Blueprint generates it. Seeds the Ed25519 key that signs client decisions and ledger entries. Keep it stable; when rotating, put the old value in `SCOPEFLOW_SIGNING_SECRET_PREVIOUS` (comma-separated) so old records still verify. Without it production reports 503 `signing_not_dedicated`. |

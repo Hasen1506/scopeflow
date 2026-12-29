@@ -191,10 +191,3 @@ test('MON-PAY-17: the partner mode is read without the spaces around it', async 
   const mode = async value => { let sent; await rz.exchangeCode({clientId: 'c', clientSecret: 's'}, 'code', 'https://x.test', async (_u, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({access_token: 'a', public_token: 'p', razorpay_account_id: 'acc_1'})); }, {RAZORPAY_PARTNER_MODE: value}); return sent.mode; };
   assert.deepEqual([await mode('live '), await mode('LIVE'), await mode('test'), await mode(undefined)], ['live', 'live', 'test', 'test']);
 });
-test('MON-PAY-17: days left on a plan are rounded up to a whole day of the next one, and never more', () => {
-  fc.assert(fc.property(fc.constantFrom('pro', 'agency'), fc.constantFrom('month', 'year'), fc.constantFrom('pro', 'agency'), fc.constantFrom('month', 'year'), fc.integer({min: 1, max: 365}), (from, every, to, interval, left) => {
-    const price = (id, i) => (i === 'year' ? P.PLANS[id].price.INR_year / 365 : P.PLANS[id].price.INR / 30), worth = left * price(from, every) / price(to, interval);
-    const days = P.planCreditDays({plan: from, status: 'active', interval: every, period_end: iso(left)}, to, interval, 'INR', NOW);
-    assert.ok(days >= worth - 1e-6 && days < worth + 1, `${days} for ${worth}`);
-  }));
-});

@@ -1,5 +1,5 @@
 import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
-import {GRACE_DAYS, PLANS, isPlanId, planCreditDays, resolvePlan, type Limits, type PlanId, type PlanRow, type PlanState} from './plans';
+import {GRACE_DAYS, PLANS, isPlanId, planCreditSeconds, resolvePlan, type Limits, type PlanId, type PlanRow, type PlanState} from './plans';
 import {checkGstin} from './gstin';
 import {gstFromInclusive} from './gst';
 import {localServer} from './origin';
@@ -98,8 +98,9 @@ export function razorpayEventToUpdate(event: unknown): PlanUpdate | null {
   const notes = obj(sub.notes), plan = isPlanId(notes.plan) ? notes.plan : null;
   const base = {owner: typeof notes.owner === 'string' ? notes.owner : null, subscription: sub.id, customer: typeof sub.customer_id === 'string' ? sub.customer_id : null, plan, interval: asInterval(notes.interval), period_end: unixIso(sub.current_end), ...madeAt(e.created_at)};
   switch (name) {
-    // Bought with days left on another plan: the payment method is confirmed, the plan runs now and the first charge is at start_at.
-    case 'subscription.authenticated': return notes.credit_days && unixIso(sub.start_at) ? {...base, status: 'active', period_end: unixIso(sub.start_at)} : {...base, status: 'pending'};
+    // Bought with time left on another plan: the payment method is confirmed, the plan runs now and the first charge is at start_at.
+    // Checkouts started before 29 December 2026 say credit_days; what they were promised stands.
+    case 'subscription.authenticated': return (notes.credit_seconds || notes.credit_days) && unixIso(sub.start_at) ? {...base, status: 'active', period_end: unixIso(sub.start_at)} : {...base, status: 'pending'};
     case 'subscription.activated': case 'subscription.resumed': return {...base, status: 'active'};
     case 'subscription.charged': return {...base, status: 'active', payment: typeof pay.id === 'string' && typeof pay.amount === 'number' && pay.amount > 0 ? {id: pay.id, amount_minor: pay.amount, currency: String(pay.currency ?? 'INR').toUpperCase(), period_start: unixIso(sub.current_start), period_end: unixIso(sub.current_end)} : null};
     case 'subscription.pending': return {...base, status: null}; // a retry is under way; keep the plan
@@ -239,9 +240,9 @@ export async function startCheckout(owner: string, plan: PlanId, interval: Inter
   const current = await planRowFor(owner);
   if (current && current.plan === plan && current.interval === interval && current.status === 'active') throw new BillingError(`You are already on ${PLANS[plan].name}.`, 409, 'already_subscribed');
   let subscription: string, url: string, customer: string | null = null;
-  // Razorpay gives nothing back for unused days, so they are given as days on the new plan (Stripe credits its own).
-  const creditDays = provider === 'razorpay' && current?.provider === 'razorpay' ? planCreditDays(current, plan, interval, 'INR', Date.now()) : 0;
-  const firstCharge = creditDays ? Math.floor(Date.now() / 1000) + creditDays * 86400 : null;
+  // Razorpay gives nothing back for unused time, so it is given as time on the new plan (Stripe credits its own).
+  const at = Date.now(), credit = provider === 'razorpay' && current?.provider === 'razorpay' ? planCreditSeconds(current, plan, interval, 'INR', at) : 0;
+  const firstCharge = credit ? Math.ceil(at / 1000) + credit : null;
   if (localDouble(env)) {
     subscription = 'sub_local_' + randomUUID().replaceAll('-', '').slice(0, 14);
     url = `/plans/checkout?subscription=${subscription}`;
@@ -249,7 +250,7 @@ export async function startCheckout(owner: string, plan: PlanId, interval: Inter
     const r = razorpayBilling(env)!, planId = r.planId(plan, interval);
     if (!planId) billingUnavailable(`Set RAZORPAY_BILLING_PLAN_${plan.toUpperCase()}_${interval.toUpperCase()} to sell this plan.`);
     const res = await startAt('Razorpay', r.api + '/v1/subscriptions', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(r.keyId + ':' + r.keySecret).toString('base64')},
-      body: JSON.stringify({plan_id: planId, total_count: interval === 'year' ? 10 : 120, customer_notify: 1, ...(firstCharge ? {start_at: firstCharge} : {}), notes: {owner, plan, interval, ...(creditDays ? {credit_days: String(creditDays)} : {})}})});
+      body: JSON.stringify({plan_id: planId, total_count: interval === 'year' ? 10 : 120, customer_notify: 1, ...(firstCharge ? {start_at: firstCharge} : {}), notes: {owner, plan, interval, ...(credit ? {credit_seconds: String(credit)} : {})}})});
     const data = await res.json().catch(() => ({})) as {id?: string; short_url?: string};
     if (!res.ok || !data.id || !data.short_url) throw new BillingError('Razorpay did not start the subscription. Try again in a minute.', 502, 'provider_error');
     subscription = data.id; url = data.short_url;
@@ -270,7 +271,7 @@ export async function startCheckout(owner: string, plan: PlanId, interval: Inter
     await db.prepare('INSERT INTO scopeflow.accounts_plans (owner,plan,status,provider,provider_subscription,provider_customer,interval,updated) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (owner) DO UPDATE SET plan=excluded.plan,status=excluded.status,provider=excluded.provider,provider_subscription=excluded.provider_subscription,provider_customer=excluded.provider_customer,interval=excluded.interval,period_end=NULL,grace_until=NULL,event_at=NULL,updated=excluded.updated')
       .bind(owner, plan, 'pending', provider, subscription, customer, interval, now).run();
   }
-  await auditEvent(owner, 'billing.checkout_started', {plan, interval, provider, currency, ...(creditDays ? {credit_days: creditDays} : {})});
+  await auditEvent(owner, 'billing.checkout_started', {plan, interval, provider, currency, ...(credit ? {credit_seconds: credit} : {})});
   return {provider, url, ...(firstCharge ? {first_charge: new Date(firstCharge * 1000).toISOString()} : {}), subscription, local_double: localDouble(env)};
 }
 

@@ -56,6 +56,7 @@
   "decide.keepsOld": "Até lá, seu acordo continua sendo a versão {version}.",
   "decide.replaces": "Ao aprovar, você substitui a versão {version}, que já tinha aprovado.",
   "decide.paused": "A aprovação está suspensa no momento. O ContractLock não consegue assinar registros agora, então sua resposta não poderia ser salva. Você pode ler tudo nesta página; volte um pouco mais tarde ou avise quem enviou.",
+  "decide.currency": "Esta versão está em uma moeda diferente da do dinheiro já registrado neste acordo, por isso não pode ser aprovada. Peça mudanças abaixo, e quem enviou poderá enviá-la de novo na moeda do acordo.",
   "decide.name": "Seu nome",
   "decide.comment": "Comentários ou mudanças pedidas",
   "decide.commentHint": "· obrigatório para pedir mudanças",

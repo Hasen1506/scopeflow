@@ -56,6 +56,7 @@
   "decide.keepsOld": "Hasta que lo haga, su acuerdo sigue siendo la versión {version}.",
   "decide.replaces": "Al aprobar, esta versión reemplaza la versión {version}, que usted aprobó antes.",
   "decide.paused": "Por ahora no se puede aprobar. ContractLock no puede firmar registros en este momento, así que no se guardaría nada de lo que decida. Puede leer toda la página; vuelva un poco más tarde o avise a quien se la envió.",
+  "decide.currency": "Esta versión está en una moneda distinta de la del dinero ya registrado en este acuerdo, así que no se puede aprobar. Pida cambios abajo y quien la envió podrá volver a enviarla en la moneda del acuerdo.",
   "decide.name": "Su nombre",
   "decide.comment": "Comentarios o cambios que pide",
   "decide.commentHint": "· obligatorio para pedir cambios",

@@ -23,6 +23,7 @@ import {checkDecisionProof, releaseDecisionProof, maskAddress, signingBlocked, s
 import {canonical, formatExpiry} from '@/lib/evidence';
 import {resolveReviewToken, linkStateOf, diffBaseFor, newerPointer, senderOf, markSent, rolesFor, inviteCosigners, type ReviewLink} from '@/lib/review-link';
 import {sideView} from '@/lib/side-record-server';
+import {fixedCurrency, mayUseCurrency} from '@/lib/fixed-currency';
 import {onBaselineApproved} from '@/lib/ledger-hooks';
 import {withIdempotency} from '@/lib/idempotency';
 import {toResponse} from '@/lib/errors';
@@ -73,6 +74,8 @@ export async function GET(request: Request, ctx: Ctx) {
       const l = await loadLedger(row.project_id, {forClient: true}), currency = (l.content as {currency?: string} | null)?.currency;
       if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries, currency).paid};
     }
+    // MON-02: money came in after this version was sent in another currency. Said before anything is filled in; the POST refuses it.
+    const fixed = replaces && !row.readonly ? await fixedCurrency(row.project_id) : null, currency_fixed = fixed && fixed !== content.currency ? fixed : null;
     // PR F: the deposit due on signature, once approved. A read-only link takes no payment (H4).
     const dep = inForce ? await depositView(row.project_id, row.version, JSON.parse(row.content)) : null;
     const deposit = dep ? {...dep, enabled: dep.enabled && !row.readonly} : null;
@@ -110,7 +113,7 @@ export async function GET(request: Request, ctx: Ctx) {
     return json({
       scope, ...(brand ? {brand} : {}), sender: await senderName(row.owner), ...(own ? {own: true} : {}),
       previous: base.previous, previous_version: base.previous_version, compare_versions: base.compare_versions,
-      ledger, signing_key: publicSigningKey(), ...(deposit ? {deposit} : {}), ...(replaces ? {replaces} : {}), time_zone: zoneOrUtc(timezone),
+      ledger, signing_key: publicSigningKey(), ...(deposit ? {deposit} : {}), ...(replaces ? {replaces} : {}), ...(currency_fixed ? {currency_fixed} : {}), time_zone: zoneOrUtc(timezone),
       ...(expires ? {link_expires: expires, link_expires_text: formatExpiry(expires, timezone)} : {}),
       ...(identity_check ? {identity_check} : {}), ...(answer_check ? {answer_check} : {}), ...(cosign ? {cosign} : {}),
       // H4/WS-07: read-only links still show the record, ledger, invoices, receipt and statement.
@@ -166,6 +169,10 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
   // L1: the page computes canonical(content) of what it rendered; it must equal the stored content.
   const contentHash = await sha256(canonical(JSON.parse(row.content)));
   if (input.data.content_sha256 !== contentHash) return json({error: 'This version changed or did not load completely. Reload this review before deciding.', code: 'content_changed'}, 409);
+  // MON-02: money recorded since this version was sent stays in the agreement's currency. Looked at again in the write below.
+  const approving = input.data.decision === 'approved', currency = (JSON.parse(row.content) as {currency: string}).currency;
+  const otherCurrency = async () => { const fixed = approving ? await fixedCurrency(row.project_id) : null; return fixed && fixed !== currency ? json({error: `This version is in ${currency}, but money is already recorded on this agreement in ${fixed}, so it can’t be approved. Request changes to get it in ${fixed}.`, code: 'currency_fixed', currency: fixed}, 409) : null; };
+  { const refused = await otherCurrency(); if (refused) return refused; }
   // PR B + M14: the one-time code, when required, is bound to this decision and used once.
   const proof = await checkDecisionProof({versionId: row.id, requireOtp: !!row.require_otp, otpSession: input.data.otp_session, action: 'decision'});
   if (!proof.ok) return json({error: proof.error, code: proof.code}, proof.status);
@@ -179,9 +186,9 @@ async function decide(request: Request, row: ReviewLink, token: string, raw: unk
   const signature = await sealDecision(anchor, facts);
   if (!signature && signingBlocked()) { await releaseDecisionProof(row.id, input.data.otp_session, proof); return signingUnavailable(); }
   const before = await db().prepare("SELECT MAX(version) AS v FROM versions WHERE project_id=? AND status='approved'").bind(row.project_id).first<{v: number | null}>();
-  const r = await db().prepare("UPDATE versions SET status=?,signer=?,comment=?,decided=?,signature=?,decision_context=? WHERE id=? AND token=? AND revoked=0 AND status='pending' AND version=(SELECT latest FROM projects WHERE id=versions.project_id)").bind(input.data.decision, input.data.signer, input.data.comment, decided, signature, JSON.stringify(context), row.id, token).lock('scopeflow:project:' + row.project_id).run();
+  const r = await db().prepare(`UPDATE versions SET status=?,signer=?,comment=?,decided=?,signature=?,decision_context=? WHERE id=? AND token=? AND revoked=0 AND status='pending' AND version=(SELECT latest FROM projects WHERE id=versions.project_id)${approving ? ' AND ' + mayUseCurrency('versions.project_id', '?') : ''}`).bind(input.data.decision, input.data.signer, input.data.comment, decided, signature, JSON.stringify(context), row.id, token, ...(approving ? [currency] : [])).lock('scopeflow:project:' + row.project_id).run();
   if (!r.meta.changes) await releaseDecisionProof(row.id, input.data.otp_session, proof);
-  if (!r.meta.changes) return json({error: 'This version already has a decision or has been replaced. Ask the creator for the latest link.', code: 'already_decided'}, 409);
+  if (!r.meta.changes) return await otherCurrency() ?? json({error: 'This version already has a decision or has been replaced. Ask the creator for the latest link.', code: 'already_decided'}, 409);
   // A decided version was evidently sent: lock the contact (C5) and freeze its countersigning roles (M17).
   await markSent(row.project_id, row.version, 'decision', decided);
   if (input.data.decision === 'approved') {
