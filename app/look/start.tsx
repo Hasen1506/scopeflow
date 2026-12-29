@@ -15,7 +15,7 @@ export function Start({w, close}: {w: Ws; close: () => void}) {
   const sided = (scope: Scope): Scope => { const {payer: _p, ...rest} = scope; return pay ? {...rest, payer: 'sender'} : rest; };
   const go = (scope: Scope, message?: string) => { w.applyGuidedScope(sided(scope), message); close(); };
   // A blank page promises nothing yet: rounds of changes are asked about when the work is of a kind that has them.
-  const blank = async () => { close(); if (await w.parkAndNewScope()) w.setDraft(d => sided({...d, revisions: w.defaults.revisions ?? 0})); };
+  const blank = async () => { if (!(await w.parkAndNewScope())) return; close(); w.setDraft(d => sided({...d, revisions: w.defaults.revisions ?? 0})); };
   const others = pay
     ? [['/check', t.checkWords, t.checkWordsBody], ['/events', t.event, t.eventBody], ['/vault', t.keep, t.keepBody]] as const
     : null;

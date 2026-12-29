@@ -1,4 +1,5 @@
 import { normalizeDraft } from './editor';
+import { sameContent } from './same-content';
 import type { Scope } from './scope';
 
 export type ParkedDraft = {
@@ -9,22 +10,27 @@ export type ParkedDraft = {
 };
 
 export const MAX_PARKED_DRAFTS = 12;
+export const PARKING_FULL = '12 drafts are already set aside. Finish or discard one of them under Projects first; this one stays here.';
+export const PARKING_REFUSED = 'This browser could not set the draft aside, so it stays here. Save it as a scope, or free some space and try again.';
 
 export function parkedDraftsKey(account: string | null | undefined): string {
   return `termslock:parked-drafts:v1:${account || 'guest'}`;
 }
 
-function fingerprint(draft: Scope, clientEmail: string): string {
-  return JSON.stringify({
-    title: draft.title.trim(),
-    client: draft.client.trim(),
-    fee: Number.isFinite(draft.fee) ? draft.fee : 0,
-    deliverables: draft.deliverables.trim(),
-    items: draft.items ?? [],
-    exclusions: draft.exclusions.trim(),
-    notes: draft.notes.trim(),
+/** UX-12: the same draft means every field the same (tax, dates, milestones… too), or a changed one would replace the other. */
+function same(a: { draft: Scope; clientEmail: string }, b: { draft: Scope; clientEmail: string }): boolean {
+  const plain = ({ draft: d, clientEmail }: typeof a) => ({
+    ...d,
+    title: d.title.trim(),
+    client: d.client.trim(),
+    fee: Number.isFinite(d.fee) ? d.fee : 0,
+    deliverables: d.deliverables.trim(),
+    items: d.items ?? [],
+    exclusions: d.exclusions.trim(),
+    notes: d.notes.trim(),
     clientEmail: clientEmail.trim().toLowerCase(),
   });
+  return sameContent(plain(a), plain(b));
 }
 
 export function readParkedDrafts(
@@ -52,12 +58,13 @@ export function readParkedDrafts(
   }
 }
 
+/** False when the browser refused (storage full or blocked), so the caller keeps the draft on screen instead of losing it. */
 export function writeParkedDrafts(
   storage: Pick<Storage, 'setItem' | 'removeItem'> | null | undefined,
   account: string | null | undefined,
   list: readonly ParkedDraft[],
-): void {
-  if (!storage) return;
+): boolean {
+  if (!storage) return false;
   try {
     const key = parkedDraftsKey(account);
     if (list.length === 0) {
@@ -65,8 +72,9 @@ export function writeParkedDrafts(
     } else {
       storage.setItem(key, JSON.stringify(list.slice(0, MAX_PARKED_DRAFTS)));
     }
+    return true;
   } catch {
-    // storage unavailable or quota exceeded
+    return false;
   }
 }
 
@@ -76,8 +84,8 @@ export function upsertParkedDraft(
   clientEmail: string,
   opts?: { id?: string; now?: string },
 ): ParkedDraft[] {
-  const fp = fingerprint(draft, clientEmail);
-  const existing = list.find((d) => fingerprint(d.draft, d.clientEmail) === fp);
+  const mine = { draft, clientEmail };
+  const existing = list.find((d) => same(d, mine));
   const id =
     opts?.id ??
     existing?.id ??
@@ -90,7 +98,7 @@ export function upsertParkedDraft(
     draft: { ...draft },
     clientEmail: clientEmail.trim(),
   };
-  return [entry, ...list.filter((d) => d.id !== id && fingerprint(d.draft, d.clientEmail) !== fp)].slice(
+  return [entry, ...list.filter((d) => d.id !== id && !same(d, mine))].slice(
     0,
     MAX_PARKED_DRAFTS,
   );
@@ -98,4 +106,9 @@ export function upsertParkedDraft(
 
 export function removeParkedDraft(list: readonly ParkedDraft[], id: string): ParkedDraft[] {
   return list.filter((d) => d.id !== id);
+}
+
+/** UX-12: whether setting this draft aside would push the oldest one out of the list. */
+export function parkingIsFull(list: readonly ParkedDraft[], draft: Scope, clientEmail: string): boolean {
+  return list.length >= MAX_PARKED_DRAFTS && !list.some((d) => same(d, { draft, clientEmail }));
 }

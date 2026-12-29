@@ -35,6 +35,10 @@ export function linkDialogCopy(action: LinkAction, decided: boolean): LinkCopy {
   };
 }
 
+/** UX-02: the version after its link was revoked or replaced, from that call's own answer (its old link must not be handed out again). */
+export const afterLinkChange = <V extends {token: string; revoked?: number}>(v: V, r: {revoked?: boolean; review_path?: string}): V =>
+  ({...v, revoked: r.revoked ? 1 : 0, ...(r.review_path ? {token: r.review_path.split('/').pop()!} : {})});
+
 /** The note under a revoked version (approval step and decision history). */
 export const revokedNote = (decided: boolean) => decided
   ? 'Closed for new changes. Your client keeps a read-only copy.'
