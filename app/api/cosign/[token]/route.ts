@@ -11,6 +11,7 @@ import {cosignMessage} from '@/lib/cosign';
 import {zoneOrUtc} from '@/lib/time';
 import {canonical, evidenceStatement, maskAddress} from '@/lib/evidence';
 import {checkDecisionProof, signingBlocked, signingUnavailable} from '@/lib/identity';
+import {IN_FORCE} from '@/lib/ledger-server';
 import {resolveCosignToken, roleDestination} from '@/lib/cosign-server';
 import {recordEvidence} from '@/lib/record-evidence';
 import {checkedCosigns} from '@/lib/record-proofs';
@@ -76,8 +77,11 @@ export async function POST(request: Request, ctx: Ctx) {
     if (!signature && signingBlocked()) return signingUnavailable();
     const context = await decisionContext(request, r.owner, {channel: 'cosign_link', acknowledged: true, content_sha256: contentHash, ...identity});
     try {
-      await db().prepare('INSERT INTO version_cosigns (id,project_id,version,cosigner_id,role,signer,signed,signature,context) VALUES (?,?,?,?,?,?,?,?,?)')
-        .bind(crypto.randomUUID(), r.project_id, r.version, r.cosigner_id, r.role, cosign.signer, signed, signature, JSON.stringify(context)).run();
+      // AGR-04: under the lock an approval takes, so a version replaced since the check above is not countersigned.
+      const saved = await db().prepare(`INSERT INTO version_cosigns (id,project_id,version,cosigner_id,role,signer,signed,signature,context) SELECT ?,?,?,?,?,?,?,?,?
+        WHERE EXISTS (SELECT 1 FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.id=? AND v.status='approved' AND v.revoked=0 AND v.version=${IN_FORCE})`)
+        .bind(crypto.randomUUID(), r.project_id, r.version, r.cosigner_id, r.role, cosign.signer, signed, signature, JSON.stringify(context), r.id).lock('scopeflow:project:' + r.project_id).run();
+      if (!saved.meta.changes) return json({error: 'Only the current approved version can be countersigned.', code: 'not_approved'}, 409);
     } catch (e) {
       if (String(e).includes('UNIQUE') || String(e).includes('duplicate')) return json({error: `${r.role} has already countersigned this version.`, code: 'already_signed'}, 409);
       if (String(e).includes('closed this account')) return json({error: 'The creator closed their ContractLock account; this record is read-only.', code: 'account_closed'}, 409);

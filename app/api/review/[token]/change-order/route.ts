@@ -70,7 +70,7 @@ export async function POST(request: Request, ctx: Ctx) {
     if (wait) return json({error: wait, code: 'newer_version_pending'}, 409);
     // PR B: the creator's email-code requirement covers change-order decisions too (WS-02 helper).
     let identity: Record<string, unknown> = {};
-    const otp = await checkDecisionProof({versionId: row.id, requireOtp: !!row.require_otp, otpSession: input.data.otp_session});
+    const otp = await checkDecisionProof({versionId: row.id, requireOtp: !!row.require_otp, otpSession: input.data.otp_session, action: 'change_order', target: payload.ref_seq});
     if (!otp.ok) return json({error: otp.error, code: otp.code}, otp.status);
     if (otp.evidence) {
       const anchor = ledger.anchors[ledger.baseline.version];

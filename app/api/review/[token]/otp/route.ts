@@ -40,11 +40,14 @@ export async function POST(request: Request, ctx: Ctx) {
     if (!parsed.success) return json({error: 'Choose send or verify.'}, 400);
     // Saying that a kept photo or message is right has nothing to do with what else is waiting on this link.
     const kept = parsed.data.action === 'verify' || parsed.data.purpose === 'kept';
-    let action: OtpAction = 'decision', delivery = false, payment = false;
+    let action: OtpAction = 'decision', delivery = false, payment = false, only: number | null = null;
     if (row.status !== 'pending') {
       const ledger = row.status === 'approved' ? await loadLedger(row.project_id, {forClient: true}) : null;
       const mine = !!ledger?.agreement && ledger.baseline?.id === row.id;
       const changeOrder = mine && ledger!.agreement!.pending > 0;
+      // REC-05: a code asked for without naming the change order is still for that one when only one is waiting.
+      const waiting = mine ? ledger!.agreement!.change_orders.filter(c => c.status === 'proposed') : [];
+      only = waiting.length === 1 ? waiting[0].seq : null;
       delivery = mine && deliveriesOf(ledger!.entries.filter(e => e.baseline_version === row.version)).some(d => d.state !== 'accepted');
       payment = mine && senderPays(ledger!.content) && paymentAnswers(ledger!.entries).some(p => p.state !== 'arrived');
       if (!changeOrder && !delivery && !payment && !kept) return json({error: 'This version already has a decision and nothing is waiting for you.'}, 409);
@@ -68,7 +71,8 @@ export async function POST(request: Request, ctx: Ctx) {
         if (problem) return json({error: problem}, 409);
         action = 'kept';
       }
-      const target = action !== 'decision' && parsed.data.target != null ? String(parsed.data.target) : null;
+      const named = parsed.data.target ?? (action === 'change_order' ? only : null);
+      const target = action !== 'decision' && named != null ? String(named) : null;
       return sendCode(request, {versionId: row.id, projectId: row.project_id, version: row.version, owner: row.owner, title: (JSON.parse(row.content) as Scope).title, action, target}, channel, destination);
     }
     return verifyCode({versionId: row.id, channel, destination, cosignRole: null}, parsed.data.code);

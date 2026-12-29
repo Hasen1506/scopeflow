@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {db} from './server';
 import {sha256} from './ledger';
 import {verifyRecordDetailed, type SignatureCheck} from './signing';
+import {contactMessage} from './contact';
 import {cosignMessage} from './cosign';
 import {decisionFacts, decisionMessage, unsealedIsForged} from './decision-seal';
 import {evidenceMessageSync, type IdentityEvidence} from './otp-evidence';
@@ -31,6 +32,16 @@ export async function checkCosign(anchor: string, row: CosignRow): Promise<Check
 export async function checkedCosigns(projectId: string, version: number, anchor: string): Promise<CheckedCosign[]> {
   const rows = (await db().prepare('SELECT cosigner_id,role,signer,signed,signature,context FROM version_cosigns WHERE project_id=? AND version=? ORDER BY signed').bind(projectId, version).all<CosignRow>()).results;
   return Promise.all(rows.map(r => checkCosign(anchor, r)));
+}
+
+export type ContactChange = {field: string; from_masked: string | null; to_masked: string | null; reason: string; at: string; seal: ProofSeal};
+/** REC-12: every recorded change of the client's contact, with the verdict on its own seal. */
+export async function checkedContactHistory(projectId: string): Promise<ContactChange[]> {
+  const rows = (await db().prepare('SELECT field,from_masked,to_masked,reason,at,signature FROM scopeflow.contact_history WHERE project_id=? ORDER BY at').bind(projectId).all<Omit<ContactChange, 'seal'> & {signature: string | null}>()).results;
+  return Promise.all(rows.map(async ({signature, ...r}) => {
+    const seal = asSeal(verifyRecordDetailed(await contactMessage({project_id: projectId, ...r}), signature));
+    return {...r, seal: seal === 'unsigned' && unsealedIsForged(r.at) ? 'invalid' as const : seal};
+  }));
 }
 
 /** `valid`: the authority's signature holds and it covers this record. Nobody but the authority can make one. */

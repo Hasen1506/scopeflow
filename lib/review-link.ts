@@ -23,8 +23,10 @@ export type ReviewLink = {
   readonly: boolean; readonly_reason: ReadonlyReason | null;
 };
 
+/** Since when the address codes go to is on file: its own last recorded change, whatever happened to the other one. */
+const CONTACT_SINCE = "coalesce((SELECT max(h.at) FROM scopeflow.contact_history h WHERE h.project_id=p.id AND h.field=CASE WHEN coalesce(p.otp_channel,'email')='email' THEN 'email' ELSE 'phone' END),p.contact_since)";
 const COLUMNS = `v.id,v.project_id,v.version,v.status,v.content,v.token,v.created,v.signer,v.comment,v.decided,v.signature,v.decision_context,v.revoked,
- p.latest,${IN_FORCE} AS in_force,p.owner,p.timezone,p.require_otp,p.client_email,p.client_phone,p.otp_channel,p.cosigners AS project_cosigners,p.link_expiry_days,p.contact_since,p.owner_deleted,p.retain_until,
+ p.latest,${IN_FORCE} AS in_force,p.owner,p.timezone,p.require_otp,p.client_email,p.client_phone,p.otp_channel,p.cosigners AS project_cosigners,p.link_expiry_days,${CONTACT_SINCE} AS contact_since,p.owner_deleted,p.retain_until,
  l.link_issued,l.first_sent,l.cosigners AS version_cosigners`;
 const JOINS = 'JOIN projects p ON p.id=v.project_id LEFT JOIN scopeflow.version_links l ON l.project_id=v.project_id AND l.version=v.version';
 
@@ -43,7 +45,7 @@ export async function resolveReviewToken(token: string): Promise<ReviewLink | nu
   }
   if (!row) return null;
   if (row.status === 'pending' && (row.revoked || alias)) return null;
-  if (row.status === 'pending' && row.owner_deleted) return null;
+  // REC-03: closing an account keeps an undecided version only when the client wrote on it; this link is their way back to that.
   const reason = readonlyReason({status: row.status, revoked: row.revoked, alias, owner_deleted: row.owner_deleted});
   return {...row, alias, readonly: reason !== null, readonly_reason: reason};
 }

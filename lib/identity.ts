@@ -1,6 +1,6 @@
 import {type IdentityEvidence, type OtpChannel} from './otp';
 import {consumeOtpSession, type OtpBinding} from './otp-server';
-import {signingBlocked as blocked, signingStatus as status} from './signing';
+import {signingBlocked as blocked, signingStatus as status, SigningFailed} from './signing';
 import {maskAddress as mask} from './evidence';
 import {getUser} from './auth/server';
 import {json, type Auth} from './server';
@@ -39,6 +39,8 @@ export type DecisionProof =
 export async function checkDecisionProof(opts: {versionId: string; requireOtp: boolean; otpSession?: string} & OtpBinding): Promise<DecisionProof> {
   if (!opts.requireOtp) return {ok: true, evidence: null};
   if (!opts.otpSession) return {ok: false, status: 403, code: 'otp_required', error: 'Confirm your email with the code we send you before recording a decision.'};
+  // A code is used up by this check, so it is not spent on a record that could not be sealed anyway.
+  if (blocked()) throw new SigningFailed();
   const r = await consumeOtpSession(opts.versionId, opts.otpSession, {action: opts.action, target: opts.target});
   if (r.ok) return {ok: true, evidence: r.evidence};
   if (r.reason === 'used' || r.reason === 'wrong_action') return {ok: false, status: 401, code: 'otp_required', error: 'That code was already used for another step. Send a new code for this one.'};
