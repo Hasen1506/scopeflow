@@ -106,7 +106,7 @@ export type SamadhaanModel = {
   project: {id: string; title: string; agreement_date: string | null};
   acceptance: {day: string | null; basis: string; delivered_on: string | null};
   pay_by: string | null; agreed_days: number | null; rate_basis: string;
-  invoices: {number: string; issued: string; amount: string; received: string; outstanding: string; interest: string}[];
+  invoices: {number: string; issued: string; amount: string; received: string; outstanding: string; interest: string; /** When it is not the date in section C: the work of its own milestone was accepted on another day. */ pay_by?: string}[];
   totals: {outstanding: string; interest: string; claimed: string};
   warnings: string[]; generated: string;
   /** N3: the project's IANA zone, for the "prepared on" date (default Asia/Kolkata). */
@@ -134,7 +134,7 @@ export function samadhaanFieldSheet(m: SamadhaanModel) {
     f('Agreed payment period (days, written)', m.agreed_days ?? 'none agreed: 15 days (s.2(b))'), f('Payment due by (s.15)', m.pay_by),
     '',
     'D. INVOICES',
-    ...(m.invoices.length ? m.invoices.map(i => `  ${i.number.padEnd(16)} issued ${i.issued}  amount ${i.amount}  received ${i.received}  outstanding ${i.outstanding}  interest ${i.interest}`) : ['  (no invoices)']),
+    ...(m.invoices.length ? m.invoices.map(i => `  ${i.number.padEnd(16)} issued ${i.issued}  amount ${i.amount}  received ${i.received}  outstanding ${i.outstanding}  interest ${i.interest}${i.pay_by ? `  payment due by ${i.pay_by}` : ''}`) : ['  (no invoices)']),
     '',
     'E. AMOUNTS CLAIMED',
     f('Principal outstanding', m.totals.outstanding), f('Interest under s.16 (to date)', m.totals.interest), f('Total claimed', m.totals.claimed),

@@ -53,7 +53,7 @@ const termText: Partial<Record<keyof Scope, [string, (s: Scope) => string]>> = {
   engagement: ['Engagement', s => s.engagement ?? ''],
   retainer: ['Retainer', s => (s.retainer ? `${s.retainer.period}; ${s.retainer.quotas.map(q => `${itemsOf(s).find(i => i.id === q.item_id)?.title ?? q.item_id} × ${q.qty}`).join(', ') || 'no quotas'}; ${s.retainer.carry_over === 'cap' ? 'unused quota carries over up to a cap' : 'unused quota does not carry over'}${s.retainer.renewal ? `; ${s.retainer.renewal} renewal` : ''}` : '')],
   tds: ['TDS the client deducts', s => (s.tds ? `${pctText(s.tds.rate_pct)} (${s.tds.section_2025})` : '')],
-  msmed: ['MSMED payment days', s => (s.msmed ? `${s.msmed.agreed_days ? `${s.msmed.agreed_days} days after acceptance` : 'MSMED Act terms apply'}` : '')],
+  msmed: ['MSMED payment days', s => (s.msmed ? `${s.msmed.agreed_days != null ? `${s.msmed.agreed_days} days after acceptance` : 'MSMED Act terms apply'}` : '')],
   client_country: ['Client country', s => s.client_country ?? ''],
   language: ['Language', s => s.language ?? ''],
 };
