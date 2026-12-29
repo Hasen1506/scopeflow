@@ -15,15 +15,17 @@ export type TdsCreditDoc = {invoice_seq: number; amount: number; certificate_no:
 export type AcceptanceDoc = Acceptance & {milestone_id: string | null; evidence: string; created: string};
 export type Docs = {invoices: InvoiceDoc[]; vouchers: VoucherDoc[]; credits: CreditDoc[]; tdsCredits: TdsCreditDoc[]; acceptances: AcceptanceDoc[]};
 
-/** Receipt-voucher amounts still to be adjusted on an invoice (minor units), oldest first. */
-export function unadjustedAdvances(docs: Docs): AdvanceAdjusted[] {
-  const used = new Map<number, number>();
-  for (const i of docs.invoices) if (!cancelled(i)) for (const v of i.content.advance?.vouchers ?? []) used.set(v.seq, (used.get(v.seq) ?? 0) + v.total);
+/** Receipt-voucher amounts still to be adjusted on an invoice (minor units), oldest first; only those in `currency` when given. */
+export function unadjustedAdvances(docs: Docs, currency?: string): AdvanceAdjusted[] {
+  const used = new Map<number, {taxable: number; total: number}>();
+  for (const i of docs.invoices) if (!cancelled(i)) for (const v of i.content.advance?.vouchers ?? []) { const u = used.get(v.seq); used.set(v.seq, {taxable: (u?.taxable ?? 0) + v.taxable, total: (u?.total ?? 0) + v.total}); }
   const out: AdvanceAdjusted[] = [];
   for (const v of docs.vouchers) {
-    if ((used.get(v.seq) ?? 0) >= v.amount) continue;
-    const tax = v.amount - v.taxable;
-    out.push({seq: v.seq, number: v.number, issued: v.issued.slice(0, 10), taxable: v.taxable, tax, total: v.amount});
+    if (currency && v.content.currency !== currency) continue;
+    // What earlier invoices adjusted is gone; only the rest is still an advance.
+    const u = used.get(v.seq) ?? {taxable: 0, total: 0}, total = v.amount - u.total, taxable = Math.min(total, Math.max(0, v.taxable - u.taxable));
+    if (total <= 0) continue;
+    out.push({seq: v.seq, number: v.number, issued: v.issued.slice(0, 10), taxable, tax: total - taxable, total});
   }
   return out;
 }
@@ -34,17 +36,18 @@ export const cancelled = (i: InvoiceDoc) => i.credited > 0 && i.total - i.credit
 /**
  * C2: agreement total less every live invoice across all baselines (gross: payable plus the advances
  * it adjusted). `total` is also net of advances not yet adjusted (what an ordinary invoice may still
- * cover); `gross_total` includes them (what the invoice that completes the agreement covers). Pure.
+ * cover); `gross_total` includes them (what the invoice that completes the agreement covers).
+ * With `currency`, documents a replaced agreement issued in another currency count for nothing here. Pure.
  */
-export function computeInvoiceable(agreement: {total: number; taxable: number}, docs: Docs): Invoiceable {
+export function computeInvoiceable(agreement: {total: number; taxable: number; currency?: string}, docs: Docs): Invoiceable {
   let committed = 0, committed_taxable = 0;
   for (const i of docs.invoices) {
-    if (cancelled(i)) continue;
-    committed += i.total - i.credited + (i.content.advance?.total ?? 0);
+    if (cancelled(i) || (agreement.currency && i.row.currency !== agreement.currency)) continue;
+    committed += Math.max(0, i.total - i.credited) + (i.content.advance?.total ?? 0);
     committed_taxable += Math.max(0, i.gross_taxable - i.credited_taxable);
   }
   let advances = 0, advances_taxable = 0;
-  for (const a of unadjustedAdvances(docs)) { advances += a.total; advances_taxable += a.taxable; }
+  for (const a of unadjustedAdvances(docs, agreement.currency)) { advances += a.total; advances_taxable += a.taxable; }
   const gross_total = Math.max(0, agreement.total - committed), gross_taxable = Math.max(0, agreement.taxable - committed_taxable);
   return {agreement_total: agreement.total, agreement_taxable: agreement.taxable, committed: committed + advances, committed_taxable: committed_taxable + advances_taxable,
     total: Math.max(0, gross_total - advances), taxable: Math.max(0, gross_taxable - advances_taxable), gross_total, gross_taxable, advances, advances_taxable, over: Math.max(0, committed - agreement.total)};

@@ -70,7 +70,7 @@ export async function GET(request: Request, ctx: Ctx) {
     let replaces: {version: number; paid: number; currency: string} | null = null;
     if (row.status === 'pending' && row.version === row.latest && row.in_force && row.in_force < row.version) {
       const l = await loadLedger(row.project_id, {forClient: true}), currency = (l.content as {currency?: string} | null)?.currency;
-      if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries.filter(e => e.baseline_version === l.baseline!.version)).paid};
+      if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries.filter(e => e.baseline_version === l.baseline!.version), currency).paid};
     }
     // PR F: the deposit due on signature, once approved. A read-only link takes no payment (H4).
     const dep = inForce ? await depositView(row.project_id, row.version, JSON.parse(row.content)) : null;

@@ -8,7 +8,8 @@
 //      issue date, then number): first each invoice's cash part (its live total less the TDS the
 //      client is expected to deduct), then, with anything still left, the TDS parts (a client who
 //      did not deduct TDS pays the whole invoice).
-//   3. Refunds reduce the latest allocations first; nothing is ever negative.
+//   3. A refund that names its payment comes off that payment's money (and its receipt voucher); any
+//      other reduces the latest allocations first; nothing is ever negative.
 //   4. A TDS credit (certificate recorded) covers that invoice's TDS part.
 //   5. A credit note reduces the invoice's live total; a fully credited invoice is cancelled.
 // invoiceStatuses() below is the pre-WS-03 rule (decimal amounts, one baseline) kept for the reminder
@@ -56,7 +57,7 @@ export type AllocInvoice = {
 };
 export type AllocReceiptVoucher = {seq: number; payment_seq: number; total: number};
 /** A money movement on the record: positive received, negative refunded. `seq` is the ledger entry. */
-export type AllocPayment = {seq: number; amount: number; date: string};
+export type AllocPayment = {seq: number; amount: number; date: string; /** A refund: the payment it returns, when the record says. */ refund_of?: number};
 export type AllocTdsCredit = {invoice_seq: number; amount: number};
 export type InvoiceAllocStatus = 'paid' | 'paid_net_of_tds' | 'tds_credited' | 'part' | 'open' | 'cancelled';
 export type InvoiceAlloc = {
@@ -90,7 +91,7 @@ export function allocate(input: {payments: AllocPayment[]; invoices: AllocInvoic
   let pool = 0;
   // N4: the free pool as ordered chunks (one per payment), so an invoice can name the payment that settled it.
   // The chunks always add up to `pool`; they never change any amount below.
-  const chunks: {seq: number; date: string; amount: number}[] = [];
+  let chunks: {seq: number; date: string; amount: number}[] = [];
   for (const p of [...input.payments].sort((a, b) => a.seq - b.seq)) {
     if (p.amount <= 0) continue;
     const rv = rvs.find(r => r.payment_seq === p.seq);
@@ -106,8 +107,18 @@ export function allocate(input: {payments: AllocPayment[]; invoices: AllocInvoic
     while (n > 0 && chunks.length) { const c = chunks[0], t = Math.min(c.amount, n); c.amount -= t; n -= t; last = {seq: c.seq, date: c.date}; if (!c.amount) chunks.shift(); }
     return last;
   };
-  // 3. Refunds come out of the latest allocations: the free pool first (its last use), then receipt vouchers newest first.
-  let refund = refunded;
+  // 3. A refund of a named payment (refund_of) returns that payment: its free part, then its receipt voucher.
+  let refund = 0;
+  for (const p of input.payments) {
+    if (p.amount >= 0) continue;
+    let left = -p.amount;
+    const chunk = p.refund_of === undefined ? undefined : chunks.find(c => c.seq === p.refund_of), rv = p.refund_of === undefined ? undefined : rvs.find(r => r.payment_seq === p.refund_of);
+    if (chunk) { const take = Math.min(chunk.amount, left); chunk.amount -= take; pool -= take; left -= take; }
+    if (rv) { const c = rvCovered.get(rv.seq) ?? 0, take = Math.min(c, left); rvCovered.set(rv.seq, c - take); left -= take; }
+    refund += left;
+  }
+  chunks = chunks.filter(c => c.amount > 0);
+  // Any other refund comes out of the latest allocations: the free pool first (its last use), then receipt vouchers newest first.
   const fromPool = Math.min(pool, refund); pool -= fromPool; refund -= fromPool; takeLast(fromPool);
   for (const rv of [...rvs].sort((a, b) => b.seq - a.seq)) {
     if (refund <= 0) break;

@@ -40,7 +40,7 @@ export async function receiptModel(request: Request, row: DecidedRow): Promise<R
     const l = await loadLedger(row.project_id, {forClient: true});
     const entries = l.entries.filter(e => e.baseline_version === row.version);
     if (entries.length) ledger = {head: entries[entries.length - 1].hash, count: entries.length};
-    payments = paymentsOf(entries).lines;
+    payments = paymentsOf(entries, content.currency).lines;
     const {state, reason} = await ledgerIntegrity(row.project_id, l);
     recordState = {state, reason};
   }

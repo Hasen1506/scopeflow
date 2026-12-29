@@ -2,9 +2,9 @@ import {randomUUID} from 'node:crypto';
 import {db, json, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {loadLedger} from '@/lib/ledger-server';
 import {amountProblem, fromMinorOf, grossBreakdown, invoiceContent, invoiceNumber, invoiceNumberProblem, planInvoice, taxPlacement, invoiceRequestSchema, netDays, toMinorOf, type InvoiceContent} from '@/lib/invoice';
-import {senderPays} from '@/lib/scope';
-import {cancelled, gstContext, invoicingState, unadjustedAdvances, viewsOf, allocationOf, loadDocs, withProjectLock, lockOwnerSeries} from '@/lib/invoice-server';
-import {invoicingJson, projectFor} from '@/lib/invoice-api';
+import {formatMoney, senderPays} from '@/lib/scope';
+import {cancelled, gstContext, invoicingState, unadjustedAdvances, viewsOf, allocationOf, loadDocs, lockOwnerSeries} from '@/lib/invoice-server';
+import {invoicingJson, ownerInvoicing, projectFor, withLockedLedger} from '@/lib/invoice-api';
 import {normalizeTds} from '@/lib/tds';
 import {zoneOrUtc} from '@/lib/time';
 type Ctx = {params: Promise<{id: string}>};
@@ -16,10 +16,8 @@ export async function GET(request: Request, ctx: Ctx) {
     const p = await projectFor(request, id);
     if (p.error) return p.error;
     if (!await allowRead('owner:' + p.auth.user)) return json({error: 'Too many requests. Try again in a minute.'}, 429);
-    const l = await loadLedger(id);
-    // Issuing any receipt voucher due (H11) needs the project lock; archived projects are read only.
-    const s = await invoicingState(p.row, l, {issueVouchers: !p.row.archived && !!l.baseline});
-    return json(invoicingJson(s, l.entries, l.baseline?.decided ?? null, l.content?.payment_terms));
+    const {l, s} = await ownerInvoicing(p.row, p.auth.scopes);
+    return json(invoicingJson(s, l.entries, l.baseline?.decided ?? null, l.content?.payment_terms, p.row.timezone));
   } catch (e) { return failure(e); }
 }
 
@@ -40,15 +38,18 @@ export async function POST(request: Request, ctx: Ctx) {
     const req = input.data;
     const replay = async () => {
       if (!req.request_id) return null;
-      const existing = await db().prepare('SELECT seq FROM invoices WHERE owner=? AND request_id=?').bind(auth.user, req.request_id).first<{seq: number}>();
+      const existing = await db().prepare('SELECT seq,project_id FROM invoices WHERE owner=? AND request_id=?').bind(auth.user, req.request_id).first<{seq: number; project_id: string}>();
       if (!existing) return null;
+      // MON-11: the id names one request of this account. On another project it is a mistake, never "already done".
+      if (existing.project_id !== id) return json({error: 'That request_id was already used for an invoice on another project. Use a new one.', code: 'request_id_reused'}, 409);
       const l = await loadLedger(id), s = await invoicingState(row, l);
       return json({invoice: s.views.find(v => v.seq === existing.seq), replayed: true});
     };
     const replayed = await replay();
     if (replayed) return replayed;
-    const l = await loadLedger(id);
-    const out = await withProjectLock(id, async tx => {
+    const out = await withLockedLedger(id, async (tx, l) => {
+      // The same request sent twice at once: the second waited for the first, so answer it as a replay, not as "nothing left".
+      if (req.request_id && (await tx.unsafe('SELECT 1 FROM scopeflow.invoices WHERE owner=$1 AND request_id=$2', [auth.user, req.request_id])).length) throw new ReplayConflict();
       const s = await invoicingState(row, l, {tx, issueVouchers: !!l.baseline});
       if (!s.profile.business_name) return json({error: 'Add your business name in Settings (Business details) first: it is printed on the invoice.', code: 'profile_required'}, 409);
       if (!l.baseline || !l.content || !l.agreement || !s.agreement || !s.cap) return json({error: 'Invoices are issued once the client approves the scope.', code: 'not_approved'}, 409);
@@ -79,14 +80,15 @@ export async function POST(request: Request, ctx: Ctx) {
       if (amount === undefined) return json({error: 'Give an amount to invoice.'}, 400);
       const decimals = amountProblem(amount, currency);
       if (decimals) return json({error: decimals, code: 'invalid_amount'}, 400);
-      const gst = gstContext(s.profile, row);
+      const gst = gstContext(s.profile, row, content);
       const kind = taxPlacement({currency, tax_pct: a.rate, tax_label: a.label, gst}).kind;
-      const pieces = s.docs.invoices.filter(i => !cancelled(i)).length + s.docs.vouchers.length + s.docs.credits.length;
+      const live = s.docs.invoices.filter(i => !cancelled(i)), others = s.docs.vouchers.length + s.docs.credits.length;
+      const pieces = live.length + others, rounded = live.filter(i => i.content.entry !== 'exclusive').length + others;
       const {gross, final, problem, over_ceiling} = planInvoice(grossBreakdown({amount, includes_tax, currency, tax_pct: a.rate, tax_label: a.label, gst}), cap,
-        {currency, rate: a.rate, kind, pieces, adjust: req.adjust_advances, typed: req.amount !== undefined && includes_tax && toMinorOf(amount, currency) !== ceiling, ceiling});
-      if (over_ceiling) return json({error: `Only ${fromMinorOf(ceiling!, currency).toFixed(2)} is left to invoice on this ${milestone ? 'milestone' : 'change order'}.`, code: 'exceeds_uninvoiced', invoiceable: fromMinorOf(Math.min(ceiling!, cap.total), currency)}, 409);
+        {currency, rate: a.rate, kind, pieces, rounded, adjust: req.adjust_advances, typed: req.amount !== undefined && includes_tax && toMinorOf(amount, currency) !== ceiling, ceiling});
+      if (over_ceiling) return json({error: `Only ${formatMoney(fromMinorOf(ceiling!, currency), currency)} is left to invoice on this ${milestone ? 'milestone' : 'change order'}.`, code: 'exceeds_uninvoiced', invoiceable: fromMinorOf(Math.min(ceiling!, cap.total), currency)}, 409);
       if (problem) return json({error: problem.error, code: problem.code, invoiceable: problem.invoiceable}, problem.status);
-      const advances = final ? unadjustedAdvances(s.docs) : [];
+      const advances = final ? unadjustedAdvances(s.docs, currency) : [];
       if (advances.reduce((t, v) => t + v.taxable, 0) > gross.taxable + advances.length) return json({error: 'This invoice is smaller than the advances it would adjust. Invoice the whole balance.', code: 'advance_exceeds_invoice'}, 409);
       const tds = req.tds === null ? null : req.tds ? normalizeTds(req.tds) : s.terms.tds;
       await lockOwnerSeries(tx, auth.user, 'inv');

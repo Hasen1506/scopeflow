@@ -33,20 +33,20 @@ const minorOf = (payload: unknown, currency: string) => {
 };
 
 /**
- * M2: a money entry carrying a currency other than the agreement's (an online `payment`, an
- * `excess_payment` flag) cannot be counted at face value. Returns the seqs of such payments, so
- * refunds of them are left out too.
+ * M2: a money entry carrying a currency other than the agreement's (an online `payment`, a confirmed
+ * payment claim, an `excess_payment` flag) cannot be counted at face value. Returns the seqs of such
+ * payments, so refunds of them are left out too.
  */
 export function foreignPaymentSeqs(entries: readonly {seq: number; kind: string; payload: unknown}[], currency: string): Set<number> {
   const out = new Set<number>();
-  for (const e of entries) if (e.kind === 'payment' && isForeign(e.payload, currency)) out.add(e.seq);
+  for (const e of entries) if ((e.kind === 'payment' || e.kind === 'payment_claim_confirmed') && isForeign(e.payload, currency)) out.add(e.seq);
   return out;
 }
-const isForeign = (payload: unknown, currency: string) => {
+export const isForeign = (payload: unknown, currency: string) => {
   const c = (payload as {currency?: unknown} | null)?.currency;
-  return typeof c === 'string' && c !== '' && c !== currency;
+  return !!currency && typeof c === 'string' && c !== '' && c !== currency;
 };
-const refundOf = (payload: unknown) => Number((payload as {refund_of?: unknown} | null)?.refund_of);
+export const refundOf = (payload: unknown) => Number((payload as {refund_of?: unknown} | null)?.refund_of);
 
 export function moneyState(entries: LedgerEntry[], agreement: MoneyAgreement): MoneyState {
   const foreign = foreignPaymentSeqs(entries, agreement.currency);
@@ -58,8 +58,8 @@ export function moneyState(entries: LedgerEntry[], agreement: MoneyAgreement): M
     const amount = minorOf(e.payload, agreement.currency);
     // M2: a payment in another currency is not money toward this agreement: it is all excess (in its
     // own currency the owner refunds it). Its excess_payment flag and any refund of it are skipped.
-    if (e.kind === 'payment' && foreign.has(e.seq)) { add('excess', amount); continue; }
-    if (e.kind === 'excess_payment' && isForeign(e.payload, agreement.currency)) continue;
+    if (foreign.has(e.seq)) { add('excess', amount); continue; }
+    if ((e.kind === 'excess_payment' || e.kind === 'tds_credit') && isForeign(e.payload, agreement.currency)) continue;
     if (e.kind === 'refund' && foreign.has(refundOf(e.payload))) continue;
     if (e.kind === 'payment') { received += amount; add((e.payload as Payment).purpose === 'invoice' ? 'invoice' : 'deposit', amount); }
     else if (e.kind === 'payment_received' || e.kind === 'payment_claim_confirmed') { received += amount; add('recorded', amount); }
