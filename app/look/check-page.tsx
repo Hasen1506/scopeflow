@@ -1,7 +1,7 @@
 'use client';
-import {useMemo, useState} from 'react';
+import {Fragment, useMemo, useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {Header} from '../ui';
 import {usePlace} from '../use-place';
 import {firstWork, guessScenario, marked, mostlyOtherScript, numbered, placeRules, trapsOf} from '@/lib/check-text';
@@ -12,6 +12,7 @@ import {blank} from '@/lib/scope';
 import {waLink} from '@/lib/whatsapp-share';
 import {usePayerWords} from './words';
 import s from './look.module.css';
+import {localToday} from '@/lib/time';
 
 type Kept = {clauseText: string; scenario: ScenarioId | ''; jurisdiction: JurisdictionId | ''; partyName: string; off: string[]};
 const EMPTY: Kept = {clauseText: '', scenario: '', jurisdiction: '', partyName: '', off: []};
@@ -39,7 +40,7 @@ export default function CheckPage() {
   const copy = async () => { try { await navigator.clipboard.writeText(message); toast.success(p.copied); } catch { toast.error(p.copyFail); } };
   /** Their words, read as a chat, with what was asked for beneath; the reader looks it over before anyone else sees it. */
   const write = () => {
-    const read = draftFromChat(text, {client: who.trim(), currency: place.currency, defaults: {revisions: 0}})?.scope ?? {...blank, revisions: 0, currency: place.currency as typeof blank.currency};
+    const read = draftFromChat(text, {client: who.trim(), currency: place.currency, today: localToday(), defaults: {revisions: 0}})?.scope ?? {...blank, revisions: 0, currency: place.currency as typeof blank.currency};
     const told = firstWork(text), items = read.items?.some(i => i.title.trim()) ? read.items : told ? [{id: 'i_check1', title: told, qty: 1, unit: '', price: null, acceptance: ''}] : read.items;
     const scope = {...read, items, title: read.title || p.titles[scenario], client: who.trim(), payer: 'sender' as const, /* "Refund in 60 days" is not the day you move in. */ due: scenario === 'rental' ? '' : read.due, notes: [read.notes, asks.length ? `${p.agreedAsk}:\n${numbered(asks)}` : ''].filter(Boolean).join('\n\n')};
     try { sessionStorage.setItem(CHECK_FORM_KEY, JSON.stringify({clauseText: text, scenario, jurisdiction: rules, partyName: who, off})); } catch { /* storage unavailable */ }
@@ -71,7 +72,7 @@ export default function CheckPage() {
       {foreign && <p className="muted-box" role="note">{p.onlyEnglish}</p>}
       <div className={s.checked}>
         <div className={s.theirs}>
-          <figure className={s.quote}><figcaption>{p.theirWords}</figcaption><blockquote>{marked(text, traps).map((x, i) => x.n.length ? <mark key={i}>{x.text}<sup>{x.n.join(', ')}</sup></mark> : <span key={i}>{x.text}</span>)}</blockquote></figure>
+          <figure className={s.quote}><figcaption>{p.theirWords}</figcaption><blockquote>{marked(text, traps).map((x, i) => x.n.length ? <Fragment key={i}><mark>{x.text}</mark><sup>{x.n.join(', ')}</sup></Fragment> : <span key={i}>{x.text}</span>)}</blockquote></figure>
         </div>
         <div className={s.found}>
           {traps.length ? <ol className={s.traps}>{traps.map((t, i) => { const w = words(t.id); return <li key={t.id}>

@@ -31,7 +31,9 @@ export function CheckSavedCopy() {
   }
   async function checkPhoto(file: File | undefined) {
     if (!file) return;
-    setPhoto({name: file.name, found: await findKeptFile(record, await file.arrayBuffer())});
+    setPhoto(null); setError('');
+    try { setPhoto({name: file.name, found: await findKeptFile(record, await file.arrayBuffer())}); }
+    catch { setError('That photo could not be read. Choose it again.'); }
   }
   return (
     <section id="saved-copy" className="editor section-gap" aria-labelledby="saved-copy-heading">

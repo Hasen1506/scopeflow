@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {Copy} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {api, post, type ApiError} from '../ui';
 import WhatsAppShare, {ClientNotice} from '../components/slots/whatsapp-share';
 import {formatMoney} from '@/lib/currency';
@@ -153,7 +153,7 @@ function ProjectShare({projectId}: {projectId: string}) {
     <p className={styles.fine}><Link className="help-link" href={'/?project=' + encodeURIComponent(projectId)}>← Back to project</Link></p>
     <div><h1 id="ps-h" className={styles.title}>Tell your client</h1>{s && <p className={styles.subtitle}>{s.title}</p>}</div>
     {s && <div className={styles.actions} role="group" aria-label="Review link">
-      <button className="secondary" onClick={() => { void copyText(s.link).then(ok => { if (!ok) { toast.error(COPY_FAILED); return; } void fetch(`/api/scopes/${encodeURIComponent(projectId)}/notifications`, post({shared: 'link'})); toast.success('Review link copied.'); }); }}><Copy size={14} aria-hidden="true" />Copy link</button>
+      <button className="secondary" onClick={() => { void copyText(s.link).then(ok => { if (!ok) { toast.error(COPY_FAILED); return; } void api(`/api/scopes/${encodeURIComponent(projectId)}/notifications`, post({shared: 'link'})).catch(() => { /* the link is copied all the same */ }); toast.success('Review link copied.'); }); }}><Copy size={14} aria-hidden="true" />Copy link</button>
       <WhatsAppShare kind="scope" phone={s.phone} lang={s.lang} values={{client: s.client, title: s.title, link: s.link}} projectId={projectId} />
     </div>}
     {(() => { const canEmail = data.client_email; const why = canEmail ? '' : 'Add the client’s email on the project first.'; return <>

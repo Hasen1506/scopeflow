@@ -1,5 +1,6 @@
 import {roundMajor} from './minor';
 import {classifyVertical, verticalById, type VerticalId} from './universal-verticals';
+import {localToday} from './time';
 
 export type ExtractedDeal = {
   verticalId: VerticalId;
@@ -65,7 +66,7 @@ export function extractDealLocally(rawText: string): ExtractedDeal {
 
   // ISO or natural date detection
   const isoDate = clean.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1];
-  const date = isoDate ?? new Date().toISOString().slice(0, 10);
+  const date = isoDate ?? localToday();
 
   // Best-effort party name from greeting or "From:" / "Vendor:" / "Owner:"
   const labeledParty =

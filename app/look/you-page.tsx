@@ -19,7 +19,10 @@ export default function YouPage() {
   useEffect(() => {
     if (!user) return;
     let live = true;
-    Promise.all([api('/api/profile'), api('/api/payment-accounts')]).then(([p, a]) => { if (live) { setProfile(p.profile); setAccounts(a.accounts.filter((x: Account) => x.status === 'active')); } }, e => { if (live) setError((e as Error).message); });
+    // UX-14: when only the payment accounts cannot be read, the rest of the page still opens.
+    const failed = (e: unknown) => { if (live) setError((e as Error).message); };
+    api('/api/profile').then(p => { if (live) setProfile(p.profile); }, failed);
+    api('/api/payment-accounts').then(a => { if (live) setAccounts(a.accounts.filter((x: Account) => x.status === 'active')); }, failed);
     return () => { live = false; };
   }, [user]);
   const ways = [profile?.payment_details?.trim(), ...accounts.map(a => a.kind === 'upi' ? 'UPI ' + (a.public.vpa ?? '') : a.kind.startsWith('stripe') ? 'Stripe' : 'Razorpay')].filter((x): x is string => !!x);
@@ -32,7 +35,7 @@ export default function YouPage() {
         : <>
           <p className={s.lead}>{t.youBody}</p>
           <ul className={s.settings}>
-            {line(t.howPaid, <><p>{t.howPaidBody}</p>{ways.length ? ways.map(w => <p key={w} className={s.value}>{w}</p>) : <p className={s.missing}>{t.noPaid}</p>}</>, '/payments', ways.length ? t.edit : t.set)}
+            {line(t.howPaid, <><p>{t.howPaidBody}</p>{ways.length ? ways.map((w, i) => <p key={i} className={s.value}>{w}</p>) : <p className={s.missing}>{t.noPaid}</p>}</>, '/payments', ways.length ? t.edit : t.set)}
             {line(t.nameOnIt, <><p>{t.nameOnItBody}</p><p className={profile.business_name ? s.value : s.missing}>{profile.business_name || t.noName}</p></>, '/account#h-business', profile.business_name ? t.edit : t.set)}
             {line(t.sure, <p>{t.sureBody}</p>, '/account#h-mode', t.edit)}
             {line(t.terms, <p>{t.termsBody}</p>, '/account#h-wording', t.edit)}

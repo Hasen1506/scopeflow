@@ -44,6 +44,19 @@ export function daysAgo(iso: string | null | undefined, now = Date.now()) {
   const days = Math.max(0, Math.floor((now - t) / 86400000));
   return {days, text: days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`};
 }
+/**
+ * UX-10: the calendar day (YYYY-MM-DD) of an instant for the person reading, or in `tz`. Cutting the first ten
+ * characters off a UTC timestamp gives the day before from midnight to 05:30 in India. A plain date stays as it is.
+ */
+export function localDay(iso: string, tz?: string): string {
+  if (/^\d{4}-\d\d-\d\d$/.test(iso)) return iso;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {...(tz ? {timeZone: tz} : {}), year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(d).map(p => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+/** The day it is for the person reading, `plus` days from now. */
+export const localToday = (plus = 0, now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() + plus); return localDay(d.toISOString()); };
 /** Zones offered in the editor: the runtime's IANA list when available, plus UTC. */
 export function timeZones(): string[] {
   const intl = Intl as unknown as {supportedValuesOf?: (key: string) => string[]};
@@ -55,6 +68,7 @@ export function timeZones(): string[] {
 export function stamp(iso: string | null, tz: string) {
   if (!iso) return 'not recorded';
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'not recorded';
   const utc = d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
   if (tz === 'UTC' || !validTimeZone(tz)) return utc;
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset'}).formatToParts(d).map(p => [p.type, p.value]));

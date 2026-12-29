@@ -3,13 +3,13 @@ import {Check} from 'lucide-react';
 import {useAppLang} from '../components/app-lang-provider';
 import {fill} from '@/lib/i18n/side-strings';
 import {PAYER_STRINGS} from '@/lib/i18n/payer-strings';
-import {formatDay} from '@/lib/time';
+import {formatDay, localDay} from '@/lib/time';
 import type {SideView} from '@/lib/side-record-server';
 import s from './side.module.css';
 
 /** How far what you kept would carry you today: you kept it, they got it, they said it is right. Never more than is true. */
 export function Proof({view}: {view: Pick<SideView, 'items' | 'last_opened'>}) {
-  const {lang} = useAppLang(), p = PAYER_STRINGS[lang], day = (iso: string) => formatDay(iso.slice(0, 10), lang);
+  const {lang} = useAppLang(), p = PAYER_STRINGS[lang], day = (iso: string) => formatDay(localDay(iso), lang);
   const mine = view.items.filter(i => i.by === 'owner');
   if (!mine.length) return null;
   const shown = mine.filter(i => i.shown), unseen = shown.filter(i => i.strength === 'kept').length, right = shown.filter(i => i.strength === 'agreed').length, wrong = shown.filter(i => i.strength === 'disputed').length;

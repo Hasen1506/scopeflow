@@ -6,7 +6,7 @@ import {Pair} from '@/app/side/files';
 import {sayError, type Translate} from '@/lib/i18n';
 import {formatMoney} from '@/lib/scope';
 import {exponentOf} from '@/lib/minor';
-import {formatDay} from '@/lib/time';
+import {formatDay, localDay} from '@/lib/time';
 import {earlierOf, type KeptView, type PointView, type Said} from '@/lib/side-record';
 import type {SideView} from '@/lib/side-record-server';
 import {CodeNote, OtpGate, type CodeCheck} from './otp-gate';
@@ -50,8 +50,8 @@ function KeptCard({i, earlier, check, token, signer, name, setName, readonly, t,
       <h3 className={s.name}>{i.title}</h3>
       <Pair item={i} earlier={earlier} words={[t('side.before'), t('side.after')]} base={`/api/review/${token}/side/files/`} open={t('side.open', {name: '{name}'})} gone={t('side.gone')} />
       {i.note && <p className={i.what === 'message' ? s.quote : undefined}>{i.said_by && <b>{i.said_by}: </b>}{i.note}</p>}
-      <p className="fine flush">{t('side.kept', {date: formatDay(i.created.slice(0, 10), t.lang)})}{i.happened && i.happened !== i.created.slice(0, 10) ? ' · ' + t('side.happened', {date: formatDay(i.happened, t.lang)}) : ''}</p>
-      {a && <p className={a.answer === 'right' ? 'chain ok' : undefined} role="status">{a.answer === 'right' ? t('side.saidRight', {signer: a.signer, date: formatDay(a.on.slice(0, 10), t.lang)}) : <strong>{t('side.saidWrong', {signer: a.signer, date: formatDay(a.on.slice(0, 10), t.lang), reason: a.note})}</strong>}</p>}
+      <p className="fine flush">{t('side.kept', {date: formatDay(localDay(i.created), t.lang)})}{i.happened && i.happened !== localDay(i.created) ? ' · ' + t('side.happened', {date: formatDay(i.happened, t.lang)}) : ''}</p>
+      {a && <p className={a.answer === 'right' ? 'chain ok' : undefined} role="status">{a.answer === 'right' ? t('side.saidRight', {signer: a.signer, date: formatDay(localDay(a.on), t.lang)}) : <strong>{t('side.saidWrong', {signer: a.signer, date: formatDay(localDay(a.on), t.lang), reason: a.note})}</strong>}</p>}
       {a && !readonly && !again && <button type="button" className="link-button no-print" onClick={() => setAgain(true)}>{t('side.change')}</button>}
       {!readonly && (!a || again) && <div className={'no-print ' + s.answers}>
         {(!signer || why !== null) && <label>{t('delivery.name')}<input autoComplete="name" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>}
@@ -102,7 +102,7 @@ function PointCard({p, currency, token, signer, name, setName, readonly, t, onCh
   const money = (n: number) => formatMoney(n, currency), known = !!signer;
   const reply = (body: Record<string, unknown>) => { if (name.trim().length < 2) return setError(t('co.errName')); void send('point_reply', {ref_seq: p.seq, to_seq: p.last.seq, name: name.trim(), ...body}); };
   const mine = p.turn === 'client', canAgree = p.last.by === 'owner' && p.last.reply !== 'no', first = p.said.length === 1 && p.opened_by === 'owner';
-  const line = (x: Said, dated = false) => <p key={x.seq} className={s.said} data-by={x.by}><b>{x.by === 'client' ? x.name : t('point.sender')}{dated ? ', ' + formatDay(x.on.slice(0, 10), t.lang) : ''}</b><span>{x.text || (x.reply === 'no' ? t('point.no') : x.reply === 'agree' ? t('point.agree') : '')}{x.amount !== null && <> <strong>{money(x.amount)}</strong> <span className="quiet">{t(p.amount_is === 'extra' ? 'point.extra' : 'point.total')}</span></>}</span></p>;
+  const line = (x: Said, dated = false) => <p key={x.seq} className={s.said} data-by={x.by}><b>{x.by === 'client' ? x.name : t('point.sender')}{dated ? ', ' + formatDay(localDay(x.on), t.lang) : ''}</b><span>{x.text || (x.reply === 'no' ? t('point.no') : x.reply === 'agree' ? t('point.agree') : '')}{x.amount !== null && <> <strong>{money(x.amount)}</strong> <span className="quiet">{t(p.amount_is === 'extra' ? 'point.extra' : 'point.total')}</span></>}</span></p>;
   return (
     <li id={'point-' + p.seq} className={s.point} data-state={p.state} data-turn={p.turn ?? ''}>
       <div className={s.itemHead}><h3 className={s.name}>{p.topic}</h3><span className={'tag status-' + (p.state === 'settled' ? 'approved' : mine ? 'changes_requested' : 'pending')}>{p.state === 'settled' ? <><Check size={12} aria-hidden="true" /> {t('point.settled')}</> : p.state === 'refused' ? t('point.refused') : mine ? t('point.yourTurn') : t('point.waiting')}</span></div>

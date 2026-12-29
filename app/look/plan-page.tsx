@@ -6,10 +6,11 @@ import {Skeleton, api} from '../ui-core';
 import {usePlace} from '../use-place';
 import {placeRules} from '@/lib/check-text';
 import {readContactsDirectory, upsertDirectoryContact, writeContactsDirectory, type SavedContact} from '@/lib/contacts-directory';
-import {currencyList, currencyMark} from '@/lib/currency';
+import {currencyList, currencyMark, currencyName} from '@/lib/currency';
 import {handToEditor} from '@/lib/deal-draft';
 import {buildSubEventsCsv, buildSubEventsCsvFilename} from '@/lib/event-csv';
 import {COLLECTION_BLUEPRINTS, makeId, vendorMoney, type CollectionKind, type EventCollection, type EventVendor, type SubEvent, type VendorCategory} from '@/lib/event-collections';
+import {saveFile} from '@/lib/download';
 import {rememberVendor} from '@/lib/event-link';
 import {carryAsk, dayChanges, guestPlans, inOrder, isDay, keepGuestPlans, newPlan, notBooked, PlanProblem, planScope, planStore, putDay, putPerson, removeDay, roleOf, touched, typedAmount, type DayChange} from '@/lib/event-plan';
 import {fill} from '@/lib/i18n/side-strings';
@@ -17,7 +18,7 @@ import {PLAN_STRINGS, type PlanStrings} from '@/lib/i18n/plan-strings';
 import {privateStore} from '@/lib/private-storage';
 import {formatMoney} from '@/lib/scope';
 import {waLink} from '@/lib/whatsapp-share';
-import {usePayerWords} from './words';
+import {usePayerWords, useWords} from './words';
 import s from './look.module.css';
 
 type Say = PlanStrings & {trades: Record<VendorCategory, string>};
@@ -69,7 +70,7 @@ export default function PlanPage({account}: {account: string | null}) {
   const learn = (v: EventVendor) => { if (notBooked(v)) return; const next = upsertDirectoryContact(contacts, {name: v.vendorName, contactPerson: v.contactPerson, category: v.category, phone: v.contactPhone, email: v.contactEmail, city: c.city}); setContacts(next); writeContactsDirectory(privateStore(account), next); };
   const what = (x: DayChange[]) => x.map(y => { const show = (v: string) => !v ? say.unset : y.what === 'date' && isDay(v) ? showDay(v) : v; return fill({date: say.wDate, time: say.wTime, place: say.wPlace, guests: say.wGuests}[y.what], {from: show(y.from), to: show(y.to)}); }).join(', ');
   const askAbout = (n: Extract<Notice, {kind: 'day'}>) => { carryAsk({plan: c.id, topic: n.day.title.slice(0, 120), text: fill(say.askText, {day: n.day.title, what: what(n.changes)}), people: n.people.map(v => v.id)}); router.push('/events?id=' + encodeURIComponent(c.id)); };
-  const download = () => { const a = document.createElement('a'), url = URL.createObjectURL(new Blob(['\ufeff' + buildSubEventsCsv(c, days)], {type: 'text/csv;charset=utf-8'})); a.href = url; a.download = buildSubEventsCsvFilename(c.title); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  const download = () => saveFile(new Blob(['\ufeff' + buildSubEventsCsv(c, days)], {type: 'text/csv;charset=utf-8'}), buildSubEventsCsvFilename(c.title));
 
   const saveDay = (d: SubEvent, next: SubEvent) => change(x => putDay(x, next), () => {
     toggle(d.id, false); const changes = dayChanges(d, next), who = touched(c, d.id); setNotice(changes.length && who.length ? {kind: 'day', day: next, changes, people: who} : {kind: 'saved'});
@@ -111,7 +112,7 @@ export default function PlanPage({account}: {account: string | null}) {
           return <li key={d.id} className={s.dayRow}>
             {isDay(d.eventDate) ? <p className={s.date}>{showDay(d.eventDate)}</p>
               // Six days to date is six taps, not six forms. A year being typed digit by digit is not a date yet.
-              : <input className={s.date} type="date" aria-label={fill(say.dateOf, {day: d.title})} onChange={e => { const eventDate = e.target.value; if (eventDate && !badYear(eventDate)) void saveDay(d, {...d, eventDate}).then(bad => bad && setError(bad)); }} />}
+              : <DateOf label={fill(say.dateOf, {day: d.title})} save={eventDate => void saveDay(d, {...d, eventDate}).then(bad => bad && setError(bad))} />}
             <div><h3>{d.title}</h3><p>{[d.timeSlot, d.venueName ? [d.venueName, d.venueAddress].filter(Boolean).join(', ') : say.noPlace, d.guestCount === 1 ? say.guests1 : d.guestCount > 1 ? fill(say.guestsN, {n: d.guestCount}) : ''].filter(Boolean).join(', ')}</p>
               {people.length > 0 && <p>{fill(say.onIt, {who: people.map(v => notBooked(v) ? `${roleOf(v)} (${say.toBook})` : v.vendorName).join(', ')})}</p>}
               {d.coordinatorName && <p>{say.coord} {d.coordinatorPhone ? <a href={'tel:' + d.coordinatorPhone.replace(/[^\d+]/g, '')}>{d.coordinatorName}</a> : d.coordinatorName}</p>}</div>
@@ -177,6 +178,14 @@ function Foot({c, say, another, download, remove}: {c: EventCollection; say: Say
   </section>;
 }
 
+/** UX-14: where the day is typed last (2027-02-1…), "1" is already a date: it is saved once the typing has stopped, or the box is left. */
+function DateOf({label, save}: {label: string; save: (date: string) => void}) {
+  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(later.current), []);
+  const take = (v: string) => { clearTimeout(later.current); if (v && !badYear(v)) save(v); };
+  return <input className={s.date} type="date" aria-label={label} onChange={e => { const v = e.target.value; clearTimeout(later.current); later.current = setTimeout(() => take(v), 900); }} onBlur={e => take(e.target.value)} />;
+}
+
 /** One form, saved when the person says so. It keeps what was typed when saving fails, and says why. */
 function Form({say, title, close, remove, submit, check, children}: {say: Say; title: string; close: () => void; remove?: () => Promise<string>; submit: () => Promise<string>; /** What is wrong with it, before anything is sent. */ check: () => string; children: ReactNode}) {
   const [busy, setBusy] = useState(false), [bad, setBad] = useState(''), [touched, setTouched] = useState(false), at = useRef<HTMLFormElement>(null), head = useId();
@@ -212,7 +221,7 @@ function NewPlan({say, account, make}: {say: Say; account: string | null; make: 
       </form>}
   </>;
 }
-const Money = ({say, value, set}: {say: Say; value: string; set: (v: string) => void}) => <label>{say.money}<select value={value} onChange={e => set(e.target.value)}>{currencyList.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>;
+const Money = ({say, value, set}: {say: Say; value: string; set: (v: string) => void}) => { const {lang} = useWords(); return <label>{say.money}<select value={value} onChange={e => set(e.target.value)}>{currencyList.map(x => <option key={x.code} value={x.code}>{x.code} · {currencyName(x, lang)}</option>)}</select></label>; };
 
 function PlanForm({c, say, close, save}: {c: EventCollection; say: Say; close: () => void; save: (next: Partial<EventCollection>) => Promise<string>}) {
   const [f, setF] = useState({title: c.title, city: c.city, currency: c.currency, primaryContactName: c.primaryContactName, primaryContactPhone: c.primaryContactPhone}), put = (x: Partial<typeof f>) => setF(o => ({...o, ...x}));

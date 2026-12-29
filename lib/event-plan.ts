@@ -1,9 +1,11 @@
 import {buildScopeFromEventVendor, COLLECTION_BLUEPRINTS, cleanLegacyPhantomGuests, vendorMoney, createCollectionFromBlueprint, LOCAL_EVENTS_STORAGE_KEY, type CollectionKind, type EventCollection, type EventVendor, type SubEvent, type VendorCategory} from './event-collections';
 import {PLAN_STRINGS, type PlanStrings} from './i18n/plan-strings';
-import {formatMoney} from './currency';
+import {currencyList, currencyMark, formatMoney} from './currency';
 import {fill} from './i18n/side-strings';
 import type {JurisdictionId} from './legal-shield';
+import {PLAN_ASK_KEY} from './event-link';
 import {readPrivate, writePrivate} from './private-storage';
+import {tidy} from './minor';
 import {itemLine, type Scope} from './scope';
 
 export const isDay = (v: string) => /^[12]\d{3}-\d\d-\d\d$/.test(v);
@@ -27,13 +29,22 @@ export function spanned(c: EventCollection): EventCollection {
   const dates = c.subEvents.map(d => d.eventDate).filter(isDay).sort();
   return dates.length ? {...c, startDate: dates[0], endDate: dates.length > 1 ? dates.at(-1)! : ''} : c;
 }
+/** The ways a currency is written beside a number: its code on either side ("AED 500", "500 eur"), its mark in front ("KSh500"). */
+const CODES = currencyList.map(c => c.code.toLowerCase()).join('|');
+const IN_FRONT = new RegExp(`^(rs|kr|${CODES}|${[...new Set(currencyList.map(c => currencyMark(c.code).toLowerCase().replace(/[^a-z]/g, '')))].filter(m => m && !/^(k|l|cr)$/.test(m)).join('|')})\\.?(?=[\\d.])`), BEHIND = new RegExp(`(\\d)(rs\\.?|${CODES})$`);
 /** What someone types for money: "1,50,000", "₹25 000", "1.5 lakh", "1.500,50". Null when it is not a number. */
 export function typedAmount(text: string): number | null {
   if (/[-–—]\s*[^\s\d]*\d/.test(text)) return null; // "12-15" is a range and "-500" is not a price; "500/-" is fine
+  // UX-07: a sum, a share or two numbers ("10 + 5", "500 (50%)", "1/2", "10 5") must not be glued into one amount.
+  if (/%|\d\s*[^\d.,\s'’a-z\u0900-\u0bff][^\d]*\d/i.test(text)) return null;
+  const spaced = /\d[\d.,'’]*(?:\s+[\d.,'’]*\d[\d.,'’]*)+/.exec(text.trim())?.[0];
+  if (spaced && !/^\d{1,3}(\s+\d{2,3})*\s+\d{3}([.,]\d*)?$/.test(spaced)) return null;
   let v = text.trim().toLowerCase().replace(/[^\d.,a-z\u0900-\u0bff]/g, '');
   if (!v) return 0;
+  v = v.replace(BEHIND, '$1');
+  if (/^(?!rs|inr|usd|eur|gbp)[a-z][^\d]*\d+\.\d{3}$/.test(v)) return null; // "Rp 500.000" is thousands there and a decimal here
   const many = /(lakhs?|lacs?|l|लाख|லட்சம்|crores?|cr|करोड़|கோடி|k|हज़ार|हजार|ஆயிரம்)$/.exec(v)?.[1] ?? '';
-  v = v.slice(0, v.length - many.length).replace(/^(rs\.?|inr|usd|eur|gbp)/, '');
+  v = v.slice(0, v.length - many.length).replace(IN_FRONT, '');
   if (/^[\d.]+,\d{1,2}$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(/,/g, '');
   if (!/^\d+(\.\d*)?$/.test(v)) return null;
   const by = !many ? 1 : /^(k|ह|ஆ)/.test(many) ? 1000 : /^(cr|क|கோ)/.test(many) ? 10_000_000 : 100_000;
@@ -55,6 +66,21 @@ export const putDay = (c: EventCollection, d: SubEvent): EventCollection => span
 /** The link to an agreement is the server's: a form opened before "Get a yes" must not undo it. */
 export const putPerson = (c: EventCollection, v: EventVendor): EventCollection => ({...c, vendors: c.vendors.some(x => x.id === v.id) ? c.vendors.map(x => x.id === v.id ? {...v, projectId: x.projectId, agreementStatus: x.agreementStatus} : x) : [...c.vendors, v]});
 
+// ---- One question to many people ---------------------------------------------------------------------
+/** UX-04: the server takes 20 people per call, so everyone chosen is asked 20 at a time. One group never asks anyone twice. */
+export const ASK_AT_ONCE = 20;
+export async function askEveryone<A>(ids: string[], send: (part: string[]) => Promise<{asked: A[]}>): Promise<A[]> {
+  const out: A[] = [];
+  for (let i = 0; i < ids.length; i += ASK_AT_ONCE) out.push(...(await send(ids.slice(i, i + ASK_AT_ONCE))).asked);
+  return out;
+}
+/** UX-04: what the answers add up to, per currency: people agreed in another currency are not left out of the sum in silence. */
+export function sumByCurrency(list: {currency: string; amount: number}[]): [string, number][] {
+  const by = new Map<string, number>();
+  for (const x of list) by.set(x.currency, tidy((by.get(x.currency) ?? 0) + x.amount));
+  return [...by].filter(([, n]) => n !== 0);
+}
+
 // ---- Where a plan is kept: the account, or this browser before anyone signs in ----------------------
 type Api = (path: string, options?: RequestInit) => Promise<unknown>;
 const send = (method: string, body?: unknown): RequestInit => ({method, ...(body === undefined ? {} : {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
@@ -65,28 +91,30 @@ export class PlanProblem extends Error { code: 'gone' | 'full'; constructor(code
 export function planStore(account: string | null, api: Api) {
   const load = async () => (account ? ((await api('/api/events')) as {collections: EventCollection[]}).collections : guestPlans()).map(c => cleanLegacyPhantomGuests(c));
   const keep = (all: EventCollection[]) => { if (!keepGuestPlans(all)) throw new PlanProblem('full'); return all; };
+  const change = async (id: string, fn: (c: EventCollection) => EventCollection) => {
+    const all = await load(), now = all.find(c => c.id === id);
+    if (!now) throw new PlanProblem('gone');
+    const next = fn(now), out = all.map(c => c.id === id ? next : c);
+    if (!account) return keep(out);
+    await api('/api/events/' + encodeURIComponent(id), send('PUT', next));
+    return out;
+  };
+  // Two quick changes on one page run one after the other: each reads the plan the one before it wrote.
+  let last: Promise<unknown> = Promise.resolve();
   return {
     load,
     async add(c: EventCollection) { if (account) { await api('/api/events', send('POST', c)); return load(); } return keep([c, ...guestPlans()]); },
     /** Applied to the plan as it is now, not as this page last saw it: two people often plan one wedding on two phones. */
-    async change(id: string, fn: (c: EventCollection) => EventCollection) {
-      const all = await load(), now = all.find(c => c.id === id);
-      if (!now) throw new PlanProblem('gone');
-      const next = fn(now), out = all.map(c => c.id === id ? next : c);
-      if (!account) return keep(out);
-      await api('/api/events/' + encodeURIComponent(id), send('PUT', next));
-      return out;
-    },
+    change(id: string, fn: (c: EventCollection) => EventCollection) { const next = last.then(() => change(id, fn)); last = next.catch(() => {}); return next; },
     async remove(id: string) { if (account) { await api('/api/events/' + encodeURIComponent(id), send('DELETE')); return load(); } return keep(guestPlans().filter(c => c.id !== id)); },
   };
 }
 
 /** A question for everyone a changed day touches, carried from the plan to the event page. */
-const ASK_KEY = 'contractlock:plan-ask';
 export type PlanAsk = {plan: string; topic: string; text: string; people: string[]};
-export const carryAsk = (a: PlanAsk) => { try { sessionStorage.setItem(ASK_KEY, JSON.stringify(a)); } catch { /* the page opens with an empty question */ } };
+export const carryAsk = (a: PlanAsk) => { try { sessionStorage.setItem(PLAN_ASK_KEY, JSON.stringify(a)); } catch { /* the page opens with an empty question */ } };
 export function takeAsk(): PlanAsk | null {
-  try { const a = JSON.parse(sessionStorage.getItem(ASK_KEY) ?? 'null'); sessionStorage.removeItem(ASK_KEY); return a && typeof a.topic === 'string' && Array.isArray(a.people) ? a : null; } catch { return null; }
+  try { const a = JSON.parse(sessionStorage.getItem(PLAN_ASK_KEY) ?? 'null'); sessionStorage.removeItem(PLAN_ASK_KEY); return a && typeof a.topic === 'string' && Array.isArray(a.people) ? a : null; } catch { return null; }
 }
 
 /** The first draft of an agreement with someone in the plan, in the words of the person writing it (their own answers are kept as typed). */

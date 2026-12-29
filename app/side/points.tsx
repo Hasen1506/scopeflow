@@ -5,7 +5,7 @@ import {useAppLang} from '../components/app-lang-provider';
 import {fill, SIDE_STRINGS} from '@/lib/i18n/side-strings';
 import {formatMoney} from '@/lib/scope';
 import {exponentOf} from '@/lib/minor';
-import {formatDay} from '@/lib/time';
+import {formatDay, localDay} from '@/lib/time';
 import {waLink} from '@/lib/whatsapp-share';
 import {middle, type PointView, type Said} from '@/lib/side-record';
 import type {Side} from './use-side';
@@ -78,7 +78,7 @@ function PointCard({p, side, who, currency, readonly, link, carried = [], onChan
         <span className={'tag status-' + (p.state === 'settled' ? 'approved' : p.turn === 'owner' ? 'changes_requested' : 'pending')}>{p.state === 'settled' ? <><Check size={12} aria-hidden="true" /> {t.settled}</> : p.state === 'refused' ? t.refused : p.turn === 'owner' ? t.yourTurn : fill(t.waiting, {who})}</span></div>
       {p.state === 'settled' ? <p className={s.outcome}>{p.outcome!.text}{p.outcome!.amount !== null && <> · <b>{money(p.outcome!.amount)}</b></>}</p>
         : <Line x={p.last} name={says(p.last)} money={money} t={t} />}
-      {before.length > 0 && <details className={s.before}><summary>{fill(t.earlier, {n: before.length})}</summary>{before.map(x => <Line key={x.seq} x={x} name={says(x)} money={money} t={t} on={formatDay(x.on.slice(0, 10), lang)} />)}</details>}
+      {before.length > 0 && <details className={s.before}><summary>{fill(t.earlier, {n: before.length})}</summary>{before.map(x => <Line key={x.seq} x={x} name={says(x)} money={money} t={t} on={formatDay(localDay(x.on), lang)} />)}</details>}
       {!readonly && p.state !== 'settled' && !offering && <div className="actions">
         {p.last.by === 'client' && p.last.reply !== 'no' && <button type="button" className="primary" disabled={side.busy} onClick={() => void reply({reply: 'agree'})}>{t.agree}</button>}
         {mid !== null && p.turn === 'owner' && <button type="button" className="secondary" disabled={side.busy} onClick={() => void reply({reply: 'offer', amount: mid})}>{fill(t.meet, {amount: money(mid)})}</button>}

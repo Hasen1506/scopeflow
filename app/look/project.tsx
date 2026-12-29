@@ -15,7 +15,7 @@ import {sayEntry} from '@/lib/i18n/entries';
 import {SIDE_STRINGS} from '@/lib/i18n/side-strings';
 import {pointsFor} from '@/lib/side-record';
 import {formatMoney, senderPays} from '@/lib/scope';
-import {formatInZone} from '@/lib/time';
+import {formatInZone, localDay} from '@/lib/time';
 import {approvalStep} from '../workspace/approval';
 import {changesStep} from '../workspace/changes';
 import {paymentStep} from '../workspace/money';
@@ -190,7 +190,7 @@ function Record({w, side, who, yesOn}: {w: Ws; side: Side; who: string; yesOn: s
     ...w.history.flatMap((v): Line[] => [{key: 'v' + v.version, by: 'you', what: fill(t.sentV, {n: v.version}), at: v.created}, ...(v.decided ? [{key: 'd' + v.version, by: 'them' as const, name: v.signer ?? undefined, what: fill(v.status === 'approved' ? t.yesV : t.noV, {n: v.version}), at: v.decided}] : [])]),
     ...(lv?.entries ?? []).map((e): Line => ({key: 'l' + e.seq, by: e.actor === 'client' ? 'them' : e.actor === 'system' ? 'service' : 'you', what: youPay && e.kind === 'payment_received' && e.payload ? fill(pay.didPay, {amount: formatMoney(Number((e.payload as {amount: number}).amount), active.content.currency), date: day((e.payload as {received: string}).received)}) : sayEntry(e, active.content.currency, items, base?.client_inputs ?? [], translator(lang)), at: e.created})),
     ...(side.view?.items ?? []).flatMap((i): Line[] => [{key: 'k' + i.seq, by: i.by === 'owner' ? 'you' : 'them', what: fill(t.photo, {title: i.title}), at: i.created}, ...(i.shown && i.shown !== i.created ? [{key: 's' + i.seq, by: i.by === 'owner' ? 'you' as const : 'them' as const, what: fill(t.shownOn, {title: i.title}), at: i.shown}] : []), ...(i.answer ? [{key: 'a' + i.answer.seq, by: i.by === 'owner' ? 'them' as const : 'you' as const, name: i.answer.signer, what: fill(i.answer.answer === 'right' ? t.yesOn : t.noOn, {title: i.title}), at: i.answer.on}] : [])]),
-    ...(side.view?.points ?? []).flatMap(p => p.said.map((x, i): Line => ({key: 'p' + x.seq, by: x.by === 'owner' ? 'you' : 'them', name: x.by === 'client' ? x.name : undefined, what: i === 0 ? fill(t.asked, {title: p.topic}) : fill(t.answered, {title: p.topic, text: x.reply === 'agree' ? t.settled : x.reply === 'no' ? t.refused : x.text || (x.amount !== null ? formatMoney(x.amount, active.content.currency) : '')}), at: x.on}))),
+    ...(side.view?.points ?? []).flatMap(p => p.said.map((x, i): Line => ({key: 'p' + x.seq, by: x.by === 'owner' ? 'you' : 'them', name: x.by === 'client' ? x.name : undefined, what: i === 0 ? fill(t.asked, {title: p.topic}) : fill(t.answered, {title: p.topic, text: x.reply === 'agree' ? t.settled : x.reply === 'no' ? t.refused : [x.text, x.amount !== null ? formatMoney(x.amount, active.content.currency) : ''].filter(Boolean).join(' · ')}), at: x.on}))),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const shown = all ? lines : lines.slice(0, SHOWN), chain = lv?.chain, sealed = (chain?.intact ? chain.count : 0) + (side.view?.count ?? 0);
   const broken = chain && !chain.intact ? chain.at : side.view?.state === 'invalid' ? '' : null, decided = w.history.find(v => v.decided && v.status !== 'pending');
@@ -215,7 +215,7 @@ function Record({w, side, who, yesOn}: {w: Ws; side: Side; who: string; yesOn: s
     </div>
     <div className={s.forms}>
       <section className="editor flow-step" aria-labelledby="kept-h"><div className="step-head"><h3 id="kept-h">{t.keep}</h3></div><KeptPanel side={side} projectId={active.project_id} who={who} readonly={!!w.archived} /></section>
-      {youPay && w.activeOv && w.activeOv.paid > 0 && <Letters who={who} title={active.content.title} currency={active.content.currency} paid={w.activeOv.paid} yesOn={yesOn?.slice(0, 10) ?? null} kept={side.view?.items.filter(i => i.by === 'owner' && i.shown).length ?? 0} phone={w.trust?.client_phone ?? ''} />}
+      {youPay && w.activeOv && w.activeOv.paid > 0 && <Letters who={who} title={active.content.title} currency={active.content.currency} paid={w.activeOv.paid} yesOn={yesOn ? localDay(yesOn) : null} kept={side.view?.items.filter(i => i.by === 'owner' && i.shown).length ?? 0} phone={w.trust?.client_phone ?? ''} />}
       {settingsStep(w)}
     </div>
   </>;

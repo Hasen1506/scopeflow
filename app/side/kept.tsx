@@ -4,7 +4,7 @@ import {Camera, Check, FileText, NotebookPen, X} from 'lucide-react';
 import {useAppLang} from '../components/app-lang-provider';
 import {useConfirm} from '../a11y';
 import {fill, SIDE_STRINGS} from '@/lib/i18n/side-strings';
-import {formatDay} from '@/lib/time';
+import {formatDay, localDay} from '@/lib/time';
 import type {Ready} from '@/lib/shrink-image';
 import {earlierOf, KEPT_KINDS, SIDE_FILES_PER_ENTRY, type KeptKind, type KeptView} from '@/lib/side-record';
 import {PAYER_STRINGS} from '@/lib/i18n/payer-strings';
@@ -17,7 +17,7 @@ const localToday = () => { const d = new Date(); return new Date(d.getTime() - d
 
 /** What is kept around this agreement, and a way to keep more. The same panel in both looks. */
 export function KeptPanel({side, projectId, who, readonly = false, start = 0, files: given = null}: {side: Side; projectId: string; who: string; readonly?: boolean; /** Raised to open the form from elsewhere on the page. */ start?: number; /** Files that came from somewhere else (shared from the phone). */ files?: File[] | null}) {
-  const {lang} = useAppLang(), t = SIDE_STRINGS[lang], p = PAYER_STRINGS[lang], v = {who}, day = (iso: string) => formatDay(iso.slice(0, 10), lang);
+  const {lang} = useAppLang(), t = SIDE_STRINGS[lang], p = PAYER_STRINGS[lang], v = {who}, day = (iso: string) => formatDay(localDay(iso), lang);
   const [form, setForm] = useState<'photo' | 'message' | null>(null), [again, setAgain] = useState<KeptView | null>(null), [picked, setPicked] = useState<Ready[]>([]), [left, setLeft] = useState<string[]>([]), [reading, setReading] = useState(false);
   const input = useRef<HTMLInputElement>(null), handled = useRef(0), [confirm, dialog] = useConfirm();
   async function take(list: File[]) {
@@ -47,7 +47,7 @@ export function KeptPanel({side, projectId, who, readonly = false, start = 0, fi
         <Pair item={i} earlier={earlierOf(i, items)} words={[p.before, p.after]} base={base} open={t.open} gone={t.gone} />
         {i.note && <p className={i.what === 'message' ? s.quote : undefined}>{i.said_by && <b>{i.said_by}: </b>}{i.note}</p>}
         {i.answer?.note && <p className={s.quote}>{i.answer.note}</p>}
-        <p className="fine flush">{fill(t.kept, {date: day(i.created)})}{i.happened && i.happened !== i.created.slice(0, 10) ? ` · ${fill(p.happened, {date: day(i.happened)})}` : ''}{side.view!.dated.includes(i.seq) ? ` · ${t.dated}` : ''}</p>
+        <p className="fine flush">{fill(t.kept, {date: day(i.created)})}{i.happened && i.happened !== localDay(i.created) ? ` · ${fill(p.happened, {date: day(i.happened)})}` : ''}{side.view!.dated.includes(i.seq) ? ` · ${t.dated}` : ''}</p>
         {!readonly && !form && i.by === 'owner' && i.what === 'photo' && i.files.length > 0 && !items.some(x => x.again_of === i.seq) && <button type="button" className="link-button" onClick={() => repeat(i)}>{p.takeAgain}<span className="sr-only">: {i.title}</span></button>}
         {!i.shown && !readonly && <button type="button" className="link-button" disabled={side.busy} onClick={async () => { if (await confirm({title: fill(t.showNow, v), body: t.showNowBody, confirmLabel: fill(t.showNow, v), cancelLabel: t.cancel})) await side.add('shown', {ref_seq: i.seq}, crypto.randomUUID()); }}>{fill(t.showNow, v)}</button>}
       </li>)}</ol>}

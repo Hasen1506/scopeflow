@@ -1,5 +1,5 @@
 'use client';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {api, post} from '../ui-core';
 import {useAppLang} from '../components/app-lang-provider';
 import {SIDE_STRINGS} from '@/lib/i18n/side-strings';
