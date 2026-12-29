@@ -75,9 +75,12 @@ test('H3: the scheduled work needs no secret: the workflow asks the live app hou
   const wf = read('.github/workflows/cron.yml');
   assert.match(wf, /schedule:\s*\n\s*- cron: "\d+ \* \* \* \*"/);
   assert.match(wf, /workflow_dispatch:/);
-  assert.match(wf, /APP_URL: https:\/\/contractlock\.ai\.studio/);
-  assert.match(wf, /\$APP_URL\/api\/jobs\/tick/);
-  assert.doesNotMatch(wf, /exit 0/, 'it never passes without calling the app');
+  assert.match(wf, /SCOPEFLOW_APP_URL: \$\{\{ vars\.SCOPEFLOW_APP_URL \}\}/);
+  assert.match(wf, /run: node scripts\/call-tick\.mjs/);
+  // It never passes without calling the app.
+  const {tick} = await import('../../scripts/call-tick.mjs'), called = [];
+  await tick({}, {fetchImpl: async url => { called.push(url); return new Response(null, {status: 204}); }});
+  assert.deepEqual(called, ['https://contractlock.ai.studio/api/jobs/tick']);
   assert.match(read('app/workspace/upkeep.tsx'), /fetch\('\/api\/jobs\/tick'/);
   // Every job the setup check watches is one the app runs itself.
   const watched = [...read('lib/readiness.ts').match(/CRON_JOBS: Record<string, number> = \{([^}]*)\}/)[1].matchAll(/'?([\w-]+)'?:/g)].map(m => m[1]).sort();

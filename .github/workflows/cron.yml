@@ -2,8 +2,10 @@
 # payment reconciliation, the daily signed list of records, client-data expiry and housekeeping
 # (lib/jobs/index.ts). The app also does this whenever an owner opens it; this covers the quiet hours.
 #
+# The address: the repository variable SCOPEFLOW_APP_URL (Settings → Secrets and variables → Actions → Variables),
+# the same as the app's own APP_URL setting; without it the published address is called.
 # No secret is needed: a caller can only make due work happen on time, and learns nothing. To see what ran,
-# run the workflow by hand after adding a SCOPEFLOW_ADMIN_TOKEN (or SCOPEFLOW_CRON_SECRET) repository secret.
+# set the variable, add a SCOPEFLOW_ADMIN_TOKEN (or SCOPEFLOW_CRON_SECRET) repository secret and run it by hand.
 name: Scheduled jobs
 
 on:
@@ -24,18 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      APP_URL: https://contractlock.ai.studio
+      SCOPEFLOW_APP_URL: ${{ vars.SCOPEFLOW_APP_URL }}
       TOKEN: ${{ secrets.SCOPEFLOW_ADMIN_TOKEN || secrets.SCOPEFLOW_CRON_SECRET }}
     steps:
+      - uses: actions/checkout@v4
       - name: Do the work that is due
-        shell: bash
-        run: |
-          set -u
-          auth=(); if [ -n "${TOKEN:-}" ]; then auth=(-H "Authorization: Bearer $TOKEN"); fi
-          code=$(curl -sS -o /tmp/out.txt -w '%{http_code}' -X POST --max-time 150 --retry 2 "${auth[@]}" "$APP_URL/api/jobs/tick" || echo 000)
-          echo "HTTP $code"; head -c 4000 /tmp/out.txt; echo
-          case "$code" in
-            2??) ;;
-            404) echo "::notice::The live app does not have /api/jobs/tick yet; deploy the latest version.";;
-            *) echo "::error title=Scheduled jobs failed::HTTP $code"; exit 1;;
-          esac
+        run: node scripts/call-tick.mjs
