@@ -11,7 +11,7 @@ import {checkedCosigns, checkedTimestamps} from './record-proofs';
 import {chipWording, evidenceWording, maskAddress} from './evidence';
 import {renderReceiptPdf, verifyUrl, type ReceiptModel} from './receipt';
 import {validTimeZone} from './time';
-import {maybeSignPdf} from './pades';
+import {maybeSignPdf, signPdfAsConfigured, signingLevel} from './pades';
 import {ensurePdfFonts} from './pdf-fonts';
 import type {Scope} from './scope';
 
@@ -46,7 +46,8 @@ export async function receiptModel(request: Request, row: DecidedRow): Promise<R
   }
   // LED-07: countersignatures and timestamps are checked every time they are shown.
   const cosigns = row.status === 'approved' ? (await checkedCosigns(row.project_id, row.version, anchor)).map(({role, signer, signed, signature, verified_to, seal}) => ({role, signer, signed, signature, verified_to, seal})) : [];
-  const esign = await db().prepare("SELECT provider,signed_sha256,completed FROM scopeflow.esign_records WHERE project_id=? AND version=? AND status='signed'").bind(row.project_id, row.version).first<{provider: string; signed_sha256: string; completed: string | null}>();
+  // REC-02: read from the stored PDF, because rows saved before 29 December 2026 hold the hash of a re-encoded copy.
+  const esign = await db().prepare("SELECT provider,coalesce(encode(sha256(decode(signed_pdf,'base64')),'hex'),signed_sha256) AS signed_sha256,completed FROM scopeflow.esign_records WHERE project_id=? AND version=? AND status='signed'").bind(row.project_id, row.version).first<{provider: string; signed_sha256: string; completed: string | null}>();
   const timestamps = (await checkedTimestamps(row.project_id, row.version, anchor, row)).map(({subject, digest, tsa, gen_time, state}) => ({subject, digest, tsa, gen_time, state}));
   let context: ReceiptModel['context'] = null;
   try { context = row.decision_context ? JSON.parse(row.decision_context) : null; } catch { context = null; }
@@ -92,11 +93,12 @@ export async function receiptResponse(request: Request, row: DecidedRow | null) 
   const filename = `contractlock-receipt-${row.project_id.slice(0, 12)}-v${row.version}.pdf`;
   // QA-01: a receipt is rendered (and PAdES-signed) once per record state, then served from the cache.
   const {generated: _generated, ...stable} = model;
-  const key = await sha256(JSON.stringify({v: 2, stable, brand}));
+  const key = await sha256(JSON.stringify({v: 2, stable, brand, ...signingLevel()}));
   const hit = await db().prepare('SELECT pdf FROM scopeflow.receipt_cache WHERE key=?').bind(key).first<{pdf: string}>().catch(() => null);
   if (hit) return pdfBytesResponse(Buffer.from(hit.pdf, 'base64'), filename, true);
-  const signed = await maybeSignPdf(renderReceiptPdf(model, brand));
-  await db().prepare('INSERT INTO scopeflow.receipt_cache (key,project_id,pdf,created) VALUES (?,?,?,?) ON CONFLICT (key) DO NOTHING').bind(key, row.project_id, Buffer.from(signed).toString('base64'), new Date().toISOString()).run().catch(() => {/* the cache never blocks a receipt */});
+  const {pdf: signed, complete} = await signPdfAsConfigured(renderReceiptPdf(model, brand));
+  // REC-15: one that missed its signature or its timestamp is served, not kept: the next download tries again.
+  if (complete) await db().prepare('INSERT INTO scopeflow.receipt_cache (key,project_id,pdf,created) VALUES (?,?,?,?) ON CONFLICT (key) DO NOTHING').bind(key, row.project_id, Buffer.from(signed).toString('base64'), new Date().toISOString()).run().catch(() => {/* the cache never blocks a receipt */});
   return pdfBytesResponse(signed, filename, false);
 }
 

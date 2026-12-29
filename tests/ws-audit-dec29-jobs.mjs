@@ -421,6 +421,7 @@ test('JOB-16: replaced subscriptions that keep failing do not keep the others fr
   await db`INSERT INTO scopeflow.billing_superseded (provider,subscription,owner,replaced_by,superseded_at) VALUES ('stripe',${'sub_local_' + tag},'x','y',${iso()})`;
   const quiet = console.error; console.error = () => {};
   try { for (let k = 0; k < 30 && !(await one('SELECT cancelled_at AS c FROM scopeflow.billing_superseded WHERE subscription=$1', ['sub_local_' + tag])).c; k++) await billing.cancelSuperseded(); }
-  finally { console.error = quiet; await db`DELETE FROM scopeflow.billing_superseded WHERE provider = 'nowhere'`; }
+  finally { console.error = quiet; // Such rows cannot be deleted any more (VER-05); the disposable database's owner clears the fixtures.
+    await db.begin(async tx => { await tx`SELECT set_config('scopeflow.allow_delete','on',true)`; await tx`DELETE FROM scopeflow.billing_superseded WHERE provider = 'nowhere'`; }); }
   assert.ok((await one('SELECT cancelled_at AS c FROM scopeflow.billing_superseded WHERE subscription=$1', ['sub_local_' + tag])).c);
 });

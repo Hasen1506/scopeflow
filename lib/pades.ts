@@ -26,6 +26,8 @@ export function padesConfig(env: Env = process.env): PadesConfig | null {
     const certs = [...pem.matchAll(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g)].map(m => new Uint8Array(new X509Certificate(m[0]).raw));
     if (!certs.length) return null;
     const key = createPrivateKey({key: pemOrFile(keyPem), passphrase: env.SCOPEFLOW_PDF_SIGN_KEY_PASSPHRASE || undefined});
+    // REC-15: a signature made with another certificate's key breaks in every reader; unsigned is the honest answer.
+    if (!new X509Certificate(Buffer.from(certs[0])).checkPrivateKey(key)) throw new Error('SCOPEFLOW_PDF_SIGN_KEY is not the key of the first certificate in SCOPEFLOW_PDF_SIGN_CERT.');
     const cn = /CN=([^\n,]+)/.exec(new X509Certificate(Buffer.from(certs[0])).subject)?.[1] ?? 'ContractLock';
     return {key, certs, name: cn};
   } catch (e) {
@@ -122,15 +124,23 @@ export async function signPdf(pdf: Uint8Array, config: PadesConfig, {reason = 'I
   return new Uint8Array(bytes);
 }
 
-/** Signs when a certificate is configured; otherwise returns the PDF unchanged. Never throws. */
-export async function maybeSignPdf(pdf: Uint8Array, options: Parameters<typeof signPdf>[2] = {}) {
-  const config = padesConfig();
-  if (!config) return pdf;
-  try { return await signPdf(pdf, config, options); }
+/** How a PDF is signed now, for the key of a stored one: empty when signing is off. */
+export function signingLevel(env: Env = process.env): {pades?: {cert: string | null; timestamp: boolean}} {
+  if (!env.SCOPEFLOW_PDF_SIGN_CERT?.trim() || !env.SCOPEFLOW_PDF_SIGN_KEY?.trim()) return {};
+  const config = padesConfig(env);
+  return {pades: {cert: config && createHash('sha256').update(config.certs[0]).digest('hex'), timestamp: !!tsaConfig(env)}};
+}
+/** Signs when a certificate is configured; otherwise returns the PDF unchanged. Never throws. `complete`: it got everything that is set up. */
+export async function signPdfAsConfigured(pdf: Uint8Array, options: Parameters<typeof signPdf>[2] = {}, env: Env = process.env): Promise<{pdf: Uint8Array; complete: boolean}> {
+  const config = padesConfig(env);
+  if (!config) return {pdf, complete: !signingLevel(env).pades};
+  try { return {pdf: await signPdf(pdf, config, options), complete: true}; }
   catch (e) {
     // A failed timestamp must not block the download: retry once without it (B-B), then serve unsigned.
-    try { return await signPdf(pdf, config, {...options, timestamp: null}); }
-    catch { console.warn('ContractLock PDF signing failed:', (e as Error).message); return pdf; }
+    console.warn('ContractLock PDF signing failed:', (e as Error).message);
+    try { return {pdf: await signPdf(pdf, config, {...options, timestamp: null}), complete: false}; }
+    catch { return {pdf, complete: false}; }
   }
 }
+export const maybeSignPdf = async (pdf: Uint8Array, options: Parameters<typeof signPdf>[2] = {}) => (await signPdfAsConfigured(pdf, options)).pdf;
 

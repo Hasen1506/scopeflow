@@ -22,7 +22,8 @@ export async function GET(request: Request, ctx: Ctx) {
     const project = new URL(request.url).searchParams.get('project');
     const mine = project ? digest.heads.find(h => h.p === projectKey(project)) ?? null : undefined;
     const side = project ? digest.heads.find(h => h.p === sideKey(project)) ?? null : undefined;
-    return json({ ...digest, signature_state: verifyDigest(digest), message: `scopeflow-heads-v1:${digest.date}:${digest.digest}`, ...(mine !== undefined ? { project_head: mine, side_head: side } : {}) }, 200, { 'Cache-Control': digest.published ? 'public, max-age=86400, immutable' : 'no-store' });
+    // Until its timestamp is there, a published digest can still gain one, so it is not cached for good (REC-19).
+    return json({ ...digest, signature_state: verifyDigest(digest), message: `scopeflow-heads-v1:${digest.date}:${digest.digest}`, ...(mine !== undefined ? { project_head: mine, side_head: side } : {}) }, 200, { 'Cache-Control': !digest.published ? 'no-store' : digest.tsa_token ? 'public, max-age=86400, immutable' : 'public, max-age=300' });
   } catch (e) { return failure(e); }
 }
 

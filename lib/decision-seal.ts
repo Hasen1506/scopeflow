@@ -56,7 +56,8 @@ export const sealDecision = (anchor: string, facts: DecisionFacts) => sealRecord
 export const SEALING_REQUIRED_FROM = '2027-01-01T00:00:00.000Z';
 /** An unsealed record is only acceptable when it predates mandatory sealing. */
 export function unsealedIsForged(at: string | null | undefined, env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV === 'production' && !!at && at >= SEALING_REQUIRED_FROM;
+  // Compared as moments, not as text: a row may hold the same time in another notation. A date nobody can read excuses nothing.
+  return env.NODE_ENV === 'production' && !!at && !(Date.parse(at) < Date.parse(SEALING_REQUIRED_FROM));
 }
 
 export type DecisionCheck = {
