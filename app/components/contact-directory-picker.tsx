@@ -4,7 +4,7 @@ import {phoneExample} from '@/lib/places';
 import {usePlace} from '@/app/use-place';
 import { useMemo, useState } from 'react';
 import { BookUser, Check, Plus, Search, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '../toast';
 import {
   Dialog,
   DialogContent,

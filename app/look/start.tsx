@@ -15,7 +15,9 @@ export function Start({w, close}: {w: Ws; close: () => void}) {
   const sided = (scope: Scope): Scope => { const {payer: _p, ...rest} = scope; return pay ? {...rest, payer: 'sender'} : rest; };
   const go = (scope: Scope, message?: string) => { w.applyGuidedScope(sided(scope), message); close(); };
   // A blank page promises nothing yet: rounds of changes are asked about when the work is of a kind that has them.
-  const blank = async () => { close(); if (await w.parkAndNewScope()) w.setDraft(d => sided({...d, revisions: w.defaults.revisions ?? 0})); };
+  // UX-14: this page closes in the same step as the draft is set aside, and stays when it could not be. One step later the
+  // address would still say ?new=1 while the workspace draws, and that opens Today.
+  const blank = () => void w.parkAndNewScope(() => { close(); w.setDraft(d => sided({...d, revisions: w.defaults.revisions ?? 0})); });
   const others = pay
     ? [['/check', t.checkWords, t.checkWordsBody], ['/events', t.event, t.eventBody], ['/vault', t.keep, t.keepBody]] as const
     : null;
@@ -35,7 +37,7 @@ export function Start({w, close}: {w: Ws; close: () => void}) {
         </section>
         <section className={s.aside} aria-labelledby="start-other">
           <h2 id="start-other">{t.orWrite}</h2>
-          <button type="button" className="secondary" onClick={() => void blank()}>{t.write}</button>
+          <button type="button" className="secondary" onClick={blank}>{t.write}</button>
           <button type="button" className="secondary" onClick={() => setForm(f => !f)}>{form ? t.chatTitle : t.form}</button>
           <Link className="secondary" href="/templates">{t.template}</Link>
           <button type="button" className="help-link" onClick={() => { close(); w.setTab('project'); w.setImportOpen(true); w.setImportError(''); }}>{t.importIt}</button>

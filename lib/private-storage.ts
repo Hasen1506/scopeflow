@@ -3,6 +3,7 @@ import {CONTACTS_DIRECTORY_KEY} from './contacts-directory';
 import {LOCAL_EVENTS_STORAGE_KEY} from './event-collections';
 import {VAULT_STORAGE_KEY} from './evidence-vault';
 import {CHECK_FORM_KEY, DEAL_DRAFT_KEY, EDITOR_FROM_KEY} from './deal-draft';
+import {EVENT_LINK_KEY, PLAN_ASK_KEY} from './event-link';
 import {GUIDED_STASH_KEY} from './protection-packs';
 import {removeMediaBlobs} from './media-store';
 import {parkedDraftsKey} from './parked-drafts';
@@ -56,8 +57,8 @@ export async function clearOnlyInThisBrowser(account: string | null) {
 /** Browser only. */
 export function forgetOnSignOut(account: string | null) {
   forgetDrafts();
-  try { for (const key of [GUIDED_STASH_KEY, DEAL_DRAFT_KEY, EDITOR_FROM_KEY, CHECK_FORM_KEY]) sessionStorage.removeItem(key); } catch { /* storage unavailable */ }
-  try { forgetAccountData(localStorage, account); } catch { /* storage unavailable */ }
+  try { for (const key of [GUIDED_STASH_KEY, DEAL_DRAFT_KEY, EDITOR_FROM_KEY, CHECK_FORM_KEY, PLAN_ASK_KEY]) sessionStorage.removeItem(key); } catch { /* storage unavailable */ }
+  try { localStorage.removeItem(EVENT_LINK_KEY); forgetAccountData(localStorage, account); } catch { /* storage unavailable */ }
 }
 /** This browser's copy of `base` for `account` (null: the signed-out visitor), or null when there is none or it is unreadable. */
 export function readPrivate<T>(base: string, account: string | null | undefined): T[] | null {

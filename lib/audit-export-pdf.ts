@@ -1,4 +1,4 @@
-import {PdfDocument, wrap, type Font} from './pdf';
+import {PdfDocument, UNPRINTABLE_NOTE_PROJECT, wrap, type Font} from './pdf';
 import type {AuditRecord} from './audit-export';
 
 const MARGIN = 44;
@@ -220,6 +220,7 @@ export function toAuditPdf(records: AuditRecord[]): Uint8Array {
   } else {
     writeLines('No cryptographic seal present in record list.', {size: 8.5, gray: 0.4, gap: 4});
   }
+  if (doc.unprintable) writeLines(UNPRINTABLE_NOTE_PROJECT, {size: 8, gray: 0.35});
 
   return doc.toBytes();
 }

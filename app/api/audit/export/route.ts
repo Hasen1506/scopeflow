@@ -5,6 +5,7 @@ import {publicSigningKey, sealRecord} from '@/lib/signing';
 import {decisionFacts, decisionHash} from '@/lib/decision-seal';
 import {auditSealMessage, buildAuditExport, toCsv, toJsonl, type AuditRows, type ContactRow} from '@/lib/audit-export';
 import {toAuditPdf} from '@/lib/audit-export-pdf';
+import {ensurePdfFonts} from '@/lib/pdf-fonts';
 import {currentMode} from '@/lib/mode';
 import {effectiveRetentionDays, fromRow, type SettingsRow} from '@/lib/settings';
 import {auditEvent} from '@/lib/billing';
@@ -53,6 +54,7 @@ export async function GET(request: Request) {
     if (seal.type === 'seal') seal.signature = await sealRecord(auditSealMessage(seal.sha256));
     await auditEvent(owner, 'audit.exported', {from, to: toDay, format, records: records.length});
     if (format === 'pdf') {
+      await ensurePdfFonts(); // PDF-01: a fresh server would print names in Indian scripts as "?"
       const pdf = toAuditPdf(records);
       const digest = sha(pdf);
       return new Response(Buffer.from(pdf), {status: 200, headers: {'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="contractlock-audit-${from}-to-${toDay}.pdf"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Scopeflow-Sha256': digest, 'X-Scopeflow-Signature': await sealRecord('scopeflow-audit-file-v1:' + digest) ?? ''}});

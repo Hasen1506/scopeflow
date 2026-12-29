@@ -179,7 +179,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   if (m.comment) { heading('Reviewer comment'); para(m.comment); }
 
   heading('About this receipt');
-  if (hasUnprintable(JSON.stringify([m.content, m.signer, m.comment, m.payments ?? []]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
+  if (doc.unprintable || hasUnprintable(JSON.stringify([m.content, m.signer, m.comment, m.payments ?? []]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
   para(`Generated ${stamp(m.generated, m.time_zone)}. Project ${m.project_id}.`, {size: 8, gray: 0.35});
   para(`This is a record of ${m.esign ? 'an Aadhaar eSign through ' + m.esign.provider : 'an electronic acceptance (typed name + click)'}, recorded and sealed by ContractLock. The signer’s name is self-reported unless an identity check is shown above, and a code shows only that the person approving could read messages sent to that address. Scan the QR code or open the verify link to check that this record still matches the stored, sealed original.`, {size: 8, gray: 0.35});
   return doc.toBytes();

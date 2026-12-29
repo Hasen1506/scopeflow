@@ -28,7 +28,7 @@ const {daysAgo} = await import('../../lib/time.ts');
 
 const book = {WORK, SAID}, holes = s => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]))].sort();
 const FILES = ['change-desk', 'ledger-panel', 'workspace/money', 'workspace/changes', 'workspace/approval', 'workspace/client-notices', 'invoice-panel', 'items-editor', 'scope-check', 'trust-settings', 'components/slots/rate-card-picker', 'components/slots/whatsapp-share', 'components/slots/tds-field', 'components/slots/msmed-terms',
-  'workspace/editor', 'workspace/settings', 'workspace/dialogs', 'workspace/shell', 'workspace/project-list', 'workspace/unsaved-card', 'workspace/home-cards', 'insights-panel', 'terms-editor', 'lint-panel', 'a11y', 'saved-status', 'retention-settings', 'inbound-panel', 'retainer-panel', 'look/project', 'look/write-page', 'components/contact-directory-picker', 'components/slots/timezone-select', 'components/slots/contact-change', 'components/slots/cosigner-editor'];
+  'workspace/editor', 'workspace/settings', 'workspace/dialogs', 'workspace/shell', 'workspace/project-list', 'workspace/unsaved-card', 'workspace/home-cards', 'insights-panel', 'terms-editor', 'lint-panel', 'a11y', 'saved-status', 'retention-settings', 'inbound-panel', 'retainer-panel', 'look/project', 'look/write-page', 'components/contact-directory-picker', 'components/slots/timezone-select', 'components/slots/contact-change', 'components/slots/cosigner-editor', 'components/client-preview-modal', 'components/advisor-chat'];
 /** A sentence that still has English in it, once the names, numbers and terms people use as they are have been taken out. */
 const english = (text, own = []) => [...own, 'name@example.com', 'UPI ID',  'shcilestamp.com', '“etc.”', '“minor”'].reduce((t, x) => t.split(x).join(''), text).match(/\b(?!AI|PDF|JSON|CSV|SMS|ZIP|GSTIN|GST|PAN|TDS|MSMED|MSME|RBI|CA|QR|UPI|UTR|CO|CN|BSA|JPY|INR|Figma|Instagram|WhatsApp|ContractLock|Udyam|Silpi|Mahakali|NBCC|reference|pending|Income|tax|Act|receipt|voucher|AAPFU|ZV|FU|SHCIL|SEO|VAT|DJ|OTP|EMI|RTO|RC|NEFT|BHK|Form|ECB|USD|API|DELETE|Ctrl|Esc|Wi|Fi|Z\b)[A-Za-z]{2,}\b/g) ?? [];
 
@@ -121,7 +121,7 @@ test('a trap is explained in the reader’s language, and the clause it suggests
 });
 
 test('every notice, problem and question of the workspace has the reader’s words', () => {
-  const code = readFileSync(new URL('../../app/workspace/state.tsx', import.meta.url), 'utf8');
+  const code = ['state.tsx', 'template-actions.ts', 'project-actions.ts'].map(f => readFileSync(new URL('../../app/workspace/' + f, import.meta.url), 'utf8')).join('\n');
   const lines = [...code.matchAll(/(?:setNotice|setError|setImportError|title:|body:|consequence:|confirmLabel:|cancelLabel:)\(?(?:[^;'{}]{0,60}\?)?'([^']{3,})'(?::'([^']{3,})')?/g)].flatMap(m => [m[1], m[2]]).filter(Boolean);
   assert.ok(lines.length > 20, String(lines.length));
   const problems = [{code: 'too_small', type: 'string', minimum: 3}, {code: 'too_small', type: 'string', minimum: 1}, {code: 'too_big', type: 'string', maximum: 160}, {code: 'too_small', type: 'number', minimum: 0}, {code: 'too_big', type: 'number', maximum: 100}, {code: 'too_small', type: 'array', minimum: 1}, {code: 'too_big', type: 'array', maximum: 50}, {code: 'invalid_type', message: 'expected number'}, {code: 'invalid_type', message: 'x'}];

@@ -3,7 +3,7 @@
 import {usePlace} from '@/app/use-place';
 import {useMemo, useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {ArrowRight, Check, Copy, MessageCircle, Zap} from 'lucide-react';
 import type {Scope} from '@/lib/scope';
 import {handToEditor} from '@/lib/deal-draft';

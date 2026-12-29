@@ -12,6 +12,7 @@ import {formatCurrencyAmount} from '@/lib/universal-verticals';
 import {fill, VAULT_MOVE} from '@/lib/i18n/side-strings';
 import type {EvidenceEntry, VaultDeal} from '@/lib/evidence-vault';
 import type {KeptKind} from '@/lib/side-record';
+import {localDay} from '@/lib/time';
 
 const WHAT: Record<EvidenceEntry['kind'], KeptKind> = {'agreement-snapshot': 'note', 'whatsapp-confirm': 'message', 'payment-utr': 'document', 'photo-baseline': 'photo', 'delivery-inspection': 'photo', 'dispute-notice': 'message'};
 const requestId = (e: EvidenceEntry) => ('vault-' + e.id).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 120);
@@ -60,7 +61,7 @@ function Mover({projectId, deal, waiting, onMoved}: {projectId: string; deal: Va
       const kept = files.length ? await side.upload(files, () => undefined) : [];
       if (!kept) break;
       const note = [e.summary, e.amount ? formatCurrencyAmount(e.amount, deal.currency) : '', e.utrOrRef ? `UTR / Ref: ${e.utrOrRef}` : '', ...(only.length ? [t.onlyPrint, ...only] : [])].filter(Boolean).join('\n').slice(0, 3000);
-      if (!await side.add('kept', {title: e.title.slice(0, 160), what: WHAT[e.kind], note: note.length < 2 ? e.title : note, happened: e.createdAt.slice(0, 10), files: kept, visible: show}, requestId(e))) break;
+      if (!await side.add('kept', {title: e.title.slice(0, 160), what: WHAT[e.kind], note: note.length < 2 ? e.title : note, happened: localDay(e.createdAt), files: kept, visible: show}, requestId(e))) break;
       moved.push(e.id);
     }
     setAt(0); setLeft(missed);

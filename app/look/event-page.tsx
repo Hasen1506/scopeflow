@@ -8,7 +8,7 @@ import type {OvProject} from '../workspace/types';
 import {handToEditor} from '@/lib/deal-draft';
 import {vendorMoney, type EventCollection, type EventVendor} from '@/lib/event-collections';
 import {PLAN_STRINGS} from '@/lib/i18n/plan-strings';
-import {notBooked, planScope, takeAsk, type PlanAsk} from '@/lib/event-plan';
+import {askEveryone, notBooked, planScope, sumByCurrency, takeAsk, type PlanAsk} from '@/lib/event-plan';
 import {arrived, going, joined, rememberVendor, withLink} from '@/lib/event-link';
 import {tidy} from '@/lib/minor';
 import {formatMoney, type Version} from '@/lib/scope';
@@ -31,7 +31,8 @@ async function readAll(): Promise<Data> {
     const found = joined(c, scopes, waiting);
     if (!found.length) return c;
     const next = found.reduce((x, f) => withLink(x, f.vendor, f.project), c);
-    await api(`/api/events/${encodeURIComponent(c.id)}`, {...post(next), method: 'PUT'});
+    // UX-04: a link that could not be kept is tried again next time; the plan itself still opens.
+    try { await api(`/api/events/${encodeURIComponent(c.id)}`, {...post(next), method: 'PUT'}); } catch { return next; }
     arrived(found.map(f => f.vendor));
     return next;
   })) : collections;
@@ -114,7 +115,7 @@ function AskAll({start, rows, getYes, onAsked}: {/** A day was just changed in t
   async function ask(e: FormEvent) {
     e.preventDefault(); setBusy(true); setProblems([]); setDone(false);
     try {
-      const {asked} = await api('/api/side-ask', post({projects: to.slice(0, 20).map(r => r.deal!.project_id), group, question: {topic, text, wants_price: price}})) as {asked: {project_id: string; seq?: number; error?: string}[]};
+      const asked = await askEveryone(to.map(r => r.deal!.project_id), projects => api('/api/side-ask', post({projects, group, question: {topic, text, wants_price: price}})) as Promise<{asked: {project_id: string; seq?: number; error?: string}[]}>);
       const failed = asked.filter(a => !a.seq);
       setProblems(failed.map(a => fill(p.askedNot, {who: to.find(r => r.deal!.project_id === a.project_id)?.v.vendorName ?? '', why: a.error ?? ''})));
       // The same question may be sent again to whoever was missed: one group never asks anyone twice.
@@ -136,7 +137,7 @@ function AskAll({start, rows, getYes, onAsked}: {/** A day was just changed in t
       </div>
       {problems.map(x => <p key={x} className={s.problem} role="alert">{x}</p>)}
       {done && <p role="status"><strong>{p.askedAll}</strong></p>}
-      <button className={s.fill + ' ' + s.more} data-open={topic.trim() !== ''} disabled={busy || !to.length}>{busy ? p.asking : to.length === 1 ? p.askThem1 : fill(p.askThemN, {n: Math.min(20, to.length)})}</button>
+      <button className={s.fill + ' ' + s.more} data-open={topic.trim() !== ''} disabled={busy || !to.length}>{busy ? p.asking : to.length === 1 ? p.askThem1 : fill(p.askThemN, {n: to.length})}</button>
     </form>
   );
 }
@@ -155,7 +156,7 @@ function Answers({rows}: {rows: Row[]}) {
     <section className={s.block} aria-labelledby="answers-h" data-testid="answers">
       <h2 id="answers-h">{p.answers}</h2>
       {(all ? groups : groups.slice(0, 2)).map(g => {
-        const adds = g.said.flatMap(({r, x}) => x.amount_is === 'extra' && x.state !== 'refused' && r.currency === g.said[0].r.currency ? [x.outcome?.amount ?? x.said.findLast(y => y.by === 'client' && y.amount !== null)?.amount ?? 0] : []), sum = tidy(adds.reduce((a, b) => a + b, 0));
+        const adds = g.said.flatMap(({r, x}) => x.amount_is === 'extra' && x.state !== 'refused' ? [{currency: r.currency, amount: x.outcome?.amount ?? x.said.findLast(y => y.by === 'client' && y.amount !== null)?.amount ?? 0}] : []);
         return <section key={g.id} className={s.answers}>
           <h3>{g.topic}</h3><p className={s.lead}>{g.text}</p>
           <ul className={s.rows + ' ' + s.people + ' ' + s.replies}>{g.said.map(({r, x}) => {
@@ -168,7 +169,7 @@ function Answers({rows}: {rows: Row[]}) {
               {x.turn === 'client' ? <a className="secondary" href={waLink(r.v.whatsappNumber || r.v.contactPhone, fill(p.tellText, {topic: g.topic, link}))} target="_blank" rel="noreferrer">{p.tell}<span className="sr-only">: {r.v.vendorName}</span></a> : <Link className="secondary" href={`/?project=${r.deal!.project_id}&tab=changes`}>{p.openIt}<span className="sr-only">: {r.v.vendorName}</span></Link>}
             </li>;
           })}</ul>
-          {sum !== 0 && <p><strong>{fill(sum > 0 ? p.soFar : p.lessSoFar, {amount: formatMoney(Math.abs(sum), g.said[0].r.currency)})}</strong></p>}
+          {sumByCurrency(adds).map(([currency, sum]) => <p key={currency}><strong>{fill(sum > 0 ? p.soFar : p.lessSoFar, {amount: formatMoney(Math.abs(sum), currency)})}</strong></p>)}
         </section>;
       })}
       {groups.length > 2 && <button type="button" className={s.fold} aria-expanded={all} onClick={() => setAll(a => !a)}>{all ? t.showFewer : fill(t.showAll, {n: groups.length})}</button>}

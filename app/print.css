@@ -50,6 +50,31 @@
     print-color-adjust: exact;
   }
 
+  /* A11Y-02: the new look's own colours print as by day, also when the screen is dark. Its bars and tabs are
+     hidden at the end of app/look/look.module.css (their class names are not known here). */
+  :root[data-theme="e"][data-scheme] {
+    --ink: #14211d !important;
+    --surface-3: #c1cfca !important;
+    --you: #006a65 !important;
+    --on-you: #ffffff !important;
+    --you-soft: #dcf0ed !important;
+    --them: #ff8a6b !important;
+    --on-them: #14211d !important;
+    --them-soft: #ffe5dc !important;
+    --both: #003d2e !important;
+    --on-both: #ffffff !important;
+    --band: #003d2e !important;
+    --on-band: #ffffff !important;
+    --ok: #005a46 !important;
+    --ok-bg: #c2e2d6 !important;
+    --warn: #6b4300 !important;
+    --warn-bg: #f1d99f !important;
+    --bad: #9a1b12 !important;
+    --bad-bg: #f8cec5 !important;
+    --info-bg: #cbe0dc !important;
+    --on-accent: #ffffff !important;
+  }
+
   /* Hide all application chrome, header, navigation, sidebars, forms & floating UI */
   .skip-link,
   .topbar,

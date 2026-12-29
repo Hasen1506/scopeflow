@@ -165,7 +165,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   if (m.payment_terms) { heading('Payment terms'); para(m.payment_terms); }
 
   heading('About this statement');
-  if (hasUnprintable(JSON.stringify([m.title, m.client, m.lines, m.payment_terms]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
+  if (doc.unprintable || hasUnprintable(JSON.stringify([m.title, m.client, m.lines, m.payment_terms]))) para(UNPRINTABLE_NOTE, {size: 8, gray: 0.35});
   if (m.head) para(`Built from the ${m.warning ? '' : 'signed '}record of this project: ${m.entries} ${m.entries === 1 ? 'entry' : 'entries'}, latest entry fingerprint ${m.head}.`, {size: 8, gray: 0.35});
   para('Payments marked "recorded by the creator" were entered by the creator after the money arrived outside ContractLock; ContractLock did not handle that money. This statement is not a tax invoice.', {size: 8, gray: 0.35});
   return doc.toBytes();

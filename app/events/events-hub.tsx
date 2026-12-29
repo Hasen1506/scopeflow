@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '../toast';
 import {
   BookUser,
   CalendarPlus,
@@ -29,6 +29,7 @@ import { privateStore, readPrivate, writePrivate } from '@/lib/private-storage';
 import { formatMoney } from '@/lib/currency';
 import { JURISDICTIONS, type JurisdictionId } from '@/lib/legal-shield';
 import { handToEditor } from '@/lib/deal-draft';
+import {saveFile} from '@/lib/download';
 import { rememberVendor } from '@/lib/event-link';
 import {
   buildScopeFromEventVendor,
@@ -670,14 +671,7 @@ export default function EventsHub() {
     }
     const csv = buildSubEventsCsv(current, filteredSubEvents);
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = buildSubEventsCsvFilename(current.title);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    saveFile(blob, buildSubEventsCsvFilename(current.title));
     toast.success(
       `Downloaded ${filteredSubEvents.length} ${filteredSubEvents.length === 1 ? 'sub-event' : 'sub-events'} as CSV.`,
     );

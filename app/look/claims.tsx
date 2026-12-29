@@ -1,6 +1,6 @@
 'use client';
 import {useCallback, useEffect, useState} from 'react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {api, post, type ApiError} from '../ui-core';
 import {formatMoney} from '@/lib/scope';
 import {fromMinor} from '@/lib/minor';

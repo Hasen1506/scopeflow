@@ -1,4 +1,5 @@
 import {formatCurrencyAmount, verticalById, type VerticalId} from './universal-verticals';
+import {localDay, localToday} from './time';
 
 export const GENESIS_HASH = '0'.repeat(64);
 export const VAULT_STORAGE_KEY = 'contractlock:evidence-vault:v1';
@@ -238,7 +239,7 @@ export function buildDisputeEscalationPack(
   const exhibitLines = deal.entries
     .map(
       (e, idx) =>
-        `Exhibit ${idx + 1} [${e.createdAt.slice(0, 10)}] (${EVIDENCE_KIND_LABELS[e.kind]}): ${e.title} — ${e.summary}${e.utrOrRef ? ` | Ref/UTR: ${e.utrOrRef}` : ''} | SHA-256: ${e.entryHash.slice(0, 14)}…`,
+        `Exhibit ${idx + 1} [${localDay(e.createdAt)}] (${EVIDENCE_KIND_LABELS[e.kind]}): ${e.title} — ${e.summary}${e.utrOrRef ? ` | Ref/UTR: ${e.utrOrRef}` : ''} | SHA-256: ${e.entryHash.slice(0, 14)}…`,
     )
     .join('\n');
 
@@ -278,12 +279,12 @@ export function buildDisputeEscalationPack(
       timing: 'Day 4–7 after breach',
       body: [
         `WITHOUT PREJUDICE — FORMAL DEMAND NOTICE`,
-        `Date: ${new Date().toISOString().slice(0, 10)}`,
+        `Date: ${localToday()}`,
         `To: ${deal.counterparty}`,
         `From: ${deal.yourName}`,
         `Subject: Demand for ${formattedClaim} — ${deal.title} (${vertical.name})`,
         ``,
-        `1. Background: this concerns "${deal.title}", valued at ${formattedTotal}. My record of it dates from ${deal.createdAt.slice(0, 10)}. [Add how and when you both agreed.]`,
+        `1. Background: this concerns "${deal.title}", valued at ${formattedTotal}. My record of it dates from ${localDay(deal.createdAt)}. [Add how and when you both agreed.]`,
         `2. What went wrong: ${breachMeta.label}. Amount in question: ${formattedClaim}.`,
         `3. My records:`,
         exhibitLines || 'None added yet.',

@@ -4,7 +4,7 @@ import {usePlace} from '@/app/use-place';
 import {useState} from 'react';
 import Link from 'next/link';
 import {ArrowUpRight,BookUser,MessageSquareText,ShieldCheck,Sparkles,X,Zap} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '@/components/ui/select';
 import {Scope,itemsOf,hasDepositScheduleConflict,DEPOSIT_SCHEDULE_CONFLICT} from '@/lib/scope';
 import {ItemsEditor,ClientInputsEditor,badNumber} from '../items-editor';
@@ -29,6 +29,7 @@ import {providerName} from '@/lib/llm-names';
 import {useAppLang} from '../components/app-lang-provider';
 import {useWork} from '../use-work';
 import type {WorkKey} from '@/lib/i18n/work';
+import {localToday} from '@/lib/time';
 
 const QUICK_UNIVERSAL_STARTERS: {id: VerticalId; label: WorkKey}[] = [
   {id: 'housing-rent', label: 'Rent & deposit'},
@@ -200,7 +201,7 @@ function EditorFieldsView({w}: {w: Ws}) {
                     partyName: isSample ? '' : draft.client,
                     yourName: '',
                     subject: isSample ? '' : draft.title,
-                    date: new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10),
+                    date: localToday(14),
                     enabledSafeguardIds: [],
                   });
                   const before = draft, wasSample = isSample;

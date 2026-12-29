@@ -3,7 +3,7 @@ import {usePlace} from '@/app/use-place';
 import Link from 'next/link';
 import {useState} from 'react';
 import {Download,Banknote,FolderArchive} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {Version,label,formatMoney,senderPays} from '@/lib/scope';
 import {paymentAnswers,paymentsOf,paymentMethods,PAYMENT_METHOD_LABEL,refundableOf,paymentPanelState,feeToDate} from '@/lib/ledger';
 import {InvoicePanel} from '../invoice-panel';

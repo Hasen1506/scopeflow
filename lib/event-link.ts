@@ -1,18 +1,21 @@
 import type {EventCollection, EventVendor} from './event-collections';
 import type {Version} from './scope';
+import {serverNow} from './server-clock';
 
 // An event vendor and the agreement made with them. "Get a yes" opens the editor on another page, so which vendor it
 // was for is remembered on this device (ids only, no names) until the agreement exists; then the two are joined.
-const KEY = 'scopeflow:event-link';
+export const EVENT_LINK_KEY = 'scopeflow:event-link';
+/** The question carried from the plan to the event page (lib/event-plan.ts). Both leave this browser on sign-out. */
+export const PLAN_ASK_KEY = 'contractlock:plan-ask';
 type Going = {collection: string; vendor: string; at: string};
 export function rememberVendor(collection: string, vendor: string) {
-  try { localStorage.setItem(KEY, JSON.stringify([...going().filter(g => g.vendor !== vendor), {collection, vendor, at: new Date().toISOString()}].slice(-20))); } catch { /* the reader can still pick the agreement by hand */ }
+  try { localStorage.setItem(EVENT_LINK_KEY, JSON.stringify([...going().filter(g => g.vendor !== vendor), {collection, vendor, at: new Date(+serverNow() - 2000).toISOString()}].slice(-20))); } catch { /* the reader can still pick the agreement by hand */ }
 }
 export function going(): Going[] {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter((g): g is Going => !!g && [g.collection, g.vendor, g.at].every(x => typeof x === 'string')) : []; } catch { return []; }
+  try { const v = JSON.parse(localStorage.getItem(EVENT_LINK_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((g): g is Going => !!g && [g.collection, g.vendor, g.at].every(x => typeof x === 'string')) : []; } catch { return []; }
 }
 export function arrived(vendors: string[]) {
-  try { localStorage.setItem(KEY, JSON.stringify(going().filter(g => !vendors.includes(g.vendor)))); } catch { /* it is matched again next time, to the same agreement */ }
+  try { localStorage.setItem(EVENT_LINK_KEY, JSON.stringify(going().filter(g => !vendors.includes(g.vendor)))); } catch { /* it is matched again next time, to the same agreement */ }
 }
 const same = (a: string, b: string) => !!a.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Vendors whose agreement was written since: the same name, first saved after "Get a yes" was pressed, and nobody else's yet. */

@@ -49,6 +49,10 @@ const HELVETICA = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 2
 const WIN_ANSI: Record<string, number> = {'€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '™': 0x99, '£': 0xa3, '¥': 0xa5, '©': 0xa9, '®': 0xae, '°': 0xb0, '·': 0xb7, '×': 0xd7, 'é': 0xe9, 'è': 0xe8, 'ê': 0xea, 'á': 0xe1, 'à': 0xe0, 'â': 0xe2, 'ä': 0xe4, 'ç': 0xe7, 'í': 0xed, 'ñ': 0xf1, 'ó': 0xf3, 'ö': 0xf6, 'ú': 0xfa, 'ü': 0xfc, 'ß': 0xdf, 'É': 0xc9, 'Ö': 0xd6, 'Ü': 0xdc, 'Ä': 0xc4, '\u00a0': 0x20};
 const TRANSLITERATE: Record<string, string> = {'₹': 'Rs.', '→': '->', '←': '<-', '≈': '~', '✓': 'v', '−': '-', '\u202f': ' ', '\u2009': ' ', '\u200b': ''};
 
+// PDF-05: characters that draw nothing (joiners, variation selectors as in "™️", direction marks,
+// control codes): a font that has them may use them for shaping; otherwise they are left out, not "?".
+const INVISIBLE = /\p{Cc}|\p{Default_Ignorable_Code_Point}/u;
+
 /** Encode text as WinAnsi bytes (one byte per glyph). */
 export function winAnsi(text: string): number[] {
   const out: number[] = [];
@@ -58,7 +62,7 @@ export function winAnsi(text: string): number[] {
     else if (WIN_ANSI[ch] !== undefined) out.push(WIN_ANSI[ch]);
     else if (TRANSLITERATE[ch] !== undefined) for (const c of TRANSLITERATE[ch]) out.push(c.charCodeAt(0));
     else if (ch === '\t') out.push(0x20);
-    else if (code >= 0x20) out.push(0x3f); // "?"
+    else if (!INVISIBLE.test(ch)) out.push(0x3f); // "?"
   }
   return out;
 }
@@ -71,9 +75,11 @@ function standardWidth(text: string, size: number, font: Font): number {
 
 /** True when this PDF cannot show some character of `text`: it is printed as "?" and the reader is told. */
 export function hasUnprintable(text: string): boolean {
-  return [...text.normalize('NFC')].some(ch => ch.codePointAt(0)! >= 0x20 && !encodable(ch) && !/\p{Cc}|\p{Cf}|\p{Mn}/u.test(ch) && (!shaper || shaper.fontFor(ch.codePointAt(0)!) < 0));
+  return [...text.normalize('NFC')].some(ch => !encodable(ch) && !INVISIBLE.test(ch) && (!shaper || shaper.fontFor(ch.codePointAt(0)!) < 0));
 }
 export const UNPRINTABLE_NOTE = 'Some characters (for example emoji or Chinese) cannot be printed in this PDF and appear as "?". The page behind the verify link and the JSON copy of the record show the exact text.';
+/** The same for papers with no verify link of their own (invoices, credit notes, vouchers, the audit report). */
+export const UNPRINTABLE_NOTE_PROJECT = 'Some characters (for example emoji or Chinese) cannot be printed in this PDF and appear as "?". The project in ContractLock shows the exact text.';
 
 /** Width of `text` in points at `size`. Bold is approximated conservatively for wrapping. */
 export function textWidth(text: string, size: number, font: Font = 'regular'): number {
@@ -85,6 +91,9 @@ export function textWidth(text: string, size: number, font: Font = 'regular'): n
   return standardWidth(text, size, font);
 }
 
+// PDF-04: a long word is cut between whole letters, never inside one (a surrogate pair, or a consonant
+// with its vowel sign or conjunct).
+const letters = new Intl.Segmenter('en', {granularity: 'grapheme'});
 /** Greedy word wrap to `width` points; very long tokens (hashes, URLs) are hard-split. */
 export function wrap(text: string, width: number, size: number, font: Font = 'regular'): string[] {
   const lines: string[] = [];
@@ -93,8 +102,9 @@ export function wrap(text: string, width: number, size: number, font: Font = 're
     for (const word of paragraph.split(/\s+/).filter(Boolean)) {
       let w = word;
       while (textWidth(w, size, font) > width) {
-        let n = w.length;
-        while (n > 1 && textWidth(w.slice(0, n), size, font) > width) n--;
+        const ends = Array.from(letters.segment(w), s => s.index + s.segment.length);
+        while (ends.length > 1 && textWidth(w.slice(0, ends.at(-1)), size, font) > width) ends.pop();
+        const n = ends.at(-1)!;
         if (line) { lines.push(line); line = ''; }
         lines.push(w.slice(0, n));
         w = w.slice(n);
@@ -125,7 +135,10 @@ export class PdfDocument {
   }
   addPage() { this.pages.push([]); return this.pages.length - 1; }
   private get ops() { if (!this.pages.length) this.addPage(); return this.pages[this.pages.length - 1]; }
+  /** True once a "?" was drawn in place of a character: the renderer adds the note that says so. */
+  unprintable = false;
   text(x: number, y: number, text: string, {size = 10, font = 'regular' as Font, gray = 0} = {}) {
+    this.unprintable ||= hasUnprintable(text);
     if (!shaper || [...text].every(encodable)) { this.ops.push(`BT /${FONT_RESOURCE[font]} ${n(size)} Tf ${n(gray)} g ${n(x)} ${n(y)} Td ${pdfString(text)} Tj ET`); return; }
     let pen = x;
     for (const r of runs(text)) {

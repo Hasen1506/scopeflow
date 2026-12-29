@@ -352,3 +352,11 @@
   .saveBar p[data-quiet]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .saveBar[data-wait]{position:static}
 }
+
+/* A11Y-02: on paper only what was agreed and what happened: no buttons, tabs, bars or places to write. */
+@media print{
+  .top,.places,.thumb,.dock,.tabs,.saveBar,.back,.acts,.askSide,.extras,.askAll,.find,.fold{display:none!important}
+  .page{padding:0;max-width:none}
+  .onPage{display:block}
+  .rows,.sheets,.sheetSide{overflow:visible}
+}

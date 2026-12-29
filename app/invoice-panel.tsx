@@ -3,7 +3,7 @@ import {usePlace} from '@/app/use-place';
 import Link from 'next/link';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {FilePlus2} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from './toast';
 import {api, post, Skeleton, type ApiError} from './ui';
 import {formatMoney} from '@/lib/scope';
 import {tidy} from '@/lib/minor';

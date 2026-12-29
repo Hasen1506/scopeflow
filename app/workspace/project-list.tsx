@@ -3,11 +3,14 @@ import {StepTitle} from './next-actions';
 import {useWork} from '../use-work';
 import Link from 'next/link';
 import {MessageSquareText,Plus} from 'lucide-react';
-import {InsightsPanel} from '../insights-panel';
+import dynamic from 'next/dynamic';
 import {EmptyState,Skeleton} from '../ui';
 import {moneyMap} from './state';
 import type {Ws} from './state';
 import type {Card} from './home-cards';
+
+// SPD-01: fetched when someone opens the figures, not with every visit to the page.
+const InsightsPanel = dynamic(() => import('../insights-panel').then(m => m.InsightsPanel), {ssr: false, loading: () => <Skeleton lines={3} />});
 
 /** Who has to act decides the group, so no row needs a badge to say it. */
 const GROUPS=[{id:'you',title:'Needs you'},{id:'drafts',title:'Not sent yet'},{id:'client',title:'Waiting for the client'},{id:'agreed',title:'Agreed'},{id:'archived',title:'Archived'}] as const;

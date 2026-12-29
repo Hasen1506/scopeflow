@@ -1073,7 +1073,7 @@ html[data-theme="e"] .decide .primary{background:var(--them);color:var(--on-them
 html[data-theme="e"] .decide .primary:hover:not(:disabled):not([aria-disabled=true]){background:var(--them);text-decoration:underline;text-decoration-thickness:2px}
 /* The first page: your words on your slip, what the client gets on theirs. */
 html[data-theme="e"] .lp-hero{grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:0}
-html[data-theme="e"] .lp-hero>:first-child{grid-area:1/1/2/3;padding:clamp(24px,3vw,48px);padding-right:calc(clamp(24px,3vw,48px) + 40px);background:var(--you);color:var(--on-you);--ink:var(--on-you);--ink-2:var(--on-you);--ink-3:var(--on-you);--rule:var(--on-you);--rule-strong:var(--on-you);--accent:var(--on-you);--on-accent:var(--you);--accent-hover:var(--on-you);--accent-soft:var(--both);--focus:var(--on-you);--focus-halo:transparent}
+html[data-theme="e"] .lp-hero>:first-child{grid-area:1/1/2/3;padding:clamp(24px,3vw,48px);padding-right:calc(clamp(24px,3vw,48px) + 40px);background:var(--you);color:var(--on-you);--ink:var(--on-you);--ink-2:var(--on-you);--ink-3:var(--on-you);--rule:var(--on-you);--rule-strong:var(--on-you);--accent:var(--on-you);--on-accent:var(--you);--accent-hover:var(--on-you);--accent-soft:#003D2E;--focus:var(--on-you);--focus-halo:transparent}
 html[data-theme="e"] .lp-sheet{grid-area:1/2/2/4;margin-top:56px;padding:40px 28px 28px;background:var(--them)}
 html[data-theme="e"] .lp-sheet .paper{border:0}
 html[data-theme="e"] .lp-n{font-weight:var(--fw-3);color:var(--ink)}

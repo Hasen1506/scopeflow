@@ -6,7 +6,6 @@
 // connected Razorpay or Stripe, and an "I've paid" claim with the UTR that the freelancer
 // confirms. Usage: <PayBlock token={token} /> (optionally purpose/seq to preselect a target).
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import QRCode from 'qrcode';
 import {formatMoney} from '@/lib/currency';
 import {copyText} from '@/lib/clipboard';
 import {exponentOf, fromMinor} from '@/lib/minor';
@@ -24,7 +23,6 @@ type Options = {
   online: {enabled: boolean; provider: 'razorpay' | 'stripe' | null; status: string}; claims: Claim[];
   paths: {deposit: string; invoice: string; claim: string; verify: string};
 };
-type RazorpayCtor = new (o: Record<string, unknown>) => {open: () => void};
 
 // M4 (WS-01): minor units through lib/minor.ts (ISO exponents), never Intl.
 const fmt = (minor: number, currency: string) => formatMoney(fromMinor(minor, currency), currency);
@@ -35,15 +33,6 @@ async function call(path: string, init?: RequestInit) {
   return data;
 }
 const postJson = (data: unknown): RequestInit => ({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
-function loadCheckout() {
-  return new Promise<void>((resolve, reject) => {
-    if ((window as unknown as {Razorpay?: unknown}).Razorpay) return resolve();
-    const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    s.onload = () => resolve(); s.onerror = () => reject(new Error('Razorpay Checkout could not be loaded.'));
-    document.head.appendChild(s);
-  });
-}
 /** What a target is, in the reader's language (the API labels are English: they also go into the UPI note). */
 const nameOf = (x: Target, t: Translate, all = false) => x.purpose === 'deposit' ? t('deposit.title') : x.purpose === 'balance' ? t(all ? 'pay.all' : 'pay.balance') : t('pay.invoice', {number: x.label.replace(/^Invoice /, '')});
 /** What can be paid now. The balance is left out when one invoice already asks for all of it. */
@@ -70,7 +59,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
   const uri = target?.upi_uri ?? null;
   useEffect(() => {
     let live = true;
-    if (uri) QRCode.toDataURL(uri, {errorCorrectionLevel: 'M', margin: 4, scale: 6}).then(url => { if (live) setQr({uri, url}); }, () => { /* no QR: the link still works */ });
+    if (uri) import('qrcode').then(q => q.default.toDataURL(uri, {errorCorrectionLevel: 'M', margin: 4, scale: 6})).then(url => { if (live) setQr({uri, url}); }, () => { /* no QR: the link still works */ });
     return () => { live = false; };
   }, [uri]);
 
@@ -93,15 +82,16 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
       const path = t.purpose === 'deposit' ? options.paths.deposit : options.paths.invoice.replace('{seq}', String(t.seq));
       const o = await call(path, postJson({}));
       if (o.provider === 'stripe') { try { sessionStorage.setItem('scopeflow:payment-return', token); } catch { /* the return page finds the payment anyway */ } location.assign(o.url); return; }
-      await loadCheckout();
-      const Razorpay = (window as unknown as {Razorpay: RazorpayCtor}).Razorpay;
-      new Razorpay({key: o.key_id, order_id: o.order_id, amount: o.amount_minor, currency: o.currency, name: o.name, description: o.description,
-        handler: async (r: {razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string}) => {
+      // UX-08: the button stays busy until the widget closes, and closing it or a declined card says so.
+      const {openCheckout} = await import('@/lib/razorpay-checkout');
+      await openCheckout(o, {
+        closed: () => setNote(tr('deposit.returnCancel')), failed: reason => setNote(reason || tr('deposit.returnCancel')),
+        paid: async r => {
           setNote(tr('pay.confirming'));
           try { const v = await call(o.verify_path ?? options.paths.verify, postJson(r)); setNote(tr(v.pending ? 'pay.pending' : 'pay.done')); }
           catch (e) { setNote(sayError(e, tr)); }
           await load(); onPaid?.();
-        }}).open();
+        }});
     } catch (e) { setNote(sayError(e, tr)); }
     finally { setBusy(false); }
   }

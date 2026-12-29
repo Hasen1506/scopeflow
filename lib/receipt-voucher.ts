@@ -1,5 +1,5 @@
 import type {GstBreakdown, Minor} from './contracts';
-import {PdfDocument, textWidth, wrap, type Font} from './pdf';
+import {PdfDocument, textWidth, UNPRINTABLE_NOTE_PROJECT, wrap, type Font} from './pdf';
 import {formatMoney} from './currency';
 import {formatDay} from './time';
 import {rupeesInWords, stateName} from './gst';
@@ -93,6 +93,7 @@ export function renderReceiptVoucherPdf(c: ReceiptVoucherContent): Uint8Array {
   lines(c.kind === 'receipt_voucher'
     ? 'Receipt voucher under rule 50 of the CGST Rules, 2017 for an advance received before the supply. The tax invoice for the supply will adjust this advance and charge tax only on the remainder.'
     : 'Payment receipt for an advance. The seller is not registered for GST, so no tax is charged on this receipt. This is not a tax invoice.', {size: 8.5, gray: 0.35});
+  if (doc.unprintable) lines(UNPRINTABLE_NOTE_PROJECT, {size: 8, gray: 0.35});
   if (c.kind === 'receipt_voucher') { y -= 18; lines(`For ${c.seller.name}`, {x: MARGIN + W / 2, width: W / 2}); y -= 22; lines('Authorised signatory', {x: MARGIN + W / 2, width: W / 2, size: 8.5, gray: 0.4}); }
   return doc.toBytes();
 }

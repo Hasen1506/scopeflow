@@ -1,7 +1,7 @@
 'use client';
 
 import {useMemo, useState} from 'react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {
   CheckCircle2,
   Copy,
@@ -23,6 +23,7 @@ import {Paper} from '../ui';
 import {formatMoney, itemsOf, type Scope} from '@/lib/scope';
 import {computable, totals} from '@/lib/money';
 import {useAppLang} from './app-lang-provider';
+import {useWork} from '@/app/use-work';
 import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
 
 type Props = {
@@ -33,7 +34,7 @@ type Props = {
 };
 
 function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
-  const {lang} = useAppLang();
+  const {lang} = useAppLang(), {w: L} = useWork();
   const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
   const [reviewerName, setReviewerName] = useState(scope.client || '');
   const [consent, setConsent] = useState(false);
@@ -50,27 +51,27 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
   const whatsappSummary = useMemo(() => {
     const items = itemsOf(safeScope).slice(0, 4);
     const totalAmt = moneyTotals.total;
-    const advPct = safeScope.deposit_pct ?? safeScope.milestones?.[0]?.pct ?? 0;
-    const advAmt = Math.round((totalAmt * advPct) / 100);
-    const balAmt = Math.max(0, totalAmt - advAmt);
+    const advPct = safeScope.deposit_pct || (safeScope.milestones?.[0]?.pct ?? 0);
+    // UX-14: the same sums as the agreement, to the paisa (and in currencies that have no paise).
+    const {deposit: advAmt, balance: balAmt} = totals({...safeScope, deposit_pct: advPct});
     const safeguards = [
       ...items.map(i => `${i.title}${i.acceptance ? ` (${i.acceptance})` : ''}`),
-      safeScope.exclusions ? `Excluded: ${safeScope.exclusions.slice(0, 120)}` : '',
-      safeScope.payment_terms ? `Payment: ${safeScope.payment_terms}` : '',
+      safeScope.exclusions ? L('Excluded: {text}', {text: safeScope.exclusions.slice(0, 120)}) : '',
+      safeScope.payment_terms ? L('Payment: {text}', {text: safeScope.payment_terms}) : '',
     ].filter(Boolean);
     return buildLocalizedRecap({
       lang,
-      counterparty: safeScope.client || 'there',
-      dealTitle: safeScope.title || 'our agreement',
-      totalFormatted: formatMoney(totalAmt, safeScope.currency) + (moneyTotals.tax_pct > 0 ? ` (incl. ${moneyTotals.tax_label} ${moneyTotals.tax_pct}%)` : ''),
+      counterparty: safeScope.client,
+      dealTitle: safeScope.title || L('our agreement'),
+      totalFormatted: formatMoney(totalAmt, safeScope.currency) + (moneyTotals.tax_pct > 0 ? ' ' + L('(incl. {tax} {pct}%)', {tax: moneyTotals.tax_label, pct: moneyTotals.tax_pct}) : ''),
       advanceFormatted: formatMoney(advAmt, safeScope.currency),
       advancePct: advPct,
       balanceFormatted: formatMoney(balAmt, safeScope.currency),
       balancePct: Math.max(0, 100 - advPct),
-      date: safeScope.due || 'As agreed',
+      date: safeScope.due || L('As agreed'),
       safeguards,
     });
-  }, [lang, safeScope, moneyTotals]);
+  }, [lang, L, safeScope, moneyTotals]);
 
   // Nothing here is sent or saved: it shows the owner what the other person will go through.
   function simulateApprove() {
@@ -87,7 +88,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
   }
 
   function simulateRequestChanges() {
-    const name = reviewerName.trim() || safeScope.client || 'Reviewer';
+    const name = reviewerName.trim() || safeScope.client || L('Reviewer');
     const note = changeNote.trim();
     if (!note) { toast.error('Your client has to say what to change first. Try it.'); return; }
     setDecision({kind: 'changes_requested', by: name, note});
@@ -106,10 +107,10 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
     <Tabs defaultValue="review" className="preview-modal-tabs">
       <div className="preview-modal-controls">
         <TabsList variant="line">
-          <TabsTrigger value="review">Their page</TabsTrigger>
-          <TabsTrigger value="whatsapp">WhatsApp message</TabsTrigger>
+          <TabsTrigger value="review">{L('Their page')}</TabsTrigger>
+          <TabsTrigger value="whatsapp">{L('WhatsApp message')}</TabsTrigger>
         </TabsList>
-        <div className="preview-viewport-switch" role="group" aria-label="Preview screen width">
+        <div className="preview-viewport-switch" role="group" aria-label={L('Preview screen width')}>
           <button
             type="button"
             className={'hs-tab' + (viewport === 'desktop' ? ' is-active' : '')}
@@ -117,7 +118,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
             onClick={() => setViewport('desktop')}
           >
             <Monitor size={13} aria-hidden="true" />
-            <span>Desktop</span>
+            <span>{L('Desktop')}</span>
           </button>
           <button
             type="button"
@@ -126,7 +127,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
             onClick={() => setViewport('phone')}
           >
             <Smartphone size={13} aria-hidden="true" />
-            <span>Phone</span>
+            <span>{L('Phone')}</span>
           </button>
         </div>
       </div>
@@ -135,7 +136,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
         <div className="preview-sim-banner">
           <Lock size={14} aria-hidden="true" />
           <span>
-            Preview of version {version}. Nothing you do here is sent or saved.
+            {L('Preview of version {n}. Nothing you do here is sent or saved.', {n: version})}
           </span>
         </div>
 
@@ -152,10 +153,10 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
             <div className="preview-decision-box is-approved" role="status">
               <div className="preview-decision-head">
                 <CheckCircle2 size={20} aria-hidden="true" />
-                <strong>{decision.by} would see “Approved”</strong>
+                <strong>{L('{who} would see “Approved”', {who: decision.by})}</strong>
               </div>
               <p className="fine flush">
-                On the real page their name, answer and the time are recorded, they can download a receipt, and you get an email. This was only a preview.
+                {L('On the real page their name, answer and the time are recorded, they can download a receipt, and you get an email. This was only a preview.')}
               </p>
               <div className="actions gap-top">
                 <button
@@ -167,39 +168,39 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
                   }}
                 >
                   <RotateCcw size={14} aria-hidden="true" />
-                  Try again
+                  {L('Try again')}
                 </button>
               </div>
             </div>
           ) : decision?.kind === 'changes_requested' ? (
             <div className="preview-decision-box is-changes" role="status">
-              <strong>You would get this by email, and on the project</strong>
+              <strong>{L('You would get this by email, and on the project')}</strong>
               <p className="quote">{decision.by}: “{decision.note}”</p>
               <div className="actions gap-top">
                 <button type="button" className="secondary" onClick={() => setDecision(null)}>
                   <RotateCcw size={14} aria-hidden="true" />
-                  Try again
+                  {L('Try again')}
                 </button>
               </div>
             </div>
           ) : (
             <div className="preview-sign-box">
-              <p className="eyebrow flush">Try it as {safeScope.client || 'your client'}</p>
+              <p className="eyebrow flush">{L('Try it as {who}', {who: safeScope.client || L('your client')})}</p>
               <div className="two-col">
                 <label>
-                  Name
+                  {L('Name')}
                   <input
                     value={reviewerName}
                     onChange={e => setReviewerName(e.target.value)}
-                    placeholder={safeScope.client || 'Name of person approving'}
+                    placeholder={safeScope.client || L('Name of person approving')}
                   />
                 </label>
                 <label>
-                  What to change
+                  {L('What to change')}
                   <input
                     value={changeNote}
                     onChange={e => setChangeNote(e.target.value)}
-                    placeholder="Only needed if requesting changes"
+                    placeholder={L('Only needed if requesting changes')}
                   />
                 </label>
               </div>
@@ -209,7 +210,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
                   checked={consent}
                   onChange={e => setConsent(e.target.checked)}
                 />
-                I have read this version.
+                {L('I have read this version.')}
               </label>
               <div className="actions gap-top">
                 <button
@@ -218,10 +219,10 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
                   onClick={simulateApprove}
                 >
                   <CheckCircle2 size={15} aria-hidden="true" />
-                  Approve
+                  {L('Approve')}
                 </button>
                 <button type="button" className="secondary" onClick={simulateRequestChanges}>
-                  Request changes
+                  {L('Request changes')}
                 </button>
               </div>
             </div>
@@ -231,14 +232,13 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
 
       <TabsContent value="whatsapp" className="preview-modal-body">
         <p className="quiet flush">
-          If they won’t open a link, you can send this summary yourself. Their reply stays in your chat, not in
-          ContractLock, so keep it.
+          {L('If they won’t open a link, you can send this summary yourself. Their reply stays in your chat, not in ContractLock, so keep it.')}
         </p>
         <pre className="ladder-pre">{whatsappSummary}</pre>
         <div className="actions">
           <button type="button" className="primary" onClick={() => void copyWhatsApp()}>
             <Copy size={15} aria-hidden="true" />
-            Copy WhatsApp message
+            {L('Copy WhatsApp message')}
           </button>
           <a
             className="secondary"
@@ -247,7 +247,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
             rel="noreferrer"
           >
             <MessageCircle size={15} aria-hidden="true" />
-            Open in WhatsApp
+            {L('Open in WhatsApp')}
           </a>
         </div>
       </TabsContent>
@@ -256,15 +256,16 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
 }
 
 export default function ClientPreviewModal({open, onOpenChange, scope, version = 1}: Props) {
+  const {w: L} = useWork();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="client-preview-dialog">
         <DialogTitle className="preview-modal-title">
           <Eye size={18} aria-hidden="true" />
-          What your client sees
+          {L('What your client sees')}
         </DialogTitle>
         <DialogDescription>
-          A preview of the page behind your link, on a desktop or a phone.
+          {L('A preview of the page behind your link, on a desktop or a phone.')}
         </DialogDescription>
         {open && (
           <ClientPreviewBody

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {useEffect, useState} from 'react';
 import {api} from '../ui';
-import {formatDay} from '@/lib/time';
+import {formatDay, localDay} from '@/lib/time';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {useAuth} from '@/lib/auth/client';
 import {PLANS, planCreditDays, type PlanCard, type PlanId} from '@/lib/plans';
@@ -24,7 +24,7 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
       if (!live) return;
       setSignedIn(!!m.signedIn);
       if (m.signedIn) {
-        try { const billing = await api('/api/billing'); if (live) setB(billing); } catch { /* ignore */ }
+        try { const billing = await api('/api/billing'); if (live) setB(billing); } catch (e) { /* UX-14: without the plan the cards have no buttons, so say why */ if (live) setError(`Your plan could not be loaded: ${(e as Error).message} Reload the page to try again.`); }
       } else {
         setB(null);
       }
@@ -42,7 +42,7 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
     setBusy(true); setError('');
     try {
       const r = await api('/api/billing/cancel', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
-      setNote(r.until ? `Cancelled. You keep the plan until ${formatDay(r.until.slice(0, 10))}, and you will not be charged again.` : 'Cancelled. You will not be charged again.');
+      setNote(r.until ? `Cancelled. You keep the plan until ${formatDay(localDay(r.until))}, and you will not be charged again.` : 'Cancelled. You will not be charged again.');
       setB(await api('/api/billing'));
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); setCancelling(false); }
@@ -64,7 +64,7 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
     if (!enabled) return <><button type="button" className={primary} disabled aria-describedby={'soon-' + c.id}>Upgrade to {c.name}</button><span id={'soon-' + c.id} className="fine block">Free during early access</span></>;
     return <button type="button" className={primary} disabled={busy} onClick={() => void buy(c.id)}>{otherInterval ? `Switch to ${interval === 'year' ? 'yearly' : 'monthly'}` : `${rank(c.id) < rank(b!.plan.id) ? 'Change' : 'Upgrade'} to ${PLANS[c.id].name}`}</button>;
   }
-  const until = b?.plan.until ? ` until ${formatDay(b.plan.until.slice(0, 10))}` : '';
+  const until = b?.plan.until ? ` until ${formatDay(localDay(b.plan.until))}` : '';
   return <>
     {signedIn === false && !authLoading && !fbUser && <p className="fine section-gap">Already have an account? <Link className="help-link" href="/auth/sign-in?return_to=%2Fplans">Sign in</Link> to see your plan or upgrade.</p>}
     {b && <section className="section-gap" aria-labelledby="h-your-plan">
@@ -97,7 +97,7 @@ export default function Upgrade({currency, enabled, localDouble, cards, chosen, 
           <ul className="bullets">{c.lines.map(l => <li key={l}>{l}</li>)}</ul>
           {c.soon.length > 0 && <div className="plan-soon" data-testid={'plan-soon-' + c.id}><p className="eyebrow section-gap" id={'soon-list-' + c.id}>Coming soon · not included yet</p><ul className="bullets quiet" aria-labelledby={'soon-list-' + c.id}>{c.soon.map(l => <li key={l}>{l}</li>)}</ul></div>}
           <div className="plan-action">{action(c)}</div>
-          {signedIn && enabled && c.purchasable && creditFor(c.id) > 0 && !(b!.plan.id === c.id && b!.subscription!.interval === interval) && <p className="fine">Starts today. First payment on {formatDay(new Date(now + creditFor(c.id) * 86400_000).toISOString().slice(0, 10))}, for the days you already paid.</p>}
+          {signedIn && enabled && c.purchasable && creditFor(c.id) > 0 && !(b!.plan.id === c.id && b!.subscription!.interval === interval) && <p className="fine">Starts today. First payment on {formatDay(localDay(new Date(now + creditFor(c.id) * 86400_000).toISOString()))}, for the days you already paid.</p>}
         </section>;
       })}
     </div>

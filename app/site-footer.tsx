@@ -12,7 +12,7 @@ import {LOOK_STRINGS} from '@/lib/i18n/look-strings';
 
 /** Footer receipt check: paste the link printed on a PDF receipt (or its QR target) to open /verify with it. */
 function ReceiptCheck() {
-  const router = useRouter();
+  const router = useRouter(), t = LOOK_STRINGS[useAppLang().lang];
   const [value, setValue] = useState('');
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -26,10 +26,10 @@ function ReceiptCheck() {
     router.push('/verify' + query);
   }
   return (
-    <form className="receipt-form" onSubmit={submit} role="search" aria-label="Verify a receipt">
-      <label className="sr-only" htmlFor="receipt-check">Receipt link from a PDF receipt</label>
-      <input id="receipt-check" value={value} onChange={e => setValue(e.target.value)} placeholder="Paste a receipt link" autoComplete="off" spellCheck={false} />
-      <button type="submit" aria-label="Open the receipt check"><ArrowRight size={18} /></button>
+    <form className="receipt-form" onSubmit={submit} role="search" aria-label={t.footReceipt}>
+      <label className="sr-only" htmlFor="receipt-check">{t.footLink}</label>
+      <input id="receipt-check" value={value} onChange={e => setValue(e.target.value)} placeholder={t.footPaste} autoComplete="off" spellCheck={false} />
+      <button type="submit" aria-label={t.footOpen}><ArrowRight size={18} /></button>
     </form>
   );
 }
@@ -64,42 +64,42 @@ export function SiteFooter() {
         <div className="footer-inner">
           <div className="footer-brand">
             <Brand prefetch={false} beta={false} />
-            <p className="tagline">Agree the work and the price in writing, before the money moves.</p>
+            <p className="tagline">{t.footTag}</p>
           </div>
-          <nav className="footer-col" aria-label="Product">
-            <h2>Product</h2>
+          <nav className="footer-col" aria-label={t.footProduct}>
+            <h2>{t.footProduct}</h2>
             <ul>
-              <li><Link prefetch={false} href="/">Agreements</Link></li>
-              <li><Link prefetch={false} href="/templates">Templates</Link></li>
-              <li><Link prefetch={false} href="/hub">Check a deal</Link></li>
-              <li><Link prefetch={false} href="/vault">Private records</Link></li>
-              <li><Link prefetch={false} href="/events">Events and vendors</Link></li>
-              <li><Link prefetch={false} href="/check">Rent and vendor terms</Link></li>
-              <li><Link prefetch={false} href="/msme-interest">Late payment interest (MSME)</Link></li>
-              <li><Link prefetch={false} href="/connect">Assistants and API</Link></li>
-              <li><Link prefetch={false} href="/plans">Plans</Link></li>
+              <li><Link prefetch={false} href="/">{t.footAgreements}</Link></li>
+              <li><Link prefetch={false} href="/templates">{t.footTemplates}</Link></li>
+              <li><Link prefetch={false} href="/hub">{t.footDeal}</Link></li>
+              <li><Link prefetch={false} href="/vault">{t.footPrivate}</Link></li>
+              <li><Link prefetch={false} href="/events">{t.footEvents}</Link></li>
+              <li><Link prefetch={false} href="/check">{t.footRent}</Link></li>
+              <li><Link prefetch={false} href="/msme-interest">{t.footMsme}</Link></li>
+              <li><Link prefetch={false} href="/connect">{t.footApi}</Link></li>
+              <li><Link prefetch={false} href="/plans">{t.footPlans}</Link></li>
             </ul>
           </nav>
-          <nav className="footer-col" aria-label="Help">
-            <h2>Help</h2>
+          <nav className="footer-col" aria-label={t.footHelp}>
+            <h2>{t.footHelp}</h2>
             <ul>
-              <li><Link prefetch={false} href="/reviewer-guide">How it works</Link></li>
-              <li><Link prefetch={false} href="/verify">Verify a receipt</Link></li>
-              <li><Link prefetch={false} href="/support">Help</Link></li>
-              <li><Link prefetch={false} href="/contact">Contact us</Link></li>
-              <li><Link prefetch={false} href="/auth/sign-in">Sign in</Link></li>
-              <li><a href="/api/openapi">API description</a></li>
+              <li><Link prefetch={false} href="/reviewer-guide">{t.footHow}</Link></li>
+              <li><Link prefetch={false} href="/verify">{t.footReceipt}</Link></li>
+              <li><Link prefetch={false} href="/support">{t.footHelp}</Link></li>
+              <li><Link prefetch={false} href="/contact">{t.footContactUs}</Link></li>
+              <li><Link prefetch={false} href="/auth/sign-in">{t.signIn}</Link></li>
+              <li><a href="/api/openapi">{t.footApiDoc}</a></li>
             </ul>
           </nav>
           <div className="footer-col">
-            <h2>Check a receipt</h2>
-            <p>See that an approved agreement or a private record has not been changed.</p>
+            <h2>{t.footCheckTitle}</h2>
+            <p>{t.footCheckBody}</p>
             <ReceiptCheck />
           </div>
         </div>
         <div className="footer-legal">
-          <span>ContractLock · Early access</span> <LookSwitch />
-          <nav aria-label="Legal"><Link prefetch={false} href="/about">About</Link><Link prefetch={false} href="/contact">Contact</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link><Link prefetch={false} href="/refund">Refunds</Link></nav>
+          <span>ContractLock · {t.footEarly}</span> <LookSwitch />
+          <nav aria-label={t.footLegal}><Link prefetch={false} href="/about">{t.footAbout}</Link><Link prefetch={false} href="/contact">{t.footContact}</Link><Link prefetch={false} href="/privacy">{t.footPrivacy}</Link><Link prefetch={false} href="/terms">{t.footTerms}</Link><Link prefetch={false} href="/refund">{t.footRefund}</Link></nav>
         </div>
       </div>
       <img className="footer-art" src="/art/survey-valley-1600.webp" srcSet="/art/survey-valley-800.webp 800w, /art/survey-valley-1600.webp 1600w" sizes="100vw" alt="" width={1600} height={522} loading="lazy" decoding="async" />

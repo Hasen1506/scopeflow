@@ -162,3 +162,20 @@ export function rememberSession(signedIn: boolean) {
 export function brandNameInk(textColor: string | null | undefined, accent: string | null | undefined, background: string | null | undefined): string | null {
   return readableOn(textColor || accent, background, 4.5);
 }
+
+/**
+ * UX-C05/C40: what client pages do with an owner's colour that is hard to read as text. UX-14: judged against the pages
+ * a client really gets: Etched dark, or the new look in the visitor's own light or dark when the owner uses it.
+ */
+export function shadeNote(color: string, newLook: boolean): string {
+  const c = /^#[0-9a-f]{6}$/i.test(color) ? parseColor(color) : null;
+  if (!c) return '';
+  const look = THEMES.find(t => t.id === (newLook ? 'e' : DEFAULT_CHOICE.theme))!;
+  const fails = (bg: string) => contrastRatio(c, parseColor(bg)!) < 4.5;
+  const dark = fails(look.dark[0]), light = newLook && fails(look.light[0]);
+  if (!newLook) return dark ? 'This colour is dark for text, so on client pages your business name uses a lighter shade of it.' : '';
+  if (light && dark) return 'This colour is hard to read as text, so client pages show your business name in a darker shade on light pages and a lighter shade on dark pages.';
+  if (light) return 'This colour is light for text, so on light client pages your business name uses a darker shade of it.';
+  if (dark) return 'On dark client pages (visitors who use dark mode) your business name uses a lighter shade of this colour.';
+  return '';
+}

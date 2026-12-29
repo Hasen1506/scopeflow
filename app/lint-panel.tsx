@@ -1,7 +1,7 @@
 'use client';
 import {useDeferredValue, useMemo, useState} from 'react';
 import {AlertTriangle, ArrowUpRight, Info, OctagonAlert, ShieldCheck, Sparkles, Wand2} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from './toast';
 import {applySmartFix, issueTargetField, lintScope, type LintIssue} from '@/lib/lint';
 import {scopeFieldCopy} from '@/lib/editor';
 import {summarizeScopeForAdvisor} from '@/lib/advisor-patch';

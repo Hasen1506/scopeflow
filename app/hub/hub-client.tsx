@@ -5,7 +5,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {ArrowLeft, ArrowRight, Copy, MessageCircle, Paperclip, X} from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {UNIVERSAL_VERTICALS, buildUniversalScope, classifyVertical, evaluateDeal, formatCurrencyAmount, verticalById, type VerticalId} from '@/lib/universal-verticals';
 import {DEAL_DRAFT_KEY, dealStarted, emptyDeal, handToEditor, parseDeal, quoteMoney, serializeDeal, type DealDraft} from '@/lib/deal-draft';
 import {VAULT_STORAGE_KEY, sealVaultEntry, sha256Hex, type EvidenceAttachment, type ProofChannelState, type VaultDeal} from '@/lib/evidence-vault';

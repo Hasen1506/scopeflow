@@ -4,6 +4,7 @@ import {loadCatalog, translator} from '@/lib/i18n';
 import type {AppLang} from '@/lib/i18n/core';
 import {sayText, sayWork, type Book, type WorkKey} from '@/lib/i18n/work';
 import {formatDay, formatInZone, monthName} from '@/lib/time';
+import {currencyName} from '@/lib/currency';
 import {ago} from './look/words';
 import {useAppLang} from './components/app-lang-provider';
 
@@ -35,7 +36,7 @@ export function useWork(also: AppLang = 'en') {
       say: (text: string, to: AppLang = lang) => sayText(book, has.includes(to) ? to : 'en', text),
       /** The same words with an element (a link, a figure) in one of the places. */
       rich: (key: WorkKey, parts: Record<string, ReactNode>) => w(key).split(/(\{\w+\})/).map((p, i) => { const m = /^\{(\w+)\}$/.exec(p); return <Fragment key={i}>{m && m[1] in parts ? parts[m[1]] : p}</Fragment>; }),
-      currency: (c: {code: string; name: string}) => { try { return (lang !== 'en' && new Intl.DisplayNames(lang, {type: 'currency'}).of(c.code)) || c.name; } catch { return c.name; } },
+      currency: (c: {code: string; name: string}) => currencyName(c, lang),
       day: (d: string | null | undefined) => formatDay(d, lang),
       at: (iso: string | null | undefined, zone?: string | null) => formatInZone(iso, zone, lang),
       month: (m: string) => monthName(m, lang), ago: (iso: string | null | undefined) => ago(iso, lang),

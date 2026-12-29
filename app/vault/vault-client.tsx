@@ -24,7 +24,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {
   VAULT_STORAGE_KEY,
   buildDisputeEscalationPack,
@@ -52,6 +52,8 @@ import {useAppLang} from '@/app/components/app-lang-provider';
 import {ToRecord} from './to-record';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
 import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
+import {saveFile} from '@/lib/download';
+import {localDay} from '@/lib/time';
 
 const EVIDENCE_KIND_LABELS: Record<EvidenceKind, string> = {
   'agreement-snapshot': 'Agreed terms',
@@ -391,7 +393,7 @@ export default function EvidenceVaultClient() {
         selectedDeal.totalAmount > 0
           ? Math.max(0, 100 - Math.round((selectedDeal.paidAmount / selectedDeal.totalAmount) * 100))
           : 100,
-      date: selectedDeal.createdAt.slice(0, 10),
+      date: localDay(selectedDeal.createdAt),
       safeguards: [],
     });
     updateSelectedDealField('proofState', 'whatsapp_sent');
@@ -467,12 +469,7 @@ export default function EvidenceVaultClient() {
     ];
     const md = lines.join('\n');
     const blob = new Blob([md], {type: 'text/markdown;charset=utf-8'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `contractlock-private-record-${selectedDeal.id}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(blob, `contractlock-private-record-${selectedDeal.id}.md`);
     toast.success('Record downloaded.');
   }
 

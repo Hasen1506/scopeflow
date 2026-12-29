@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {useCallback, useEffect, useState} from 'react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {Copy, GitCompare, History, Link2, Tag} from 'lucide-react';
 import {Header, api, post} from '../ui';
 import {formatMoney} from '@/lib/scope';

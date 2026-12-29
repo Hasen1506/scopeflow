@@ -21,6 +21,7 @@ export interface AppStrings {
     dark: string;
     system: string;
     /** One line for each look in lib/theme.ts THEMES. */
+    lookNames: {a: string; b: string; c: string; d: string; e: string};
     lookHints: {a: string; b: string; c: string; d: string; e: string};
   };
   chat: {
@@ -234,6 +235,7 @@ const EN: AppStrings = {
     light: 'Light',
     dark: 'Dark',
     system: 'Device',
+    lookNames: {a: 'Etched', b: 'Original', c: 'Plain', d: 'Ledger', e: 'New look'},
     lookHints: {a: 'Engraved lines, cream on blue', b: 'Serif headings, cream and blue', c: 'No serifs, rounded and roomy', d: 'Square and close, like an account book', e: 'Whose turn it is, first. Its own layout'},
   },
   chat: {
@@ -464,6 +466,7 @@ const TA: AppStrings = {
     light: 'வெளிச்சம்',
     dark: 'இருள்',
     system: 'சாதனம்',
+    lookNames: {a: 'செதுக்கியது', b: 'முதல் தோற்றம்', c: 'எளியது', d: 'கணக்கேடு', e: 'புதிய தோற்றம்'},
     lookHints: {a: 'அடர் நீலத்தில் கிரீம் எழுத்து', b: 'கிரீம் தாளில் நீல எழுத்து', c: 'எளிமை, வட்ட மூலைகள், இடைவெளி', d: 'கணக்குப் புத்தகம் போல் நெருக்கமான வரிகள்', e: 'யாருடைய முறை என்பது முதலில்'},
   },
   chat: {
@@ -694,6 +697,7 @@ const HI: AppStrings = {
     light: 'हल्का',
     dark: 'गहरा',
     system: 'डिवाइस',
+    lookNames: {a: 'नक्काशी', b: 'पहला रूप', c: 'सादा', d: 'बहीखाता', e: 'नया रूप'},
     lookHints: {a: 'गहरे नीले पर क्रीम अक्षर', b: 'क्रीम कागज़ पर नीले अक्षर', c: 'सादा, गोल कोने, खुली जगह', d: 'बही-खाते जैसी पास-पास पंक्तियां', e: 'सबसे पहले, अब किसकी बारी है'},
   },
   chat: {

@@ -1,17 +1,17 @@
 'use client';
 import {useState} from 'react';
-import {toast} from 'sonner';
+import {toast} from '../toast';
 import {amountStep} from '@/lib/money';
 import {formatMoney} from '@/lib/scope';
 import {waLink} from '@/lib/whatsapp-share';
 import {usePayerWords} from './words';
 import s from './look.module.css';
+import {localToday} from '@/lib/time';
 
-const inDays = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
 /** When money you paid should come back: three messages, each saying only what is on the record or what you typed. */
 export function Letters({who, title, currency, paid, yesOn, kept, phone}: {who: string; title: string; currency: string; paid: number; /** The day they said yes, or null. */ yesOn: string | null; /** Photos and notes they can see. */ kept: number; phone: string}) {
   const {p, fill, day} = usePayerWords(), [step, setStep] = useState(1), [amount, setAmount] = useState(String(paid)), [why, setWhy] = useState(''), [by, setBy] = useState<string | null>(null);
-  const reason = why.trim().replace(/[^.!?।]$/, '$&.'), money = (n: number) => formatMoney(n, currency), date = by ?? inDays(step === 3 ? 15 : 7);
+  const reason = why.trim().replace(/[^.!?।]$/, '$&.'), money = (n: number) => formatMoney(n, currency), date = by ?? localToday(step === 3 ? 15 : 7);
   const record = [yesOn && fill(p.recYes, {date: day(yesOn)}), kept > 0 && fill(p.recKept, {n: kept})].filter(Boolean).join(' ');
   const line = [p.letter1, p.letter2, p.letter3][step - 1], text = fill(line, {who, title, why: reason, paid: money(paid), amount: money(Number(amount) || 0), date: day(date), record}).replace(/ {2,}/g, ' ').trim();
   // A formal letter with nothing on the record starts at the payment, not at an empty first point.

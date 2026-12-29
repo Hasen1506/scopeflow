@@ -11,6 +11,7 @@ import {providerName} from '@/lib/llm-names';
 import {api, post} from './ui';
 import {useWork} from './use-work';
 import type {AiStatus} from './scope-check';
+import {localDay} from '@/lib/time';
 
 export type Seed = Partial<ChangeOrder>;
 type Shared = {
@@ -42,7 +43,7 @@ export function ChangeDesk({requests, ...shared}: Shared & {requests: RequestVie
     <div className="change-desk">
       {open.map(q => (
         <article key={q.seq} className="ask-card" id={'request-' + q.seq} data-testid={'request-' + q.seq} aria-label={w('{who} asked for something more', {who: q.name})}>
-          <p className="fine flush">{w('{who} asked on {date}', {who: q.name, date: day(q.created.slice(0, 10))})}</p>
+          <p className="fine flush">{w('{who} asked on {date}', {who: q.name, date: day(localDay(q.created))})}</p>
           <blockquote>{q.text}</blockquote>
           <PriceIt {...shared} text={q.text} request={q} />
         </article>

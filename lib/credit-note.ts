@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import type {GstBreakdown, GstHead, Minor} from './contracts';
-import {PdfDocument, textWidth, wrap, type Font} from './pdf';
+import {PdfDocument, textWidth, UNPRINTABLE_NOTE_PROJECT, wrap, type Font} from './pdf';
 import {formatMoney} from './currency';
 import {formatDay} from './time';
 import {stateName} from './gst';
@@ -122,5 +122,6 @@ export function renderCreditNotePdf(c: CreditNoteContent): Uint8Array {
   y -= 10;
   lines(c.full ? `This credit note cancels invoice ${c.invoice.number} in full.` : `This credit note reduces invoice ${c.invoice.number} by ${mm(c.breakdown.total)}.`, {size: 9, gray: 0.3});
   lines('Credit notes are numbered in their own series and cannot be edited or deleted once issued.', {size: 8.5, gray: 0.4});
+  if (doc.unprintable) lines(UNPRINTABLE_NOTE_PROJECT, {size: 8, gray: 0.35});
   return doc.toBytes();
 }

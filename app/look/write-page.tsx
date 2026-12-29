@@ -9,6 +9,7 @@ import {currencyList} from '@/lib/currency';
 import {describedBy, errorId} from '@/lib/a11y';
 import {amountProblem, clampNumber, scopeFieldCopy, toLineTotal, toPerUnit, withLinePrice, withUnitPrice} from '@/lib/editor';
 import {typedAmount} from '@/lib/event-plan';
+import {finishesLine} from '@/lib/line-keys';
 import {computable, totals} from '@/lib/money';
 import {sameContent} from '@/lib/same-content';
 import {DEPOSIT_SCHEDULE_CONFLICT, formatMoney, hasDepositScheduleConflict, itemsOf, newId, type Item, type Scope} from '@/lib/scope';
@@ -24,6 +25,7 @@ import {useWork} from '../use-work';
 import {editorFields, sayCopy} from '../workspace/editor';
 import {EMAIL, type Ws} from '../workspace/state';
 import s from './look.module.css';
+import {localToday} from '@/lib/time';
 
 /** What a line of the agreement is called on its button, and on the button that adds it. */
 const NAME: Record<Exclude<LineId, `item:${string}`>, WorkKey> = {
@@ -53,7 +55,7 @@ export function WritePage({w}: {w: Ws}) {
   const [open, setOpen] = useState<LineId | null>(null), [held, setHeld] = useState<Held | null>(null), [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set()), [past, setPast] = useState<Step[]>([]);
   const [needed, setNeeded] = useState(false), [asking, setAsking] = useState(!active), [all, setAll] = useState(false), [more, setMore] = useState(false), [fresh, setFresh] = useState<LineId | null>(null), [contacts, setContacts] = useState(false);
   const root = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null);
-  const own = scopeFieldCopy(draft), copy = sayCopy(own, say), today = new Date().toISOString().slice(0, 10);
+  const own = scopeFieldCopy(draft), copy = sayCopy(own, say), today = localToday();
 
   const openAsks = useMemo(() => asksFor(draft, today).filter(a => !skipped.has(a.id)), [draft, today, skipped]);
   const same = (line: LineId) => line === open || (line === 'items' && !!open?.startsWith('item:'));
@@ -73,8 +75,9 @@ export function WritePage({w}: {w: Ws}) {
   const openLine = (id: LineId) => { tidy(); flushSync(() => { setHeld(null); setOpen(id); setAll(false); }); focusLine(id); };
   const close = () => { const was = open; tidy(); flushSync(() => setOpen(null)); if (was) focusIn(() => root.current?.querySelector<HTMLElement>(`[data-line="${was}"]`) ?? root.current?.querySelector<HTMLElement>('[data-add]')); };
   const keys = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.stopPropagation(); close(); }
-    else if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement) { e.preventDefault(); close(); }
+    if (!finishesLine({key: e.key, taken: e.defaultPrevented, inside: e.currentTarget.contains(e.target as Node), composing: e.nativeEvent.isComposing, input: e.target instanceof HTMLInputElement ? e.target.type : null})) return;
+    if (e.key === 'Escape') e.stopPropagation(); else e.preventDefault();
+    close();
   };
 
   // ---- Answers ----------------------------------------------------------------------------------------------
@@ -122,18 +125,18 @@ export function WritePage({w}: {w: Ws}) {
     void w.save();
   };
   const badItem: LineId = `item:${(itemsOf(draft).find(i => i.title.trim().length < 2) ?? itemsOf(draft)[0])?.id}`;
-  const refused = useRef(fieldErrs), go = useRef({openLine, showNeeded, must, badItem});
+  const refused = useRef(w.refusals), go = useRef({openLine, showNeeded, must, badItem});
   useEffect(() => { go.current = {openLine, showNeeded, must, badItem}; });
   useEffect(() => {
-    if (refused.current === fieldErrs) return;
-    const isNew = Object.keys(fieldErrs).length >= Object.keys(refused.current).length;
-    refused.current = fieldErrs;
+    // UX-09: each refused save counts, also one with fewer problems than the last; a problem that clears while typing does not.
+    if (refused.current === w.refusals) return;
+    refused.current = w.refusals;
     const first = Object.keys(fieldErrs)[0];
-    if (!first || !isNew) return;
+    if (!first) return;
     const line = lineOfField(first);
     // After the save's own focus call, which looks for the field before this line is open.
     requestAnimationFrame(() => { if (go.current.must.length) go.current.showNeeded(); else if (!line) setAll(true); else go.current.openLine(line === 'items' ? go.current.badItem : line); });
-  }, [fieldErrs]);
+  }, [fieldErrs, w.refusals]);
   useEffect(() => { if (!fresh) return; const x = setTimeout(() => setFresh(null), 1600); return () => clearTimeout(x); }, [fresh]);
 
   const toggle = <button type="button" className="help-link" aria-pressed={all} onClick={() => { tidy(); setOpen(null); setHeld(null); setAll(a => !a); }}>{all ? L('Back to the page') : L('Show all details')}</button>;
@@ -161,7 +164,7 @@ export function WritePage({w}: {w: Ws}) {
   const emailBad = !!w.clientEmail.trim() && !EMAIL.test(w.clientEmail.trim()), emailShown = emailBad && (w.emailTouched || w.clientEmail.includes('@'));
   const emailField = <label>{copy.email} <span className="quiet">· {L('optional')}</span><input type="email" maxLength={254} autoComplete="off" placeholder={copy.emailPlaceholder} value={w.clientEmail} aria-invalid={emailShown} aria-describedby={describedBy(emailShown ? errorId('write-email') : 'write-email-hint')} onBlur={() => w.setEmailTouched(true)} onChange={e => { w.setClientEmail(e.target.value); w.setSendFallback(null); }} />{emailShown ? <span id={errorId('write-email')} className="error-text">{L('Enter a full address like name@example.com, or leave it empty.')}</span> : <span id="write-email-hint" className="field-hint">{copy.emailHint}</span>}</label>;
   const contactsLink = <button type="button" className="link-button" onClick={() => setContacts(true)}><BookUser size={14} aria-hidden="true" /> {L('Pick from your contacts')}</button>;
-  const currencyField = <div className="field-stack"><label>{L('Currency')}</label><Select value={draft.currency} onValueChange={v => w.field('currency', v as Scope['currency'])}><SelectTrigger aria-label={L('Currency')} className="w-full"><SelectValue /></SelectTrigger><SelectContent>{currencyList.map(x => <SelectItem key={x.code} value={x.code}>{x.code} · {currency(x)}</SelectItem>)}</SelectContent></Select></div>;
+  const currencyField = <div className="field-stack"><label htmlFor="write-currency">{L('Currency')}</label><Select value={draft.currency} onValueChange={v => w.field('currency', v as Scope['currency'])}><SelectTrigger id="write-currency" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{currencyList.map(x => <SelectItem key={x.code} value={x.code}>{x.code} · {currency(x)}</SelectItem>)}</SelectContent></Select></div>;
 
   const fields = (id: LineId): ReactNode => {
     if (id.startsWith('item:')) { const it = itemsOf(draft).find(i => 'item:' + i.id === id); return it ? <ItemFields item={it} currency={draft.currency} hints={copy} bad={!!fieldErrs.deliverables && it.title.trim().length < 2} onChange={n => w.setItems(itemsOf(draft).map(i => i.id === it.id ? n : i))} /> : null; }

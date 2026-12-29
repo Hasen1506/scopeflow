@@ -2,13 +2,14 @@
 import {useMemo, useState} from 'react';
 import {msmeQuote, MSMED_DISCLAIMER, type RateBasis} from '@/lib/msmed';
 import {formatMoney} from '@/lib/currency';
+import {localToday} from '@/lib/time';
 
 /** The interactive part of /msme-interest: everything is computed in the browser. */
 export function MsmeInterestCalculator() {
   const [amount, setAmount] = useState('100000');
   const [accepted, setAccepted] = useState('2026-07-17');
   const [days, setDays] = useState('15');
-  const [paid, setPaid] = useState(new Date().toISOString().slice(0, 10));
+  const [paid, setPaid] = useState(localToday());
   const [basis, setBasis] = useState<RateBasis>('on_due_date');
   const out = useMemo(() => msmeQuote({amount, accepted, days, paid, basis}), [amount, accepted, days, paid, basis]);
   const inr = (minor: number) => formatMoney(minor / 100, 'INR');
