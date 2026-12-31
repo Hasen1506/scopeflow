@@ -5,7 +5,7 @@ import {
 } from './event-collections';
 import { buildVendorCountBySubEvent } from './event-list-selectors';
 
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const FORMULA_PREFIX = /^(?:\s*[=+\-@\t\r\n|]|[=+\-@\t\r\n|])/;
 
 /**
  * Escapes a value per RFC 4180 and neutralizes spreadsheet formula injection

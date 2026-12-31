@@ -8,6 +8,7 @@ import type {PublishedHead} from './ledger-integrity';
 import {sealRecord, verifyRecordDetailed} from './signing';
 import {timestampRecord, timestampsFor} from './timestamps';
 import {tokenHolds} from './record-proofs';
+import {authorityTrusted} from './tsa';
 import {
   checkSide, hiddenCount, keptItems, pointsOf, sideHash, sideHeadMessage, sideMessage, verifySideChain,
   SIDE_ACCOUNT_BYTES, SIDE_ENTRIES_PER_PROJECT, SIDE_FILES_PER_PROJECT, SIDE_MIMES,
@@ -60,7 +61,7 @@ export type SideView = {items: KeptView[]; points: PointView[]; private_entries:
 export async function sideView(projectId: string, {forClient = false} = {}): Promise<SideView> {
   const [side, views, stamps] = await Promise.all([loadSide(projectId, {forClient}),
     db().prepare('SELECT max(last_viewed) AS at FROM review_views WHERE project_id=?').bind(projectId).first<{at: string | null}>(), timestampsFor(projectId, 0)]);
-  const dated = side.entries.filter(e => stamps.some(s => s.subject === 'side:' + e.seq && s.digest === e.hash && tokenHolds(s))).map(e => e.seq);
+  const dated = side.entries.filter(e => stamps.some(s => s.subject === 'side:' + e.seq && s.digest === e.hash && tokenHolds(s) && authorityTrusted(Buffer.from(s.token, 'base64')))).map(e => e.seq);
   return {items: keptItems(side.entries, views?.at ?? null), points: pointsOf(side.entries), private_entries: hiddenCount(side.entries), count: side.entries.length, head: side.head, state: side.state, reason: side.reason, last_opened: views?.at ?? null, dated};
 }
 

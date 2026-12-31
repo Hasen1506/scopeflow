@@ -55,7 +55,7 @@ export function requestOrigin(request: Request) {
  */
 export function localServer(env: Record<string, string | undefined> = process.env) {
   const origin = configuredOrigin(env);
-  if (!origin || env.RENDER || !['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname)) return false;
+  if (!origin || env.RENDER || env.K_SERVICE || env.CLOUD_RUN_JOB || env.FLY_APP_NAME || env.RAILWAY_ENVIRONMENT || !['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname)) return false;
   return env.NODE_ENV !== 'production' || env.SCOPEFLOW_OTP_DEV === '1' || !!env.FIREBASE_AUTH_EMULATOR_HOST?.trim();
 }
 

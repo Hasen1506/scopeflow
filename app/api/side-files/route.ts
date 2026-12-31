@@ -11,9 +11,9 @@ import {storeFile} from '@/lib/side-record-server';
  */
 export async function POST(request: Request) {
   try {
-    if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
     const wrongHost = misdirected(request);
     if (wrongHost) return wrongHost;
+    if (!safeOrigin(request)) return json({error: 'Origin not allowed.'}, 403);
     const auth = await ownerAuth(request);
     if (!auth) return json({error: 'Sign in or provide a valid API token.'}, 401);
     if (!auth.scopes.includes('scopes:write')) return json({error: 'This credential cannot change projects.'}, 403);

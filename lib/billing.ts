@@ -158,7 +158,8 @@ export function isStaleSubscriptionEvent(row: {status: string; provider_subscrip
 export function inOrder(row: {status: string; period_end: string | null; provider?: string | null; provider_subscription?: string | null; event_at?: string | null} | null, u: PlanUpdate): PlanUpdate {
   if (!row || row.provider_subscription !== u.subscription || row.status === 'pending') return u;
   const over = row.status === 'expired' || (row.status === 'cancelled' && row.provider === 'razorpay');
-  const older = !!u.at && !!row.event_at && Date.parse(u.at) < Date.parse(row.event_at);
+  const tU = u.at ? Date.parse(u.at) : NaN, tRow = row.event_at ? Date.parse(row.event_at) : NaN;
+  const older = Number.isFinite(tU) && Number.isFinite(tRow) && (tU < tRow || (tU === tRow && u.status === 'active' && (row.status === 'cancelled' || row.status === 'expired')));
   return over || older || u.status === 'pending' ? {...u, status: null, plan: null, interval: null, period_end: row.period_end ? null : u.period_end} : u;
 }
 
@@ -324,10 +325,13 @@ async function applyLocked(run: Run, owner: string, provider: BillingProvider, e
   if (await run('SELECT 1 AS x FROM scopeflow.billing_superseded WHERE provider=? AND subscription=?', provider, u.subscription)) {
     if (!await once()) return {applied: false, reason: 'duplicate'} as const;
     const plan = u.plan ?? row?.plan;
+    if (u.payment && !isPlanId(plan)) console.error('[billing] payment for superseded/closed subscription has no known plan; invoice not issued:', provider, u.subscription, u.payment.id);
     return {applied: false, reason: 'superseded', closed, invoice: u.payment && isPlanId(plan) ? await issueBillingInvoice(run, owner, provider, plan, u.interval ?? null, u.payment, at) : null} as const;
   }
   if (closed) return {applied: false, reason: 'account_closed'} as const;
-  u = inOrder(row, u);
+  const ordered = inOrder(row, u);
+  const neutered = ordered !== u;
+  u = ordered;
   // A charge that arrives after the cancellation pays for the period already running; it does not start the plan again.
   if (u.payment && row?.provider_subscription === u.subscription && (row.status === 'cancelled' || row.status === 'expired')) u = {...u, status: null};
   // A non-activating event for a subscription the account has since replaced (e.g. the old plan's
@@ -336,6 +340,8 @@ async function applyLocked(run: Run, owner: string, provider: BillingProvider, e
   // The payment method's confirmation arriving after the plan already runs says nothing new.
   if (kind === 'subscription.authenticated' && row?.provider_subscription === u.subscription && row.status !== 'pending') return {applied: false, reason: 'already_running'} as const;
   if (!await once()) return {applied: false, reason: 'duplicate'} as const;
+  // MON-PAY-04: an out-of-order event with no missing period_end and no payment leaves the row and `updated` untouched.
+  if (neutered && !u.period_end && !u.payment) return {applied: false, reason: 'out_of_order'} as const;
   const next = nextPlanRow(row, u, now), same = row?.provider_subscription === u.subscription;
   const eventAt = same && row.event_at && (!u.at || Date.parse(u.at) < Date.parse(row.event_at)) ? row.event_at : u.at ?? null;
   await run('INSERT INTO scopeflow.accounts_plans (owner,plan,status,period_end,grace_until,provider,provider_customer,provider_subscription,interval,updated,event_at) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (owner) DO UPDATE SET plan=excluded.plan,status=excluded.status,period_end=excluded.period_end,grace_until=excluded.grace_until,provider=excluded.provider,provider_customer=coalesce(excluded.provider_customer,accounts_plans.provider_customer),provider_subscription=excluded.provider_subscription,interval=excluded.interval,updated=excluded.updated,event_at=excluded.event_at',
@@ -439,7 +445,8 @@ export async function cancelRenewal(owner: string, env: Env = process.env, now =
   // A plan whose payment failed has nothing left to run out: it ends now.
   const atPeriodEnd = row.status === 'active' && !!row.period_end && Date.parse(row.period_end) > now;
   if (!await cancelAtProvider(row.provider, row.provider_subscription, atPeriodEnd, env)) throw new BillingError('The payment provider did not confirm the cancellation, so nothing changed. Try again in a minute.', 502, 'provider_error');
-  await (await database()).prepare("UPDATE scopeflow.accounts_plans SET status='cancelled',grace_until=NULL,updated=?,event_at=? WHERE owner=? AND provider_subscription=?").bind(new Date(now).toISOString(), new Date(now).toISOString(), owner, row.provider_subscription).run();
+  const atIso = new Date(now).toISOString();
+  await (await database()).prepare("UPDATE scopeflow.accounts_plans SET status='cancelled',grace_until=NULL,updated=?,event_at=CASE WHEN event_at IS NULL OR event_at::timestamptz < ?::timestamptz THEN ? ELSE event_at END WHERE owner=? AND provider_subscription=?").bind(atIso, atIso, atIso, owner, row.provider_subscription).run();
   await auditEvent(owner, 'billing.renewal_cancelled', {plan: row.plan, until: atPeriodEnd ? row.period_end : null});
   return {plan: row.plan, until: atPeriodEnd ? row.period_end : null};
 }

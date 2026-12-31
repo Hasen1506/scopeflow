@@ -123,7 +123,7 @@ export async function PATCH(request:Request,ctx:Ctx){try{
  if(d.retention_days!==undefined){sets.push('retention_days=?');values.push(d.retention_days);}
  // Legal hold: the time it was placed is kept while it stays on; lifting it clears the note.
  if(d.legal_hold!==undefined){sets.push('legal_hold=?','legal_hold_set=?');values.push(d.legal_hold,d.legal_hold?(current.legal_hold_set??now):null);if(!d.legal_hold&&d.legal_hold_reason===undefined){sets.push('legal_hold_reason=?');values.push(null);}}
- if(d.legal_hold_reason!==undefined){sets.push('legal_hold_reason=?');values.push(d.legal_hold_reason||null);}
+ if(d.legal_hold_reason!==undefined){if(byKey&&!(d.legal_hold_reason||'').trim()&&(d.legal_hold??current.legal_hold))return json({error:'Only the website owner can clear the legal hold note while the hold is on.',code:'website_only'},403);sets.push('legal_hold_reason=?');values.push(d.legal_hold_reason||null);}
  if(d.inbound!==undefined&&!(d.inbound==='on'&&current.inbound_token)){sets.push('inbound_token=?');values.push(d.inbound==='off'?null:inboundToken());}
  // Nothing to change (e.g. turning on an inbound address that is already on): answer with the current settings.
  // AGR-12: a send since the checks above fixed the contact or the roles; the project lock orders the two.

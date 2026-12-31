@@ -34,7 +34,7 @@ export async function notify(event: NotifyEvent, payload: NotifyPayload = {}): P
 }
 
 /** Sends the change-order and invoice notices the database triggers queued (one project, or all). */
-export async function drainNotifyEvents(options: {projectId?: string; limit?: number} = {}): Promise<NotifyOutcome[]> {
+export async function drainNotifyEvents(options: {projectId?: string; limit?: number; budgetMs?: number} = {}): Promise<NotifyOutcome[]> {
   const {drainNotifyEvents: drain} = await import('./notify-delivery');
   return drain(options);
 }

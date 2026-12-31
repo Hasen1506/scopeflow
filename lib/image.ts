@@ -82,9 +82,12 @@ export function decodePng(b: Uint8Array): {width: number; height: number; colors
   if (!channels || !okDepth || !width || !height) throw new ImageError('This PNG format is not supported; save the logo as a standard 8-bit PNG.');
   if (width > LOGO_MAX_SIDE || height > LOGO_MAX_SIDE) throw tooWide(width, height);
   const bitsPerPixel = channels * depth, stride = Math.ceil(width * bitsPerPixel / 8), bpp = Math.max(1, bitsPerPixel >> 3);
+  const idat = chunks.filter(c => c.type === 'IDAT');
+  const idatBytes = idat.reduce((s, c) => s + c.data.byteLength, 0);
+  if (idatBytes > 16 * 1024 * 1024) throw new ImageError('The PNG image data is too large.');
   let raw: Buffer;
   // SEC-03: 100 KB can unpack to 100 MB. Never unpack more than the size in the header needs (a little slack for trailing bytes).
-  try { raw = inflateSync(Buffer.concat(chunks.filter(c => c.type === 'IDAT').map(c => Buffer.from(c.data))), {maxOutputLength: height * (stride + 1) + 64 * 1024}); } catch { throw new ImageError('The PNG image data is damaged.'); }
+  try { raw = inflateSync(Buffer.concat(idat.map(c => Buffer.from(c.data))), {maxOutputLength: height * (stride + 1) + 64 * 1024}); } catch { throw new ImageError('The PNG image data is damaged.'); }
   if (raw.length < height * (stride + 1)) throw new ImageError('The PNG image data is truncated.');
   const out = new Uint8Array(height * stride);
   for (let y = 0; y < height; y++) {

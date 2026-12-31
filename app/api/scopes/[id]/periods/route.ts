@@ -79,10 +79,7 @@ export async function POST(request: Request, ctx: Ctx) {
     const input = requestSchema.safeParse(raw);
     if (!input.success) return json({error: input.error.issues.map(i => `${i.path.join('.') || 'request'}: ${i.message}`).join('; ')}, 400);
     const req = input.data;
-    const {ledger, error} = await state(id);
-    if (error) return error;
-    const baseline = ledger.baseline!, content = ledger.content!, agreement = ledger.agreement!;
-    // AGR-06: a retry of something already recorded is answered as recorded, also when a newer version was approved since.
+    // AGR-06: a retry of something already recorded is answered as recorded, also when a newer version replaced or ended the retainer.
     if (req.action === 'usage' && req.request_id) {
       const prior = await db().prepare('SELECT seq,kind,baseline_version,payload FROM ledger_entries WHERE project_id=? AND ref=?').bind(id, 'req:' + req.request_id).first<{seq: number; kind: string; baseline_version: number; payload: string}>();
       if (prior) {
@@ -92,6 +89,9 @@ export async function POST(request: Request, ctx: Ctx) {
         return json({replayed: true, seq: prior.seq, retainer: fresh.agreement?.retainer ?? null}, 200);
       }
     }
+    const {ledger, error} = await state(id);
+    if (error) return error;
+    const baseline = ledger.baseline!, content = ledger.content!, agreement = ledger.agreement!;
     if (baseline.version !== req.baseline_version) return json({error: `The approved baseline is version ${baseline.version}. Read the agreement again before adding to it.`}, 409);
     const current = ledger.entries.filter(e => e.baseline_version === baseline.version);
     const context = entryContext(access.timezone, baseline.decided);

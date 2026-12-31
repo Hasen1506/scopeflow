@@ -7,7 +7,7 @@ import {fromMinor} from '@/lib/minor';
 import {samePayment} from '@/lib/ledger';
 import {formatMoney, type Scope} from '@/lib/scope';
 import {formatDay} from '@/lib/time';
-import {isMoneyEntryError, rejectClaim} from '@/lib/payment-record';
+import {CONFIRMING_MS, isMoneyEntryError, rejectClaim} from '@/lib/payment-record';
 import {raiseAlert} from '@/lib/payment-accounts-server';
 type Ctx = {params: Promise<{id: string}>};
 const input = z.object({action: z.enum(['confirm', 'reject']), received: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), note: z.string().trim().max(300).default(''),
@@ -46,14 +46,16 @@ export async function POST(request: Request, ctx: Ctx) {
     const ref = 'claim:' + id;
     const received = parsed.data.received ?? todayIn(claim.timezone);
     const note = ['Client payment confirmed', claim.payer_name ? `from ${claim.payer_name}` : '', parsed.data.note].filter(Boolean).join(' · ').slice(0, 500);
-    // From here a rejection waits (rejectClaim); a confirmation that ends without an entry lets go again.
-    const hold = new Date().toISOString();
-    if (!await database.prepare("UPDATE scopeflow.payment_claims SET confirming=? WHERE id=? AND status='pending' RETURNING id").bind(hold, id).first()) {
+    // From here a rejection waits (rejectClaim) and a second confirm waits too; a confirmation that ends without an entry lets go again.
+    const holdMs = Date.now(), hold = new Date(holdMs).toISOString(), stale = new Date(holdMs - CONFIRMING_MS).toISOString();
+    if (!await database.prepare("UPDATE scopeflow.payment_claims SET confirming=? WHERE id=? AND status='pending' AND (confirming IS NULL OR confirming<?) RETURNING id").bind(hold, id, stale).first()) {
       const now = await database.prepare('SELECT status,ledger_seq FROM scopeflow.payment_claims WHERE id=?').bind(id).first<{status: string; ledger_seq: number | null}>();
-      return now?.status === 'confirmed' ? json({replayed: true, status: 'confirmed', seq: now.ledger_seq}) : json({error: 'This claim was rejected.', code: 'claim_rejected'}, 409);
+      if (now?.status === 'confirmed') return json({replayed: true, status: 'confirmed', seq: now.ledger_seq});
+      if (now?.status === 'rejected') return json({error: 'This claim was rejected.', code: 'claim_rejected'}, 409);
+      return json({error: 'This claim is already being confirmed. Reload in a moment.', code: 'claim_confirming'}, 409);
     }
     const release = () => database.prepare("UPDATE scopeflow.payment_claims SET confirming=NULL WHERE id=? AND status='pending' AND confirming=?").bind(id, hold).run().catch(() => null);
-    let seq: number | null = null;
+    let seq: number | null = null, updatedInTx = false;
     try {
     for (let attempt = 0; attempt < 4 && seq === null; attempt++) {
       const prior = await database.prepare('SELECT seq FROM ledger_entries WHERE project_id=? AND ref=?').bind(claim.project_id, ref).first<{seq: number}>();
@@ -67,10 +69,21 @@ export async function POST(request: Request, ctx: Ctx) {
         if (same) return json({error: `Reference ${claim.utr} is already on the record: ${formatMoney(same.amount, claim.currency)} received ${formatDay(same.received)} (entry ${same.seq}). Is this the same payment?`, code: 'duplicate_reference', seq: same.seq}, 409);
       }
       try {
-        seq = (await appendMoneyEntry({baseline: ledger.baseline, expectedHead: ledger.head, actor: 'owner', ref, context: {claim_id: id}, ...(claim.currency === (ledger.content as Scope).currency
+        const decidedAt = new Date().toISOString();
+        // MON-PAY-05: verify status='pending' AND confirming=hold inside the same locked transaction as the ledger append so a slow confirm cannot commit after rejectClaim.
+        const also = [
+          database.prepare("SELECT 1/(CASE WHEN EXISTS (SELECT 1 FROM scopeflow.payment_claims WHERE id=? AND status='pending' AND confirming=?) THEN 1 ELSE 0 END) AS ok").bind(id, hold),
+          database.prepare("UPDATE scopeflow.payment_claims SET status='confirmed',decided_at=?,ledger_seq=(SELECT seq FROM ledger_entries WHERE project_id=? AND ref=?) WHERE id=? AND status='pending' AND confirming=?").bind(decidedAt, claim.project_id, ref, id, hold),
+        ];
+        const written = await appendMoneyEntry({baseline: ledger.baseline, expectedHead: ledger.head, actor: 'owner', ref, context: {claim_id: id}, also, ...(claim.currency === (ledger.content as Scope).currency
           ? {kind: 'payment_received' as const, payload: {amount: fromMinor(Number(claim.amount_minor), claim.currency), method: claim.method, received, reference: claim.utr, note}}
-          : {kind: 'payment_claim_confirmed' as const, payload: {claim_id: id, amount_minor: Number(claim.amount_minor), currency: claim.currency, method: claim.method, received, reference: claim.utr, note}})})).seq;
+          : {kind: 'payment_claim_confirmed' as const, payload: {claim_id: id, amount_minor: Number(claim.amount_minor), currency: claim.currency, method: claim.method, received, reference: claim.utr, note}})});
+        seq = written.seq;
+        updatedInTx = !written.duplicate;
       } catch (e) {
+        const now = await database.prepare('SELECT status,ledger_seq FROM scopeflow.payment_claims WHERE id=?').bind(id).first<{status: string; ledger_seq: number | null}>();
+        if (now?.status === 'rejected') return json({error: 'This claim was rejected.', code: 'claim_rejected'}, 409);
+        if (now?.status === 'confirmed') return json({replayed: true, status: 'confirmed', seq: now.ledger_seq});
         if ((e instanceof LedgerConflict || (isMoneyEntryError(e) && e.code === 'conflict')) && attempt < 3) continue;
         // H6: the confirmation could not be recorded: alert (payment_alerts + notify) and answer 500.
         await raiseAlert({project_id: claim.project_id, kind: 'claim_unrecorded', dedupe: 'claim:' + id, detail: {claim_id: id, amount_minor: Number(claim.amount_minor), currency: claim.currency, utr: claim.utr, reason: e instanceof Error ? e.message.slice(0, 200) : 'unknown'}});
@@ -79,7 +92,14 @@ export async function POST(request: Request, ctx: Ctx) {
     }
     } finally { if (seq === null) await release(); }
     if (seq === null) return json({error: 'The record was busy. Try again.', code: 'record_failed'}, 500);
-    await database.prepare("UPDATE scopeflow.payment_claims SET status='confirmed',decided_at=?,ledger_seq=? WHERE id=? AND status='pending'").bind(new Date().toISOString(), seq, id).run();
+    if (!updatedInTx) {
+      const done = await database.prepare("UPDATE scopeflow.payment_claims SET status='confirmed',decided_at=?,ledger_seq=? WHERE id=? AND status='pending' AND confirming=? RETURNING id").bind(new Date().toISOString(), seq, id, hold).first();
+      if (!done) {
+        const now = await database.prepare('SELECT status,ledger_seq FROM scopeflow.payment_claims WHERE id=?').bind(id).first<{status: string; ledger_seq: number | null}>();
+        if (now?.status === 'confirmed') return json({replayed: true, status: 'confirmed', seq: now.ledger_seq});
+        return json({error: 'This claim was rejected.', code: 'claim_rejected'}, 409);
+      }
+    }
     return json({status: 'confirmed', seq}, parsed.data.same_as === seq ? 200 : 201);
   } catch (e) { return failure(e); }
 }

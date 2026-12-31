@@ -274,6 +274,7 @@ export default function AdvisorChat() {
 
   const clearThread = async () => {
     asked.current++;
+    setBusy(false);
     setMessages([]);
     setAppliedIds({});
     setError('');
@@ -327,6 +328,7 @@ export default function AdvisorChat() {
               <div className="advisor-head-actions">
                 <button
                   type="button"
+                  aria-pressed={speed === 'fast'}
                   className={`advisor-speed-btn${speed === 'fast' ? ' is-fast' : ''}`}
                   title={speed === 'fast' ? L('Fast replies') : L('Balanced reasoning')}
                   onClick={() => setSpeed((s) => (s === 'fast' ? 'balanced' : 'fast'))}

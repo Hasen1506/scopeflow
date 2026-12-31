@@ -39,13 +39,13 @@ export async function PUT(request: Request) {
       await auditEvent(auth.user, 'mode.project_changed', {project_id, mode}, auth.via);
     } else {
       const before = await currentMode(auth.user);
-      if (auth.via !== 'session' && mode === 'enterprise') {
-        const own = (await db().prepare('SELECT context_retention_days FROM account_settings WHERE owner=?').bind(auth.user).first<{context_retention_days: number | null}>())?.context_retention_days ?? null;
-        if (keepsLess(effectiveRetentionDays({context_retention_days: own}), enterpriseRetention(own))) return websiteOnly();
-      }
+      const byKey = auth.via !== 'session';
+      const own = byKey && mode === 'enterprise' ? ((await db().prepare('SELECT context_retention_days FROM account_settings WHERE owner=?').bind(auth.user).first<{context_retention_days: number | null}>())?.context_retention_days ?? null) : null;
+      if (byKey && mode === 'enterprise' && keepsLess(effectiveRetentionDays({context_retention_days: own}), enterpriseRetention(own))) return websiteOnly();
       // Enterprise needs a retention policy; keep the owner's own period, else set the 180-day default.
-      await db().prepare(`INSERT INTO account_settings (owner,mode,context_retention_days,updated) VALUES (?,?,?,?) ON CONFLICT (owner) DO UPDATE SET mode=excluded.mode,context_retention_days=CASE WHEN excluded.mode='enterprise' THEN greatest(coalesce(account_settings.context_retention_days, ?), 30) ELSE account_settings.context_retention_days END,updated=excluded.updated`)
-        .bind(auth.user, mode, mode === 'enterprise' ? DEFAULT_RETENTION_DAYS : null, now, DEFAULT_RETENTION_DAYS).run();
+      const saved = await db().prepare(`INSERT INTO account_settings (owner,mode,context_retention_days,updated) VALUES (?,?,?,?) ON CONFLICT (owner) DO UPDATE SET mode=excluded.mode,context_retention_days=CASE WHEN excluded.mode='enterprise' THEN greatest(coalesce(account_settings.context_retention_days, ?), 30) ELSE account_settings.context_retention_days END,updated=excluded.updated${byKey && mode === 'enterprise' ? ' WHERE account_settings.context_retention_days IS NOT DISTINCT FROM ?::int' : ''} RETURNING owner`)
+        .bind(auth.user, mode, mode === 'enterprise' ? DEFAULT_RETENTION_DAYS : null, now, DEFAULT_RETENTION_DAYS, ...(byKey && mode === 'enterprise' ? [own] : [])).first();
+      if (!saved) return json({error: 'These settings were changed at the same moment. Read them again before saving.', code: 'settings_changed'}, 409);
       if (before !== mode) await auditEvent(auth.user, 'mode.changed', {from: before, to: mode}, auth.via);
     }
     const effective = await currentMode(auth.user, project_id);

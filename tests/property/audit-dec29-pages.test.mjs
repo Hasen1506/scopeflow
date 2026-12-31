@@ -97,7 +97,7 @@ test('UX-02: once a link is replaced or closed, the old one is not on the page, 
 test('UX-02, UX-03: a link that was replaced closes the question before the page is read again; a refusal is said inside it', () => {
   const code = src('app/workspace/project-actions.ts'), link = code.slice(code.indexOf('async function manageLink'), code.indexOf('return {manageLink'));
   const closed = link.indexOf('setLinkAction(null)'), again = link.indexOf("await api(`/api/scopes/${active.project_id}`)");
-  assert.ok(closed > link.indexOf('/review-link`') && again > closed); assert.match(link.slice(again), /^[^\n]*\}catch\{[^\n]*\}\}catch\(e\)\{setActionError\(/);
+  assert.ok(closed > link.indexOf('/review-link`') && again > closed); assert.match(link.slice(again), /^[^\n]*\}catch\{[^\n]*\}\}catch\(e\)\{(?:if\(same\(\)\))?setActionError\(/);
   assert.match(src('app/workspace/dialogs.tsx'), /linkCopy\.body\)\}<\/DialogDescription>\{linkAction&&actionError&&<p className="error" role="alert">/);
 });
 
@@ -288,7 +288,7 @@ test('I18N-01: a client’s page tells the browser the client’s language, and 
 });
 test('I18N-02: every pop-up goes through the reader’s language, and those of translated pages are translated', async () => {
   const {SAID, WORK} = await lib('i18n/work-strings'), {sayText} = await lib('i18n/work'), files = readdirSync(new URL('../../app', import.meta.url), {recursive: true}).filter(f => /\.tsx?$/.test(f));
-  assert.deepEqual(files.filter(f => /from ['"]sonner['"]/.test(src('app/' + f))).sort(), ['layout.tsx', 'sign-out.tsx', 'toast.ts'], 'sign-out has its own words');
+  assert.deepEqual(files.filter(f => /from ['"]sonner['"]/.test(src('app/' + f))).sort(), ['layout.tsx', 'toast.ts']);
   const translated = ['workspace/project-actions.ts', 'components/client-preview-modal.tsx', 'components/advisor-chat.tsx', 'components/guided-builder.tsx', 'components/voice-recorder-btn.tsx', 'hub/hub-client.tsx', 'vault/vault-client.tsx', 'events/events-hub.tsx'];
   const missing = translated.flatMap(f => [...src('app/' + f).matchAll(/\btoast(?:\.\w+)?\(\s*(?:[\w.!]+ \? )?(['`])((?:(?!\1).)+)\1(?: : '([^']+)')?/g)].flatMap(m => [m[2], m[3]]).filter(Boolean).map(x => x.replace(/\$\{[^}]*\? '([^']*)' : '[^']*'\}/g, '$1').replace(/\$\{[^}]*\}/g, '7')).filter(x => sayText({WORK, SAID}, 'hi', x) === x).map(x => f + ': ' + x));
   assert.deepEqual(missing, []);

@@ -112,8 +112,13 @@ async function answer(m: InboundWa, owner: string): Promise<Handled> {
     throw e;
   });
   const title = projects.find(p => p.id === projectId)!.title;
-  if (!capture.radar) return reply('I could not read that project’s agreement. Open ContractLock to check it.');
-  return reply(verdictReply(title, capture.radar, captureUrl(capture.id)));
+  try {
+    if (!capture.radar) return await reply('I could not read that project’s agreement. Open ContractLock to check it.');
+    return await reply(verdictReply(title, capture.radar, captureUrl(capture.id)));
+  } catch (e) {
+    if (m.kind === 'choice') await db().prepare('INSERT INTO scopeflow.wa_pending (owner,text,created) VALUES (?,?,?) ON CONFLICT (owner) DO NOTHING').bind(owner, text, new Date().toISOString()).run().catch(() => {});
+    throw e;
+  }
 }
 
 export async function POST(request: Request) {

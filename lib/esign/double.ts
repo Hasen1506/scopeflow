@@ -5,7 +5,8 @@ import type {EsignCompletion, EsignCreated, EsignProvider, EsignRequest} from '.
 // callback is authenticated with HMAC-SHA256 under SCOPEFLOW_ESIGN_DOUBLE_SECRET.
 type Env = Record<string, string | undefined>;
 export function doubleAllowed(env: Env = process.env) {
-  try { return !!env.SCOPEFLOW_ESIGN_DOUBLE_SECRET && ['localhost', '127.0.0.1'].includes(new URL(env.APP_URL ?? '').hostname); } catch { return false; }
+  if (env.RENDER || env.K_SERVICE || env.CLOUD_RUN_JOB || env.FLY_APP_NAME || env.RAILWAY_ENVIRONMENT) return false;
+  try { return !!env.SCOPEFLOW_ESIGN_DOUBLE_SECRET && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.APP_URL ?? '').hostname); } catch { return false; }
 }
 export function esignDouble(env: Env = process.env): EsignProvider {
   const secret = env.SCOPEFLOW_ESIGN_DOUBLE_SECRET ?? '';

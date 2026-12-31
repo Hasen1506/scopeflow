@@ -56,8 +56,13 @@ export async function tick(env = process.env, {fetchImpl = fetch, wait = ms => n
     lines.push(`HTTP ${answer.status} from ${next}`, `::warning title=Address of the app::The app at ${origin} says that its address is ${next}, so that one was called. ${fix}`);
   }
   if (answer.text && answer.status !== 421) lines.push(answer.text.replace(/::/g, ': :')); // no workflow commands out of an answer
-  if (answer.status >= 200 && answer.status < 300) return {ok: true, lines};
-  if (answer.status === 404) return {ok: true, lines: [...lines, '::warning title=Scheduled jobs::The app at this address has no /api/jobs/tick yet, so nothing was done: publish the latest version, or correct SCOPEFLOW_APP_URL.']};
+  if (answer.status >= 200 && answer.status < 300) {
+    let ran = []; try { const j = JSON.parse(answer.text); if (Array.isArray(j?.ran)) ran = j.ran; } catch { /* 204 or non-JSON */ }
+    const bad = ran.filter(r => r?.status === 'failed').map(r => String(r.job ?? 'unknown'));
+    if (bad.length) return {ok: false, lines: [...lines, `::error title=Scheduled jobs failed::Job(s) failed: ${bad.join(', ')}.`]};
+    return {ok: true, lines};
+  }
+  if (answer.status === 404) return {ok: false, lines: [...lines, '::error title=Scheduled jobs failed::HTTP 404. The app at this address has no /api/jobs/tick: publish the latest version, or correct SCOPEFLOW_APP_URL.']};
   const why = {
     0: 'The app did not answer. Check that it is running and that the address is right.',
     503: 'The app is not set up: its APP_URL setting must hold its public address.',

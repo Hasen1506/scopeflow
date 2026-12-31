@@ -99,7 +99,7 @@ export async function claimOtpSlot(o: SendLimitInput & {counts: {version: number
 export async function recordOtpSpend(o: {owner: string; projectId: string; versionId: string; channel: 'email' | 'sms' | 'whatsapp'; destination: string}) {
   const now = new Date();
   await db().prepare('INSERT INTO scopeflow.otp_spend (id,owner,project_id,version_id,channel,destination_hash,units,day,created) VALUES (?,?,?,?,?,?,?,?,?)')
-    .bind(crypto.randomUUID(), o.owner, o.projectId, o.versionId, o.channel, (await hash('otp-destination:' + o.destination)).slice(0, 32), OTP_UNIT_COST[o.channel], now.toISOString().slice(0, 10), now.toISOString()).run();
+    .bind(crypto.randomUUID(), o.owner, o.projectId, o.versionId, o.channel, (await hash('otp-destination:' + o.destination.trim().toLowerCase())).slice(0, 32), OTP_UNIT_COST[o.channel], now.toISOString().slice(0, 10), now.toISOString()).run();
 }
 
 /** M15: today's (UTC) code spend for an owner, for readiness and the budget check. */

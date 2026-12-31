@@ -147,7 +147,7 @@ async function appendPayment(order: OrderRow, event: PaidEvent, channel: Payment
       await tick(25 * (attempt + 1));
       continue;
     }
-    await tell(seq, cls.excess_minor, cls.short_minor, second ? 'duplicate' : foreign ? 'currency_mismatch' : order.superseded_at ? 'superseded_order' : 'overpaid', content.currency);
+    await tell(seq, cls.excess_minor, cls.short_minor, second ? (foreign ? 'currency_mismatch' : 'duplicate') : foreign ? 'currency_mismatch' : order.superseded_at ? 'superseded_order' : 'overpaid', content.currency);
     return {recorded: recorded || second, ledger: true, seq, ...(outcome === 'excess' ? {outcome, excess_minor: cls.excess_minor} : outcome === 'short' ? {outcome, short_minor: cls.short_minor} : {})};
   }
   throw new Error('The ledger was busy.');
@@ -166,7 +166,7 @@ async function ensureExcessEntry(order: Pick<OrderRow, 'project_id' | 'currency'
       await appendMoneyEntry({baseline: ledger.baseline, expectedHead: ledger.head, kind: 'excess_payment', actor: 'system', ref,
         // WS-05 excessPaymentSchema: integer minor units; a currency mismatch is flagged as 'overpaid' with a note.
         payload: {amount_minor: excess, currency: event.currency, reason: why === 'currency_mismatch' ? 'overpaid' : why, provider, order_id: event.order_id, payment_id: event.payment_id,
-          note: why !== 'currency_mismatch' ? '' : order.currency !== event.currency ? `Captured in ${event.currency}, the order was in ${order.currency}.` : `Captured in ${event.currency}, the agreement is in ${agreed}.`},
+          note: why !== 'currency_mismatch' ? '' : `${key.includes(':') ? 'Duplicate capture. ' : ''}${order.currency !== event.currency ? `Captured in ${event.currency}, the order was in ${order.currency}.` : `Captured in ${event.currency}, the agreement is in ${agreed}.`}`},
         context: {of_seq: paymentSeq}});
       return;
     } catch (e) {
@@ -266,7 +266,7 @@ export async function drainInbox(limit = 100) {
 // ---- "I've paid" claims -------------------------------------------------------------------------------
 
 /** A confirmation still running after this long has stopped (the server went down). */
-const CONFIRMING_MS = 120_000;
+export const CONFIRMING_MS = 120_000;
 /**
  * MON-PAY-05: rejects a waiting claim, unless it is being confirmed or its payment is already on the record: otherwise
  * the record would hold money for a claim that says "rejected". True when it was rejected.
@@ -274,7 +274,7 @@ const CONFIRMING_MS = 120_000;
 export async function rejectClaim(projectId: string, claimId: string): Promise<boolean> {
   const now = Date.now();
   return !!await db().prepare(`UPDATE scopeflow.payment_claims SET status='rejected',decided_at=? WHERE id=? AND project_id=? AND status='pending' AND (confirming IS NULL OR confirming<?)
-    AND NOT EXISTS (SELECT 1 FROM ledger_entries WHERE project_id=? AND ref=?) RETURNING id`).bind(new Date(now).toISOString(), claimId, projectId, new Date(now - CONFIRMING_MS).toISOString(), projectId, 'claim:' + claimId).first();
+    AND NOT EXISTS (SELECT 1 FROM ledger_entries WHERE project_id=? AND ref=?) RETURNING id`).bind(new Date(now).toISOString(), claimId, projectId, new Date(now - CONFIRMING_MS).toISOString(), projectId, 'claim:' + claimId).lock('scopeflow:project:' + projectId).first();
 }
 
 // ---- Refund finalisation (H9, H14) -------------------------------------------------------------------

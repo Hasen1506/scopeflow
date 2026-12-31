@@ -113,7 +113,7 @@ export function agreementMoney(content: Scope, entries: LedgerEntry[], version: 
   const t = agreementTotals(content, entries.filter(e => e.baseline_version === version), {earlier});
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
   const {kind, pos, gstInvoice} = taxPlacement({gst: gstContext(profile, project, content), currency: content.currency, tax_label: label, tax_pct: rate});
-  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos?.basis === 'supplier' && pos.warnings.length ? {warnings: pos.warnings} : {})};
+  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos && !pos.zero_rated && pos.warnings.length ? {warnings: pos.warnings} : {})};
 }
 
 /** What the project's ledger says was received or refunded, across every baseline (plan §6.4). */
@@ -195,7 +195,7 @@ export function capToBalance(views: InvoiceView[], balance: number, currency: st
   return views.map(v => {
     const open = toMinorOf(v.open, currency), ask = Math.min(open, left);
     left -= ask;
-    return ask === open ? v : {...v, open: fromMinorOf(ask, currency), billed_open: v.open, ...(ask === 0 ? {overdue: false, days_overdue: 0, ...(v.covered > 0 ? {status: 'paid' as const} : {})} : {})};
+    return ask === open ? v : {...v, open: fromMinorOf(ask, currency), open_with_tds: fromMinorOf(Math.max(0, toMinorOf(v.open_with_tds, currency) - (open - ask)), currency), billed_open: v.open, ...(ask === 0 ? {overdue: false, days_overdue: 0, ...(v.covered > 0 ? {status: 'paid' as const} : {})} : {})};
   });
 }
 
@@ -316,7 +316,8 @@ type MsmedInput = {profile: MsmeProfile | null; contract_date: string | null; ti
  */
 export function acceptanceFor<A extends AcceptanceDoc>(acceptances: A[], milestone: string | null, today: string): A | null {
   const whole = acceptances.filter(a => !a.milestone_id).at(-1), own = milestone ? acceptances.filter(a => a.milestone_id === milestone).at(-1) : undefined;
-  if (own && (!whole || acceptanceDay(own, today).day)) return own;
+  void today;
+  if (own) return own;
   return whole ?? (milestone ? null : acceptances.at(-1) ?? null);
 }
 /**
