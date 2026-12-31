@@ -15,7 +15,6 @@ const {inOrder} = await import('../../lib/billing.ts');
 const {unadjustedAdvances} = await import('../../lib/invoice-cap.ts');
 const {tdsAmount} = await import('../../lib/tds.ts');
 const {localServer} = await import('../../lib/origin.ts');
-const {NOT_EXPORT_WARNING} = await import('../../lib/gst.ts');
 const tsa = await import('../../lib/tsa.ts');
 const der = await import('../../lib/der.ts');
 const {verifyRecordFile} = await import('../../public/contractlock-verify.mjs');
@@ -134,11 +133,14 @@ test('MON-PAY-03 / REC-22: hosted env vars disable localServer, doubleAllowed, a
   assert.equal(doubleAllowed({APP_URL: 'http://[::1]:5173', SCOPEFLOW_ESIGN_DOUBLE_SECRET: 's'}), true);
 });
 
-test('MON-04: agreementMoney forwards NOT_EXPORT_WARNING for foreign non-zero-rated GST invoice', () => {
-  const scope = scopeBase({currency: 'USD', tax_label: 'GST', tax_pct: 18, client_country: 'US'});
+test('MON-04: agreementMoney keeps warnings on supplier fallback and leaves export warning off until forex_confirmed UI exists', () => {
   const profile = {gst_state: '27', tax_id: '', sac_code: '998314', lut_arn: ''};
-  const money = agreementMoney(scope, [], 1, profile, {client_gstin: '', client_state: '', client_address: ''});
-  assert.deepEqual(money.warnings, [NOT_EXPORT_WARNING]);
+  const billing = {client_gstin: '', client_state: '', client_address: ''};
+  const exportMoney = agreementMoney(scopeBase({currency: 'USD', tax_label: 'GST', tax_pct: 18, client_country: 'US'}), [], 1, profile, billing);
+  assert.equal(exportMoney.kind, 'export');
+  assert.equal(exportMoney.warnings, undefined);
+  const unknownMoney = agreementMoney(scopeBase({currency: 'USD', tax_label: 'GST', tax_pct: 18}), [], 1, profile, billing);
+  assert.ok(unknownMoney.warnings?.length);
 });
 
 test('MON-02/MON-03: legacy manual payments from earlier other-currency baseline are excluded when versionCurrencies is supplied', () => {

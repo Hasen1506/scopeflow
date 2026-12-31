@@ -113,7 +113,7 @@ export function agreementMoney(content: Scope, entries: LedgerEntry[], version: 
   const t = agreementTotals(content, entries.filter(e => e.baseline_version === version), {earlier});
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
   const {kind, pos, gstInvoice} = taxPlacement({gst: gstContext(profile, project, content), currency: content.currency, tax_label: label, tax_pct: rate});
-  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos && !pos.zero_rated && pos.warnings.length ? {warnings: pos.warnings} : {})};
+  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos?.basis === 'supplier' && pos.warnings.length ? {warnings: pos.warnings} : {})};
 }
 
 /** What the project's ledger says was received or refunded, across every baseline (plan §6.4). */

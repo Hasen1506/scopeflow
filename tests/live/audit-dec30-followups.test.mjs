@@ -106,9 +106,9 @@ test('MON-06: tds-credit rejects future received date with 400 and no orphan row
     breakdown: {total: 1000000, taxable: 1000000, heads: [], round_off: 0},
     tds: {section_2025: 'other', legacy_label: null, rate_pct: 10, base: 'taxable_value', label: 'TDS', amount: 100000, net_receivable: 900000},
   };
-  await db.query("INSERT INTO scopeflow.invoices (id,owner,project_id,seq,number,version,amount,currency,issued,content) VALUES ($1,$2,$3,1,$4,1,10000,'INR',$5,$6)", [randomUUID(), uid, p.project_id, invContent.number, iso(-10), JSON.stringify(invContent)]);
+  await db.query("INSERT INTO scopeflow.invoices (id,owner,project_id,seq,number,version,amount,currency,issued,content) VALUES ($1,$2,$3,2,$4,1,10000,'INR',$5,$6)", [randomUUID(), uid, p.project_id, invContent.number, iso(-10), JSON.stringify(invContent)]);
   const future = iso(10).slice(0, 10);
-  const res = await call(`/api/scopes/${p.project_id}/invoices/1/tds-credit`, {method: 'POST', cookie: A.cookie, body: {amount: 1000, certificate_no: 'CERT-' + tag, form: '16A', quarter: 'Q3 FY 2026-27', received: future}});
+  const res = await call(`/api/scopes/${p.project_id}/invoices/2/tds-credit`, {method: 'POST', cookie: A.cookie, body: {amount: 1000, certificate_no: 'CERT-' + tag, form: '16A', quarter: 'Q3 FY 2026-27', received: future}});
   assert.equal(res.status, 400, JSON.stringify(res.json));
   const count = (await db.query('SELECT count(*)::int AS n FROM scopeflow.tds_credits WHERE project_id=$1', [p.project_id])).rows[0].n;
   assert.equal(count, 0);
@@ -172,20 +172,25 @@ test('MON-PAY-01 / MON-PAY-04 / JOB-05 / SEC-06: reconcile second capture, stale
   const savedEnv = {SCOPEFLOW_MAIL_FROM: process.env.SCOPEFLOW_MAIL_FROM, RESEND_API_KEY: process.env.RESEND_API_KEY, SCOPEFLOW_MAIL_API_URL_RESEND: process.env.SCOPEFLOW_MAIL_API_URL_RESEND, SCOPEFLOW_MAIL_ROUTES: process.env.SCOPEFLOW_MAIL_ROUTES};
   Object.assign(process.env, {SCOPEFLOW_MAIL_FROM: 'TEST <a@mail.example>', RESEND_API_KEY: 'ci', SCOPEFLOW_MAIL_API_URL_RESEND: `http://127.0.0.1:${srv.address().port}/mail`, SCOPEFLOW_MAIL_ROUTES: 'bulk:resend;transactional:resend;auth:resend'});
   sharedBreaker.success('resend');
+  let prevRemind = [], remindOwner = null;
   try {
     const p3 = await project(A, 'Queued reminder', {approve: true});
     const uid3 = (await db.query('SELECT owner FROM scopeflow.projects WHERE id=$1', [p3.project_id])).rows[0].owner;
+    remindOwner = uid3;
     const invId = randomUUID();
     await db.query('UPDATE scopeflow.projects SET client_email=$1 WHERE id=$2', [`q-${tag}@jobs.example`, p3.project_id]);
+    prevRemind = (await db.query('SELECT owner, auto_remind_days FROM scopeflow.business_profiles WHERE auto_remind_days IS NOT NULL')).rows;
     await db.query('UPDATE scopeflow.business_profiles SET auto_remind_days=NULL');
     await db.query('INSERT INTO scopeflow.business_profiles (owner,business_name,auto_remind_days,updated) VALUES ($1,$2,1,$3) ON CONFLICT (owner) DO UPDATE SET auto_remind_days=1', [uid3, 'TEST', iso()]);
     await db.query("INSERT INTO scopeflow.owner_contacts (owner,email,email_verified,updated) VALUES ($1,$2,true,$3) ON CONFLICT (owner) DO UPDATE SET email_verified=true", [uid3, `owner-${tag}@jobs.example`, iso()]);
-    await db.query("INSERT INTO scopeflow.invoices (id,owner,project_id,seq,number,version,amount,currency,issued,content) VALUES ($1,$2,$3,1,$4,1,5000,'INR',$5,$6)", [invId, uid3, p3.project_id, 'Q-' + tag, iso(-30), JSON.stringify({number: 'Q-' + tag, issued: iso(-30).slice(0, 10), due: iso(-10).slice(0, 10), seller: {name: 'S', address: '', tax_id: '', payment_details: ''}, client: {name: 'C', email: ''}, project: {id: p3.project_id, title: 'Queued', version: 1}, currency: 'INR', line: {description: 'W', amount: 5000}, tax: null, total: 5000, agreement: {total: 5000, paid_before: 0, balance_before: 5000, balance_after: 0}, payment_terms: '', breakdown: {total: 500000, taxable: 500000, heads: [], round_off: 0}})]);
+    await db.query("INSERT INTO scopeflow.invoices (id,owner,project_id,seq,number,version,amount,currency,issued,content) VALUES ($1,$2,$3,3,$4,1,5000,'INR',$5,$6)", [invId, uid3, p3.project_id, 'Q-' + tag, iso(-30), JSON.stringify({number: 'Q-' + tag, issued: iso(-30).slice(0, 10), due: iso(-10).slice(0, 10), seller: {name: 'S', address: '', tax_id: '', payment_details: ''}, client: {name: 'C', email: ''}, project: {id: p3.project_id, title: 'Queued', version: 1}, currency: 'INR', line: {description: 'W', amount: 5000}, tax: null, total: 5000, agreement: {total: 5000, paid_before: 0, balance_before: 5000, balance_after: 0}, payment_terms: '', breakdown: {total: 500000, taxable: 500000, heads: [], round_off: 0}})]);
     const {getConnection} = await import('../../db/connection.mjs');
     const r = await sendReminders(getConnection(), {origin: base});
     assert.ok(r.queued >= 1, JSON.stringify(r));
     assert.equal((await db.query('SELECT count(*)::int AS n FROM scopeflow.invoice_reminders WHERE invoice_id=$1', [invId])).rows[0].n, 0);
   } finally {
+    if (remindOwner) await db.query('UPDATE scopeflow.business_profiles SET auto_remind_days=NULL WHERE owner=$1', [remindOwner]);
+    for (const row of prevRemind) await db.query('UPDATE scopeflow.business_profiles SET auto_remind_days=$2 WHERE owner=$1', [row.owner, row.auto_remind_days]);
     await new Promise(r => srv.close(r));
     for (const [k, v] of Object.entries(savedEnv)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }

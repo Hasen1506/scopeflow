@@ -1,15 +1,15 @@
 'use client';
 import Link from 'next/link';
-import {usePathname} from 'next/navigation';
-import {useEffect} from 'react';
+import {useEffect, useSyncExternalStore} from 'react';
 import {LOOK_STRINGS} from '@/lib/i18n/look-strings';
 import {isClientPath} from '@/lib/theme';
 import {useAppLang} from './components/app-lang-provider';
 
+const noop = () => () => {};
 /** A11Y-05: a page that broke says so and offers to try again. The header may be what broke, so it is not here. */
 export default function PageError({error}: {error: Error & {digest?: string}}) {
   const t = LOOK_STRINGS[useAppLang().lang];
-  const pathname = usePathname() ?? '';
+  const pathname = useSyncExternalStore(noop, () => location.pathname, () => '');
   useEffect(() => { console.error(error); }, [error]);
   // A fresh load also mends a page left open while a new version went out.
   return <main id="content" tabIndex={-1} className="review-shell"><section className="editor" role="alert">

@@ -70,12 +70,14 @@ Snapshot recorded when pausing work right after opening [PR #97](https://github.
 
 ---
 
-## 3. Small Minor Code Follow-ups Not Yet Fixed (Low Priority)
+## 3. Small Minor Code Follow-ups & Operational Check
 
-- **`lib/payment-record.ts:98` (duplicate + foreign currency retry message):** On `if (already)`, `tell(...)` passes `second ? 'duplicate' : ...` even when `order.currency !== event.currency || content.currency !== event.currency`. On a retry of a foreign-currency second capture whose alert/excess entry was missing, the reason tag records `'duplicate'` instead of `'currency_mismatch'`. (The initial write at line 150 and note at line 169 already handle this properly.)
-- **`app/api/scopes/[id]/route.ts:126,132` (concurrent `legal_hold_reason` clear race):** When an API key sends `legal_hold_reason: ""` with `legal_hold` omitted, adding `AND NOT legal_hold` to the conditional `UPDATE` prevents clearing the note if the website owner turns `legal_hold: true` on in the same instant. (Currently checked against `current.legal_hold` before the locked `UPDATE`.)
-- **`tests/live/audit-dec30-followups.test.mjs:189` (cleanup):** Test 7 sets `UPDATE scopeflow.business_profiles SET auto_remind_days=NULL` and does not restore prior values. No other live test currently uses `auto_remind_days`, but saving/restoring keeps tests isolated.
-- **`SCOPEFLOW_SIGNING_SECRET_PREVIOUS` (operational check):** If the 5 pre-existing projects in Neon (`projects: 5, versions: 5, ledger_entries: 6`) were signed with an older signing secret before `scopeflow-signing-secret` was provisioned in Secret Manager, set `SCOPEFLOW_SIGNING_SECRET_PREVIOUS` (comma-separated) or `SCOPEFLOW_SIGNING_RETIRED_KEYS` so those older records continue to verify as trusted.
+- **Fixed on `fix/audit-dec29-followups`:**
+  - `lib/payment-record.ts:98`: on `if (already)`, checks `order.currency !== event.currency ? 'currency_mismatch' : second ? 'duplicate' : ...` so retries of foreign-currency second captures preserve `'currency_mismatch'`.
+  - `app/api/scopes/[id]/route.ts:131-133`: adds `clearReason` (`AND NOT legal_hold` + `409 settings_changed`) so an API key clearing `legal_hold_reason` cannot race with an owner turning `legal_hold` on.
+  - `tests/live/audit-dec30-followups.test.mjs`: saves and restores `scopeflow.business_profiles.auto_remind_days` in test 7 `finally`.
+- **Operational check still open:**
+  - **`SCOPEFLOW_SIGNING_SECRET_PREVIOUS`:** If the 5 pre-existing projects in Neon (`projects: 5, versions: 5, ledger_entries: 6`) were signed with an older signing secret before `scopeflow-signing-secret` was provisioned in Secret Manager, set `SCOPEFLOW_SIGNING_SECRET_PREVIOUS` (comma-separated) or `SCOPEFLOW_SIGNING_RETIRED_KEYS` so those older records continue to verify as trusted.
 
 ---
 

@@ -95,7 +95,7 @@ async function appendPayment(order: OrderRow, event: PaidEvent, channel: Payment
   const orderMinor = Number(order.amount_minor);
   if (already) {
     await tell(already.seq, second ? event.amount_minor : order.outcome === 'excess' ? Number(order.excess_minor) : 0, order.outcome === 'short' ? orderMinor - event.amount_minor : 0,
-      second ? 'duplicate' : order.currency !== event.currency ? 'currency_mismatch' : order.superseded_at ? 'superseded_order' : 'overpaid', order.currency);
+      order.currency !== event.currency ? 'currency_mismatch' : second ? 'duplicate' : order.superseded_at ? 'superseded_order' : 'overpaid', order.currency);
     return {recorded, ledger: true, seq: already.seq, duplicate: true};
   }
   // MON-PAY-02: the record of a closed account is read-only for good. The money is with the freelancer: say so once, and stop retrying.
