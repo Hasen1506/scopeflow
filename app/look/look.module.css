@@ -3,6 +3,8 @@
 .page h1,.page h2,.page h3{font-stretch:88%;letter-spacing:-.01em}
 .page p{text-wrap:pretty}
 .lead{color:var(--ink-2)}
+/* A full screen while it loads, so the footer does not come into view and leave again. */
+.loading{min-height:100vh}
 
 /* ---- Header --------------------------------------------------------------------------------- */
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;min-height:76px;padding:12px max(20px,3vw);max-width:var(--maxw);width:100%;margin:0 auto}
@@ -156,13 +158,23 @@
 .note{max-width:var(--maxw);margin:0 auto;padding:12px max(20px,3vw) 0;width:100%}
 .note p{padding:14px 18px;background:var(--you-soft)}
 
+@media (max-width:389px){
+  .top:has(.guest){padding-inline:14px;gap:8px}
+  .top:has(.guest) .brand svg{display:none}
+  .top .guest{gap:6px}
+  .top .guest .line{padding-inline:8px}
+}
+@media (max-width:345px){.top:has(.guest) .tight{font-size:var(--fs-2)}}
 @media (max-width:900px){
   .read,.write,.startGrid{grid-template-columns:minmax(0,1fr)}
   .live{position:static}
 }
 @media (max-width:760px){
   .page{padding:12px 20px 116px;gap:var(--s5)}
-  .top{min-height:64px;padding-block:6px;gap:8px 12px;justify-content:space-between}
+  /* One line at every width, also before the fonts are there: the name gives way, never the height. */
+  .top{min-height:64px;padding-block:6px;gap:8px 12px;justify-content:space-between;flex-wrap:nowrap}
+  .brand{min-width:0;overflow:hidden;white-space:nowrap}
+  .guest{flex:none}
   .wide{display:none}
   .top .places{display:none}
   .thumb{position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--rule)}

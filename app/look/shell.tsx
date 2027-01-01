@@ -56,7 +56,7 @@ export default function LookShell({w, waiting, error}: {w: Ws; waiting: boolean;
     {signedIn && ready && <Upkeep />}
     {signedIn && ready && w.fbUser && !w.fbUser.emailVerified && <div className={s.note} role="note"><p><b><Word k="Confirm your email." /></b> <Word k="Until then ContractLock can’t email clients for you; you can still copy the review link and send it yourself." /> <Link className="help-link" href="/auth/confirm-email"><Word k="Send the link again" /></Link></p></div>}
   </>;
-  if (!ready) return <main className={s.page} id="content" tabIndex={-1}><h1 className="sr-only">{t.today}</h1><Skeleton cards={2} lines={3} /></main>;
+  if (!ready) return <main className={s.page + ' ' + s.loading} id="content" tabIndex={-1}><h1 className="sr-only">{t.today}</h1><Skeleton cards={2} lines={3} /></main>;
   return <>
     {notes}
     {start ? <Start w={w} close={() => setStart(false)} />

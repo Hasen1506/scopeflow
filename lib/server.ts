@@ -38,7 +38,8 @@ export async function ownerAuth(request:Request,{oauth=false}:{oauth?:boolean}={
     const row=await db().prepare("SELECT owner,scope,family FROM oauth_tokens WHERE hash = ? AND kind='access' AND expires > ? AND resource = ?").bind(await hash(token),now,mcpResource(request)).first<{owner:string;scope:string;family:string|null}>();
     if(!row)return null;
     // M24: "last used" for the connected-apps list, written at most once a minute per grant.
-    if(row.family)void db().prepare('UPDATE scopeflow.oauth_grants SET last_used=? WHERE id=? AND (last_used IS NULL OR last_used < ?)').bind(now,row.family,new Date(Date.now()-60_000).toISOString()).run().catch(()=>{});
+    // Waited for: where the machine sleeps once the answer is out, a write left behind is lost.
+    if(row.family)await db().prepare('UPDATE scopeflow.oauth_grants SET last_used=? WHERE id=? AND (last_used IS NULL OR last_used < ?)').bind(now,row.family,new Date(Date.now()-60_000).toISOString()).run().catch(()=>{});
     return {user:row.owner,via:'oauth',scopes:row.scope.split(' ').filter(Boolean)};
    }
    const row=await db().prepare('SELECT owner FROM api_keys WHERE hash = ? AND expires > ?').bind(await hash(token),now).first<{owner:string}>();
