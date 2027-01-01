@@ -1,4 +1,7 @@
 import {test, expect, type Page} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // WS-09 part B: Templates as a top-level section (SF-18). A template edited twice shows revisions 1..3,
 // the diff against the current one and a restore; the tag filter narrows the list; a share link imports a

@@ -1,4 +1,7 @@
 import {test, expect, type Locator, type Page} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // WS-09 L9 / LT-18 / SF-21 in a real browser: pick any of the four looks, light or dark, in the header's Look menu; the
 // choice survives a reload and follows the account to a browser with nothing stored; the client page

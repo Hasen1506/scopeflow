@@ -1,12 +1,12 @@
 // Looks (L9 / LT-18 / SF-21). "e" is the new look: its own layout (app/look), places instead of menus, and its own type.
-// The other four are the look the app has always had, in four colourings; both stay, and one press switches. Those four share every component; they differ in tokens, and "c" and "d" also in type,
-// density and small layout rules (app/globals.css): "a" = Etched (default, dark: cream on grained cobalt), "b" = ContractLock
+// It is what everyone gets who has not chosen. The other four are the look the app had first, in four colourings; both stay, and one press switches. Those four share every component; they differ in tokens, and "c" and "d" also in type,
+// density and small layout rules (app/globals.css): "a" = Etched (dark: cream on grained cobalt), "b" = ContractLock
 // original (cobalt ink on cream), "c" = Plain (white sheets, black ink), "d" = Ledger (green, close rows). Each has a light
 // and a dark scheme. The owner picks the look and a mode (light / dark / follow the system); the choice lives on
 // <html data-theme data-mode data-scheme>, is kept in this browser and, when signed in, with the account (GET/PUT
 // /api/theme, account_settings.theme_style/theme_mode).
-// Client pages (/review, /pay, /cosign) never use what is stored in this browser: they are Etched dark, or the new look in the
-// reader's own light or dark when the person who sent the link uses it (data-sender-look, set by the page itself).
+// Client pages (/review, /pay, /cosign) never use what is stored in this browser: they are the new look in the reader's own
+// light or dark, or Etched dark when the person who sent the link keeps the old look (data-sender-look, set by the page itself).
 // Pure module (no React import), so the root layout (a server component) can import the constants.
 export const THEME_KEY = 'termslock:theme';
 export const MODE_KEY = 'termslock:mode';
@@ -24,11 +24,14 @@ export const THEMES: {id: ThemeId; name: string; serif: boolean; light: [bg: str
   {id: 'e', name: 'New look', serif: false, light: ['#FFFFFF', '#14211D'], dark: ['#0E1513', '#EAF2EF']},
 ];
 export const isNewLook = (theme: ThemeId) => theme === 'e';
-export const DEFAULT_CHOICE: ThemeChoice = {theme: 'a', mode: 'dark'};
-export const normalizeTheme = (value: unknown): ThemeId => (THEME_IDS.includes(value as ThemeId) ? value as ThemeId : 'a');
-export const normalizeMode = (value: unknown): ModeId => (value === 'light' || value === 'system' ? value : 'dark');
+/** Nobody chose yet: the new look, light or dark as the device is. */
+export const DEFAULT_CHOICE: ThemeChoice = {theme: 'e', mode: 'system'};
+/** The old look as it starts, for whoever goes back to it. */
+export const OLD_LOOK: ThemeChoice = {theme: 'a', mode: 'dark'};
+export const normalizeTheme = (value: unknown): ThemeId => (THEME_IDS.includes(value as ThemeId) ? value as ThemeId : DEFAULT_CHOICE.theme);
+export const normalizeMode = (value: unknown): ModeId => (value === 'light' || value === 'dark' ? value : DEFAULT_CHOICE.mode);
 export const resolveScheme = (mode: ModeId, prefersDark: boolean): Scheme => (mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode);
-/** Pages a client sees: they always render in the default Etched dark theme, never a choice stored in this browser. */
+/** Pages a client sees: they render in the sender's look, never a choice stored in this browser. */
 export const isClientPath = (path: string) => /^\/(review|pay|cosign)\//.test(path);
 /** Parses a stored or posted preference; anything unknown becomes the default. */
 export function parseChoice(raw: unknown): ThemeChoice {
@@ -43,22 +46,22 @@ export function validChoice(raw: unknown): ThemeChoice | null {
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 // Applies the saved theme before first paint (inline in app/layout.tsx), so there is no flash and no shift.
-export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/(review|pay|cosign)\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c||!/^[abcde]$/.test(t)?'a':t;m=c?'dark':(m==='light'||m==='system'?m:'dark');d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
+export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/(review|pay|cosign)\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c||!/^[abcde]$/.test(t)?'e':t;m=!c&&(m==='light'||m==='dark')?m:'system';d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
 
 const prefersDark = () => typeof matchMedia === 'function' && matchMedia(DARK_QUERY).matches;
 const onClientPage = () => typeof location !== 'undefined' && isClientPath(location.pathname);
 /** What a client's page shows: the sender's look, never the one stored in this browser. */
-const clientChoice = (): ThemeChoice => document.documentElement.dataset.senderLook === 'e' ? {theme: 'e', mode: 'system'} : DEFAULT_CHOICE;
-/** Inline at the top of a client's page when its sender uses the new look, so it is right before anything is painted. */
-export const SENDER_LOOK_SCRIPT = `try{var d=document.documentElement;d.dataset.senderLook='e';d.dataset.theme='e';d.dataset.mode='system';d.dataset.scheme=matchMedia('${DARK_QUERY}').matches?'dark':'light'}catch(e){}`;
+const clientChoice = (): ThemeChoice => document.documentElement.dataset.senderLook === 'a' ? OLD_LOOK : DEFAULT_CHOICE;
+/** Inline at the top of a client's page when its sender keeps the old look, so it is right before anything is painted. */
+export const SENDER_LOOK_SCRIPT = `try{var d=document.documentElement;d.dataset.senderLook='a';d.dataset.theme='${OLD_LOOK.theme}';d.dataset.mode='${OLD_LOOK.mode}';d.dataset.scheme='${OLD_LOOK.mode}'}catch(e){}`;
 
 // Each look keeps its own light or dark, so going back finds the old one as it was.
 const OTHER_LOOK = 'termslock:other-look';
-/** The choice behind "Try the new look" and "Back to the old look": what was used there last, else daylight in the new look and Etched in the old. */
+/** The choice behind "Try the new look" and "Back to the old look": what was used there last, else each look as it starts. */
 export function otherLook(now: ThemeChoice): ThemeChoice {
   let kept: ThemeChoice | null = null;
   try { kept = validChoice(JSON.parse(localStorage.getItem(OTHER_LOOK) ?? 'null')); } catch { /* storage unavailable */ }
-  return kept && isNewLook(kept.theme) !== isNewLook(now.theme) ? kept : isNewLook(now.theme) ? DEFAULT_CHOICE : {theme: 'e', mode: 'light'};
+  return kept && isNewLook(kept.theme) !== isNewLook(now.theme) ? kept : isNewLook(now.theme) ? OLD_LOOK : DEFAULT_CHOICE;
 }
 /** Remembers the look being left. */
 export function keepOther(left: ThemeChoice, chosen: ThemeChoice) {

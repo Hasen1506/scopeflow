@@ -2,6 +2,9 @@ import {test, expect, type Page} from '@playwright/test';
 import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
 import {signInApi} from './session';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // The client's side of a yes that holds: press first, type six digits second, and see the agreement as it is
 // today. Fictional data only.

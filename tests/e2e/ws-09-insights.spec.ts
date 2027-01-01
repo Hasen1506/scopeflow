@@ -1,6 +1,9 @@
 import {test, expect, type Page} from '@playwright/test';
 import {createHash} from 'node:crypto';
 import {coSha256} from '../../lib/ledger';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // WS-09 SF-16 in a real browser: the Insights panel leads with ₹ recovered and still shows every earlier
 // card, the observations and the by-client list; filters and the CSV export are there.

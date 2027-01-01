@@ -3,6 +3,9 @@
 import {expect, test} from '@playwright/test';
 import {signInApi} from './session';
 import {ack} from '../support/local.mjs';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 test('an amount above what is due is asked about once, then named as an overpayment on both sides', async ({browser, baseURL}) => {
   const owner = await browser.newContext(), headers = {Origin: baseURL!};

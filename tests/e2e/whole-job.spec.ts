@@ -2,6 +2,9 @@ import {test, expect, type Browser, type Page} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
 import {signInApi} from './session';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // What playing whole jobs with several people turned up, in a browser: a lost connection, two open tabs, a
 // shared laptop, two more signatures, a monthly fee, and an owner who is the one paying. Fictional data only.

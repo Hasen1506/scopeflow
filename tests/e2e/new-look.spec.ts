@@ -1,6 +1,7 @@
 import {test, expect, type Page} from '@playwright/test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
+import {OLD_LOOK} from './old-look';
 import {signInApi} from './session';
 import {ack} from '../support/local.mjs';
 
@@ -28,6 +29,65 @@ async function busy(page: Page, baseURL: string, look: 'a' | 'e', mode?: string)
   const sent = await o.pending('TEST Signboard', 'Mira Café');
   return {...o, job, sent};
 }
+
+test('someone who never chose gets the new look everywhere, and the old one stays for whoever wants it', async ({page, browser, baseURL}) => {
+  // Signed out: the sign-in form stands alone, without the old look's engraving, light or dark as the device is.
+  for (const path of ['/auth/sign-in', '/auth/sign-up', '/no-such-page']) {
+    await page.goto(path);
+    await expect(html(page)).toHaveAttribute('data-theme', 'e');
+    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+    await expect(page.locator('.auth-aside img')).toBeHidden();
+  }
+  await page.emulateMedia({colorScheme: 'dark'}); await expect(html(page)).toHaveAttribute('data-scheme', 'dark');
+  await page.emulateMedia({colorScheme: 'light'}); await expect(html(page)).toHaveAttribute('data-scheme', 'light');
+  // The way back can be read on the dark band at the foot of the first page.
+  await page.goto('/');
+  const back = page.getByRole('button', {name: 'Back to the old look'}), ink = (l: typeof back) => l.evaluate(e => getComputedStyle(e).color);
+  expect(await ink(back)).toBe(await ink(page.getByText('ContractLock · Early access')));
+  // A pasted chat becomes the page they write on.
+  await page.getByRole('button', {name: 'Paste a chat'}).click();
+  await page.getByLabel('Your WhatsApp chat, email or notes').fill('Priya Nair: Hi! We need a 5 page website and a logo for our cafe\nMe: ₹50,000 total, 2 rounds of changes included\nPriya Nair: Ok done');
+  await page.getByRole('button', {name: 'Open the draft'}).click();
+  for (const words of ['5 page website and logo', 'Priya Nair', '₹50,000']) await expect(page.locator('.paper')).toContainText(words);
+
+  const owned = await browser.newContext({baseURL}), o = await owned.newPage(), H = {Origin: baseURL!};
+  await signInApi(owned.request, baseURL!, {name: 'Asha', email: `look-${randomUUID()}@example.test`});
+  const sent = (await (await owned.request.post('/api/scopes', {headers: H, data: {title: 'TEST Shelves', client: 'Nila Arts', deliverables: 'Shelves', exclusions: '', fee: 9000, currency: 'INR', revisions: 1, due: '', notes: ''}})).json()).scope;
+  await o.goto('/');
+  await expect(o.getByText('Nila Arts has your agreement')).toBeVisible();
+  const visitor = await browser.newContext({baseURL}), v = await visitor.newPage();
+  for (const path of ['/review/', '/pay/']) { await v.goto(path + sent.token); await expect(html(v)).toHaveAttribute('data-theme', 'e'); }
+  // Going back is one press, and their client's page goes with them.
+  await o.getByRole('button', {name: 'Back to the old look'}).click();
+  await expect(html(o)).toHaveAttribute('data-theme', 'a');
+  await expect.poll(async () => (await (await owned.request.get('/api/theme')).json()).theme).toBe('a');
+  await v.goto('/review/' + sent.token);
+  await expect(html(v)).toHaveAttribute('data-theme', 'a'); await expect(html(v)).toHaveAttribute('data-scheme', 'dark');
+  await visitor.close(); await owned.close();
+  const kept = await browser.newContext({baseURL, storageState: OLD_LOOK}), k = await kept.newPage();
+  await k.goto('/auth/sign-in'); await expect(html(k)).toHaveAttribute('data-theme', 'a'); await expect(k.locator('.auth-aside img')).toBeVisible();
+  await kept.close();
+});
+
+test('the three answers on the first page become the agreement and survive signing up', async ({page}) => {
+  await page.goto('/');
+  await page.getByLabel('Who is it for?').fill('Anbu Textiles');
+  await page.getByLabel('What will you do?').fill('Diwali lookbook');
+  await page.getByRole('combobox', {name: 'Currency'}).selectOption('INR');
+  await page.locator('.lp-form input[type=number]').fill('85000');
+  await page.getByRole('button', {name: 'Write an agreement'}).first().click();
+  const sheet = page.locator('.paper'), theirs = async () => { for (const words of ['Diwali lookbook', 'Anbu Textiles', '₹85,000']) await expect(sheet).toContainText(words); };
+  await theirs();
+  await page.getByRole('link', {name: 'Create a free account to get the link'}).click();
+  await page.getByLabel('Your name').fill('Landing Owner');
+  await page.getByLabel('Email').fill(`landing-${randomUUID()}@example.test`);
+  await page.getByLabel('Password', {exact: true}).fill('Fictional-password-123');
+  await page.getByRole('button', {name: 'Create account'}).click();
+  await theirs();
+  await page.getByRole('button', {name: 'Save and make the link'}).click();
+  await expect(page.getByRole('heading', {level: 1, name: 'Diwali lookbook'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Copy link to send'})).toBeVisible();
+});
 
 test('the owner switches to the new look and back; the choice follows the account and the agreements stay the same', async ({page, browser, baseURL}) => {
   const {job} = await busy(page, baseURL!, 'a', 'dark');
@@ -125,7 +185,7 @@ test('a new agreement starts with the side you are on, and never asks about a dr
   await expect(page.getByText('TEST Kitchen paint')).toBeVisible();
 });
 
-test('the client sees the look of whoever wrote to them, and the default when that is the old one', async ({page, browser, baseURL}) => {
+test('the client sees the look of whoever wrote to them, and Etched when they keep the old one', async ({page, browser, baseURL}) => {
   const fresh = await owner(page, baseURL!, 'e'), theirs = await fresh.agreed('TEST Menu', 'Mira Café');
   const visitor = await browser.newContext(), v = await visitor.newPage();
   for (const path of ['/review/', '/pay/']) {

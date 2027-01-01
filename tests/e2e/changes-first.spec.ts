@@ -1,6 +1,9 @@
 import {test, expect} from '@playwright/test';
 import {createHash, randomUUID} from 'node:crypto';
 import {signInApi} from './session';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // The moment the product is for: "can you also just…". The client asks on their own link, the owner sees
 // whether it is covered and sends a price, and the client says yes with one press. Fictional data only.

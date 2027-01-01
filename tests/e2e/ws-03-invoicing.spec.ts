@@ -1,6 +1,9 @@
 import {test, expect, type Page, type APIRequestContext} from '@playwright/test';
 import {createHash} from 'node:crypto';
 import {coSha256} from '../../lib/ledger';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // WS-03 in the browser: the invoice panel shows what is left to invoice and it decreases after each
 // invoice (C2); TDS chosen on an invoice shows the expected TDS and the net receivable (H19); an

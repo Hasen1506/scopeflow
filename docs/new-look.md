@@ -123,15 +123,16 @@ event, which is a decision about privacy, not a screen.
 
 ## Two looks
 
-The old look stays, for good, and is what a new visitor gets. The switch is in the footer ("Try the new look",
+The new look is what everyone gets who has not chosen, in light or dark as their device is. The old look stays, for
+good, and so does the choice of anyone who picked it. The switch is in the footer ("Try the new look",
 "Back to the old look"), in the Look menu and on the You page. It changes the arrangement, never an agreement:
 
 - Same accounts, same data, same addresses. `/?project=<id>` opens in either; `&tab=changes|money|record` is the
   new look's own and is ignored by the old one.
 - The choice is kept with the account (`theme_style` = `e`), so it follows the owner to another browser. Each
   look remembers its own light or dark.
-- A client sees the look of whoever wrote to them (`lib/sender-look.ts`), on the agreement, the payment page and
-  the countersigning page. They are never asked to choose.
+- A client sees the look of whoever wrote to them, on the agreement, the payment page and the countersigning page:
+  the new one, unless the sender keeps the old (`lib/sender-look.ts`). They are never asked to choose.
 - One state, two arrangements: `app/workspace/state.tsx` holds what is happening, and `app/look/` or
   `app/workspace/shell.tsx` shows it. The forms are the same components, so a fix in one is a fix in both.
 

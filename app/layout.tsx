@@ -15,12 +15,12 @@ import "./print.css";
 // Two families in the first look (see the TYPE SCALE in globals.css): Fraunces for display, Instrument Sans for UI.
 // Fraunces is loaded with its optical-size axis, so 56px headings get the display cut and 14px italics the
 // sturdier text cut (font-optical-sizing:auto). display: swap with next/font's metric-matched fallback, so the
-// swap causes no layout shift.
-const fraunces = Fraunces({ subsets: ["latin"], weight: "variable", axes: ["opsz"], style: ["normal", "italic"], variable: "--font-fraunces", display: "swap" });
-const instrument = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-instrument", display: "swap" });
-// The new look's own family, in the three scripts the owner's side speaks. Not preloaded: the browser fetches a file
-// only when the new look is on the page and that script is used.
-const anekLatin = Anek_Latin({ subsets: ["latin"], weight: "variable", axes: ["wdth"], variable: "--font-anek-latin", display: "swap", preload: false });
+// swap causes no layout shift. Not preloaded: only those who keep the old look use them.
+const fraunces = Fraunces({ subsets: ["latin"], weight: "variable", axes: ["opsz"], style: ["normal", "italic"], variable: "--font-fraunces", display: "swap", preload: false });
+const instrument = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-instrument", display: "swap", preload: false });
+// The new look's own family, in the three scripts the owner's side speaks. Latin is on every page, so it is fetched
+// first: arriving late, it re-wrapped the heading and moved the page. The other two come only when their script is used.
+const anekLatin = Anek_Latin({ subsets: ["latin"], weight: "variable", axes: ["wdth"], variable: "--font-anek-latin", display: "swap" });
 const anekDevanagari = Anek_Devanagari({ subsets: ["devanagari"], weight: "variable", axes: ["wdth"], variable: "--font-anek-devanagari", display: "swap", preload: false });
 const anekTamil = Anek_Tamil({ subsets: ["tamil"], weight: "variable", axes: ["wdth"], variable: "--font-anek-tamil", display: "swap", preload: false });
 
@@ -102,7 +102,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F1D55",
+  // The new look's page colours (lib/theme.ts); syncThemeColor() follows any other choice.
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#FFFFFF" }, { media: "(prefers-color-scheme: dark)", color: "#0E1513" }],
 };
 
 // Preview/dev-only compatibility guard: when embedded inside a host iframe bridge that defines window.fetch
@@ -123,7 +124,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="a" data-mode="dark" data-scheme="dark" className={`${fraunces.variable} ${instrument.variable} ${anekLatin.variable} ${anekDevanagari.variable} ${anekTamil.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="e" data-mode="system" data-scheme="light" className={`${fraunces.variable} ${instrument.variable} ${anekLatin.variable} ${anekDevanagari.variable} ${anekTamil.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: sessionScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

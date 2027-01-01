@@ -557,6 +557,7 @@ label .inline-field{margin-top:7px}
 .footer-col ul{list-style:none;padding:0;margin:0;display:grid;gap:9px}
 .footer-col p{color:var(--on-band-2);font-family:var(--font-display);font-style:italic;font-size:var(--fs-3);line-height:var(--lh-2)}
 .footer-legal{position:relative;z-index:1;max-width:var(--maxw);margin:0 auto;padding:0 max(20px,3vw) 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--font-ui);font-size:var(--fs-2);color:var(--on-band-2)}
+.footer-legal .help-link{color:inherit}
 .footer-legal nav{display:flex;gap:var(--s2) var(--s5);flex-wrap:wrap}
 .receipt-form{display:flex;margin-top:14px;border:1px solid var(--on-band);border-radius:var(--r-sm)}
 .receipt-form input{flex:1;min-width:0;border:0;border-radius:0;background:transparent;color:var(--on-band);font-family:var(--font-ui);font-size:var(--fs-2);padding:11px 14px;margin:0}
@@ -688,7 +689,9 @@ label .fine{font-weight:var(--fw-1)}
 .tab-project{max-width:min(46vw,360px)}
 .tab-ellipsis{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Signed-in owners see the Projects home: hide the signed-out editor until the session check lands (no flash). */
-.look-top-space{min-height:76px}
+/* The height of the new look's header (.top in app/look/look.module.css), kept until it is there: nothing below it moves. */
+.look-top-space,html[data-theme="e"] .topbar:has(.navlinks){box-sizing:border-box;height:76px;min-height:0;padding-block:0;overflow:hidden}
+@media (max-width:760px){.look-top-space,html[data-theme="e"] .topbar:has(.navlinks){height:64px}}
 .boot-skeleton{display:none}
 [data-auth="in"] .boot-skeleton{display:block}
 [data-auth="in"] .boot-guard{display:none}
@@ -1057,7 +1060,12 @@ html[data-theme="e"] :is(input:not([type=checkbox],[type=radio]),textarea,select
 html[data-theme="e"] :is(input:not([type=checkbox],[type=radio]),select){min-height:48px;height:48px;padding-block:10px 7px}
 /* Forms stand on the page itself, under a line; only the sheet both sides read is a sheet. */
 html[data-theme="e"] .editor{padding:var(--s5) 0 0;border:0;border-top:2px solid var(--ink);border-radius:0;background:none;box-shadow:none}
-html[data-theme="e"] :is(.auth-layout,.modal-paper) .editor{padding-top:var(--s5)}
+html[data-theme="e"] .modal-paper .editor{padding-top:var(--s5)}
+/* The engraved compass and flag belong to the old look. Here the form, or the message, stands alone in the middle. */
+html[data-theme="e"] :is(.auth-aside,.empty-state>span){display:none}
+html[data-theme="e"] .empty-state{grid-template-columns:minmax(0,1fr)}
+html[data-theme="e"] .auth-layout{grid-template-columns:minmax(0,460px);justify-content:center}
+html[data-theme="e"] .auth-layout .editor{padding-top:0;border-top:0}
 html[data-theme="e"] .paper{padding:clamp(20px,3vw,36px);border:2px solid var(--ink);border-radius:0;box-shadow:none;background-image:none}
 html[data-theme="e"] .preview-paper-wrap .paper{border:0}
 html[data-theme="e"] .footer-band{background-image:none}

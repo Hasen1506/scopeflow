@@ -1,5 +1,8 @@
 import {expect, test} from '@playwright/test';
 import {signInApi} from './session';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // Start from the conversation: paste it, see what was found and where, and go on in the editor.
 const CHAT = `[12/10/26, 10:21:05 AM] Priya Nair: Hi! We need a 5 page website and a logo for our cafe

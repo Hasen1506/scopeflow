@@ -1,13 +1,14 @@
 import {test, expect} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
 import {signInApi} from './session';
 
 // What a phone on a slow line feels: nothing jumps while the workspace loads, the client's page asks for the
 // scope at once and only once, and nobody downloads the owner's tools to read an agreement.
 const scope = {title: 'TEST Speed', client: 'TEST Kaveri Foods', deliverables: 'Label design', exclusions: '', fee: 40000, currency: 'INR', revisions: 2, due: '', notes: ''};
 
-test('the signed-in workspace does not jump while it loads', async ({browser, baseURL}) => {
+for (const old of [false, true]) test(`the signed-in workspace does not jump while it loads, in the ${old ? 'old' : 'new'} look`, async ({browser, baseURL}) => {
   for (const width of [390, 1280]) {
-    const context = await browser.newContext({viewport: {width, height: 900}});
+    const context = await browser.newContext({viewport: {width, height: 900}, ...(old ? {storageState: OLD_LOOK} : {})});
     await signInApi(context.request, baseURL!, {name: 'TEST Speed', email: `speed-${width}-${Date.now()}@example.test`});
     for (const n of [1, 2, 3]) expect((await context.request.post('/api/scopes', {headers: {Origin: baseURL!}, data: {...scope, title: 'TEST Speed ' + n}})).ok()).toBe(true);
     const page = await context.newPage();
@@ -15,7 +16,7 @@ test('the signed-in workspace does not jump while it loads', async ({browser, ba
     await page.route('**/api/**', async route => { await new Promise(r => setTimeout(r, 300)); await route.continue(); });
     await page.addInitScript(() => { const w = window as unknown as {shift: number; moved: string[]}; w.shift = 0; w.moved = []; new PerformanceObserver(l => { for (const e of l.getEntries() as unknown as {value: number; hadRecentInput: boolean; sources: {node: Element | null}[]}[]) if (!e.hadRecentInput) { w.shift += e.value; w.moved.push(e.value.toFixed(3) + ' ' + e.sources.map(x => x.node?.className ?? x.node?.nodeName).join(' | ')); } }).observe({type: 'layout-shift', buffered: true}); });
     await page.goto('/');
-    await expect(page.locator('.project-row')).toHaveCount(3);
+    await expect(old ? page.locator('.project-row') : page.getByText('TEST Kaveri Foods has your agreement')).toHaveCount(3);
     await page.waitForTimeout(500);
     const {shift, moved} = await page.evaluate(() => { const w = window as unknown as {shift: number; moved: string[]}; return {shift: w.shift, moved: w.moved}; });
     expect(shift, `${width} px: ${moved.join('; ')}`).toBeLessThan(0.1);
