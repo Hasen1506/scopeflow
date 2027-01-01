@@ -109,3 +109,5 @@ export function taxNameFor(currency: string, country?: string | null): string {
 
 /** What someone in this country usually writes so a client can pay them. */
 export const payPlaceholder=(code:string)=>code==='IN'?'Account name, account number, IFSC':code==='US'?'Account name, routing number, account number\nor https://paypal.me/yourname':code==='GB'?'Account name, sort code, account number\nor https://wise.com/pay/me/yourname':'Account name, IBAN or account number, SWIFT/BIC\nor https://wise.com/pay/me/yourname';
+/** A country's name in the reader's language (the list itself stays in English). */
+export const placeName = (p: Pick<Place, 'code' | 'name'>, lang: string) => { try { return (lang !== 'en' && p.code !== 'OTHER' && new Intl.DisplayNames(lang, {type: 'region'}).of(p.code)) || p.name; } catch { return p.name; } };

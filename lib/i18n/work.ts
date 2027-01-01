@@ -2,9 +2,12 @@
 // English sentence: what an English reader sees is the key itself, and a key without a translation does not compile
 // (work-strings.ts). The book is loaded only for a reader who needs it.
 import type {AppLang} from './core';
+import type {PAGES} from './page-strings';
 import type {SAID, WORK} from './work-strings';
 
 export type WorkKey = keyof typeof WORK;
+/** The pages around the workspace: settings, plans, templates, help, sign-in (page-strings.ts). */
+export type PageKey = keyof typeof PAGES;
 export type Book = {WORK: Readonly<Record<string, readonly [hi: string, ta: string]>>; SAID: Readonly<Record<string, readonly [hi: string, ta: string]>>};
 export type SaidKey = keyof typeof SAID;
 type Vars = Record<string, string | number>;

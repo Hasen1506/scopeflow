@@ -274,7 +274,7 @@ test('UX-14: the message for WhatsApp has the deposit of the agreement, to the p
 });
 test('UX-14: what fails is said or let go, never left hanging', () => {
   assert.match(src('app/plans/upgrade.tsx'), /Your plan could not be loaded/); assert.match(src('app/share/share-client.tsx'), /\{shared: 'link'\}\)\)\.catch\(/);
-  assert.match(src('app/verify/check-saved-copy.tsx'), /catch \{ setError\('That photo could not be read/); assert.doesNotMatch(src('app/look/you-page.tsx'), /Promise\.all/);
+  assert.match(src('app/verify/check-saved-copy.tsx'), /catch \{ setError\(w\('That photo could not be read/); assert.doesNotMatch(src('app/look/you-page.tsx'), /Promise\.all/);
   assert.equal(src('app/review/[token]/review.tsx').match(/addEventListener\('online'/g).length, 1); assert.match(src('app/review/[token]/review.tsx'), /if \(online\.current\) return;/);
 });
 

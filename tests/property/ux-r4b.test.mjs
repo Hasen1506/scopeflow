@@ -187,6 +187,6 @@ test('R4-02: item schema still takes either form (unchanged contract)', () => {
 
 test('R4-09/R4-11: /share notify checkbox uses check-row; the template notice asks for the client only when none was kept', () => {
   const share = read('app/share/share-client.tsx'), notice = read('lib/template-notice.ts');
-  assert.match(share, /<label className="check-row">[^]*?<input type="checkbox" checked=\{canEmail \? data\.notify_client : false\}[^]*?<span>Email the client when I propose a change order or issue an invoice<\/span><\/label>/);
+  assert.match(share, /<label className="check-row">[^]*?<input type="checkbox" checked=\{canEmail \? data\.notify_client : false\}[^]*?<span>\{w\('Email the client when I propose a change order or issue an invoice'\)\}<\/span><\/label>/);
   assert.match(notice, /Edit it freely; set \$\{client \? 'the' : 'the client,'\} price and exact quantities before saving\./);
 });

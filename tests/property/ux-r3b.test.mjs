@@ -38,7 +38,7 @@ test('R3-03: plan cards list only enforced limits; shared features are said once
 });
 
 test('R3-16: signed out during the beta, the Free card says the account starts on the beta', () => {
-  assert.match(read('app/plans/upgrade.tsx'), /betaName \? 'Start free \(early access\)' : 'Start free'/);
+  assert.match(read('app/plans/upgrade.tsx'), /betaName \? w\('Start free \(early access\)'\) : w\('Start free'\)/);
 });
 
 test('R3-04: a recorded deposit shows the day it arrived, not when it was written', () => {
@@ -88,7 +88,7 @@ test('R3-06/R3-07/R3-08/R3-13/R3-15/R3-17: notify rule, connect wording, idle sa
   const [, menus] = ui.match(/const (TOOLS=.*);/); // the pages listed in a menu; Templates is marked by its own link only
   assert.ok(!menus.includes('/templates'));
   assert.match(ui, /\{isSignedIn&&<Link href="\/" onClick=\{home\} aria-current=\{path==='\/'\?'page':undefined\}>/);
-  assert.match(read('app/onboarding/page.tsx'), /<fieldset className="section-gap"><legend>Workspace mode/);
+  assert.match(read('app/onboarding/page.tsx'), /<fieldset className="section-gap"><legend>\{w\('Workspace mode'\)\}/);
 });
 
 test('visual #15: an en-US browser on India time starts with Indian defaults', () => {

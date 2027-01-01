@@ -1,3 +1,4 @@
+import {w} from '@/app/page-words';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Header, Vignette } from '@/app/ui';
@@ -43,7 +44,7 @@ export default async function AuthPage({
         </section>
         <aside className="auth-aside" aria-hidden="true">
           <Vignette />
-          <p className="tagline">Write the scope once. Let the record do the remembering.</p>
+          <p className="tagline">{w('Write the scope once. Let the record do the remembering.')}</p>
         </aside>
       </main>
     </>

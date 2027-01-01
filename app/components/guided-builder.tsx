@@ -1,7 +1,8 @@
 'use client';
 
+import {usePages} from '@/app/use-work';
 import {usePlace} from '@/app/use-place';
-import {useMemo, useState} from 'react';
+import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {toast} from '../toast';
 import {ArrowRight, Check, Copy, MessageCircle, Zap} from 'lucide-react';
@@ -26,7 +27,7 @@ export default function GuidedBuilder({
   onBuild,
   initialPackId = 'rental-deposit',
   compact = false,
-}: GuidedBuilderProps) {
+}: GuidedBuilderProps) { const {w, say} = usePages();
   const router = useRouter();
   const [packId, setPackId] = useState<GuidedPackId>(initialPackId);
   const place = usePlace(), [picked, setJurisdiction] = useState<JurisdictionId | null>(null);
@@ -50,20 +51,16 @@ export default function GuidedBuilder({
     setJurisdiction(nextJ);
   }
 
-  const built = useMemo(
-    () =>
-      buildGuidedScope({
-        packId,
-        jurisdiction,
-        currency,
-        subject: subject.trim(),
-        party: party.trim(),
-        amount: Number(amount) || 0,
-        date,
-        extra: extra.trim() || undefined,
-      }),
-    [packId, jurisdiction, currency, subject, party, amount, date, extra],
-  );
+  const built = buildGuidedScope({
+    packId,
+    jurisdiction,
+    currency,
+    subject: subject.trim(),
+    party: party.trim(),
+    amount: Number(amount) || 0,
+    date,
+    extra: extra.trim() || undefined,
+  });
 
   function handleBuild() {
     if (onBuild) {
@@ -71,15 +68,15 @@ export default function GuidedBuilder({
       return;
     }
     if (handToEditor(built.scope, location.pathname)) router.push('/?guided=1');
-    else toast.error('This browser does not allow the draft to be passed to the editor.');
+    else toast.error(w('This browser does not allow the draft to be passed to the editor.'));
   }
 
   async function copyWhatsApp() {
     try {
       await navigator.clipboard.writeText(built.whatsappRecap);
-      toast.success('WhatsApp confirmation recap copied.');
+      toast.success(w('WhatsApp confirmation recap copied.'));
     } catch {
-      toast.error('Copy failed. Please try again.');
+      toast.error(w('Copy failed. Please try again.'));
     }
   }
 
@@ -90,39 +87,37 @@ export default function GuidedBuilder({
     >
       <div className="guided-head">
         <div>
-          <h2 id="guided-builder-heading" className="h-sub">
-            Answer four questions to get a first draft
-          </h2>
+          <h2 id="guided-builder-heading" className="h-sub">{w('Answer four questions to get a first draft')}</h2>
         </div>
         <label className="guided-region">
-          <span className="sr-only">Jurisdiction</span>
+          <span className="sr-only">{w('Jurisdiction')}</span>
           <select
             value={jurisdiction}
             onChange={e => pickJurisdiction(e.target.value as JurisdictionId)}
-            aria-label="Jurisdiction"
+            aria-label={w('Jurisdiction')}
           >
-            <optgroup label="India">
+            <optgroup label={w('India')}>
               {JURISDICTIONS.filter(j => j.country === 'IN').map(j => (
                 <option key={j.id} value={j.id}>
-                  {j.label}
+                  {say(j.label)}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="United States">
+            <optgroup label={w('United States')}>
               {JURISDICTIONS.filter(j => j.country === 'US').map(j => (
                 <option key={j.id} value={j.id}>
-                  {j.label}
+                  {say(j.label)}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Other countries">
-              {JURISDICTIONS.filter(j => j.country === 'XX').map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
+            <optgroup label={w('Other countries')}>
+              {JURISDICTIONS.filter(j => j.country === 'XX').map(j => <option key={j.id} value={j.id}>{say(j.label)}</option>)}
             </optgroup>
           </select>
         </label>
       </div>
 
-      <div className="guided-packs" role="group" aria-label="Choose agreement type">
+      <div className="guided-packs" role="group" aria-label={w('Choose agreement type')}>
         {GUIDED_PACKS.map(p => {
           const active = packId === p.id;
           return (
@@ -134,10 +129,10 @@ export default function GuidedBuilder({
               onClick={() => pickPack(p.id)}
             >
               <span className="guided-pack-top">
-                <strong>{p.title}</strong>
+                <strong>{say(p.title)}</strong>
                 {active && <Check size={16} aria-hidden="true" />}
               </span>
-              <span className="fine flush">{p.subtitle}</span>
+              <span className="fine flush">{say(p.subtitle)}</span>
             </button>
           );
         })}
@@ -145,26 +140,26 @@ export default function GuidedBuilder({
 
       <div className="two-col gap-top">
         <label>
-          {pack.subjectLabel}
+          {say(pack.subjectLabel)}
           <input
             value={subject}
             onChange={e => setSubject(e.target.value)}
-            placeholder={pack.subjectPlaceholder}
+            placeholder={say(pack.subjectPlaceholder)}
           />
         </label>
         <label>
-          {pack.partyLabel}
+          {say(pack.partyLabel)}
           <input
             value={party}
             onChange={e => setParty(e.target.value)}
-            placeholder={pack.partyPlaceholder}
+            placeholder={say(pack.partyPlaceholder)}
           />
         </label>
       </div>
 
       <div className="three-col">
         <label>
-          {pack.amountLabel} ({currency})
+          {say(pack.amountLabel)} ({currency})
           <input
             type="number"
             min={0}
@@ -172,50 +167,39 @@ export default function GuidedBuilder({
             onChange={e => setAmount(e.target.value)}
           />
         </label>
-        <label>
-          Target / move-in / event date
-          <input
+        <label>{w('Target / move-in / event date')}<input
             type="date"
             value={date}
             onChange={e => setDate(e.target.value)}
-          />
-        </label>
+          /></label>
         <label>
-          {pack.extraLabel} <span className="quiet">· optional</span>
+          {say(pack.extraLabel)} <span className="quiet">{w('· optional')}</span>
           <input
             value={extra}
             onChange={e => setExtra(e.target.value)}
-            placeholder={pack.extraPlaceholder}
+            placeholder={say(pack.extraPlaceholder)}
           />
         </label>
       </div>
 
       <div className="guided-summary gap-top">
         <div className="guided-summary-info">
-          <p className="fine flush">
-            {built.scope.items?.length ?? 0} items to check, what is not
-            included, and a note on the rules in {jRule.label}. Change anything before you send it.
-          </p>
-          <p className="fine flush">{pack.lowFrictionTip}</p>
+          <p className="fine flush">{w('{n} items to check, what is not included, and a note on the rules in {place}. Change anything before you send it.', {n: built.scope.items?.length ?? 0, place: say(jRule.label)})}</p>
+          <p className="fine flush">{say(pack.lowFrictionTip)}</p>
         </div>
         <div className="actions">
           <button type="button" className="primary" onClick={handleBuild}>
             <Zap size={15} aria-hidden="true" />
-            {onBuild ? 'Use this draft' : 'Open in editor'}
+            {onBuild ? w('Use this draft') : w('Open in editor')}
             <ArrowRight size={15} aria-hidden="true" />
           </button>
-          <button type="button" className="secondary" onClick={() => void copyWhatsApp()}>
-            <Copy size={14} aria-hidden="true" />
-            Copy WhatsApp message
-          </button>
+          <button type="button" className="secondary" onClick={() => void copyWhatsApp()}><Copy size={14} aria-hidden="true" />{w('Copy WhatsApp message')}</button>
           <a
             className="help-link"
             href={'https://wa.me/?text=' + encodeURIComponent(built.whatsappRecap)}
             target="_blank"
             rel="noreferrer"
-          >
-            <MessageCircle size={14} aria-hidden="true" /> Open WhatsApp
-          </a>
+          ><MessageCircle size={14} aria-hidden="true" />{' '}{w('Open WhatsApp')}</a>
         </div>
       </div>
     </section>
