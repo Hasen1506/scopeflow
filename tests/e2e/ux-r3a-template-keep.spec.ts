@@ -1,4 +1,7 @@
 import {test, expect, type Page} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // UX round 3a (reaudit3 R3-01, R3-12): the Project name and Client typed above the templates survive picking
 // one, with no "Replace this unsaved draft?" prompt for those two fields; a draft kept with the account does not

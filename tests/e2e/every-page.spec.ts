@@ -2,6 +2,7 @@ import {test, expect, type Page} from '@playwright/test';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {signInApi} from './session';
+import {OLD_LOOK} from './old-look';
 
 // Every page, as a visitor, as an owner with real projects and as a client: nothing is wider than a
 // 320 px phone, axe finds no serious or critical problem, and the page throws no error.
@@ -94,7 +95,7 @@ test('every owner page and the client’s page, with real projects, fit a small 
 });
 
 test('the header stays on one line at every width, signed in, in every language', async ({browser, baseURL}) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({storageState: OLD_LOOK});
   await signInApi(context.request, baseURL!, {name: 'TEST Header', email: `header-${Date.now()}@example.test`});
   const page = await context.newPage();
   await page.goto('/account');
@@ -114,7 +115,7 @@ test('the header stays on one line at every width, signed in, in every language'
 });
 
 test('the client sees what waits for them first, in their language; the owner sees the reported payment first', async ({browser, baseURL}) => {
-  const context = await browser.newContext(), rq = context.request, H = {Origin: baseURL!};
+  const context = await browser.newContext({storageState: OLD_LOOK}), rq = context.request, H = {Origin: baseURL!};
   await signInApi(rq, baseURL!, {name: 'TEST Next Step', email: `next-${Date.now()}@example.test`});
   const send = async (path: string, data: object) => { const r = await rq.post(path, {headers: H, data}); expect(r.ok(), `${path}: ${await r.text()}`).toBe(true); return r.json(); };
   const v = (await send('/api/scopes', scope({title: 'TEST Older and quiet'}))).scope;

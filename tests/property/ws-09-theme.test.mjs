@@ -214,16 +214,35 @@ test('looks: the menu shows each look’s real colours, the database accepts eac
 });
 
 // The script in <head> decides before first paint, so it must agree with normalizeTheme for every stored value.
+const runScript = (script, stored, path, {mode = null, dark = false} = {}) => {
+  const dataset = {};
+  new Function('document', 'localStorage', 'location', 'matchMedia', script)({documentElement: {dataset}}, {getItem: k => (k === T.THEME_KEY ? stored : mode)}, {pathname: path}, () => ({matches: dark}));
+  return dataset;
+};
 test('looks: the script that runs before first paint applies the stored look, and never on a client page', () => {
-  const run = (stored, path) => {
-    const dataset = {};
-    new Function('document', 'localStorage', 'location', 'matchMedia', T.themeScript)({documentElement: {dataset}}, {getItem: k => (k === T.THEME_KEY ? stored : 'light')}, {pathname: path}, () => ({matches: false}));
-    return dataset.theme;
-  };
+  const run = (stored, path) => runScript(T.themeScript, stored, path, {mode: 'light'}).theme;
   for (const v of [...T.THEME_IDS, 'z', 'ab', '', null]) {
     assert.equal(run(v, '/'), T.normalizeTheme(v), String(v));
-    assert.equal(run(v, '/review/' + 'a'.repeat(64)), 'a');
+    assert.equal(run(v, '/review/' + 'a'.repeat(64)), 'e');
   }
+});
+
+test('the new look is what a person gets who never chose, light or dark as their device is; a choice already made stays', () => {
+  assert.deepEqual(T.DEFAULT_CHOICE, {theme: 'e', mode: 'system'});
+  for (const dark of [false, true]) {
+    const scheme = dark ? 'dark' : 'light', now = {theme: 'e', mode: 'system', scheme};
+    assert.deepEqual(runScript(T.themeScript, null, '/', {dark}), now, 'a first visit');
+    assert.deepEqual(runScript(T.themeScript, 'a', '/pay/x', {mode: 'dark', dark}), now, 'a client, whatever this browser kept');
+    for (const theme of ['a', 'b', 'c', 'd']) assert.deepEqual(runScript(T.themeScript, theme, '/', {mode: 'dark', dark}), {theme, mode: 'dark', scheme: 'dark'}, 'an owner who keeps the old look');
+    assert.deepEqual(runScript(T.SENDER_LOOK_SCRIPT, null, '/review/x', {dark}), {senderLook: 'a', theme: 'a', mode: 'dark', scheme: 'dark'}, 'the client of an owner who keeps it');
+  }
+  // What the server sends, before any script runs.
+  for (const f of ['app/layout.tsx', 'app/global-error.tsx']) assert.match(readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), /<html lang="en" data-theme="e" data-mode="system" data-scheme="light"/);
+});
+
+test('the engraved compass is the old look’s: in the new one the sign-in form stands alone', () => {
+  const rule = css.match(/html\[data-theme="e"\] :is\(([^)]*)\)\{display:none\}/g) ?? [];
+  assert.ok(rule.some(r => r.includes('.auth-aside') && r.includes('.empty-state>span')), 'hidden before anything is painted');
 });
 
 test('new look: you, them and what both agreed are readable, and tell apart without colour vision', () => {
@@ -234,17 +253,17 @@ test('new look: you, them and what both agreed are readable, and tell apart with
   }
 });
 
-test('switching looks: each keeps its own light or dark, and the first time the new one opens in daylight', () => {
+test('switching looks: each keeps its own light or dark, and the first time the new one follows the device', () => {
   const kept = {}; globalThis.localStorage = {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }};
   try {
-    assert.deepEqual(T.otherLook({theme: 'd', mode: 'system'}), {theme: 'e', mode: 'light'});
+    assert.deepEqual(T.otherLook({theme: 'd', mode: 'system'}), T.DEFAULT_CHOICE);
     T.keepOther({theme: 'd', mode: 'system'}, {theme: 'e', mode: 'light'});
     T.keepOther({theme: 'e', mode: 'light'}, {theme: 'e', mode: 'dark'}); // a change inside one look forgets nothing
     assert.deepEqual(T.otherLook({theme: 'e', mode: 'dark'}), {theme: 'd', mode: 'system'});
     T.keepOther({theme: 'e', mode: 'dark'}, {theme: 'd', mode: 'system'});
     assert.deepEqual(T.otherLook({theme: 'd', mode: 'system'}), {theme: 'e', mode: 'dark'});
     for (const k of Object.keys(kept)) kept[k] = 'not json';
-    assert.deepEqual(T.otherLook({theme: 'e', mode: 'dark'}), T.DEFAULT_CHOICE);
+    assert.deepEqual(T.otherLook({theme: 'e', mode: 'dark'}), {theme: 'a', mode: 'dark'});
   } finally { delete globalThis.localStorage; }
 });
 
@@ -252,7 +271,7 @@ test('theme preference: strict on write, forgiving on read; client pages follow 
   assert.deepEqual(T.validChoice({theme: 'a', mode: 'dark'}), {theme: 'a', mode: 'dark'});
   for (const bad of [null, {}, {theme: 'z', mode: 'dark'}, {theme: 'a', mode: 'dim'}, {theme: 'a'}]) assert.equal(T.validChoice(bad), null);
   assert.deepEqual(T.parseChoice({theme: 'x', mode: 1}), T.DEFAULT_CHOICE);
-  assert.deepEqual(T.parseChoice(null), {theme: 'a', mode: 'dark'});
+  assert.deepEqual(T.parseChoice(null), {theme: 'e', mode: 'system'});
   assert.equal(T.resolveScheme('system', true), 'dark');
   assert.equal(T.resolveScheme('system', false), 'light');
   assert.equal(T.resolveScheme('light', true), 'light');
@@ -261,5 +280,5 @@ test('theme preference: strict on write, forgiving on read; client pages follow 
   assert.ok(T.isClientPath('/pay/x') && T.isClientPath('/cosign/x'));
   assert.ok(!T.isClientPath('/templates'));
   assert.match(T.themeScript, /prefers-color-scheme: dark/);
-  assert.match(T.themeScript, /\^\\\/\(review\|pay\|cosign\)\\\//, 'script forces the default Etched dark scheme on client pages');
+  assert.match(T.themeScript, /\^\\\/\(review\|pay\|cosign\)\\\//, 'nothing stored in this browser decides a client page');
 });

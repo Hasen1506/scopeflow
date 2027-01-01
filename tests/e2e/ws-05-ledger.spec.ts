@@ -2,6 +2,9 @@ import {test, expect, type Page} from '@playwright/test';
 import {signInApi} from './session';
 import {createHash, randomUUID} from 'node:crypto';
 import {coSha256} from '../../lib/ledger';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // WS-05 in a real browser against the production build: the client approves a change order on the
 // review link and gets its content hash back (H17), the approved CO deliverable is listed under

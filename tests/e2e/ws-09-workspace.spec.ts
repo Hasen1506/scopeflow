@@ -1,5 +1,8 @@
 import {test, expect, type Page} from '@playwright/test';
 import {createHash} from 'node:crypto';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // WS-09 part A in a real browser: an approval made elsewhere reaches the open project without a reload
 // (LT-05), validation is shown under the fields that need it and clears as they are fixed (LT-06), and

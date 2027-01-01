@@ -1,6 +1,9 @@
 import {test, expect, type Page} from '@playwright/test';
 import {createHash, randomUUID} from 'node:crypto';
 import {signInApi} from './session';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // What people argue about later: how it looked on the first day, what was said on the phone, and what a change
 // would cost. The owner keeps photos and asks; the client answers on their link, on a phone. Fictional data only.

@@ -1,6 +1,9 @@
 import {test, expect, type Page, type APIRequestContext} from '@playwright/test';
 import {createHash, randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // WS-08 in the browser: first-run onboarding for an Indian user (en-IN → INR, Asia/Kolkata, UPI),
 // accessible sign-up labels, the searchable time-zone picker, real Back navigation from Account,

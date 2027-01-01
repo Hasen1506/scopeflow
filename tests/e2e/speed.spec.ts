@@ -1,24 +1,58 @@
 import {test, expect} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
 import {signInApi} from './session';
 
 // What a phone on a slow line feels: nothing jumps while the workspace loads, the client's page asks for the
 // scope at once and only once, and nobody downloads the owner's tools to read an agreement.
 const scope = {title: 'TEST Speed', client: 'TEST Kaveri Foods', deliverables: 'Label design', exclusions: '', fee: 40000, currency: 'INR', revisions: 2, due: '', notes: ''};
 
-test('the signed-in workspace does not jump while it loads', async ({browser, baseURL}) => {
+for (const old of [false, true]) test(`the signed-in workspace does not jump while it loads, in the ${old ? 'old' : 'new'} look`, async ({browser, baseURL}) => {
   for (const width of [390, 1280]) {
-    const context = await browser.newContext({viewport: {width, height: 900}});
+    const context = await browser.newContext({viewport: {width, height: 900}, ...(old ? {storageState: OLD_LOOK} : {})});
     await signInApi(context.request, baseURL!, {name: 'TEST Speed', email: `speed-${width}-${Date.now()}@example.test`});
     for (const n of [1, 2, 3]) expect((await context.request.post('/api/scopes', {headers: {Origin: baseURL!}, data: {...scope, title: 'TEST Speed ' + n}})).ok()).toBe(true);
     const page = await context.newPage();
+    // Whoever keeps the old look has been here before, so the browser knows that they are signed in.
+    if (old) await page.goto('/auth/sign-in', {waitUntil: 'networkidle'});
     // Slow answers, as on a phone: the page shows its loading state long enough to matter.
     await page.route('**/api/**', async route => { await new Promise(r => setTimeout(r, 300)); await route.continue(); });
     await page.addInitScript(() => { const w = window as unknown as {shift: number; moved: string[]}; w.shift = 0; w.moved = []; new PerformanceObserver(l => { for (const e of l.getEntries() as unknown as {value: number; hadRecentInput: boolean; sources: {node: Element | null}[]}[]) if (!e.hadRecentInput) { w.shift += e.value; w.moved.push(e.value.toFixed(3) + ' ' + e.sources.map(x => x.node?.className ?? x.node?.nodeName).join(' | ')); } }).observe({type: 'layout-shift', buffered: true}); });
     await page.goto('/');
-    await expect(page.locator('.project-row')).toHaveCount(3);
+    await expect(old ? page.locator('.project-row') : page.getByText('TEST Kaveri Foods has your agreement')).toHaveCount(3);
     await page.waitForTimeout(500);
     const {shift, moved} = await page.evaluate(() => { const w = window as unknown as {shift: number; moved: string[]}; return {shift: w.shift, moved: w.moved}; });
     expect(shift, `${width} px: ${moved.join('; ')}`).toBeLessThan(0.1);
+    await context.close();
+  }
+});
+
+test('before the page’s code has arrived, someone signed in sees their place being prepared and a visitor the landing page', async ({browser, baseURL}) => {
+  for (const old of [false, true]) {
+    const context = await browser.newContext({viewport: {width: 390, height: 844}, ...(old ? {storageState: OLD_LOOK} : {})}), page = await context.newPage();
+    const withoutCode = async () => {
+      await page.route('**/_next/static/**/*.js', r => r.abort());
+      await page.goto('/');
+      const seen = [await page.locator('.landing').isVisible(), await page.locator('.boot-skeleton').isVisible()];
+      await page.unroute('**/_next/static/**/*.js');
+      return seen;
+    };
+    expect(await withoutCode(), 'a visitor').toEqual([true, false]);
+    await signInApi(context.request, baseURL!, {name: 'TEST Speed', email: `speed-code-${old}-${Date.now()}@example.test`});
+    await page.goto('/auth/sign-in', {waitUntil: 'networkidle'});
+    expect(await withoutCode(), 'someone who was here before').toEqual([false, true]);
+    await context.close();
+  }
+});
+
+test('the header is one line on every phone, also before its letters have arrived', async ({browser}) => {
+  for (const width of [320, 360, 390]) {
+    const context = await browser.newContext({viewport: {width, height: 800}}), page = await context.newPage();
+    await page.route('**/*.woff2', r => r.abort());
+    await page.goto('/auth/sign-in');
+    const signIn = page.getByRole('banner').getByRole('link', {name: 'Sign in'});
+    await expect(signIn).toBeVisible();
+    expect(await signIn.evaluate(e => e.closest('header')!.getBoundingClientRect().height), `${width} px`).toBeLessThanOrEqual(66);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} px`).toBeLessThanOrEqual(width);
     await context.close();
   }
 });

@@ -2,6 +2,9 @@ import {test, expect, type Browser, type BrowserContext, type Page} from '@playw
 import {createHash, createPublicKey, verify} from 'node:crypto';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {anchorHash, verifyChain, type LedgerEntry} from '../../lib/ledger';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // The golden owner → client → change-order → data-controls flow, in a real browser against
 // the production build. Deterministic: the browser clock is frozen, crypto.randomUUID and

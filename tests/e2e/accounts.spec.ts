@@ -1,4 +1,7 @@
 import {test, expect, type Page} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // Unsaved drafts are kept with the account (/api/unsaved-draft), not in the browser: they never show up for
 // another account or on the signed-out home page (the landing page, not the editor), they survive

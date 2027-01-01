@@ -1,4 +1,7 @@
 import {test, expect, type Page} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // UX round 3: clicking "New scope" while the first /api/scopes is still loading keeps the owner in the
 // editor; the first load only lands on Projects when the owner has not navigated or edited meanwhile.

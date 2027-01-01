@@ -1,4 +1,7 @@
 import {test, expect} from '@playwright/test';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // Checking a deal is one flow: quote, terms, account, link. The page used to jump into the full editor on another
 // address (/?guided=1), with no way back and the deal left behind.

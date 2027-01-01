@@ -1,5 +1,8 @@
 import {test, expect, type Page} from '@playwright/test';
 import {createHash} from 'node:crypto';
+import {OLD_LOOK} from './old-look';
+
+test.use({storageState: OLD_LOOK});
 
 // The restructured workspace: Projects home (status cards, summary strip, next step) → one project page
 // (Scope → Approval → Changes → Payment) and the Account menu. Asserts the tap counts the redesign promises.
