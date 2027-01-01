@@ -1,4 +1,5 @@
 import {deflateSync} from 'node:zlib';
+import {hasRtl, keepDirection, mirrored, paragraphDirection, visualPieces} from './bidi';
 
 // A small, dependency-free PDF 1.4 writer for server-generated receipts.
 //
@@ -20,15 +21,21 @@ const FONT_NAME: Record<Font, string> = {regular: 'Helvetica', bold: 'Helvetica-
 // Without a shaper (unit tests, or before fonts load) such characters fall back to "?". Plain
 // WinAnsi text never uses the shaper, so those PDFs stay byte-for-byte the same.
 export type ShapedGlyph = {gid: number; x: number; y: number; adv: number; text: string};
-export type EmbeddedFont = {name: string; data: Uint8Array; ascent: number; descent: number; capHeight: number; bbox: [number, number, number, number]};
-export type Shaper = {fonts: EmbeddedFont[]; covers(font: number, cp: number): boolean; fontFor(cp: number): number; shape(text: string, font: number): ShapedGlyph[]};
+export type EmbeddedFont = {name: string; /** How many glyphs the font has. */ glyphs: number; data: Uint8Array; ascent: number; descent: number; capHeight: number; bbox: [number, number, number, number]};
+export type Shaper = {fonts: EmbeddedFont[]; covers(font: number, cp: number): boolean; fontFor(cp: number): number; shape(text: string, font: number, rtl?: boolean): ShapedGlyph[]};
 let shaper: Shaper | null = null;
 /** Registers (or clears) the shaper used for non-WinAnsi text. */
 export function setPdfShaper(s: Shaper | null) { shaper = s; }
-type Run = {font: number; text: string};
+type Run = {font: number; text: string; rtl?: boolean};
 const encodable = (ch: string) => { const c = ch.codePointAt(0)!; return (c >= 0x20 && c <= 0x7e) || WIN_ANSI[ch] !== undefined || TRANSLITERATE[ch] !== undefined || ch === '\t'; };
-/** Splits text into WinAnsi runs (font -1) and runs for one embedded font. */
+/** The runs of one line from left to right on the page. Text that runs the other way (PDF-06) is put in its order here. */
 function runs(text: string): Run[] {
+  if (!shaper || !hasRtl(text)) return fontRuns(text);
+  // In a right-to-left piece the first run stands last; HarfBuzz orders the letters inside a run, a built-in font cannot.
+  return visualPieces(text.normalize('NFC')).flatMap(p => p.rtl ? fontRuns(p.text).reverse().map(r => r.font < 0 ? {...r, text: mirrored(r.text)} : {...r, rtl: true}) : fontRuns(p.text));
+}
+/** Splits text into WinAnsi runs (font -1) and runs for one embedded font. */
+function fontRuns(text: string): Run[] {
   const out: Run[] = [];
   for (const ch of text.normalize('NFC')) {
     const cp = ch.codePointAt(0)!, last = out.at(-1);
@@ -86,7 +93,7 @@ export function textWidth(text: string, size: number, font: Font = 'regular'): n
   if (shaper && [...text].some(ch => !encodable(ch))) {
     // LED-08: a run no embedded font covers (emoji, Chinese) is drawn as "?" and measured as such.
     // It used to be measured by calling this function again on the same text, without end.
-    return runs(text).reduce((w, r) => w + (r.font < 0 ? standardWidth(r.text, size, font) : shaper!.shape(r.text, r.font).reduce((s, g) => s + g.adv, 0) / 1000 * size * (font === 'bold' ? 1.03 : 1)), 0);
+    return runs(text).reduce((w, r) => w + (r.font < 0 ? standardWidth(r.text, size, font) : shaper!.shape(r.text, r.font, r.rtl).reduce((s, g) => s + g.adv, 0) / 1000 * size * (font === 'bold' ? 1.03 : 1)), 0);
   }
   return standardWidth(text, size, font);
 }
@@ -99,6 +106,7 @@ export function wrap(text: string, width: number, size: number, font: Font = 're
   const lines: string[] = [];
   for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
     let line = '';
+    const from = lines.length;
     for (const word of paragraph.split(/\s+/).filter(Boolean)) {
       let w = word;
       while (textWidth(w, size, font) > width) {
@@ -113,6 +121,7 @@ export function wrap(text: string, width: number, size: number, font: Font = 're
       if (textWidth(next, size, font) > width && line) { lines.push(line); line = w; } else line = next;
     }
     lines.push(line);
+    if (hasRtl(paragraph)) { const way = paragraphDirection(paragraph); for (let i = from + 1; i < lines.length; i++) lines[i] = keepDirection(lines[i], way); }
   }
   return lines;
 }
@@ -128,8 +137,8 @@ export class PdfDocument {
   readonly height: number;
   private pages: string[][] = [];
   private info: Record<string, string>;
-  /** Glyphs used per embedded font (gid -> advance and the text it stands for). */
-  private glyphs = new Map<number, Map<number, {adv: number; text: string}>>();
+  /** Glyphs used per embedded font, by the code they are written with (the glyph's own number for its first text). */
+  private glyphs = new Map<number, UsedGlyphs>();
   constructor({width = 595.28, height = 841.89, info = {}}: {width?: number; height?: number; info?: Record<string, string>} = {}) {
     this.width = width; this.height = height; this.info = info;
   }
@@ -137,19 +146,21 @@ export class PdfDocument {
   private get ops() { if (!this.pages.length) this.addPage(); return this.pages[this.pages.length - 1]; }
   /** True once a "?" was drawn in place of a character: the renderer adds the note that says so. */
   unprintable = false;
-  text(x: number, y: number, text: string, {size = 10, font = 'regular' as Font, gray = 0} = {}) {
+  /** With `width`, a line of a right-to-left paragraph starts at the right edge of its column, as it is read. */
+  text(x: number, y: number, text: string, {size = 10, font = 'regular' as Font, gray = 0, width = 0} = {}) {
+    if (width && hasRtl(text) && paragraphDirection(text) === 'rtl') x += Math.max(0, width - textWidth(text, size, font));
     this.unprintable ||= hasUnprintable(text);
     if (!shaper || [...text].every(encodable)) { this.ops.push(`BT /${FONT_RESOURCE[font]} ${n(size)} Tf ${n(gray)} g ${n(x)} ${n(y)} Td ${pdfString(text)} Tj ET`); return; }
     let pen = x;
     for (const r of runs(text)) {
       if (r.font < 0) { this.ops.push(`BT /${FONT_RESOURCE[font]} ${n(size)} Tf ${n(gray)} g ${n(pen)} ${n(y)} Td ${pdfString(r.text)} Tj ET`); pen += textWidth(r.text, size, font); continue; }
-      const used = this.glyphs.get(r.font) ?? new Map<number, {adv: number; text: string}>();
+      const used = this.glyphs.get(r.font) ?? new Map() as UsedGlyphs;
       this.glyphs.set(r.font, used);
       // Bold is drawn as fill plus a thin stroke (the embedded fonts are regular weight).
       const ops = [font === 'bold' ? `q ${n(size * 0.03)} w ${n(gray)} G BT 2 Tr` : 'BT', `/E${r.font} ${n(size)} Tf ${n(gray)} g`];
-      for (const g of shaper.shape(r.text, r.font)) {
-        if (!used.has(g.gid)) used.set(g.gid, {adv: g.adv, text: g.text});
-        ops.push(`1 0 0 1 ${n(pen + g.x / 1000 * size)} ${n(y + g.y / 1000 * size)} Tm <${g.gid.toString(16).padStart(4, '0')}> Tj`);
+      for (const g of shaper.shape(r.text, r.font, r.rtl)) {
+        const code = glyphCode(used, g, shaper.fonts[r.font].glyphs);
+        ops.push(`1 0 0 1 ${n(pen + g.x / 1000 * size)} ${n(y + g.y / 1000 * size)} Tm <${code.toString(16).padStart(4, '0')}> Tj`);
         pen += g.adv / 1000 * size * (font === 'bold' ? 1.03 : 1);
       }
       ops.push(font === 'bold' ? 'ET Q' : 'ET');
@@ -206,15 +217,36 @@ export class PdfDocument {
   }
 }
 
+type UsedGlyphs = Map<number, {gid: number; adv: number; text: string}>;
+/** One drawing can stand for several letters (in Arabic the dots are drawn apart, so b, t and th share one). Each letter
+ *  then gets a code of its own after the font's last glyph, so that copied and searched text is what was written. */
+function glyphCode(used: UsedGlyphs, g: ShapedGlyph, glyphs: number): number {
+  const own = used.get(g.gid);
+  if (!own) { used.set(g.gid, {gid: g.gid, adv: g.adv, text: g.text}); return g.gid; }
+  if (own.text === g.text) return g.gid;
+  let code = glyphs;
+  for (; used.has(code); code++) { const u = used.get(code)!; if (u.gid === g.gid && u.text === g.text) return code; }
+  if (code > 0xffff) return g.gid;
+  used.set(code, {gid: g.gid, adv: g.adv, text: g.text});
+  return code;
+}
+
 /** Writes a Type0 / CIDFontType2 font (Identity-H, full TrueType program, compressed) with widths and a ToUnicode map. */
-function embedFont(add: (body: string) => number, f: EmbeddedFont, used: Map<number, {adv: number; text: string}>): number {
+function embedFont(add: (body: string) => number, f: EmbeddedFont, used: UsedGlyphs): number {
   const program = deflateSync(Buffer.from(f.data));
   const file = add(`<< /Length ${program.length} /Length1 ${f.data.length} /Filter /FlateDecode >>\nstream\n${program.toString('latin1')}\nendstream`);
   const name = f.name.replace(/[^A-Za-z0-9-]/g, '');
   const descriptor = add(`<< /Type /FontDescriptor /FontName /${name} /Flags 32 /FontBBox [${f.bbox.map(v => Math.round(v)).join(' ')}] /ItalicAngle 0 /Ascent ${Math.round(f.ascent)} /Descent ${Math.round(f.descent)} /CapHeight ${Math.round(f.capHeight)} /StemV 80 /FontFile2 ${file} 0 R >>`);
   const gids = [...used.keys()].sort((a, b) => a - b);
+  let toGid = '/Identity';
+  if (gids.some(c => used.get(c)!.gid !== c)) {
+    const map = Buffer.alloc((gids.at(-1)! + 1) * 2);
+    for (const c of gids) map.writeUInt16BE(used.get(c)!.gid, c * 2);
+    const packed = deflateSync(map);
+    toGid = `${add(`<< /Length ${packed.length} /Filter /FlateDecode >>\nstream\n${packed.toString('latin1')}\nendstream`)} 0 R`;
+  }
   const widths = gids.map(g => `${g} [${Math.round(used.get(g)!.adv)}]`).join(' ');
-  const cid = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} 0 R /CIDToGIDMap /Identity /DW 1000 /W [${widths}] >>`);
+  const cid = add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} 0 R /CIDToGIDMap ${toGid} /DW 1000 /W [${widths}] >>`);
   const utf16 = (t: string) => Array.from(t).map(ch => { const c = ch.codePointAt(0)!; if (c < 0x10000) return c.toString(16).padStart(4, '0'); const v = c - 0x10000; return ((0xd800 + (v >> 10)).toString(16) + (0xdc00 + (v & 0x3ff)).toString(16)).padStart(8, '0'); }).join('');
   const mapped = gids.filter(g => used.get(g)!.text);
   const blocks: string[] = [];
