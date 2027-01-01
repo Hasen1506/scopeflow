@@ -1,7 +1,7 @@
 import {PdfDocument, hasUnprintable, textWidth, UNPRINTABLE_NOTE, wrap, type Font} from './pdf';
 import {drawPdfBrand, type PdfBrand} from './brand';
 import {paymentAnswers, paymentsOf, type Agreement, type LedgerEntry, type PaymentLine, feeToDate} from './ledger';
-import {fxLine, schedule, totals, type ScheduleLine} from './money';
+import {fxLine, schedule, totals, totalsToDate, type ScheduleLine, type TotalsToDate} from './money';
 import {formatMoney, senderPays, type Scope} from './scope';
 import {formatDay, stamp} from './time';
 import {recordWarning} from './receipt';
@@ -16,7 +16,7 @@ import {fromMinor, tidy, toMinor} from './minor';
 export type StatementModel = {
   project_id: string; version: number;
   title: string; client: string; currency: string;
-  fee_base: number; fee: number; /** Retainers: months started so far. */ months?: number; earlier?: Agreement['earlier']; tax_label: string; tax_pct: number; tax: number; total: number;
+  fee_base: number; fee: number; /** Retainers: months started so far. */ months?: number; earlier?: Agreement['earlier']; /** AGR-01: what was agreed at each tax rate, when there is more than one. */ taxes?: TotalsToDate['taxes']; tax_label: string; tax_pct: number; tax: number; total: number;
   deposit_pct: number; deposit: number;
   payment_terms: string | null; pending_change_orders: number;
   /** The person who sent the scope is the one paying (MON-14). */
@@ -49,14 +49,15 @@ export type StatementBilling = {
 /** The statement for the approved baseline `content` (version `version`) and its ledger entries. Pure. */
 export function statementModel({project_id, version, content, agreement, entries, time_zone = 'UTC', generated, kind, billing, integrity}: {integrity?: {state: string; reason: string | null}; project_id: string; version: number; content: Scope; agreement: Agreement; entries: LedgerEntry[]; time_zone?: string; generated: string; kind?: HeadKind; billing?: StatementBilling}): StatementModel {
   const own = entries.filter(e => e.baseline_version === version);
-  const agreedFee = feeToDate(agreement), t = totals(content, agreedFee), signed = totals(content);
+  const agreedFee = feeToDate(agreement), t = totalsToDate(content, agreement), signed = totals(content);
   let heads: StatementModel['heads'], round_off = 0;
-  if (kind && t.tax_pct > 0) {
+  const taxed = t.taxes ?? [{label: t.tax_label, pct: t.tax_pct, fee: agreedFee, tax: t.tax}];
+  if (kind && taxed.some(x => x.pct > 0)) {
     // Per head, in minor units. The total stays the one the client signed (MON-06); heads that round
     // separately leave a round-off line, as on the last invoice.
-    const cur = agreement.currency, b = gstFromExclusive(toMinor(agreedFee, cur), t.tax_pct, kind);
-    heads = b.heads.map(h => ({name: h.name === 'GST' ? t.tax_label : h.name, rate: h.rate, amount: fromMinor(h.amount, cur)}));
-    round_off = tidy(t.total - fromMinor(b.total, cur));
+    const cur = agreement.currency, b = taxed.map(x => ({label: x.label, ...gstFromExclusive(toMinor(x.fee, cur), x.pct, kind)}));
+    heads = b.flatMap(x => x.heads.map(h => ({name: h.name === 'GST' ? x.label : h.name, rate: h.rate, amount: fromMinor(h.amount, cur)})));
+    round_off = tidy(t.total - b.reduce((s, x) => s + fromMinor(x.total, cur), 0));
   }
   // C4: money belongs to the project, not to one baseline. Payments and refunds recorded against an
   // earlier (superseded) baseline still count toward the current agreement, as in lib/money-ledger.ts.
@@ -65,6 +66,7 @@ export function statementModel({project_id, version, content, agreement, entries
   if (senderPays(content)) { extra.sender_pays = true; extra.answers = Object.fromEntries(paymentAnswers(entries).filter(a => a.state !== 'open').map(a => [a.seq, `${a.state === 'arrived' ? 'confirmed as received' : 'not received'} by ${a.by} on ${formatDay(a.on)}`])); }
   if (heads) extra.heads = heads;
   if (round_off) extra.round_off = round_off;
+  if (t.taxes) extra.taxes = t.taxes;
   if (billing) extra.billing = billing;
   if (integrity && integrity.state !== 'valid' && (entries.length || integrity.state !== 'unsigned')) extra.warning = recordWarning(integrity);
   return {...extra,
@@ -124,9 +126,9 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   heading('What is owed');
   amount(m.months ? 'Agreed fee so far' : 'Agreed fee', money(m.fee), {note: m.months ? `${[...m.earlier?.at.map(x => ({months: x.months, fee: fromMinor(x.fee_minor, m.currency)})) ?? [], {months: m.months, fee: m.fee_base}].map(x => `${x.months} month${x.months === 1 ? '' : 's'} at ${money(x.fee)}`).join(' and ')}${tidy(m.fee - m.fee_base * m.months - (m.earlier?.at ?? []).reduce((s, x) => s + fromMinor(x.fee_minor * x.months, m.currency), 0)) ? ', and approved change orders' : ''}.` : m.fee !== m.fee_base ? `Approved at ${money(m.fee_base)}; changed by approved change orders.` : ''});
   if (m.heads) for (const h of m.heads) amount(`${h.name} (${Math.round(h.rate * 1000) / 1000}%)`, money(h.amount));
-  else if (m.tax_pct > 0) amount(`${m.tax_label} (${m.tax_pct}%)`, money(m.tax));
+  else for (const x of m.taxes ?? [{label: m.tax_label, pct: m.tax_pct, tax: m.tax}]) if (x.pct > 0) amount(`${x.label} (${x.pct}%)`, money(x.tax));
   if (m.round_off) amount('Round-off', money(m.round_off));
-  amount(m.tax_pct > 0 ? `Total with ${m.tax_label}` : 'Total', money(m.total), {font: 'bold'});
+  amount(m.tax > 0 || m.tax_pct > 0 ? `Total with ${m.tax_pct > 0 ? m.tax_label : m.taxes?.find(x => x.pct > 0)?.label ?? m.tax_label}` : 'Total', money(m.total), {font: 'bold'});
   if (m.deposit_pct > 0) amount(`Deposit on signature (${m.deposit_pct}%)`, money(m.deposit), {note: m.paid >= m.deposit ? 'Covered by the payments below.' : 'Part of the total above, due on signature.'});
   if (m.fx) para(m.fx, {size: 8.5, gray: 0.4});
   if (m.pending_change_orders > 0) para(`${m.pending_change_orders} change order${m.pending_change_orders > 1 ? 's are' : ' is'} awaiting the client's approval and not included above.`, {size: 8.5, gray: 0.4});

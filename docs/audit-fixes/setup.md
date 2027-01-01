@@ -46,7 +46,7 @@ Proof names are tests. "P" is `tests/property/audit-dec29-setup.test.mjs` (pure)
 | LEFT-1 | "Overdue" in Insights used the old rule: credit notes, advances, TDS and the client's page's cap ignored, and invoices in a replaced agreement's currency counted as this one's | Fixed: the shared allocation | S "LEFT-1..." (two tests) |
 | LEFT-2 | The last invoice deducted an advance that was refunded | Fixed, wholly and partly, with the tax in proportion; that money can be invoiced again | S and P "LEFT-2..." |
 | LEFT-2 | Found on the way: a refund that names no payment was taken from a payment made after it, which left a paid invoice open | Fixed in the shared allocation | P "LEFT-2: a refund that names no payment..." |
-| LEFT-2 | No refund voucher is issued when an advance is given back (GST) | Left open, owner's choice (tax wording). Recommended: ask your CA for the text, then add it as a document of its own | - |
+| LEFT-2 | No refund voucher is issued when an advance is given back (GST) | Fixed later: one is issued on its own (`RF-0001`), for the part no invoice adjusted | S and P "LEFT-2…refund voucher…" |
 | LEFT-3 | A client asked for a third agreement saw only the money paid under the second | Fixed | S "LEFT-3..." |
 | LEFT-4 | An owner can open retainer months from before the approval, and each adds a month's fee | Fixed, as the owner chose: a month before the one in which the client first approved a retainer cannot be started, by hand, by a usage date or by renewal (400 `before_retainer`). Months already on the record stay | `tests/ws-audit-dec29-stricter.mjs` "LEFT-4..." and P "LEFT-4..." |
 

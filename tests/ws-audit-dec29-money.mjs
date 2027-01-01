@@ -121,6 +121,42 @@ test('MON-06: a certificate whose signed copy failed is completed by sending it 
   refused(await send(a.seq, {certificate_no: 'CERT-10'}), 409, 'archived');
 });
 
+test('LEFT-2: an advance given back before it was invoiced gets a refund voucher, once, and it cannot be changed', async () => {
+  const x = await approved(await owner(gstSeller), {fee: 1000, tax_label: 'GST', tax_pct: 18});
+  const entry = (kind, payload) => call(x.P + '/ledger', {method: 'POST', cookie: x.cookie, body: {kind, baseline_version: 1, payload}});
+  ok(await entry('payment_received', {amount: 590, method: 'upi', received: today(), note: 'Deposit'}), 201);
+  let s = ok(await call(x.I, {cookie: x.cookie}), 200);
+  assert.deepEqual([s.receipt_vouchers.map(v => v.amount), s.refund_vouchers], [[590], []]);
+  ok(await entry('refund', {amount: 236, method: 'upi', refunded: today(), reference: 'BACK-1'}), 201);
+  const reads = await Promise.all([1, 2, 3].map(() => call(x.I, {cookie: x.cookie})));
+  for (const r of reads) assert.deepEqual(ok(r, 200).refund_vouchers.map(v => [v.number, v.receipt_voucher, v.amount]), [['RF-0001', 'RV-0001', 236]]);
+  const [row] = rows(`SELECT taxable_minor::int AS taxable,content FROM scopeflow.refund_vouchers WHERE project_id=${quote(x.id)}`), c = JSON.parse(row.content);
+  assert.deepEqual([row.taxable, c.breakdown.heads.map(h => [h.name, h.amount]), c.refund.reference], [20000, [['CGST', 1800], ['SGST', 1800]], 'BACK-1']);
+  const pdf = await call(x.I + '/refund-vouchers/1', {cookie: x.cookie, raw: true});
+  assert.deepEqual([pdf.status, pdf.bytes.subarray(0, 5).toString()], [200, '%PDF-']);
+  assert.equal((await call(x.I + '/refund-vouchers/1', {cookie: await owner(), raw: true})).status, 404, 'nobody else reads it');
+  for (const change of ['UPDATE scopeflow.refund_vouchers SET amount_minor=1', 'DELETE FROM scopeflow.refund_vouchers', 'TRUNCATE scopeflow.refund_vouchers']) await assert.rejects(getConnection().unsafe(change + (change.startsWith('T') ? '' : ` WHERE project_id=${quote(x.id)}`)));
+  ok(await entry('refund', {amount: 354, method: 'upi', refunded: today()}), 201);
+  s = ok(await call(x.I, {cookie: x.cookie}), 200);
+  assert.deepEqual(s.refund_vouchers.map(v => v.amount), [236, 354]);
+});
+
+test('MON-04: the owner says how a client abroad pays, and the invoice follows', async () => {
+  const x = await approved(await owner(gstSeller), {fee: 1000, tax_label: 'GST', tax_pct: 18}), tax = async () => ok(await call(x.I, {cookie: x.cookie}), 200).tax;
+  const bill = body => call(x.P, {method: 'PATCH', cookie: x.cookie, body});
+  assert.equal(ok(await bill({client_state: '96'}), 200).project.client_pays_foreign, null);
+  let t = await tax();
+  assert.deepEqual([t.kind, t.place, t.warnings.length], ['inter', '96', 1]);
+  assert.equal(ok(await bill({client_pays_foreign: true}), 200).project.client_pays_foreign, true);
+  t = await tax();
+  assert.equal(t.kind, 'export'); assert.match(t.warnings[0], /LUT/);
+  const {invoice: i} = ok(await invoice(x, {amount: 100}), 201);
+  assert.equal(JSON.parse(rows(`SELECT content FROM invoices WHERE project_id=${quote(x.id)} AND seq=${i.seq}`)[0].content).gst.kind, 'export');
+  assert.equal((await bill({client_pays_foreign: 'yes'})).status, 400);
+  ok(await bill({client_pays_foreign: false}), 200);
+  assert.equal((await tax()).kind, 'inter');
+});
+
 test('MON-10: reading with a read-only credential issues no receipt voucher', async () => {
   const x = await approved(await owner(), {fee: 1000});
   ok(await call(x.P + '/ledger', {method: 'POST', cookie: x.cookie, body: {kind: 'payment_received', baseline_version: 1, payload: {amount: 200, method: 'upi', received: today(), note: 'Deposit'}}}), 201);
@@ -204,13 +240,18 @@ test('MON-19: a prefix that no longer fits the next number is refused when it is
   refused(await invoice(x, {amount: 10}), 400, 'invoice_number_too_long');
   refused(await save('LMNOPQRSTUV-'), 400, 'invoice_number_too_long');
   ok(await save('LMNOPQRSTU-'), 200);
+  refused(await save('AB_'), 400, 'invoice_prefix'); // GST allows no "_" in an invoice number
+  localSql(`UPDATE scopeflow.business_profiles SET invoice_prefix='AB_' WHERE owner=${quote(who)}`);
+  ok(await save('AB_'), 200); // one saved long ago keeps working
+  ok(await save('LMNOPQRSTU-'), 200);
   assert.equal(ok(await invoice(x, {amount: 10}), 201).invoice.number, 'LMNOPQRSTU-10000');
 });
 
 test('MON-04: the workspace names the tax by the client’s country, and warns when nothing places the client', async () => {
   const cookie = await owner(gstSeller), gst = {currency: 'USD', tax_label: 'GST', tax_pct: 18};
   const tax = async over => ok(await call((await approved(cookie, {...gst, ...over})).I, {cookie}), 200).tax;
-  assert.deepEqual([(await tax({client_country: 'US'})).kind, (await tax({client_country: 'US'})).warnings], ['export', []]);
+  const abroad = await tax({client_country: 'US'});
+  assert.deepEqual([abroad.kind, abroad.warnings.length], ['export', 1]); assert.match(abroad.warnings[0], /LUT/); // no LUT on file: the owner is told what an export needs
   const unknown = await tax({});
   assert.equal(unknown.kind, 'intra'); assert.match(unknown.warnings[0], /invoice currency doesn't decide/);
 });

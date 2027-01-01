@@ -54,6 +54,7 @@
   "decide.paidToYouCarries": "The {amount} already paid to you carries over.",
   "decide.paidCarries": "The {amount} already paid carries over.",
   "decide.keepsOld": "Until you do, version {version} stays your agreement.",
+  "decide.monthsEnd": "The monthly arrangement ends with it: the new price covers everything, including the months already started.",
   "decide.replaces": "Approving this replaces version {version}, which you approved earlier.",
   "decide.paused": "Approving is paused for the moment. ContractLock can’t sign a record right now, so nothing you decide could be saved. You can read everything on this page; please come back a little later, or let the sender know.",
   "decide.currency": "This version is in a different currency from the money already recorded on this agreement, so it can’t be approved. Request changes below, and the sender can send it again in the agreement’s currency.",

@@ -19,24 +19,33 @@ export type RetainerView = {period: 'monthly'; carry_over: 'none' | 'cap'; curre
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /** AGR-01: the months started under the retainer versions a newer one replaced, and what was agreed for them. */
-export type EarlierMonth = {version: number; carry_over: 'none' | 'cap'; /** The fee of the month in minor units, or null when that version was in another currency. */ fee_minor: number | null; period: RetainerPeriod};
-export type EarlierRetainer = {months: EarlierMonth[]; /** Their approved change orders: each is charged once. */ changes_minor: number};
+export type EarlierMonth = {version: number; carry_over: 'none' | 'cap'; /** The fee of the month in minor units, or null when that version was in another currency. */ fee_minor: number | null; /** The tax that version named. */ tax?: EarlierTax; period: RetainerPeriod};
+export type EarlierTax = {label: string; pct: number};
+export type EarlierRetainer = {months: EarlierMonth[]; /** Their approved change orders: each is charged once. */ changes_minor: number; /** The same by version, with its tax. */ changes?: {fee_minor: number; tax: EarlierTax}[]};
 /** Those months as money: `at` lists how many were at which fee, oldest first. */
-export type EarlierMoney = {months: number; fee_minor: number; at: {months: number; fee_minor: number}[]};
+export type EarlierMoney = {months: number; fee_minor: number; at: {months: number; fee_minor: number}[]; /** The part of `fee_minor` agreed at another tax rate than the current version's, by rate. Only when there is any. */ taxed?: (EarlierTax & {fee_minor: number})[]};
 
 /**
  * AGR-01: what the replaced versions add to the current one. A month both versions opened is one month, at the
  * newer fee; until the newer version opens its first month, that is the old one's month still open.
+ * `pct`: the current version's tax rate. What was agreed at another rate keeps that one, as the client signed it.
  */
-export function earlierMoney(state: RetainerView, earlier: EarlierRetainer): EarlierMoney {
+export function earlierMoney(state: RetainerView, earlier: EarlierRetainer, pct?: number): EarlierMoney {
   const last = earlier.months.at(-1)?.period, open = !state.periods.length && last?.closed_seq === null ? last.period : null;
-  const at: EarlierMoney['at'] = [];
+  const at: EarlierMoney['at'] = [], taxed: NonNullable<EarlierMoney['taxed']> = [];
+  const taxAt = (tax: EarlierTax | undefined, fee_minor: number) => {
+    if (!tax || pct === undefined || tax.pct === pct || !fee_minor) return;
+    const same = taxed.find(x => x.pct === tax.pct);
+    if (same) same.fee_minor += fee_minor; else taxed.push({...tax, fee_minor});
+  };
   for (const m of earlier.months) {
     if (m.fee_minor === null || m.period.period === open || state.periods.some(p => p.period === m.period.period)) continue;
+    taxAt(m.tax, m.fee_minor);
     const same = at.at(-1);
     if (same?.fee_minor === m.fee_minor) same.months++; else at.push({months: 1, fee_minor: m.fee_minor});
   }
-  return {months: at.reduce((n, x) => n + x.months, 0), fee_minor: sumMinor([earlier.changes_minor, ...at.map(x => x.fee_minor * x.months)]), at};
+  for (const c of earlier.changes ?? []) taxAt(c.tax, c.fee_minor);
+  return {months: at.reduce((n, x) => n + x.months, 0), fee_minor: sumMinor([earlier.changes_minor, ...at.map(x => x.fee_minor * x.months)]), at, ...(taxed.length ? {taxed} : {})};
 }
 /** Why the current version cannot open `period` after what a replaced version recorded, or null. */
 export function earlierBlocks(earlier: EarlierRetainer, period: string): string | null {

@@ -69,10 +69,12 @@ export async function GET(request: Request, ctx: Ctx) {
     }
     // AGR-10: a client asked for a second answer sees which agreement it replaces and that their money carries over: all
     // of it, also what was paid under versions before that one (money belongs to the project).
-    let replaces: {version: number; paid: number; currency: string} | null = null;
+    let replaces: {version: number; paid: number; currency: string; months?: true} | null = null;
     if (row.status === 'pending' && row.version === row.latest && row.in_force && row.in_force < row.version) {
       const l = await loadLedger(row.project_id, {forClient: true}), currency = (l.content as {currency?: string} | null)?.currency;
-      if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries, currency).paid};
+      if (l.baseline && currency) replaces = {version: l.baseline.version, currency, paid: paymentsOf(l.entries, currency).paid,
+        // AGR-01: a fixed price that replaces a retainer covers the months already started; the client reads that before agreeing.
+        ...((l.content as {engagement?: string} | null)?.engagement === 'retainer' && (content as {engagement?: string}).engagement !== 'retainer' ? {months: true as const} : {})};
     }
     // MON-02: money came in after this version was sent in another currency. Said before anything is filled in; the POST refuses it.
     const fixed = replaces && !row.readonly ? await fixedCurrency(row.project_id) : null, currency_fixed = fixed && fixed !== content.currency ? fixed : null;

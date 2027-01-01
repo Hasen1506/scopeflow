@@ -48,7 +48,7 @@ type ReviewData = {
   /** M32 (WS-08): days after which the reviewer's IP address and browser are redacted. */
   retention_days?: number | null;
   /** AGR-10: on a waiting version, the approved one it would replace and what is paid on it. */
-  replaces?: {version: number; paid: number; currency: string} | null;
+  replaces?: {version: number; paid: number; currency: string; months?: true} | null;
   /** MON-02: the agreement's currency, when this version is in another one and so can't be approved. */
   currency_fixed?: string | null;
   /** L12 (WS-02): where the newer version can be opened, when the API shares it. */
@@ -244,7 +244,7 @@ export default function Review({token, first, early = null}: {token: string; fir
         <h2>{t('decide.heading')} <em>{t('decide.headingEm')}</em></h2>
         {(linkExpiresText || linkExpires) && <p className="fine" role="note">{t('decide.linkOpenUntil', {date: linkExpiresText ?? formatInZone(linkExpires!, timeZone, t.lang)})}</p>}
         <p className="quiet section-gap">{t('decide.intro')}</p>
-        {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
+        {data?.replaces && <p data-testid="replaces-note"><strong>{t('decide.replaces', {version: data.replaces.version})}</strong> {t('decide.keepsOld', {version: data.replaces.version})}{data.replaces.months && <> {t('decide.monthsEnd')}</>}{data.replaces.paid > 0 && <> {t(senderPays(scope.content) ? 'decide.paidToYouCarries' : 'decide.paidCarries', {amount: formatMoney(data.replaces.paid, data.replaces.currency)})}</>}</p>}
         {data?.paused ? <p className="muted-box warn-box" role="alert" data-testid="approvals-paused">{t('decide.paused')} <a className="help-link" href={tellSenderHref(t, scope.version, typeof location === 'undefined' ? '' : location.href)}>{t('decide.tellSender')}</a></p> : <>
         {data?.currency_fixed && <p className="muted-box warn-box" role="note" data-testid="currency-fixed">{t('decide.currency')}</p>}
         <label>{t('decide.name')}<input id="signer-name" autoComplete="name" aria-required="true" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>

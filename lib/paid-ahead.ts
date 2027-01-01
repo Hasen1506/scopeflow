@@ -1,5 +1,5 @@
-import {schedule, totals} from './money';
-import {deliveriesOf, feeToDate, paymentsOf, type Agreement, type LedgerEntry} from './ledger';
+import {schedule, totals, totalsToDate} from './money';
+import {deliveriesOf, paymentsOf, type Agreement, type LedgerEntry} from './ledger';
 import {fromMinor, roundMajor} from './minor';
 import {isForeign} from './money-ledger';
 import {senderPays, type Scope} from './scope';
@@ -17,7 +17,7 @@ export type PaidAhead = {
  */
 export function paidAhead(content: Scope, agreement: Agreement, entries: LedgerEntry[], today: string, adding = 0): PaidAhead | null {
   if (!senderPays(content) || agreement.months) return null;
-  const t = totals(content, feeToDate(agreement)), {paid: cash} = paymentsOf(entries, content.currency);
+  const t = totalsToDate(content, agreement), {paid: cash} = paymentsOf(entries, content.currency);
   // Tax deducted at source is paid too, to the government on the payee's behalf.
   const before = cash + entries.reduce((sum, e) => e.kind === 'tds_credit' && e.payload && !isForeign(e.payload, content.currency) ? sum + fromMinor((e.payload as {amount_minor: number}).amount_minor, content.currency) : sum, 0);
   const paid = roundMajor(before + (Number.isFinite(adding) && adding > 0 ? adding : 0), content.currency);

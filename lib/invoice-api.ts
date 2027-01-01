@@ -17,7 +17,7 @@ import {MSMED_DISCLAIMER} from './msmed';
 export async function projectFor(request: Request, id: string) {
   const auth = await ownerAuth(request);
   if (!auth) return {error: json({error: 'Sign in or provide a valid API token.'}, 401)} as const;
-  const row = await db().prepare('SELECT id,owner,archived,client_email,timezone,client_gstin,client_state,client_address FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<ProjectRow>();
+  const row = await db().prepare('SELECT id,owner,archived,client_email,timezone,client_gstin,client_state,client_address,client_pays_foreign FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<ProjectRow>();
   if (!row) return {error: json({error: 'Project not found.'}, 404)} as const;
   return {auth, row, error: null} as const;
 }
@@ -48,9 +48,10 @@ export function invoicingJson(s: InvoicingState, entries: Parameters<typeof tdsC
     schedule: s.schedule.map(m => ({id: m.id, title: m.title, pct: m.pct, due: m.due, amount: M(s, m.amount), invoiced: M(s, m.invoiced)})),
     change_orders: s.change_orders.map(c => ({...c, total: M(s, c.total), invoiced: M(s, c.invoiced)})),
     net_days: netDays(paymentTerms) ?? null,
-    invoiceable: s.cap ? {total: M(s, s.cap.total), gross_total: M(s, s.cap.gross_total), advances: M(s, s.cap.advances), agreement_total: M(s, s.cap.agreement_total), committed: M(s, s.cap.committed), over: M(s, s.cap.over ?? 0)} : null,
-    tax: s.agreement ? {rate: s.agreement.rate, label: s.agreement.label, kind: s.agreement.kind, warnings: s.agreement.warnings ?? []} : null,
+    invoiceable: s.cap ? {total: M(s, s.cap.total), gross_total: M(s, s.cap.gross_total), advances: M(s, s.cap.advances), agreement_total: M(s, s.cap.agreement_total), committed: M(s, s.cap.committed), over: M(s, s.cap.over ?? 0), ...(s.parts.length > 1 ? {by_rate: s.parts.map(p => ({rate: p.rate, label: p.label, total: M(s, p.cap.total), gross_total: M(s, p.cap.gross_total)}))} : {})} : null,
+    tax: s.agreement ? {rate: s.agreement.rate, label: s.agreement.label, kind: s.agreement.kind, ...(s.agreement.place ? {place: s.agreement.place} : {}), warnings: s.agreement.warnings ?? []} : null,
     receipt_vouchers: s.docs.vouchers.map(v => ({seq: v.seq, number: v.number, kind: v.content.kind, amount: fromMinorOf(v.amount, v.content.currency), ...other(s, v.content.currency), received: v.content.received, issued: v.issued.slice(0, 10), ledger_seq: v.ledger_seq, adjusted: !unadjustedAdvances(s.docs).some(a => a.seq === v.seq)})),
+    refund_vouchers: (s.docs.refunds ?? []).map(r => ({seq: r.seq, number: r.number, receipt_voucher: r.content.receipt_voucher.number, amount: fromMinorOf(r.amount, r.content.currency), ...other(s, r.content.currency), refunded: r.content.refund.date, ledger_seq: r.refund_seq})),
     credit_notes: s.docs.credits.map(c => ({seq: c.seq, number: c.number, invoice_seq: c.invoice_seq, invoice_number: c.content.invoice.number, amount: fromMinorOf(c.amount, c.content.currency), ...other(s, c.content.currency), full: c.content.full, reason: c.content.reason, issued: c.issued.slice(0, 10)})),
     tds: {terms: s.terms.tds, banner: TDS_BANNER, table: TDS_TABLE, pending: tdsCertificatesPending(s.views, entries, s.today, s.alloc), credits: s.docs.tdsCredits.map(c => ({...c, amount: fromMinorOf(c.amount, s.docs.invoices.find(i => i.row.seq === c.invoice_seq)?.row.currency ?? s.currency)}))},
     msmed: {...msmedSummary({profile: s.msme, contract_date, timezone, acceptances: s.docs.acceptances, terms: s.terms, views: s.views, currency: s.currency, today: s.today}), disclaimer: MSMED_DISCLAIMER},

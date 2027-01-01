@@ -1,5 +1,5 @@
 import type {AdvanceAdjusted, InvoiceContent, Invoiceable} from './invoice';
-import type {ReceiptVoucherContent} from './receipt-voucher';
+import type {ReceiptVoucherContent, RefundVoucherContent} from './receipt-voucher';
 import type {CreditNoteContent} from './credit-note';
 import type {Acceptance} from './msmed';
 import {mulDiv} from './minor';
@@ -14,7 +14,9 @@ export type VoucherDoc = {seq: number; number: string; ledger_seq: number; amoun
 export type CreditDoc = {seq: number; number: string; invoice_seq: number; amount: number; taxable: number; issued: string; content: CreditNoteContent};
 export type TdsCreditDoc = {invoice_seq: number; amount: number; certificate_no: string; form: string; quarter: string; received: string};
 export type AcceptanceDoc = Acceptance & {milestone_id: string | null; evidence: string; created: string};
-export type Docs = {invoices: InvoiceDoc[]; vouchers: VoucherDoc[]; credits: CreditDoc[]; tdsCredits: TdsCreditDoc[]; acceptances: AcceptanceDoc[]};
+/** LEFT-2: the refund voucher of an advance given back; `amount` of receipt voucher `voucher_seq`, by refund entry `refund_seq`. */
+export type RefundDoc = {seq: number; number: string; refund_seq: number; voucher_seq: number; amount: number; taxable: number; issued: string; content: RefundVoucherContent};
+export type Docs = {/** Absent where the documents were not read from the database. */ refunds?: RefundDoc[]; invoices: InvoiceDoc[]; vouchers: VoucherDoc[]; credits: CreditDoc[]; tdsCredits: TdsCreditDoc[]; acceptances: AcceptanceDoc[]};
 
 /** Receipt-voucher amounts still to be adjusted on an invoice (minor units), oldest first; only those in `currency` when given. */
 export function unadjustedAdvances(docs: Docs, currency?: string): AdvanceAdjusted[] {
@@ -41,19 +43,40 @@ export const cancelled = (i: InvoiceDoc) => i.credited > 0 && i.total - i.credit
  * cover); `gross_total` includes them (what the invoice that completes the agreement covers).
  * With `currency`, documents a replaced agreement issued in another currency count for nothing here. Pure.
  */
-export function computeInvoiceable(agreement: {total: number; taxable: number; currency?: string}, docs: Docs): Invoiceable {
+export function computeInvoiceable(agreement: {total: number; taxable: number; currency?: string}, docs: Docs, only?: {invoice: (i: InvoiceDoc) => boolean; voucher: (v: VoucherDoc) => boolean}): Invoiceable {
   let committed = 0, committed_taxable = 0;
   for (const i of docs.invoices) {
-    if (cancelled(i) || (agreement.currency && i.row.currency !== agreement.currency)) continue;
+    if (cancelled(i) || (agreement.currency && i.row.currency !== agreement.currency) || (only && !only.invoice(i))) continue;
     committed += Math.max(0, i.total - i.credited) + (i.content.advance?.total ?? 0);
     committed_taxable += Math.max(0, i.gross_taxable - i.credited_taxable);
   }
   let advances = 0, advances_taxable = 0;
-  for (const a of unadjustedAdvances(docs, agreement.currency)) { advances += a.total; advances_taxable += a.taxable; }
+  for (const a of unadjustedAdvances(docs, agreement.currency)) { if (only && !only.voucher(docs.vouchers.find(v => v.seq === a.seq)!)) continue; advances += a.total; advances_taxable += a.taxable; }
   const gross_total = Math.max(0, agreement.total - committed), gross_taxable = Math.max(0, agreement.taxable - committed_taxable);
   return {agreement_total: agreement.total, agreement_taxable: agreement.taxable, committed: committed + advances, committed_taxable: committed_taxable + advances_taxable,
     total: Math.max(0, gross_total - advances), taxable: Math.max(0, gross_taxable - advances_taxable), gross_total, gross_taxable, advances, advances_taxable, over: Math.max(0, committed - agreement.total)};
 }
+
+export type RatePart = {rate: number; label: string; total: number; taxable: number};
+/**
+ * AGR-01: what can still be invoiced at each tax rate the client agreed to, oldest first. An invoice has one rate,
+ * so months agreed under an earlier version are invoiced at theirs. One part (the whole cap) for any other agreement.
+ */
+export function invoiceableParts(agreement: RatePart & {currency?: string; parts?: RatePart[]}, docs: Docs): (RatePart & {cap: Invoiceable})[] {
+  const whole = computeInvoiceable(agreement, docs), parts = agreement.parts ?? [];
+  if (parts.length < 2) return [{rate: agreement.rate, label: agreement.label, total: agreement.total, taxable: agreement.taxable, cap: whole}];
+  const last = parts[parts.length - 1], partAt = (rate: number | undefined) => parts.find(p => p.rate === rate) ?? last;
+  return parts.map(p => {
+    const cap = computeInvoiceable({...p, currency: agreement.currency}, docs, {
+      invoice: i => partAt(invoiceRate(i.content)) === p, voucher: v => partAt(v.content.breakdown?.heads.reduce((s, h) => s + h.rate, 0) ?? last.rate) === p,
+    });
+    // Invoicing beyond one part (issued before this rule) is never paid for twice: the whole agreement's cap still holds.
+    for (const k of ['total', 'taxable', 'gross_total', 'gross_taxable'] as const) cap[k] = Math.min(cap[k], whole[k]);
+    return {...p, cap};
+  });
+}
+/** The tax rate an invoice was issued at. */
+export const invoiceRate = (c: InvoiceContent) => c.gst?.rate ?? c.tax?.pct ?? 0;
 
 /** Gross (cap-counting) amount of live invoices matching `pick`, minor units. */
 export function invoicedFor(docs: Docs, pick: (c: InvoiceContent, row: InvoiceRow) => boolean) {

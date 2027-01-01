@@ -52,23 +52,23 @@ test('AGR-01: months already started stay agreed, at their own fee, when a new v
   b.approve(posts({fee: 1500, tax_label: 'GST', tax_pct: 18}));
   // October goes on under version 2: one month, at the new fee. August and September stay, and so does the change order.
   let a = b.now();
-  assert.deepEqual([a.months, a.earlier, a.fee_to_date], [1, {months: 2, fee_minor: 250000, at: [{months: 2, fee_minor: 100000}]}, 4000]);
+  assert.deepEqual([a.months, a.earlier, a.fee_to_date], [1, {months: 2, fee_minor: 250000, at: [{months: 2, fee_minor: 100000}], taxed: [{label: 'Tax', pct: 0, fee_minor: 250000}]}, 4000]);
   b.open('2026-10');
   assert.equal(b.now().fee_to_date, 4000, 'opening the same month under version 2 adds nothing');
   b.open('2026-11');
   a = b.now();
   assert.deepEqual([a.months, a.earlier.months, a.fee_to_date], [2, 2, 5500]);
 
-  // Every page that shows the total says the same.
+  // Every page that shows the total says the same. By hand: 2,500 agreed without tax, and 3,000 at 18% (540): 6,040, not 6,490.
   const v2 = b.versions[1].content, own = b.entries.filter(e => e.baseline_version === 2), earlier = L.earlierRetainer(b.versions, b.entries, 2);
   const t = AT.agreementTotals(v2, own, {earlier});
-  assert.deepEqual([t.fee, t.total], [550000, 649000]);
+  assert.deepEqual([t.fee, t.total], [550000, 604000]);
   const page = MV.agreementNow(v2, own, 0, 0, earlier);
   assert.deepEqual([page.fee, page.earlier.at], [550000, [{months: 2, fee_minor: 100000}]]);
   const project = {client_gstin: null, client_state: null, client_address: null};
-  assert.equal(V.agreementMoney(v2, b.entries, 2, {tax_id: '', gst_state: '', sac_code: '', lut_arn: ''}, project, earlier).total, 649000, 'what can be invoiced');
+  assert.equal(V.agreementMoney(v2, b.entries, 2, {tax_id: '', gst_state: '', sac_code: '', lut_arn: ''}, project, earlier).total, 604000, 'what can be invoiced');
   const st = ST.statementModel({project_id: 'p', version: 2, content: v2, agreement: a, entries: b.entries, generated: '2026-11-20T00:00:00Z'});
-  assert.deepEqual([st.fee, st.total, st.balance], [5500, 6490, 6490]);
+  assert.deepEqual([st.fee, st.total, st.balance], [5500, 6040, 6040]);
 });
 
 test('AGR-01: a month closed before the change is not merged into the new version’s first month', () => {

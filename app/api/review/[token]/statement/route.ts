@@ -11,7 +11,7 @@ export async function GET(request: Request, ctx: Ctx) {
     if (!/^[a-f0-9]{64}$/.test(token)) return json({error: 'This review link was not found.'}, 404);
     // integration: GET is read-only; a revoked or closed link keeps serving the client's record (live scenario 7, H10)
     const link = await resolveReviewToken(token);
-    const row = link && await db().prepare('SELECT id,owner,client_email,timezone,client_gstin,client_state,client_address FROM projects WHERE id=?').bind(link.project_id).first<ProjectRow>();
+    const row = link && await db().prepare('SELECT id,owner,client_email,timezone,client_gstin,client_state,client_address,client_pays_foreign FROM projects WHERE id=?').bind(link.project_id).first<ProjectRow>();
     if (!row) return json({error: 'This review link was not found.'}, 404);
     return await statementPdf(request, row, {version: link.version});
   } catch (e) { return failure(e); }

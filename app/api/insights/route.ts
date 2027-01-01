@@ -1,9 +1,9 @@
 import {db, json, owner, allowRead, failure} from '@/lib/server';
-import {computeAgreement, earlierRetainer, paymentsOf, type LedgerEntry, feeToDate} from '@/lib/ledger';
+import {computeAgreement, earlierRetainer, paymentsOf, type LedgerEntry} from '@/lib/ledger';
 import {computeInsights, filterOptions, filterProjects, insightsCsv, mergeBaselines, RBI_BANK_RATE_PCT, type InsightsFilter, type ProjectAgreement} from '@/lib/insights';
 import {allocationOf, capToBalance, loadDocsOf, readSql, todayIn, viewsOf} from '@/lib/invoice-server';
 import {toMinorOf} from '@/lib/invoice';
-import {totals} from '@/lib/money';
+import {totalsToDate} from '@/lib/money';
 import {senderPays, type Scope} from '@/lib/scope';
 
 // Patterns across the account's approved agreements. Read-only; private to the owner.
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
       const signed = versions.map(v => ({version: v.version, content: JSON.parse(v.content) as Scope}));
       const folded = signed.map(v => ({content: v.content, agreement: computeAgreement(v.content, v.version, entries.filter(e => e.baseline_version === v.version), earlierRetainer(signed, entries, v.version))}));
       const content = folded[folded.length - 1].content, agreement = mergeBaselines(folded.map(f => f.agreement));
-      const currency = content.currency, total = totals(content, feeToDate(agreement)).total, payments = paymentsOf(entries, currency), papers = docs?.get(projectId);
+      const currency = content.currency, total = totalsToDate(content, agreement).total, payments = paymentsOf(entries, currency), papers = docs?.get(projectId);
       // The same open amounts as on the client's page and the project list, not a rule of its own.
       const owed = papers ? capToBalance(viewsOf(papers, allocationOf(papers, entries, currency, todayIn(versions[0].timezone))).filter(i => i.currency === currency), toMinorOf(Math.max(0, total - payments.paid), currency), currency) : [];
       return {

@@ -10,7 +10,7 @@ import {InvoicePanel} from '../invoice-panel';
 import {ClientNotices} from './client-notices';
 import type {Agreement,LedgerEntry,PaymentLine} from '@/lib/ledger';
 import {api,post,Skeleton,type ApiError} from '../ui';
-import {amountStep,totals} from '@/lib/money';
+import {amountStep,totals,totalsToDate} from '@/lib/money';
 import {fromMinor,roundMajor,tidy,toMinor} from '@/lib/minor';
 import {useWork} from '../use-work';
 import type {Ws} from './state';
@@ -26,7 +26,7 @@ export function PaymentPanel({version,agreement,entries,onlineDeposits,receiptUr
  if(state==='loading')return <Skeleton lines={3} cards={1} label={w('Loading payments…')}/>;
  if(state==='error')return <><p className="error" role="alert">{w('Couldn’t load the payment record ({why}).',{why:loadError})}{onRetry&&<> <button type="button" className="help-link" onClick={onRetry}>{w('Retry')}</button></>}</p>{decided.length>0&&<ReceiptList decided={decided} receiptUrl={receiptUrl}/>}</>;
  if(state==='quote'||!agreement){const q=totals(c);return <><p className="quiet">{w('Payment details are fixed when your client approves. Until then this is the quote on version {n}.',{n:version.version})}</p><dl className="pay-grid"><div><dt>{w('Quoted fee')}</dt><dd><span className="pay-fig">{formatMoney(c.fee,cur)}</span></dd></div>{q.tax_pct>0&&<div><dt>{w('Total with {tax}',{tax:q.tax_label})}</dt><dd><span className="pay-fig">{formatMoney(q.total,cur)}</span></dd></div>}{q.deposit_pct>0&&<div><dt>{w('Deposit on signature')}</dt><dd><span className="pay-fig">{formatMoney(q.deposit,cur)}</span></dd></div>}</dl>{decided.length>0&&<ReceiptList decided={decided} receiptUrl={receiptUrl}/>}</>;}
- const fee=feeToDate(agreement),now=totals(c,fee),signed=totals(c),months=agreement.months;
+ const fee=feeToDate(agreement),now=totalsToDate(c,agreement),taxes=(now.taxes??[{label:now.tax_label,pct:now.tax_pct,fee}]).filter(x=>now.taxes||x.pct>0),taxLabel=now.tax_pct>0?now.tax_label:taxes.find(x=>x.pct>0)?.label??'',signed=totals(c),months=agreement.months;
  // C4/R1: money belongs to the project, so payments on an earlier (superseded) baseline still count towards
  // what is received, due and refundable, as on the statement.
  const {lines,paid}=paymentsOf(entries,cur);
@@ -36,7 +36,7 @@ export function PaymentPanel({version,agreement,entries,onlineDeposits,receiptUr
  const depositOpen=signed.deposit_pct>0&&paid<signed.deposit;
  return <>
   <dl className="pay-grid">
-   <div><dt>{now.tax_pct>0?w(months?'Agreed so far with {tax}':'Agreed total with {tax}',{tax:now.tax_label}):months?w('Agreed so far'):w('Agreed fee')}</dt><dd><span className="pay-fig">{formatMoney(now.total,cur)}</span><span className="pay-note">{months?`${[...agreement.earlier?.at??[],{months,fee_minor:toMinor(c.fee,cur)}].map(m=>w(m.months>1?'{n} months at {amount}':'{n} month at {amount}',{n:m.months,amount:formatMoney(fromMinor(m.fee_minor,cur),cur)})).join(' + ')}${now.tax_pct>0?' · ':''}`:''}{now.tax_pct>0?`${formatMoney(fee,cur)} + ${now.tax_pct}% ${now.tax_label}`:''}{!months&&agreement.fee!==agreement.fee_base?`${now.tax_pct>0?' · ':''}${w('fee was {amount} at approval',{amount:formatMoney(agreement.fee_base,cur)})}`:''}</span></dd></div>
+   <div><dt>{taxLabel?w(months?'Agreed so far with {tax}':'Agreed total with {tax}',{tax:taxLabel}):months?w('Agreed so far'):w('Agreed fee')}</dt><dd><span className="pay-fig">{formatMoney(now.total,cur)}</span><span className="pay-note">{months?`${[...agreement.earlier?.at??[],{months,fee_minor:toMinor(c.fee,cur)}].map(m=>w(m.months>1?'{n} months at {amount}':'{n} month at {amount}',{n:m.months,amount:formatMoney(fromMinor(m.fee_minor,cur),cur)})).join(' + ')}${taxLabel?' · ':''}`:''}{taxLabel?taxes.map(x=>x.pct>0?`${formatMoney(x.fee,cur)} + ${x.pct}% ${x.label}`:`${formatMoney(x.fee,cur)}, ${w('no tax')}`).join(' · '):''}{!months&&agreement.fee!==agreement.fee_base?`${now.tax_pct>0?' · ':''}${w('fee was {amount} at approval',{amount:formatMoney(agreement.fee_base,cur)})}`:''}</span></dd></div>
    {signed.deposit_pct>0&&<div><dt>{w('Deposit on signature')} ({signed.deposit_pct}%)</dt><dd><span className="pay-fig">{formatMoney(signed.deposit,cur)}</span><span className="pay-note">{!depositOpen?(youPay?w('Covered by what you paid'):w('Covered by payments received')):youPay?w('Pay it the way you agreed, then record it'):onlineDeposits?w('Your client can pay it on the review link'):w('Collect it the way you agreed, then record it')}</span></dd></div>}
    <div><dt>{youPay?w('You paid'):w('Received')}</dt><dd><span className="pay-fig">{formatMoney(paid,cur)}</span><span className="pay-note">{lines.length?w(lines.length>1?'{n} payments on the record':'{n} payment on the record',{n:lines.length}):w('Nothing recorded yet')}</span></dd></div>
    <div className={balance>0?'pay-due':'pay-clear'}><dt>{w('Balance due')}</dt><dd><span className="pay-fig">{formatMoney(balance,cur)}</span><span className="pay-note">{balance>0?(agreement.pending>0?w('Before pending change orders'):youPay?w('Still to pay'):w('Still to collect')):over>0?w('Paid in full, and {amount} more than agreed',{amount:formatMoney(over,cur)}):w('Paid in full')}</span></dd></div>

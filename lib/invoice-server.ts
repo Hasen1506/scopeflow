@@ -12,7 +12,7 @@ import {balanceOpen, moneyState} from './money-ledger';
 import {schedule, totals} from './money';
 import {gstinState} from './gst';
 import {profileFromRow, type Profile, type ProfileRow} from './profile';
-import {receiptVoucherContent} from './receipt-voucher';
+import {receiptVoucherContent, refundVoucherContent} from './receipt-voucher';
 import {certificateDueFor, tdsAmount, tdsQuarter, type Tds} from './tds';
 import {acceptanceDay, msmedApplies, msmedDueDates, msmedInterest, msmedWarnings, msmeProfileSchema, type InterestResult, type MsmeProfile, type RateBasis} from './msmed';
 import {ensurePdfFonts} from './pdf-fonts';
@@ -47,9 +47,9 @@ export type InvoiceView = {
 /** Today's date in the project's time zone (YYYY-MM-DD). */
 export const todayIn = (timezone: string | null) => new Intl.DateTimeFormat('en-CA', {timeZone: zoneOrUtc(timezone), year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
 
-export {cancelled, computeInvoiceable, invoicedFor, unadjustedAdvances} from './invoice-cap';
+export {cancelled, computeInvoiceable, invoiceableParts, invoicedFor, unadjustedAdvances} from './invoice-cap';
 export type {AcceptanceDoc, CreditDoc, Docs, InvoiceDoc, InvoiceRow, TdsCreditDoc, VoucherDoc} from './invoice-cap';
-import {computeInvoiceable, invoicedFor, type AcceptanceDoc, type CreditDoc, type Docs, type InvoiceDoc, type InvoiceRow, type VoucherDoc} from './invoice-cap';
+import {cancelled, computeInvoiceable, invoiceableParts, invoicedFor, type RatePart, type RefundDoc, type AcceptanceDoc, type CreditDoc, type Docs, type InvoiceDoc, type InvoiceRow, type VoucherDoc} from './invoice-cap';
 
 // ---- SQL ----------------------------------------------------------------------------------------
 type Row = Record<string, unknown>;
@@ -70,19 +70,20 @@ export const readSql = (): Sql => conn();
 export const loadDocs = async (sql: Sql, projectId: string): Promise<Docs> => (await loadDocsOf(sql, [projectId])).get(projectId)!;
 /** The documents of several projects in one round of reads. */
 export async function loadDocsOf(sql: Sql, projectIds: string[]): Promise<Map<string, Docs>> {
-  const [inv, cn, rv, tds, acc] = await Promise.all([
+  const [inv, cn, rv, tds, acc, rf] = await Promise.all([
     sql.unsafe('SELECT project_id,id,seq,number,version,amount,currency,issued,content,tds_minor,gross_minor FROM scopeflow.invoices WHERE project_id = ANY($1) ORDER BY seq', [projectIds]),
     sql.unsafe('SELECT project_id,seq,number,invoice_seq,amount_minor,taxable_minor,issued,content FROM scopeflow.credit_notes WHERE project_id = ANY($1) ORDER BY seq', [projectIds]),
     sql.unsafe('SELECT project_id,seq,number,ledger_seq,amount_minor,taxable_minor,issued,content FROM scopeflow.receipt_vouchers WHERE project_id = ANY($1) ORDER BY seq', [projectIds]),
     sql.unsafe('SELECT project_id,invoice_seq,amount_minor,certificate_no,form,quarter,received FROM scopeflow.tds_credits WHERE project_id = ANY($1) ORDER BY created', [projectIds]),
     sql.unsafe('SELECT project_id,milestone_id,delivered_on,accepted_on,objection_on,objection_removed_on,evidence,created FROM scopeflow.delivery_acceptances WHERE project_id = ANY($1) ORDER BY created', [projectIds]),
+    sql.unsafe('SELECT project_id,seq,number,refund_seq,voucher_seq,amount_minor,taxable_minor,issued,content FROM scopeflow.refund_vouchers WHERE project_id = ANY($1) ORDER BY seq', [projectIds]),
   ]);
   const byProject = (rows: Iterable<Record<string, unknown>>) => Map.groupBy(rows, r => String(r.project_id));
-  const [invs, cns, rvs, tdss, accs] = [inv, cn, rv, tds, acc].map(byProject);
-  return new Map(projectIds.map(id => [id, docsFrom(invs.get(id) ?? [], cns.get(id) ?? [], rvs.get(id) ?? [], tdss.get(id) ?? [], accs.get(id) ?? [])]));
+  const [invs, cns, rvs, tdss, accs, rfs] = [inv, cn, rv, tds, acc, rf].map(byProject);
+  return new Map(projectIds.map(id => [id, docsFrom(invs.get(id) ?? [], cns.get(id) ?? [], rvs.get(id) ?? [], tdss.get(id) ?? [], accs.get(id) ?? [], rfs.get(id) ?? [])]));
 }
 type Raw = Record<string, unknown>[];
-function docsFrom(inv: Raw, cn: Raw, rv: Raw, tds: Raw, acc: Raw): Docs {
+function docsFrom(inv: Raw, cn: Raw, rv: Raw, tds: Raw, acc: Raw, rf: Raw): Docs {
   const credits: CreditDoc[] = cn.map(r => ({seq: Number(r.seq), number: String(r.number), invoice_seq: Number(r.invoice_seq), amount: Number(r.amount_minor), taxable: Number(r.taxable_minor), issued: String(r.issued), content: JSON.parse(String(r.content))}));
   const invoices: InvoiceDoc[] = inv.map(r => {
     const row = r as unknown as InvoiceRow, content = JSON.parse(row.content) as InvoiceContent;
@@ -90,8 +91,9 @@ function docsFrom(inv: Raw, cn: Raw, rv: Raw, tds: Raw, acc: Raw): Docs {
     const total = content.breakdown?.total ?? toMinorOf(content.total, content.currency);
     return {row, content, total, gross: g.total, gross_taxable: g.taxable, credited: mine.reduce((s, c) => s + c.amount, 0), credited_taxable: mine.reduce((s, c) => s + c.taxable, 0), cancelled_by: mine.filter(c => c.content.full).map(c => c.number), legacy: !content.breakdown};
   });
+  const refunds: RefundDoc[] = rf.map(r => ({seq: Number(r.seq), number: String(r.number), refund_seq: Number(r.refund_seq), voucher_seq: Number(r.voucher_seq), amount: Number(r.amount_minor), taxable: Number(r.taxable_minor), issued: String(r.issued), content: JSON.parse(String(r.content))}));
   return {
-    invoices, credits,
+    invoices, credits, refunds,
     vouchers: rv.map(r => ({seq: Number(r.seq), number: String(r.number), ledger_seq: Number(r.ledger_seq), amount: Number(r.amount_minor), taxable: Number(r.taxable_minor), issued: String(r.issued), content: JSON.parse(String(r.content))})),
     tdsCredits: tds.map(r => ({invoice_seq: Number(r.invoice_seq), amount: Number(r.amount_minor), certificate_no: String(r.certificate_no), form: String(r.form), quarter: String(r.quarter), received: String(r.received)})),
     acceptances: acc.map(r => ({milestone_id: (r.milestone_id as string | null) ?? null, delivered_on: String(r.delivered_on), accepted_on: (r.accepted_on as string | null) ?? null, objection_on: (r.objection_on as string | null) ?? null, objection_removed_on: (r.objection_removed_on as string | null) ?? null, evidence: String(r.evidence ?? ''), created: String(r.created)})),
@@ -99,10 +101,12 @@ function docsFrom(inv: Raw, cn: Raw, rv: Raw, tds: Raw, acc: Raw): Docs {
 }
 
 // ---- Agreement and the cap (C2) -------------------------------------------------------------------
-export type ProjectBilling = {client_gstin: string | null; client_state: string | null; client_address: string | null};
-export type AgreementMoney = {currency: string; fee: number; rate: number; label: string; kind: HeadKind; total: number; taxable: number; /** Why the tax may be placed wrongly (lib/gst.ts), for the owner. */ warnings?: string[]};
+export type ProjectBilling = {client_gstin: string | null; client_state: string | null; client_address: string | null; /** MON-04; null or absent: the owner has not said. */ client_pays_foreign?: boolean | null};
+export type AgreementMoney = {currency: string; fee: number; rate: number; label: string; kind: HeadKind; total: number; taxable: number; /** GST place of supply, when the tax is GST. */ place?: string; /** AGR-01: what is agreed at each tax rate, when there is more than one. */ parts?: RatePart[]; /** Why the tax may be placed wrongly (lib/gst.ts), for the owner. */ warnings?: string[]};
 /** `scope`: the signed scope, whose client country places the supply when the billing details name no GSTIN (MON-04). */
-export const gstContext = (profile: Profile, project: ProjectBilling, scope: Pick<Scope, 'client_country'> | null) => ({seller_state: profile.gst_state || gstinState(profile.tax_id), sac: profile.sac_code, lut_arn: profile.lut_arn, client_gstin: project.client_gstin ?? '', client_state: project.client_state ?? '', client_address: project.client_address ?? '', ...(scope?.client_country ? {client_country: scope.client_country} : {})});
+export const gstContext = (profile: Profile, project: ProjectBilling, scope: Pick<Scope, 'client_country'> & Partial<Pick<Scope, 'currency'>> | null) => ({seller_state: profile.gst_state || gstinState(profile.tax_id), sac: profile.sac_code, lut_arn: profile.lut_arn, client_gstin: project.client_gstin ?? '', client_state: project.client_state ?? '', client_address: project.client_address ?? '', forex_confirmed: paysForeign(project, scope?.currency), ...(scope?.client_country ? {client_country: scope.client_country} : {})});
+/** MON-04: whether the client's money counts as foreign exchange: what the owner said, else whether the agreement is in another currency than the rupee. */
+export const paysForeign = (project: Pick<ProjectBilling, 'client_pays_foreign'>, currency: string | undefined) => project.client_pays_foreign ?? (!!currency && currency !== 'INR');
 
 /**
  * The agreement in minor units. MON-06: the total is the one the client signed (tax on the whole fee);
@@ -113,7 +117,9 @@ export function agreementMoney(content: Scope, entries: LedgerEntry[], version: 
   const t = agreementTotals(content, entries.filter(e => e.baseline_version === version), {earlier});
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
   const {kind, pos, gstInvoice} = taxPlacement({gst: gstContext(profile, project, content), currency: content.currency, tax_label: label, tax_pct: rate});
-  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos?.basis === 'supplier' && pos.warnings.length ? {warnings: pos.warnings} : {})};
+  return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos ? {place: pos.code} : {}), ...(t.parts ? {parts: t.parts.map(p => ({rate: p.rate, label: p.label, total: p.total, taxable: p.fee}))} : {}),
+    // The export note is about the LUT: a seller whose LUT is on the invoice has nothing left to do.
+    ...(gstInvoice && pos?.warnings.length && !(pos.zero_rated && profile.lut_arn) ? {warnings: pos.warnings} : {})};
 }
 
 /** What the project's ledger says was received or refunded, across every baseline (plan §6.4). */
@@ -275,8 +281,10 @@ export async function ensureReceiptVouchers(tx: Sql, ctx: VoucherContext, only?:
     if (inCurrency.get(line.seq) !== ctx.content.currency) continue;
     if (line.amount <= 0 || have.has(line.seq) || (only !== undefined && line.seq !== only)) continue;
     if (only === undefined && !isAdvanceOf(line, firstInvoice)) continue;
-    const cap = computeInvoiceable(ctx.agreement, withRefunds(docs, allocationOf(docs, ctx.entries, ctx.content.currency, todayIn(ctx.project.timezone ?? null))));
-    const amount = Math.min(toMinorOf(line.amount, ctx.content.currency), cap.total);
+    const parts = invoiceableParts(ctx.agreement, withRefunds(docs, allocationOf(docs, ctx.entries, ctx.content.currency, todayIn(ctx.project.timezone ?? null))));
+    // AGR-01: with months agreed at another rate, an advance is for the oldest part still to invoice.
+    const part = parts.find(p => p.cap.total > 0) ?? parts[parts.length - 1];
+    const amount = Math.min(toMinorOf(line.amount, ctx.content.currency), part.cap.total);
     // Money beyond what is left to invoice is an excess (WS-04), not an advance.
     if (amount <= 0) continue;
     await lockOwnerSeries(tx, ctx.owner, 'rv');
@@ -286,7 +294,7 @@ export async function ensureReceiptVouchers(tx: Sql, ctx: VoucherContext, only?:
       seq, issued: today, received: line.received, amount: fromMinorOf(amount, ctx.content.currency), currency: ctx.content.currency,
       seller: {name: ctx.profile.business_name, address: ctx.profile.business_address, tax_id: ctx.profile.tax_id, payment_details: ctx.profile.payment_details, state: ctx.profile.gst_state || gstinState(ctx.profile.tax_id)},
       client: {name: ctx.content.client, email: ctx.project.client_email ?? ''}, project: {id: ctx.projectId, title: ctx.content.title, version: ctx.version},
-      tax_label: ctx.agreement.label, tax_pct: ctx.agreement.rate, gst: gstContext(ctx.profile, ctx.project, ctx.content),
+      tax_label: part.label, tax_pct: part.rate, gst: gstContext(ctx.profile, ctx.project, ctx.content),
       payment: {ledger_seq: line.seq, method: line.method, reference: line.reference},
     });
     await tx.unsafe('INSERT INTO scopeflow.receipt_vouchers (id,owner,project_id,seq,number,ledger_seq,amount_minor,taxable_minor,currency,issued,content) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING',
@@ -297,6 +305,48 @@ export async function ensureReceiptVouchers(tx: Sql, ctx: VoucherContext, only?:
     have.add(line.seq);
   }
   return issued;
+}
+
+/**
+ * LEFT-2: a refund voucher for every part of a receipt voucher that was given back before any invoice adjusted it
+ * (CGST Act s.31(3)(e), rule 51), by the refund entry that gave it back. Plain payment receipts carry no tax, so a
+ * refund of one needs none. Must run inside withProjectLock. Returns the number issued.
+ */
+export async function ensureRefundVouchers(tx: Sql, ctx: Pick<VoucherContext, 'owner' | 'projectId' | 'entries' | 'project'> & {currency: string}): Promise<number> {
+  const loaded = await loadDocs(tx, ctx.projectId);
+  if (!loaded.vouchers.some(v => v.content.kind === 'receipt_voucher')) return 0;
+  const today = todayIn(ctx.project.timezone ?? null), due = refundsDue(withRefunds(loaded, allocationOf(loaded, ctx.entries, ctx.currency, today)), moneyLines(ctx.entries));
+  for (const d of due) {
+    await lockOwnerSeries(tx, ctx.owner, 'rf');
+    const [n] = await tx.unsafe('SELECT coalesce(max(seq),0)+1 AS seq FROM scopeflow.refund_vouchers WHERE owner=$1', [ctx.owner]);
+    const seq = Number(n.seq), content = refundVoucherContent({seq, issued: today, voucher: d.voucher.content, amount: d.amount, refund: d.refund});
+    await tx.unsafe('INSERT INTO scopeflow.refund_vouchers (id,owner,project_id,seq,number,refund_seq,voucher_seq,amount_minor,taxable_minor,currency,issued,content) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING',
+      [randomUUID(), ctx.owner, ctx.projectId, seq, content.number, d.refund.ledger_seq, d.voucher.seq, d.amount, content.breakdown.taxable, content.currency, new Date().toISOString(), JSON.stringify(content)]);
+  }
+  return due.length;
+}
+/** What of each receipt voucher was given back and has no refund voucher yet, by refund entry. Pure. */
+export function refundsDue(docs: Docs, lines: PaymentLine[]): {voucher: VoucherDoc; amount: number; refund: {ledger_seq: number; date: string; method: string; reference: string}}[] {
+  const out: ReturnType<typeof refundsDue> = [], have = docs.refunds ?? [], backs = lines.filter(l => l.amount < 0);
+  const spent = new Map<number, number>();
+  for (const r of have) spent.set(r.refund_seq, (spent.get(r.refund_seq) ?? 0) + r.amount);
+  for (const v of docs.vouchers) {
+    if (v.content.kind !== 'receipt_voucher') continue;
+    const cur = v.content.currency;
+    let used = 0;
+    for (const i of docs.invoices) if (!cancelled(i)) for (const a of i.content.advance?.vouchers ?? []) if (a.seq === v.seq) used += a.total;
+    let left = Math.min(v.refunded ?? 0, v.amount - used) - have.filter(r => r.voucher_seq === v.seq).reduce((s, r) => s + r.amount, 0);
+    const named = backs.filter(l => l.refund_of === v.ledger_seq);
+    for (const l of [...named, ...backs.filter(l => l.refund_of !== v.ledger_seq && l.seq > v.ledger_seq)]) {
+      if (left <= 0) break;
+      if (have.some(r => r.refund_seq === l.seq && r.voucher_seq === v.seq)) continue;
+      const amount = Math.min(left, toMinorOf(-l.amount, cur) - (spent.get(l.seq) ?? 0));
+      if (amount <= 0) continue;
+      out.push({voucher: v, amount, refund: {ledger_seq: l.seq, date: l.received, method: l.method.replace(/^Refund · /, ''), reference: l.reference}});
+      spent.set(l.seq, (spent.get(l.seq) ?? 0) + amount); left -= amount;
+    }
+  }
+  return out;
 }
 
 // ---- SF-07: MSMED ---------------------------------------------------------------------------------
@@ -384,7 +434,7 @@ export function ledgerKindReady(kind: 'tds_credit' | 'delivery_accepted') { retu
 type Ledger = {earlier?: EarlierRetainer; baseline: {id: string; version: number; decided?: string | null} | null; content: Scope | null; entries: LedgerEntry[]; agreement: {change_orders: {seq: number; title: string; fee_delta: number; status: string; [k: string]: unknown}[]} | null};
 export type ProjectRow = ProjectBilling & {id: string; owner: string; client_email: string | null; timezone: string | null; archived?: string | null};
 export type InvoicingState = {
-  docs: Docs; alloc: Allocation; views: InvoiceView[]; agreement: AgreementMoney | null; cap: Invoiceable | null;
+  docs: Docs; alloc: Allocation; views: InvoiceView[]; agreement: AgreementMoney | null; cap: Invoiceable | null; /** AGR-01: the same by tax rate, oldest first; one part for most agreements. */ parts: ReturnType<typeof invoiceableParts>;
   schedule: (FrozenMilestone & {invoiced: number})[]; change_orders: {seq: number; title: string; fee_delta: number; display: string; total: number; invoiced: number; milestone_id: string | null}[];
   terms: Terms; profile: Profile; msme: MsmeProfile | null; today: string; currency: string;
 };
@@ -398,6 +448,7 @@ export async function invoicingState(project: ProjectRow, l: Ledger, {tx, issueV
     const content = l.baseline ? l.content : null;
     const agreement = content && l.baseline ? agreementMoney(content, l.entries, l.baseline.version, profile, project, l.earlier) : null;
     if (issueVouchers && content && agreement && l.baseline) await ensureReceiptVouchers(sql, {owner: project.owner, projectId: project.id, version: l.baseline.version, content, entries: l.entries, profile, project, agreement});
+    if (issueVouchers && content) await ensureRefundVouchers(sql, {owner: project.owner, projectId: project.id, entries: l.entries, project, currency: content.currency});
     let docs = await loadDocs(sql, project.id);
     docs.acceptances = withSignedAnswers(docs.acceptances, l.entries);
     const currency = content?.currency ?? docs.invoices[0]?.row.currency ?? 'INR';
@@ -405,7 +456,7 @@ export async function invoicingState(project: ProjectRow, l: Ledger, {tx, issueV
     const alloc = allocationOf(docs, l.entries, currency, today);
     docs = withRefunds(docs, alloc);
     const views = viewsOf(docs, alloc);
-    const cap = agreement ? computeInvoiceable(agreement, docs) : null;
+    const cap = agreement ? computeInvoiceable(agreement, docs) : null, parts = agreement ? invoiceableParts(agreement, docs) : [];
     const frozen = content && l.baseline ? await frozenSchedule(sql, project.id, l.baseline.version, content) : [];
     const version = l.baseline?.version;
     const schedule = frozen.map(m => ({...m, invoiced: invoicedFor(docs, (c, r) => r.version === version && c.milestone?.id === m.id)}));
@@ -416,7 +467,7 @@ export async function invoicingState(project: ProjectRow, l: Ledger, {tx, issueV
     });
     const terms = await loadTerms(sql, project.id, content);
     const msme = await loadMsmeProfile(sql, project.owner, raw);
-    return {docs, alloc, views, agreement, cap, schedule, change_orders, terms, profile, msme, today, currency};
+    return {docs, alloc, views, agreement, cap, parts, schedule, change_orders, terms, profile, msme, today, currency};
   };
   if (tx) return run(tx);
   if (issueVouchers) return withProjectLock(project.id, run);

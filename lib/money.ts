@@ -32,6 +32,22 @@ export function totals(s: Terms, fee = s.fee): Totals {
   return {fee: d(t.fee), tax_label: s.tax_label || 'Tax', tax_pct, tax: d(t.tax), total: d(t.total), deposit_pct, deposit: d(t.deposit), balance: d(t.balance)};
 }
 
+/** What is agreed so far with its tax; `taxes` (oldest first) only when it was agreed at more than one rate. */
+export type TotalsToDate = Totals & {taxes?: {label: string; pct: number; fee: number; tax: number}[]};
+/**
+ * AGR-01: what is agreed so far, with tax. Months of a retainer that a newer version replaced keep the tax rate
+ * the client agreed for them; only the rest is at the current version's rate.
+ */
+export function totalsToDate(s: Terms, a: {fee: number; fee_to_date?: number; earlier?: {taxed?: {label: string; pct: number; fee_minor: Minor}[]}}): TotalsToDate {
+  const fee = a.fee_to_date ?? a.fee, other = a.earlier?.taxed ?? [], t = totals(s, fee);
+  if (!other.length) return t;
+  const cur = ccyOf(s), d = (m: Minor) => fromMinor(m, cur), feeM = toMinor(fee, cur);
+  const now = totalsMinor(s, d(feeM - sumMinor(other.map(x => x.fee_minor))));
+  const taxes = [...other.map(x => ({label: x.label, pct: x.pct, fee: x.fee_minor, tax: mulPct(x.fee_minor, x.pct)})), ...(now.fee ? [{label: t.tax_label, pct: t.tax_pct, fee: now.fee, tax: now.tax}] : [])];
+  const tax = sumMinor(taxes.map(x => x.tax)), total = feeM + tax, deposit = mulPct(total, t.deposit_pct);
+  return {...t, tax: d(tax), total: d(total), deposit: d(deposit), balance: d(total - deposit), taxes: taxes.map(x => ({...x, fee: d(x.fee), tax: d(x.tax)}))};
+}
+
 /**
  * M6: the money value of one item line. With `unit_price` the line total is qty × unit_price;
  * otherwise the legacy `price` is the line total (as signed before unit prices existed). null when unpriced.

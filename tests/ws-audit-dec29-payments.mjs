@@ -423,6 +423,14 @@ test('MON-PAY-17: buying a plan twice in a row opens one Stripe checkout, and no
   process.env.STRIPE_BILLING_API_URL = 'http://127.0.0.1:9';
   try { await assert.rejects(buy(), {name: 'Error', code: 'provider_error', status: 502}); } finally { process.env.STRIPE_BILLING_API_URL = billingApi; }
 });
+test('MON-PAY-17b: an account in India buys a plan in rupees, with GST; one abroad may still pay in dollars', async () => {
+  const x = await project({deposit_pct: 0}), {profile} = ok(await http('/api/profile', {cookie: x.cookie}), 200), before = billing.sessions.size;
+  ok(await http('/api/profile', {method: 'PUT', cookie: x.cookie, body: {...profile, business_name: 'TEST Studio', business_address: 'Chennai', gst_state: '33'}}), 200);
+  await assert.rejects(B.startCheckout(x.owner, 'pro', 'month', 'USD', base), {code: 'inr_only', status: 409});
+  assert.equal(billing.sessions.size, before, 'nothing was started');
+  ok(await http('/api/profile', {method: 'PUT', cookie: x.cookie, body: {...profile, business_name: 'TEST Studio', business_address: 'Austin', gst_state: '96'}}), 200);
+  assert.ok((await B.startCheckout(x.owner, 'pro', 'month', 'USD', base)).url);
+});
 test('MON-PAY-17: a Stripe billing event is still taken when the API key was removed', async () => {
   const owner = 'fixture-' + randomUUID(), key = process.env.STRIPE_BILLING_SECRET_KEY;
   delete process.env.STRIPE_BILLING_SECRET_KEY; process.env.STRIPE_BILLING_WEBHOOK_SECRET = 'whsec_billing';

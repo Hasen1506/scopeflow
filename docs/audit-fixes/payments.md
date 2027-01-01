@@ -43,7 +43,7 @@ Pure tests are in `tests/property/audit-dec29-payments.test.mjs`, tests with a d
 | MON-PAY-15 | Foreign payments ignored | Not a bug: left out on purpose since MON-02; pinned by the same test | "MON-PAY-15: tax deducted at source…" |
 | MON-PAY-16 | Escrow release looked for a field that acceptances never have, and ignored who accepted | Fixed (escrow is still switched off) | "MON-PAY-16: …" |
 | MON-PAY-17a | CGST and SGST differed by a paisa on ContractLock's own invoices (at ₹299 always) | Fixed by the app's own invoice rule (`gstFromInclusive`): equal halves and a round-off line. Invoices already issued keep theirs | "MON-PAY-17: ContractLock’s own invoice splits GST…" |
-| MON-PAY-17b | An Indian buyer who pays in USD is billed as an export (zero-rated) | Left open: a tax rule. Owner's choice with a CA. Recommended: sell INR only to buyers with an Indian state or GSTIN |  |
+| MON-PAY-17b | An Indian buyer who pays in USD is billed as an export (zero-rated) | Fixed later: accounts in India buy in rupees, and a dollar subscription they already have is invoiced with GST | S "MON-PAY-17b…", P "ContractLock’s subscription GST invoice parts…" |
 | MON-PAY-17c | Two different readers of the Stripe signature | Fixed: one | "MON-PAY-17: both Stripe webhooks…" |
 | MON-PAY-17d | Operator's Stripe is "ready" without a webhook secret | Not a bug: the return page and the reconcile job confirm Stripe payments, readiness warns about it, and the operator's keys are refused for client payments in production. Pinned by an older test |  |
 | MON-PAY-17e | `openSecret('v1.AAAA')` threw a TypeError | Fixed | "MON-PAY-17: a damaged sealed secret…" |

@@ -75,17 +75,17 @@ const base = {number: 'NT-0001', issued: '2026-10-09', due_days: 30, description
 const gst = {seller_state: '33', sac: '998314', lut_arn: 'AD330925000123X', client_gstin: '', client_state: '', client_address: ''};
 
 test('tax invoice content: split matches the tax, words, milestone and FX; plain invoice without GST', () => {
-  fc.assert(fc.property(fc.integer({min: 100, max: 236000_00}), fc.constantFrom('33', '29', '96'), (cents, state) => {
-    const c = I.invoiceContent({...base, amount: cents / 100, gst: {...gst, client_state: state}});
+  fc.assert(fc.property(fc.integer({min: 100, max: 236000_00}), fc.constantFrom('33', '29', '96'), fc.boolean(), (cents, state, forex_confirmed) => {
+    const c = I.invoiceContent({...base, amount: cents / 100, gst: {...gst, client_state: state, forex_confirmed}});
     assert.ok(c.gst);
     assert.equal(Math.round((c.gst.cgst + c.gst.sgst + c.gst.igst) * 100), Math.round(c.tax.amount * 100));
-    assert.equal(c.gst.kind, state === '33' ? 'intra' : state === '96' ? 'export' : 'inter');
+    assert.equal(c.gst.kind, state === '33' ? 'intra' : state === '96' && forex_confirmed ? 'export' : 'inter'); // MON-04: abroad is an export only when foreign exchange is confirmed
     assert.equal(c.gst.lut_arn, ''); // tax was charged, so not under the LUT
     assert.ok(c.gst.total_in_words.endsWith('only'));
   }), {numRuns: 300});
   // changed by WS-01 (H13): a client outside India is an export by location (state 96), not because
   // the invoice is in USD; a USD invoice with no client location is taxed in the supplier's state.
-  const exported = I.invoiceContent({...base, tax_pct: 0, tax_label: 'GST', currency: 'USD', amount: 1000, gst: {...gst, client_state: '96'}});
+  const exported = I.invoiceContent({...base, tax_pct: 0, tax_label: 'GST', currency: 'USD', amount: 1000, gst: {...gst, client_state: '96', forex_confirmed: true}});
   assert.deepEqual([exported.gst.kind, exported.gst.igst, exported.gst.lut_arn, exported.gst.total_in_words], ['export', 0, 'AD330925000123X', '']);
   assert.equal(I.invoiceContent({...base, tax_pct: 18, tax_label: 'GST', currency: 'USD', amount: 1000, gst}).gst.kind, 'intra');
   assert.equal(I.invoiceContent({...base, tax_label: 'VAT', amount: 1000, gst}).gst, undefined);

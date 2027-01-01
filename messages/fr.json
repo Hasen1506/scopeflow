@@ -54,6 +54,7 @@
   "decide.paidToYouCarries": "Les {amount} qui vous ont déjà été versés restent acquis.",
   "decide.paidCarries": "Les {amount} déjà versés restent pris en compte.",
   "decide.keepsOld": "D’ici là, votre accord reste la version {version}.",
+  "decide.monthsEnd": "Elle met fin à la formule mensuelle : le nouveau prix couvre tout, y compris les mois déjà commencés.",
   "decide.replaces": "En approuvant, vous remplacez la version {version}, que vous aviez approuvée.",
   "decide.paused": "L’approbation est suspendue pour le moment. ContractLock ne peut pas signer d’enregistrement actuellement, donc votre réponse ne pourrait pas être conservée. Vous pouvez tout lire sur cette page ; revenez un peu plus tard ou prévenez l’expéditeur.",
   "decide.currency": "Cette version est dans une autre devise que l’argent déjà enregistré pour cet accord ; elle ne peut donc pas être approuvée. Demandez des modifications ci-dessous : l’expéditeur pourra la renvoyer dans la devise de l’accord.",

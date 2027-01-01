@@ -20,7 +20,7 @@ export const profileSchema = z.object({
   tax_id: text(40),
   payment_details: text(500),
   // WS-03 request: the same rule and wording as invoicePrefixProblem() (prefix + 4-digit number ≤ 16).
-  invoice_prefix: z.union([z.literal(''), z.string().trim().regex(/^[A-Za-z0-9/_-]+$/, 'Use letters, digits, - / or _ in the invoice prefix').refine(p => (p + '0001').length <= 16, 'Invoice numbers must be 16 characters or fewer')]),
+  invoice_prefix: z.union([z.literal(''), z.string().trim().regex(/^[A-Za-z0-9/_-]+$/, 'Use letters, digits, - or / in the invoice prefix').refine(p => (p + '0001').length <= 16, 'Invoice numbers must be 16 characters or fewer')]),
   default_currency: z.union([z.literal(''), z.enum(currencyCodes)]),
   default_tax_label: text(24),
   default_tax_pct: pct,
