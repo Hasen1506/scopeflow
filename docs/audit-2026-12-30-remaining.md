@@ -2,6 +2,8 @@
 
 Snapshot recorded when pausing work right after opening [PR #97](https://github.com/Hasen1506/scopeflow/pull/97).
 
+Hosting names (project, database host, job and secret names) are left out because this repository is public. They are in the Google Cloud and Neon consoles.
+
 ## 1. Current State
 
 | Item | State |
@@ -10,9 +12,9 @@ Snapshot recorded when pausing work right after opening [PR #97](https://github.
 | Latest fix commit | `92460ff` (`64 files changed, 1101 insertions(+), 213 deletions(-)`, including new `db/migrations/0043_audit_followups.sql`, `tests/property/audit-dec30-followups.test.mjs`, and `tests/live/audit-dec30-followups.test.mjs`) |
 | Open PR | https://github.com/Hasen1506/scopeflow/pull/97 |
 | CI run | `52909898162` (at pause time: **Steps 1–15 passed**, including `typecheck`, `lint`, `test:props` with `poppler-utils`, `test:coverage`, `build:capped`, `db:migrate` with `0043`; **Steps 16–18** `Golden E2E`, `test:local`, and `test:live` were still `in_progress`/`pending`) |
-| Live production site | https://contractlock.ai.studio — Cloud Run service `contractlock` (project `gen-lang-client-0028713952` / `662830698870`, region `asia-southeast1`), revision **`contractlock-00003-jlz`** serving 100% traffic on image `gcr.io/gen-lang-client-0028713952/contractlock:9a2ca18` |
-| Production DB (Neon) | `ep-misty-grass-az4nvnp6-pooler.c-3.ap-southeast-1.aws.neon.tech` (`/neondb`, user `neondb_owner`), at `41/41` migrations (`0000`–`0042`). **`0043_audit_followups.sql` has NOT been applied to Neon yet.** |
-| Existing Cloud Run Job | `contractlock-db-inspect` in `asia-southeast1` (reuse to apply `0043_audit_followups.sql` via `node scripts/migrate.mjs`; do NOT delete without confirmation) |
+| Live production site | https://contractlock.ai.studio, on Cloud Run, serving the image built from `9a2ca18` |
+| Production DB (Neon) | At `41/41` migrations (`0000`–`0042`). **`0043_audit_followups.sql` has NOT been applied to Neon yet.** |
+| Existing Cloud Run Job | The database job (reuse to apply `0043_audit_followups.sql` via `node scripts/migrate.mjs`; do NOT delete without confirmation) |
 
 ---
 
@@ -41,18 +43,18 @@ Snapshot recorded when pausing work right after opening [PR #97](https://github.
 3. **Build & push new container image from merged `main` SHA:**
    - Do **not** exclude `tests/` in `.gcloudignore` (`lib/*.test.ts` imports `../tests/support/example-*` during `next build` typecheck).
    - Export clean source with `git archive <merged-sha>` into a fresh build dir with the `node:24-slim` multi-stage `Dockerfile` (builder copies `package*.json`, `.npmrc`, `.node-version`, runs `npm ci --include=dev --include=optional`, `COPY . .`, `npm run build`; runner copies `.next/standalone`, `.next/static`, `public`, `assets`, `db`, `scripts/migrate.mjs`, `scripts/migrate-deploy.mjs`, `package.json`).
-   - Build & push `gcr.io/gen-lang-client-0028713952/contractlock:<merged-sha>` via `gcloud builds submit --quiet --project=gen-lang-client-0028713952`.
+   - Build & push `gcr.io/<project-id>/contractlock:<merged-sha>` via `gcloud builds submit --quiet --project=<project-id>`.
 
 4. **Apply migration `0043_audit_followups.sql` to Neon PostgreSQL:**
-   - Update/run Cloud Run Job `contractlock-db-inspect` in `asia-southeast1` using the **new image** with `scopeflow-database-url` mounted from Secret Manager and command `node scripts/migrate.mjs` so `scopeflow._migrations` records the exact checksum.
+   - Update/run the database Cloud Run Job using the **new image** with the database address mounted from Secret Manager and command `node scripts/migrate.mjs` so `scopeflow._migrations` records the exact checksum.
    - `0043_audit_followups.sql` is idempotent (`CREATE OR REPLACE FUNCTION` + `GRANT EXECUTE` to `scopeflow_app`).
    - Confirm `42/42` migrations applied (`0000`–`0043`).
 
 5. **Redeploy Cloud Run service `contractlock` to the new image:**
    - Preserve all existing settings:
-     - Region: `asia-southeast1`, project: `gen-lang-client-0028713952`
+     - Region and project
      - Env vars: `APP_URL=https://contractlock.ai.studio`, `NODE_ENV=production`, `SCOPEFLOW_TRUSTED_HOPS=1`, existing `GEMINI_API_KEY`
-     - Secret Manager mounts: `scopeflow-database-url`, `scopeflow-signing-secret`, `scopeflow-encryption-key`, `scopeflow-admin-token`
+     - The four Secret Manager mounts
      - Preserve `managed-by: google-ai-studio` annotations/labels
    - Never print raw secrets or `signIn.hashConfig.signerKey`.
 
@@ -66,7 +68,7 @@ Snapshot recorded when pausing work right after opening [PR #97](https://github.
 
 7. **Local cleanup (optional):**
    - Stop/remove local Docker container `scopeflow-pg` and `/tmp/contractlock-build`.
-   - Leave Cloud Run Job `contractlock-db-inspect` and `ai-studio-b4113e31` intact unless the owner explicitly confirms deleting them.
+   - Leave the Cloud Run jobs and services that are there intact unless the owner explicitly confirms deleting them.
 
 ---
 
@@ -77,7 +79,7 @@ Snapshot recorded when pausing work right after opening [PR #97](https://github.
   - `app/api/scopes/[id]/route.ts:131-133`: adds `clearReason` (`AND NOT legal_hold` + `409 settings_changed`) so an API key clearing `legal_hold_reason` cannot race with an owner turning `legal_hold` on.
   - `tests/live/audit-dec30-followups.test.mjs`: saves and restores `scopeflow.business_profiles.auto_remind_days` in test 7 `finally`.
 - **Operational check still open:**
-  - **`SCOPEFLOW_SIGNING_SECRET_PREVIOUS`:** If the 5 pre-existing projects in Neon (`projects: 5, versions: 5, ledger_entries: 6`) were signed with an older signing secret before `scopeflow-signing-secret` was provisioned in Secret Manager, set `SCOPEFLOW_SIGNING_SECRET_PREVIOUS` (comma-separated) or `SCOPEFLOW_SIGNING_RETIRED_KEYS` so those older records continue to verify as trusted.
+  - **`SCOPEFLOW_SIGNING_SECRET_PREVIOUS`:** If records from before the signing secret was put in Secret Manager were signed with an older one, set `SCOPEFLOW_SIGNING_SECRET_PREVIOUS` (comma-separated) or `SCOPEFLOW_SIGNING_RETIRED_KEYS` so those older records continue to verify as trusted.
 
 ---
 
