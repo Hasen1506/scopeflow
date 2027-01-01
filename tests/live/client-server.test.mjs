@@ -74,8 +74,8 @@ test('the in-browser check and server verification agree on every tampering', as
     tally[name] = `server=${serverOk ? 'ok' : 'fail'}(${server.seal.state}) client=${client.state}`;
     assert.equal(client.state === 'ok', serverOk, `${name}: ${tally[name]} ${client.detail ?? ''}`);
     if (name === 'none') assert.equal(client.state === 'ok' && client.signed, true);
-    if (name === 'strip all signatures') assert.ok(client.state === 'ok' && !client.signed, 'documented: stripped signatures read as legacy unsigned');
-    if (!['none', 'delete last entry', 'strip all signatures'].includes(name)) assert.equal(client.state, 'failed', name + ' must be detected');
+    // Since 1 January 2027 (SEALING_REQUIRED_FROM in lib/decision-seal.ts) a record without its seals is a changed one, not an older one.
+    if (!['none', 'delete last entry'].includes(name)) assert.equal(client.state, 'failed', name + ' must be detected');
   }), {numRuns: Number(process.env.DIFF_RUNS ?? 40)});
   t.diagnostic(JSON.stringify(tally));
 });
