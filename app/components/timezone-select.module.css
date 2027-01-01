@@ -1,6 +1,6 @@
 .wrap { position: relative; }
 .list {
-  position: absolute; z-index: 20; left: 0; right: 0; margin: 4px 0 0; padding: 4px 0; list-style: none;
+  position: absolute; z-index: 20; inset-inline-start: 0; inset-inline-end: 0; margin: 4px 0 0; padding: 4px 0; list-style: none;
   max-height: 16rem; overflow-y: auto; overscroll-behavior: contain;
   background: var(--popover, var(--card)); color: var(--popover-foreground, var(--card-foreground));
   /* A list, not a button: --btn-radius is a 999px pill, which turned the listbox into an

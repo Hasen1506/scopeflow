@@ -1,4 +1,5 @@
 'use client';
+import {signIn} from '@/lib/i18n/core';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {FilePlus2, Gift, Inbox, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, PackageCheck} from 'lucide-react';
 import {deliveriesOf, requestsOf, type Agreement, type ChangeOrder, type LedgerEntry} from '@/lib/ledger';
@@ -174,7 +175,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
           <div className="agreement-grid">
             <div><span>{a.months ? w('Monthly fee') : w('Current fee')}</span><strong className="money-fig">{formatMoney(a.months ? a.fee_base : a.fee, cur)}</strong>{!a.months && a.fee !== a.fee_base && <em>{w('was {amount}', {amount: formatMoney(a.fee_base, cur)})}</em>}</div>
             <div><span>{w('Delivery')}</span><strong>{day(a.due) || w('Not set')}</strong>{a.days_shift !== 0 && <em>{a.due_base ? w('{n} days from {date}', {n: (a.days_shift > 0 ? '+' : '') + a.days_shift, date: day(a.due_base)}) : w('{n} days', {n: (a.days_shift > 0 ? '+' : '') + a.days_shift})}</em>}</div>
-            <div><span>{w('Revision rounds')}</span><strong className={a.rounds_over ? 'over' : ''}>{a.revisions_used} / {a.revisions_allowed}</strong><meter aria-label={w('Revision rounds used')} aria-valuetext={w('{a} of {b}', {a: a.revisions_used, b: a.revisions_allowed})} min={0} max={Math.max(1, a.revisions_allowed)} className={a.rounds_over || a.revisions_used >= a.revisions_allowed ? 'over' : undefined} value={Math.min(a.revisions_used, Math.max(1, a.revisions_allowed))} /></div>
+            <div><span>{w('Revision rounds')}</span><strong className={a.rounds_over ? 'over' : ''}><bdi dir="ltr">{a.revisions_used} / {a.revisions_allowed}</bdi></strong><meter aria-label={w('Revision rounds used')} aria-valuetext={w('{a} of {b}', {a: a.revisions_used, b: a.revisions_allowed})} min={0} max={Math.max(1, a.revisions_allowed)} className={a.rounds_over || a.revisions_used >= a.revisions_allowed ? 'over' : undefined} value={Math.min(a.revisions_used, Math.max(1, a.revisions_allowed))} /></div>
             {a.bank && <div><span>{a.bank.unit === 'hours' ? w('Revision hours') : w('Revision budget')}</span><strong className={(a.bank.over ? 'over ' : '') + (a.bank.unit === 'hours' ? '' : 'money-fig money-pair')}>{a.bank.unit === 'hours' ? `${a.bank.used}h / ${a.bank.allowed}h` : `${formatMoney(a.bank.used, cur)} / ${formatMoney(a.bank.allowed, cur)}`}</strong><meter aria-label={a.bank.unit === 'hours' ? w('Revision hours used') : w('Revision budget used')} aria-valuetext={a.bank.unit === 'hours' ? w('{a} of {b} hours', {a: a.bank.used, b: a.bank.allowed}) : w('{a} of {b}', {a: formatMoney(a.bank.used, cur), b: formatMoney(a.bank.allowed, cur)})} min={0} max={Math.max(1, a.bank.allowed)} className={a.bank.over || a.bank.left === 0 ? 'over' : undefined} value={Math.min(a.bank.used, Math.max(1, a.bank.allowed))} />{a.bank.over > 0 && <em>{w('{amount} over', {amount: a.bank.unit === 'hours' ? a.bank.over + 'h' : formatMoney(a.bank.over, cur)})}{a.bank.overage_value > 0 ? ' · ' + w('{amount} billable', {amount: formatMoney(a.bank.overage_value, cur)}) : ''}</em>}</div>}
             {a.goodwill.length > 0 && <div><span>{w('Goodwill absorbed')}</span><strong className="money-fig">{formatMoney(a.goodwill_value, cur)}</strong>{a.goodwill_hours > 0 && <em>{w('{n}h unbilled', {n: a.goodwill_hours})}</em>}</div>}
           </div>
@@ -255,7 +256,7 @@ export function LedgerPanel({projectId, reviewUrl, timeZone = null, client = '',
 
 /** UX-C34: a change shown with its sign (+₹6,000, −3 days, no change). */
 function signed(n: number, fmt: (abs: number) => string, w: Work['w']) {
-  return n === 0 ? w('No change') : (n > 0 ? '+' : '−') + fmt(Math.abs(n));
+  return n === 0 ? w('No change') : signIn(w('No change'), n) + fmt(Math.abs(n));
 }
 function overdrawn(bank: NonNullable<Agreement['bank']>, cur: string, w: Work['w']) {
   const hours = bank.unit === 'hours', by = hours ? bank.over + 'h' : formatMoney(bank.over, cur);

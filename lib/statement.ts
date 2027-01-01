@@ -100,7 +100,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
   const page = () => { doc.addPage(); y = doc.height - MARGIN; doc.text(MARGIN, 28, `ContractLock statement · ${m.title.slice(0, 60)} · version ${m.version} · ${m.project_id}`, {size: 7, gray: 0.45}); };
   const need = (h: number) => { if (y - h < 60) page(); };
   const para = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, gap = 3} = {}) => {
-    for (const line of wrap(text, W, size, font)) { need(size + 3); doc.text(MARGIN, y - size, line, {size, font, gray}); y -= size + 3; }
+    for (const line of wrap(text, W, size, font)) { need(size + 3); doc.text(MARGIN, y - size, line, {size, font, gray, width: W}); y -= size + 3; }
     y -= gap;
   };
   const heading = (text: string) => { need(30); y -= 8; doc.text(MARGIN, y - 8, text.toUpperCase(), {size: 8, font: 'bold', gray: 0.35}); y -= 13; doc.line(MARGIN, y, MARGIN + W, y); y -= 7; };

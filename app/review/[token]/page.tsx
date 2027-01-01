@@ -1,5 +1,6 @@
 import {headers} from 'next/headers';
 import {preload} from 'react-dom';
+import {agreedLang} from '@/lib/agreed-lang';
 import {firstLang} from '@/lib/i18n/server';
 import {firstSheet} from '@/lib/first-sheet';
 import {SenderLook} from '@/app/sender-look';
@@ -12,6 +13,6 @@ export default async function Page({params,searchParams}:{params:Promise<{token:
  // The scope is asked for while the page's code still loads. A link preview in a chat app fetches only the
  // HTML, so it still does not count as the client opening the link.
  if(/^[a-f0-9]{64}$/.test(token))preload('/api/review/'+token,{as:'fetch',crossOrigin:'anonymous'});
- const sheet=await firstSheet(token);
- return <><SenderLook token={token}/><Review token={token} first={firstLang(query.lang,h.get('accept-language'),sheet?.content.language)} early={sheet}/></>;
+ const [sheet,agreed]=await Promise.all([firstSheet(token),agreedLang(token)]);
+ return <><SenderLook token={token}/><Review token={token} first={firstLang(query.lang,h.get('accept-language'),agreed)} early={sheet}/></>;
 }

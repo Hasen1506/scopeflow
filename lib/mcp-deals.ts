@@ -14,7 +14,8 @@ import {
   verticalById,
   type VerticalId,
 } from './universal-verticals';
-import {buildLocalizedRecap, type Lang} from './i18n/app-strings';
+import type {Lang} from './i18n/app-strings';
+import {buildLocalizedRecap} from './i18n/recap';
 
 const verticalIds = UNIVERSAL_VERTICALS.map((v) => v.id) as [VerticalId, ...VerticalId[]];
 const verticalEnum = z.enum(verticalIds);
@@ -52,7 +53,7 @@ export const dealMcpTools = [
         your_name: {type: 'string', maxLength: 120, description: 'Your name for the confirmation sign-off.'},
         subject: {type: 'string', maxLength: 160, description: 'Short deal subject or item description.'},
         date: {type: 'string', description: 'YYYY-MM-DD target or handover date (optional).'},
-        lang: {type: 'string', enum: ['en', 'ta', 'hi'], description: 'Language for the ready-to-send confirmation recap: en (English), ta (Tamil), or hi (Hindi).'},
+        lang: {type: 'string', enum: ['en', 'ta', 'hi', 'ar'], description: 'Language for the ready-to-send confirmation recap: en (English), ta (Tamil), hi (Hindi), or ar (Arabic).'},
         enabled_safeguard_ids: {type: 'array', items: {type: 'string', maxLength: 60}, maxItems: 12, description: 'Optional safeguard IDs already agreed to.'},
       },
       required: ['quote'],
@@ -103,7 +104,7 @@ export const dealMcpValidators = {
       your_name: z.string().max(120).optional(),
       subject: z.string().max(160).optional(),
       date: isoDateOpt,
-      lang: z.enum(['en', 'ta', 'hi']).optional(),
+      lang: z.enum(['en', 'ta', 'hi', 'ar']).optional(),
       enabled_safeguard_ids: z.array(z.string().max(60)).max(12).optional(),
     })
     .strict(),

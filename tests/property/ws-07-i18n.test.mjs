@@ -13,10 +13,10 @@ const read = lang => JSON.parse(readFileSync(new URL(`../../messages/${lang}.jso
 const catalogs = Object.fromEntries(I.LANGS.map(l => [l, read(l)]));
 
 // @covers SF-09
-test('catalog key parity: all seven languages carry exactly the same keys and the same placeholders', () => {
+test('catalog key parity: all eight languages carry exactly the same keys and the same placeholders', () => {
   const keys = Object.keys(catalogs.en).sort();
   assert.ok(keys.length > 150, 'the English catalog covers the client page chrome');
-  assert.deepEqual([...I.LANGS], ['en', 'hi', 'ta', 'es', 'fr', 'de', 'pt']);
+  assert.deepEqual([...I.LANGS], ['en', 'hi', 'ta', 'ar', 'es', 'fr', 'de', 'pt']);
   for (const lang of I.LANGS.slice(1)) {
     assert.deepEqual(Object.keys(catalogs[lang]).sort(), keys, `${lang} keys match en`);
     for (const k of keys) {
@@ -28,12 +28,13 @@ test('catalog key parity: all seven languages carry exactly the same keys and th
 });
 
 // @covers SF-09
-test('hi and ta are real translations in their own scripts (not English copies)', () => {
-  const devanagari = /[\u0900-\u097F]/, tamil = /[\u0B80-\u0BFF]/;
+test('hi, ta and ar are real translations in their own scripts (not English copies)', () => {
+  const devanagari = /[\u0900-\u097F]/, tamil = /[\u0B80-\u0BFF]/, arabic = /[\u0600-\u06FF]/;
   const keys = Object.keys(catalogs.en).filter(k => /[A-Za-z]{4}/.test(catalogs.en[k].replace(/\{\w+\}|ContractLock|PDF|CO-|IP|QR|UTR/g, '')));
   for (const k of keys) {
     assert.match(catalogs.hi[k], devanagari, `hi.${k} is in Devanagari`);
     assert.match(catalogs.ta[k], tamil, `ta.${k} is in Tamil script`);
+    assert.match(catalogs.ar[k], arabic, `ar.${k} is in Arabic script`);
   }
   assert.equal(catalogs.ta['lang.name'], 'தமிழ்');
   assert.equal(catalogs.hi['lang.name'], 'हिन्दी');
@@ -78,7 +79,7 @@ test('pickLang precedence: ?lang > saved choice > scope language > Accept-Langua
   assert.equal(I.pickLang({stored: 'zz', scope: 'ta', accept: 'hi'}), 'ta');
   assert.equal(I.pickLang({accept: 'hi-IN,en;q=0.5'}), 'hi');
   assert.equal(I.pickLang({}), 'en');
-  const any = fc.oneof(fc.constantFrom('en', 'hi', 'ta'), fc.string({maxLength: 4}), fc.constant(undefined), fc.constant(null));
+  const any = fc.oneof(fc.constantFrom('en', 'hi', 'ta', 'ar'), fc.string({maxLength: 4}), fc.constant(undefined), fc.constant(null));
   fc.assert(fc.property(any, any, any, fc.option(fc.string({maxLength: 30}), {nil: null}), (query, stored, scope, accept) => {
     const lang = I.pickLang({query, stored, scope, accept});
     assert.ok(I.isLang(lang));

@@ -73,7 +73,7 @@ function ImpactLines({impact, t}: {impact: CoImpact; t: Translate}) {
   const sign = (n: number) => fig((n < 0 ? '−' : '+') + fmt(Math.abs(n), cur));
   const price = impact.tax !== 0 ? t('co.priceLine', {fee: sign(impact.fee), label: taxWord(impact.tax_label, t), tax: fig(fmt(Math.abs(impact.tax), cur)), total: fig((impact.total < 0 ? '−' : '') + fmt(Math.abs(impact.total), cur))}) : t('co.priceNoTax', {fee: sign(impact.fee)});
   const total = t('co.totalLine', {before: fig(fmt(impact.total_before, cur)), after: fig(fmt(impact.total_after, cur))});
-  const show = (text: string) => text.split(/\uE000(\d+)\uE001/).map((p, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{figs[Number(p)]}</span> : p));
+  const show = (text: string) => text.split(/\uE000(\d+)\uE001/).map((p, i) => (i % 2 ? <span key={i} dir="ltr" className="whitespace-nowrap">{figs[Number(p)]}</span> : p));
   return (
     <div className={styles.impact} data-testid="co-impact">
       <span><strong>{t('co.price')}: </strong>{show(price)}</span>
@@ -196,7 +196,7 @@ function DecidedChangeOrder({co, impact, t}: {co: CoView; impact: CoImpact; t: T
   return (
     <>
       <span><strong>CO-{co.seq} · {co.title}</strong><br /><em>{co.settled_by ? t('co.decidedBy', {status: t('status.' + co.status), signer: co.settled_by}) : t('status.' + co.status)}</em>{(co as CoShown).display && <><br /><span className="fine" data-testid="co-display">{(co as CoShown).display}</span></>}</span>
-      <span className={co.status === 'approved' ? styles.chipOk : co.status === 'declined' ? styles.chipBad : ''}>{t('status.' + co.status)}{co.status === 'approved' && impact.total !== 0 ? ` · ${(impact.total < 0 ? '−' : '+') + fmt(Math.abs(impact.total), impact.currency)}` : ''}</span>
+      <span className={co.status === 'approved' ? styles.chipOk : co.status === 'declined' ? styles.chipBad : ''}>{t('status.' + co.status)}{co.status === 'approved' && impact.total !== 0 && <> · <bdi dir="ltr">{(impact.total < 0 ? '−' : '+') + fmt(Math.abs(impact.total), impact.currency)}</bdi></>}</span>
     </>
   );
 }

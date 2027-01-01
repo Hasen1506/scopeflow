@@ -137,7 +137,7 @@ test('dates read naturally in each client language, with digits everyone can rea
   const {formatDay, formatInZone} = await import('../../lib/time.ts');
   assert.equal(formatDay('2026-03-04', 'de'), '4. März 2026'); assert.match(formatDay('2026-03-04', 'fr'), /^4 mars 2026$/);
   assert.match(formatDay('2026-03-04', 'es'), /^4 (?:de )?mar/); assert.match(formatDay('2026-03-04', 'pt'), /^4 de mar/);
-  for (const l of ['hi', 'ta', 'es', 'fr', 'de', 'pt']) { assert.match(formatDay('2026-03-04', l), /4/); assert.match(formatInZone('2026-03-04T23:30:00Z', 'Asia/Kolkata', l), /5/, 'the day in the project’s zone'); }
+  for (const l of ['hi', 'ta', 'ar', 'es', 'fr', 'de', 'pt']) { assert.match(formatDay('2026-03-04', l), /4/); assert.match(formatInZone('2026-03-04T23:30:00Z', 'Asia/Kolkata', l), /5/, 'the day in the project’s zone'); }
 });
 
 test('guided drafts and the deposit check work outside India and the US without quoting anyone’s law', async () => {

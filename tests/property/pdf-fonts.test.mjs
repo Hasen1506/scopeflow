@@ -53,3 +53,32 @@ test('TrueType metrics come from the font tables; non-TrueType files are rejecte
   assert.equal(m.upem, 1000); assert.ok(m.ascent > 700 && m.descent < 0 && m.capHeight > 500);
   assert.throws(() => ttfMetrics(new Uint8Array(64)), /TrueType/);
 });
+
+test('PDF-06: Arabic, Hebrew and Urdu print in the order they are read, and copy out as written', async () => {
+  const {visualPieces, paragraphDirection} = await import('../../lib/bidi.ts');
+  pdf.setPdfShaper(await ensurePdfFonts());
+  const lines = ['عقد تصميم موقع إلكتروني', 'מסמך היקף עבודה', 'ماہانہ خدمات کا معاہدہ', 'ثلاث صفحات بتسليم الموافقة', 'तत्व तत्व'];
+  for (const l of lines) assert.equal(pdf.hasUnprintable(l), false, l);
+  writeFileSync(join(dir, 'rtl.pdf'), doc(lines));
+  const extracted = execFileSync('pdftotext', [join(dir, 'rtl.pdf'), '-'], {stdio: 'pipe'}).toString().replace(/[\u200e\u200f\u202a-\u202e\f]/g, '').split('\n').filter(Boolean);
+  // Letters that share a drawing (ب ت ث, ف ق) keep their own text.
+  for (const l of lines.slice(0, 4)) assert.ok(extracted.includes(l), `${l}\n${extracted.join('\n')}`);
+  // A price inside Arabic keeps its digits in order, and its currency is read after it, from right to left.
+  assert.deepEqual(visualPieces('السعر 12,500.00 AED فقط').map(p => p.text.trim()).filter(Boolean), ['فقط', 'AED', '12,500.00', 'السعر']);
+  assert.deepEqual(visualPieces('Client: שלום (A)').map(p => [p.text, p.rtl]), [['Client: ', false], ['שלום', true], [' (A)', false]]);
+  // Marks that would turn a text round (a known trick with file names and amounts) change nothing.
+  assert.deepEqual(visualPieces('pay \u202e0001\u202c now'), [{text: 'pay 0001 now', rtl: false}]);
+  assert.equal(paragraphDirection('1. شركة Al Noor'), 'rtl'); assert.equal(paragraphDirection('Al Noor شركة'), 'ltr');
+});
+
+test('PDF-06: a right-to-left paragraph keeps its direction on every line and stands at the right', async () => {
+  pdf.setPdfShaper(await ensurePdfFonts());
+  const {paragraphDirection} = await import('../../lib/bidi.ts');
+  const lines = pdf.wrap('يلتزم المصمم بما يلي Figma Sketch Photoshop Illustrator InDesign ثم يسلم الملفات', 90, 12);
+  assert.ok(lines.length > 3 && lines.some(l => /^\u200f[A-Z]/.test(l)), JSON.stringify(lines));
+  for (const l of lines) { assert.equal(paragraphDirection(l), 'rtl', l); assert.ok(pdf.textWidth(l, 12) <= 90); }
+  const x = (text, opts) => { const d = new pdf.PdfDocument(); d.text(50, 700, text, opts); return Number(/1 0 0 1 ([\d.]+) 700 Tm/.exec(Buffer.from(d.toBytes()).toString('latin1'))[1]); };
+  assert.ok(x('سلام', {size: 12, width: 400}) > 400); assert.ok(x('سلام', {size: 12}) < 60);
+  const d = new pdf.PdfDocument(); d.text(50, 700, 'Hello', {size: 12, width: 400});
+  assert.match(Buffer.from(d.toBytes()).toString('latin1'), /50 700 Td \(Hello\)/, 'left-to-right text stays where it was');
+});

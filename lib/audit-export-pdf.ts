@@ -115,7 +115,7 @@ export function toAuditPdf(records: AuditRecord[]): Uint8Array {
     const lines = wrap(text, contentW - indent, size, font);
     for (const line of lines) {
       ensure(lineHeight);
-      doc.text(MARGIN + indent, y, line, {size, font, gray});
+      doc.text(MARGIN + indent, y, line, {size, font, gray, width: contentW - indent});
       y -= lineHeight;
     }
     y -= gap;

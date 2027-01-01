@@ -314,7 +314,8 @@ export function renderInvoicePdf(c: InvoiceContent, brand: PdfBrand | null = nul
   doc.addPage();
   let y = doc.height - MARGIN;
   const lines = (text: string, x: number, width: number, {size = 9.5, font = 'regular' as Font, gray = 0} = {}) => {
-    for (const line of text ? wrap(text, width, size, font) : []) { doc.text(x, y - size, line, {size, font, gray}); y -= size + 3; }
+    const all = text ? wrap(text, width, size, font) : [];
+    for (const line of all) { doc.text(x, y - size, line, {size, font, gray, width: all.length > 1 ? width : 0}); y -= size + 3; }
   };
   const right = (v: string, yy: number, {size = 10, font = 'regular' as Font} = {}) => doc.text(MARGIN + W - textWidth(v, size), yy, v, {size, font});
   doc.text(MARGIN, 28, `Invoice ${c.number} · ${c.project.title.slice(0, 60)} · prepared with ContractLock`, {size: 7, gray: 0.45});

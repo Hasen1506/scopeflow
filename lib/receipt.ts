@@ -70,7 +70,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
   };
   const need = (h: number) => { if (y - h < 60) page(); };
   const para = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, indent = 0, gap = 3} = {}) => {
-    for (const line of wrap(text, W - indent, size, font)) { need(size + 3); doc.text(MARGIN + indent, y - size, line, {size, font, gray}); y -= size + 3; }
+    for (const line of wrap(text, W - indent, size, font)) { need(size + 3); doc.text(MARGIN + indent, y - size, line, {size, font, gray, width: W - indent}); y -= size + 3; }
     y -= gap;
   };
   const heading = (text: string) => { need(30); y -= 8; doc.text(MARGIN, y - 8, text.toUpperCase(), {size: 8, font: 'bold', gray: 0.35}); y -= 13; doc.line(MARGIN, y, MARGIN + W, y); y -= 7; };
@@ -78,7 +78,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
     const lines = wrap(v, W - 130, 9, font);
     need(lines.length * 12 + 2);
     doc.text(MARGIN, y - 9, k, {size: 9, gray: 0.4});
-    lines.forEach((line, i) => doc.text(MARGIN + 130, y - 9 - i * 12, line, {size: 9, font}));
+    lines.forEach((line, i) => doc.text(MARGIN + 130, y - 9 - i * 12, line, {size: 9, font, width: lines.length > 1 ? W - 130 : 0}));
     y -= lines.length * 12 + 3;
   };
 

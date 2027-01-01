@@ -139,9 +139,9 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
       <h3 id="rz-h">{w.rz}</h3>
       {data.razorpay_oauth && <p><button type="button" className="primary" onClick={() => leaveTo('/api/payment-accounts/razorpay/connect')}>{w.rzGo}</button></p>}
       <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'razorpay_keys', key_id: rz.key_id, key_secret: rz.key_secret, ...(rz.webhook_secret ? {webhook_secret: rz.webhook_secret} : {})})), w.rzDone); }}>
-        <label>Key ID<input name="key_id" value={rz.key_id} onChange={e => setRz({...rz, key_id: e.target.value})} placeholder="rzp_live_…" autoComplete="off" required/></label>
-        <label>Key secret<input name="key_secret" type="password" value={rz.key_secret} onChange={e => setRz({...rz, key_secret: e.target.value})} autoComplete="off" required/></label>
-        <label>Webhook secret<input name="webhook_secret" type="password" value={rz.webhook_secret} onChange={e => setRz({...rz, webhook_secret: e.target.value})} autoComplete="off"/></label>
+        <label>{w.keyId}<input name="key_id" value={rz.key_id} onChange={e => setRz({...rz, key_id: e.target.value})} placeholder="rzp_live_…" autoComplete="off" required/></label>
+        <label>{w.keySecret}<input name="key_secret" type="password" value={rz.key_secret} onChange={e => setRz({...rz, key_secret: e.target.value})} autoComplete="off" required/></label>
+        <label>{w.hookSecret}<input name="webhook_secret" type="password" value={rz.webhook_secret} onChange={e => setRz({...rz, webhook_secret: e.target.value})} autoComplete="off"/></label>
         <button type="submit" className="secondary">{w.rzKeys}</button>
       </form>
       <p className={styles.fine}>{w.rzHint}</p>
@@ -150,8 +150,8 @@ export default function PaymentSettings({showInbox = true}: PaymentSettingsProps
     <section className={styles.card} aria-labelledby="st-h">
       <h3 id="st-h">{w.st}</h3>
       <form className={styles.row} onSubmit={e => { e.preventDefault(); void act(() => call('/api/payment-accounts', send('POST', {kind: 'stripe_keys', secret_key: st.secret_key, include_inr: st.include_inr, ...(st.webhook_secret ? {webhook_secret: st.webhook_secret} : {})})), w.stDone); }}>
-        <label>Secret or restricted key<input name="secret_key" type="password" value={st.secret_key} onChange={e => setSt({...st, secret_key: e.target.value})} placeholder="rk_live_…" autoComplete="off" required/></label>
-        <label>Webhook signing secret<input name="stripe_webhook_secret" type="password" value={st.webhook_secret} onChange={e => setSt({...st, webhook_secret: e.target.value})} placeholder="whsec_…" autoComplete="off"/></label>
+        <label>{w.stKey}<input name="secret_key" type="password" value={st.secret_key} onChange={e => setSt({...st, secret_key: e.target.value})} placeholder="rk_live_…" autoComplete="off" required/></label>
+        <label>{w.stHook}<input name="stripe_webhook_secret" type="password" value={st.webhook_secret} onChange={e => setSt({...st, webhook_secret: e.target.value})} placeholder="whsec_…" autoComplete="off"/></label>
         {showIndia && <label className="check-row">{/* R5: box beside its text */}<input type="checkbox" checked={st.include_inr} onChange={e => setSt({...st, include_inr: e.target.checked})}/><span>{w.stInr}</span></label>}
         <button type="submit" className="secondary">{w.stGo}</button>
       </form>

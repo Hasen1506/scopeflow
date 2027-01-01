@@ -66,7 +66,7 @@ import { SubEventBudgetChart } from './sub-event-budget-chart';
 import { openAdvisorDrawer, useAdvisorAvailable } from '@/app/components/advisor';
 import { api, Skeleton } from '@/app/ui';
 import { useAppLang } from '@/app/components/app-lang-provider';
-import { buildLocalizedRecap } from '@/lib/i18n/app-strings';
+import { buildLocalizedRecap } from '@/lib/i18n/recap';
 import { VAULT_STORAGE_KEY, sealVaultEntry, type VaultDeal } from '@/lib/evidence-vault';
 import ContactDirectoryPicker, { categoryLabel } from '@/app/components/contact-directory-picker';
 import {

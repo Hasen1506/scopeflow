@@ -52,7 +52,7 @@ export function missing(s: Scope): ('title' | 'client' | 'items')[] {
 }
 
 /** Every open question for this draft, in the order they are asked. */
-export function asksFor(s: Scope, today = new Date().toISOString().slice(0, 10)): Ask[] {
+export function asksFor(s: Scope, today = new Date().toISOString().slice(0, 10), say?: Say): Ask[] {
   const pays = senderPays(s), copy = scopeFieldCopy(s), kind = copy.kind, vertical = detectUniversalVerticalForScope(s), about = vertical?.id;
   const words = [s.title, ...itemsOf(s).map(i => i.title)].join(' '), letting = kind === 'rental' || about === 'housing-rent' || RENT.test(words);
   const job = !letting && (!about || !NOT_A_JOB.has(about)), rent = pays && letting, loan = about === 'personal-loans-iou';
@@ -102,10 +102,10 @@ export function asksFor(s: Scope, today = new Date().toISOString().slice(0, 10))
   }
 
   // The traps belong to the side that usually falls into them. Asking a caterer to protect the host would only confuse.
-  const issues = lintScope(s, today).issues, traps = vertical && !!vertical.userPays === pays ? issues.filter(i => i.rule === 'vertical-trap' && i.meta?.safeguardId) : [];
+  const issues = lintScope(s, today, say).issues, traps = vertical && !!vertical.userPays === pays ? issues.filter(i => i.rule === 'vertical-trap' && i.meta?.safeguardId) : [];
   const trap = (i: LintIssue) => {
     const t = vertical!.traps.find(x => x.safeguardId === i.meta!.safeguardId)!;
-    add({id: 'trap:' + t.safeguardId, line: 'notes', kind: 'pick', ask: t.safeguardLabel, why: t.whyItHurts, adds: t.safeguardClause, picks: [{label: 'Add it', apply: b => applySmartFix(b, i)?.next ?? b}, skip(NOT_NEEDED)]});
+    add({id: 'trap:' + t.safeguardId, line: 'notes', kind: 'pick', ask: t.safeguardLabel, why: t.whyItHurts, adds: t.safeguardClause, picks: [{label: 'Add it', apply: (b, say) => applySmartFix(b, i, say)?.next ?? b}, skip(NOT_NEEDED)]});
   };
   traps.filter(i => i.severity !== 'info').forEach(trap);
   for (const i of issues.filter(x => x.rule === 'vague-language')) {

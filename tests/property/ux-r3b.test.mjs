@@ -38,7 +38,7 @@ test('R3-03: plan cards list only enforced limits; shared features are said once
 });
 
 test('R3-16: signed out during the beta, the Free card says the account starts on the beta', () => {
-  assert.match(read('app/plans/upgrade.tsx'), /betaName \? 'Start free \(early access\)' : 'Start free'/);
+  assert.match(read('app/plans/upgrade.tsx'), /betaName \? w\('Start free \(early access\)'\) : w\('Start free'\)/);
 });
 
 test('R3-04: a recorded deposit shows the day it arrived, not when it was written', () => {
@@ -82,13 +82,15 @@ test('R3-06/R3-07/R3-08/R3-13/R3-15/R3-17: notify rule, connect wording, idle sa
   assert.match(cn, /flexWrap: 'wrap'/);
   const connect = read('app/connect/page.tsx');
   assert.ok(!connect.includes('Import Muse draft'));
-  assert.match(connect, /Import a draft \(JSON\)…/);
+  // The page names the button as it is called in the look that is on.
+  assert.match(connect, /import:newLook\?LOOK_STRINGS\[lang\]\.importIt:w\('Import JSON…'\)/);
+  assert.match(read('app/workspace/editor.tsx'), /L\('Import JSON…'\)/); assert.match(read('app/look/start.tsx'), /\{t\.importIt\}/);
   assert.match(read('app/saved-status.tsx'), /style=\{saved \? undefined : \{minHeight: 0, margin: 0\}\}/);
   const ui = read('app/ui.tsx');
   const [, menus] = ui.match(/const (TOOLS=.*);/); // the pages listed in a menu; Templates is marked by its own link only
   assert.ok(!menus.includes('/templates'));
   assert.match(ui, /\{isSignedIn&&<Link href="\/" onClick=\{home\} aria-current=\{path==='\/'\?'page':undefined\}>/);
-  assert.match(read('app/onboarding/page.tsx'), /<fieldset className="section-gap"><legend>Workspace mode/);
+  assert.match(read('app/onboarding/page.tsx'), /<fieldset className="section-gap"><legend>\{w\('Workspace mode'\)\}/);
 });
 
 test('visual #15: an en-US browser on India time starts with Indian defaults', () => {

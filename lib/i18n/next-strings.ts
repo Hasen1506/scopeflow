@@ -3,7 +3,7 @@ import {fill} from './side-strings';
 import type {Next, NextId} from '../stage';
 import type {AppLang} from './core';
 
-type Words = {steps: Record<NextId, readonly [title: string, detail: string]>; still: string; said: string; buttons: Record<string, string>};
+export type Words = {steps: Record<NextId, readonly [title: string, detail: string]>; still: string; said: string; buttons: Record<string, string>};
 
 const HI: Words = {
   still: 'जब तक वे हाँ नहीं कहते, संस्करण {n} ही आपका समझौता है।',
@@ -50,7 +50,7 @@ const TA: Words = {
   },
   buttons: {'Email isn’t set up here yet, so ContractLock can’t send it for you. This copies the review link to paste into your own email or chat.': 'இங்கிருந்து மின்னஞ்சல் அனுப்புவது இன்னும் அமைக்கப்படவில்லை; எனவே ContractLock இதை அனுப்ப முடியாது. இந்தப் பொத்தான் இணைப்பை நகலெடுக்கும்; உங்கள் மின்னஞ்சலிலோ உரையாடலிலோ ஒட்டுங்கள்.', 'Check and confirm': 'பார்த்து உறுதி செய்', 'Copy link for {role}': '{role} இணைப்பை நகலெடு', 'Add payment details': 'பணம் பெறும் விவரம் சேர்', 'Download receipt': 'ரசீதைப் பதிவிறக்கு', 'Read what is missing': 'என்ன குறை என்று படி', 'Read what they said': 'அவர்கள் சொன்னதைப் படி', 'Answer it': 'பதில் சொல்', 'Send a reminder': 'நினைவூட்டு', 'Send for signature': 'கையொப்பத்திற்கு அனுப்பு', 'Copy link to send': 'அனுப்ப இணைப்பை நகலெடு', 'Copy review link': 'இணைப்பை நகலெடு', 'Revise scope': 'வார்த்தைகளை மாற்று', 'Record change order': 'மாற்றத்தை எழுது', 'Restore project': 'மீட்டெடு', 'Go to approval': 'இணைப்புக்குச் செல்'},
 };
-export const NEXT_STRINGS: Record<Exclude<AppLang, 'en'>, Words> = {hi: HI, ta: TA};
+export const NEXT_STRINGS: Record<Exclude<AppLang, 'en'>, Words> = {hi: HI, ta: TA, ar: HI}; // Arabic takes its place when it is loaded (ar-app.ts)
 
 /** The step in the reader's language; English is returned as it is. */
 export function sayNext(next: Next, lang: AppLang): {title: string; detail: string} {

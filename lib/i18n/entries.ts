@@ -5,7 +5,7 @@ import {coSummary, describeEntry, type LedgerEntry} from '../ledger';
 import {formatMoney, type Item} from '../scope';
 import {fromMinor} from '../minor';
 import {formatDay} from '../time';
-import type {Translate} from './core';
+import {signIn, type Translate} from './core';
 
 const sign = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
 /** "Tax" is the word the app uses when the owner named none; a name the owner typed stays as typed. */
@@ -16,7 +16,7 @@ export function sayChange(co: Parameters<typeof coSummary>[0], currency: string,
   return [
     ...co.add_items.map(i => t('change.add', {text: i.title + (i.qty > 1 || i.unit ? ` ×${i.qty}${i.unit ? ' ' + i.unit : ''}` : '')})),
     ...co.remove_item_ids.map(id => t('change.remove', {text: items.find(i => i.id === id)?.title ?? id})),
-    co.fee_delta ? (co.fee_delta > 0 ? '+' : '−') + formatMoney(Math.abs(co.fee_delta), currency) : '',
+    co.fee_delta ? signIn(t('change.days'), co.fee_delta) + formatMoney(Math.abs(co.fee_delta), currency) : '',
     co.days_delta ? t('change.days', {n: sign(co.days_delta)}) : '', co.revisions_delta ? t('change.rounds', {n: sign(co.revisions_delta)}) : '', co.bank_delta ? t('change.bank', {n: sign(co.bank_delta)}) : '',
   ].filter(Boolean).join(' · ');
 }

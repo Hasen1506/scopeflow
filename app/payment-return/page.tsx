@@ -1,4 +1,5 @@
 'use client';
+import {usePages} from '@/app/use-work';
 import Link from 'next/link';
 import {useEffect, useState} from 'react';
 import {Header} from '../ui';
@@ -10,7 +11,7 @@ import {Header} from '../ui';
  * link to return to. That works in a new tab or an in-app browser. Older sessions fall back to the
  * review link kept in this tab's session storage.
  */
-export default function PaymentReturn() {
+export default function PaymentReturn() { const {w} = usePages();
   const [state, setState] = useState<'checking' | 'none' | 'pending'>('checking');
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -26,6 +27,6 @@ export default function PaymentReturn() {
     }, fallback);
   }, []);
   return <><Header /><main id="content" tabIndex={-1} className="shell" aria-busy={state === 'checking'}>
-    {state === 'checking' ? <p role="status">Returning to your scope…</p> : <section className="editor"><h1>Payment</h1><p className="section-gap">If you completed the payment, it appears on your scope’s record once the payment provider confirms it. Open your review link again from the email you received to see it.</p><p className="section-gap"><Link className="secondary" href="/">ContractLock home</Link></p></section>}
+    {state === 'checking' ? <p role="status">{w('Returning to your scope…')}</p> : <section className="editor"><h1>{w('Payment')}</h1><p className="section-gap">{w('If you completed the payment, it appears on your scope’s record once the payment provider confirms it. Open your review link again from the email you received to see it.')}</p><p className="section-gap"><Link className="secondary" href="/">{w('ContractLock home')}</Link></p></section>}
   </main></>;
 }

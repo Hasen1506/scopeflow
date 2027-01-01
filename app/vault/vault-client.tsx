@@ -51,7 +51,7 @@ import {readPrivate, writePrivate} from '@/lib/private-storage';
 import {useAppLang} from '@/app/components/app-lang-provider';
 import {ToRecord} from './to-record';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
-import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
+import {buildLocalizedRecap} from '@/lib/i18n/recap';
 import {saveFile} from '@/lib/download';
 import {localDay} from '@/lib/time';
 
@@ -629,7 +629,7 @@ export default function EvidenceVaultClient() {
                       setEditingDeal(false);
                       setDisputeAmount(deal.paidAmount || deal.totalAmount);
                     }}
-                    className={`w-[250px] shrink-0 snap-start rounded-[var(--r)] border p-3.5 text-left transition lg:w-full ${
+                    className={`w-[250px] shrink-0 snap-start rounded-[var(--r)] border p-3.5 text-start transition lg:w-full ${
                       selected
                         ? 'border-[var(--accent)] bg-[var(--surface-2)] ring-1 ring-[var(--accent)]'
                         : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]'
@@ -933,7 +933,7 @@ export default function EvidenceVaultClient() {
                           <span>
                             <strong>{entry.attachmentName}</strong>
                             {entry.attachmentHash && (
-                              <span className="ml-1 font-mono text-xs text-[var(--ink-3)]">
+                              <span className="ms-1 font-mono text-xs text-[var(--ink-3)]">
                                 ({entry.attachmentHash.slice(0, 12)}…)
                               </span>
                             )}
@@ -1146,7 +1146,7 @@ export default function EvidenceVaultClient() {
                           key={st.stage}
                           type="button"
                           onClick={() => setActiveStageNum(st.stage)}
-                          className={`min-w-[116px] shrink-0 rounded-[var(--r-sm)] border p-2.5 text-left transition sm:min-w-0 ${
+                          className={`min-w-[116px] shrink-0 rounded-[var(--r-sm)] border p-2.5 text-start transition sm:min-w-0 ${
                             active
                               ? 'border-[var(--accent)] bg-[var(--surface-2)] ring-1 ring-[var(--accent)]'
                               : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]'

@@ -1,3 +1,4 @@
+import {rich, said, w} from '@/app/page-words';
 import type {Metadata} from 'next';
 import {headers} from 'next/headers';
 import Link from 'next/link';
@@ -52,19 +53,19 @@ export default async function Plans({searchParams}: Props){
  const operator = !billing.enabled && await operatorView();
  const chosen = cards.some(c => c.id === q.plan) ? q.plan : undefined;
  return <><Header/><main id="content" tabIndex={-1} className="shell">
-  <header className="page-top"><h1>Plans</h1><p className="lead">{billing.enabled ? 'Upgrade any time; your projects and records stay as they are. Cancel and you keep the plan until the end of the paid period.' : <>Every feature is free during early access, so there is nothing to pay yet. Want a paid plan when checkout opens? <Link className="help-link" href="/support">Contact us</Link>.</>} Your clients never pay to review. {currency === 'INR' ? 'Prices include GST.' : 'Prices in US dollars.'}</p></header>
-  {operator && billing.reason && <p className="muted-box" data-testid="operator-billing-note"><strong>Operator note (only you see this):</strong> {billing.reason}</p>}
-  {q.checkout === 'done' && <p className="muted-box" role="status">Payment received. Your plan updates as soon as the payment provider confirms it, usually within a minute.</p>}
-  {q.checkout === 'cancelled' && <p className="muted-box" role="status">Checkout cancelled. Nothing was charged.</p>}
+  <header className="page-top"><h1>{w('Plans')}</h1><p className="lead">{billing.enabled ? w('Upgrade any time; your projects and records stay as they are. Cancel and you keep the plan until the end of the paid period.') : <>{rich('Every feature is free during early access, so there is nothing to pay yet. Want a paid plan when checkout opens? {link}.', {link: <Link className="help-link" href="/support">{w('Contact us')}</Link>})}</>}{' '}{w('Your clients never pay to review.')} {currency === 'INR' ? w('Prices include GST.') : w('Prices in US dollars.')}</p></header>
+  {operator && billing.reason && <p className="muted-box" data-testid="operator-billing-note"><strong>{w('Operator note (only you see this):')}</strong> {billing.reason}</p>}
+  {q.checkout === 'done' && <p className="muted-box" role="status">{w('Payment received. Your plan updates as soon as the payment provider confirms it, usually within a minute.')}</p>}
+  {q.checkout === 'cancelled' && <p className="muted-box" role="status">{w('Checkout cancelled. Nothing was charged.')}</p>}
   {!place.fixed && <nav className="actions section-gap" aria-label="Show prices in">
-   <Link className={currency === 'INR' ? 'primary' : 'secondary'} href="/plans?currency=INR" aria-current={currency === 'INR' ? 'page' : undefined}>Indian rupees</Link>
-   <Link className={currency === 'USD' ? 'primary' : 'secondary'} href="/plans?currency=USD" aria-current={currency === 'USD' ? 'page' : undefined}>US dollars</Link>
+   <Link className={currency === 'INR' ? 'primary' : 'secondary'} href="/plans?currency=INR" aria-current={currency === 'INR' ? 'page' : undefined}>{w('Indian rupees')}</Link>
+   <Link className={currency === 'USD' ? 'primary' : 'secondary'} href="/plans?currency=USD" aria-current={currency === 'USD' ? 'page' : undefined}>{w('US dollars')}</Link>
   </nav>}
-  {beta && <section className="muted-box section-gap" aria-labelledby="h-beta" data-testid="beta-note"><h2 id="h-beta" className="h-sub">{beta.title}</h2><p>{beta.body}</p></section>}
+  {beta && <section className="muted-box section-gap" aria-labelledby="h-beta" data-testid="beta-note"><h2 id="h-beta" className="h-sub">{said(beta.title)}</h2><p>{said(beta.body)}</p></section>}
   <Upgrade currency={currency} enabled={billing.enabled} localDouble={billing.local_double} cards={cards} chosen={chosen} betaName={beta ? activePlan().name : undefined}/>
   {/* R3-03: no feature is gated by plan, so the shared features are said once; the cards list only the limits that differ. */}
-  <section className="section-gap" aria-labelledby="h-all-plans" data-testid="all-plans-include"><h2 id="h-all-plans" className="h-sub">All plans include</h2><ul className="bullets">{ALL_PLANS_INCLUDE.map(f => <li key={f}>{f}</li>)}</ul><p className="fine">Plans differ only in the limits on each card.</p></section>
-  <p className="fine section-gap">Deposits you ask a client for are separate from your plan: they go straight to your own payment account. See the <Link className="help-link" href="/terms">terms</Link>.</p>
-  <p className="fine section-gap"><Link className="help-link" href="/">Back to projects</Link></p>
+  <section className="section-gap" aria-labelledby="h-all-plans" data-testid="all-plans-include"><h2 id="h-all-plans" className="h-sub">{w('All plans include')}</h2><ul className="bullets">{ALL_PLANS_INCLUDE.map(f => <li key={f}>{said(f)}</li>)}</ul><p className="fine">{w('Plans differ only in the limits on each card.')}</p></section>
+  <p className="fine section-gap">{rich('Deposits you ask a client for are separate from your plan: they go straight to your own payment account. See the {link}.', {link: <Link className="help-link" href="/terms">{w('terms')}</Link>})}</p>
+  <p className="fine section-gap"><Link className="help-link" href="/">{w('Back to projects')}</Link></p>
  </main></>;
 }

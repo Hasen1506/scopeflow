@@ -10,6 +10,7 @@ import {formatMoney} from '@/lib/currency';
 import {copyText} from '@/lib/clipboard';
 import {exponentOf, fromMinor} from '@/lib/minor';
 import {sayError, translator, type Lang, type Translate} from '@/lib/i18n';
+import {apart} from '@/lib/i18n/core';
 import {payLinkFor, payLinks} from '@/lib/pay-links';
 import styles from './pay-block.module.css';
 
@@ -112,7 +113,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
     </div>
     {options.money.deposit.due > 0 && <p className={options.money.deposit.covered ? styles.ok : styles.summary} data-testid="pay-deposit-state">{options.money.deposit.covered ? tr('pay.depositCovered', {amount: fmt(options.money.deposit.due, c)}) : tr('pay.depositDue', {amount: fmt(options.money.deposit.due - options.money.deposit.paid, c)})}</p>}
     {!targets.length || !target ? <p className={styles.ok} role="status">{tr('pay.nothing')}</p> : <>
-      {targets.length > 1 && <div className={styles.targets} role="group" aria-label={tr('pay.what')}>{targets.map(t => <button key={keyOf(t)} type="button" className={styles.target} aria-pressed={keyOf(t) === keyOf(target)} onClick={() => setPick(keyOf(t))}>{nameOf(t, tr, !options.money.net_minor)} · {fmt(t.open_minor, c)}</button>)}</div>}
+      {targets.length > 1 && <div className={styles.targets} role="group" aria-label={tr('pay.what')}>{targets.map(t => <button key={keyOf(t)} type="button" className={styles.target} aria-pressed={keyOf(t) === keyOf(target)} onClick={() => setPick(keyOf(t))}>{nameOf(t, tr, !options.money.net_minor)} · {apart(nameOf(t, tr, !options.money.net_minor), fmt(t.open_minor, c))}</button>)}</div>}
       {notFound && <p className={styles.warn} role="status" data-testid="claim-not-found">{tr('pay.notFound', {payee: payee.charAt(0).toUpperCase() + payee.slice(1), amount: fmt(notFound.amount_minor, notFound.currency), ref: notFound.utr})}</p>}
       {/* Reported and not yet confirmed: showing the ways to pay again would invite paying twice. */}
       {!waiting && options.upi && uri ? <div className={styles.upi}>

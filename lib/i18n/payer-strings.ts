@@ -501,4 +501,4 @@ const ta: PayerStrings = {
   },
 };
 
-export const PAYER_STRINGS: Record<AppLang, PayerStrings> = {en, hi, ta};
+export const PAYER_STRINGS: Record<AppLang, PayerStrings> = /* Arabic is put here when it is first wanted (ar-app.ts) */ {en, hi, ta, ar: en}; // Arabic takes its place when it is loaded (ar-app.ts)

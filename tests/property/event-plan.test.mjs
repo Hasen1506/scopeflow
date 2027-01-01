@@ -1,4 +1,5 @@
 // The plan of an event in the new look: days, places, people, and what someone types for money.
+import '../../lib/i18n/ar-app.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

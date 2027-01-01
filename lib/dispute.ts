@@ -32,7 +32,7 @@ export function renderSection63Pdf(m: Section63Model): Uint8Array {
   const page = () => { doc.addPage(); y = doc.height - MARGIN; doc.text(MARGIN, 28, `ContractLock dispute pack · BSA 2023 s.63 certificate template · project ${m.project_id}`, {size: 7, gray: 0.45}); };
   const need = (h: number) => { if (y - h < 60) page(); };
   const para = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, gap = 4, indent = 0} = {}) => {
-    for (const line of wrap(text, W - indent, size, font)) { need(size + 3); doc.text(MARGIN + indent, y - size, line, {size, font, gray}); y -= size + 3; }
+    for (const line of wrap(text, W - indent, size, font)) { need(size + 3); doc.text(MARGIN + indent, y - size, line, {size, font, gray, width: W - indent}); y -= size + 3; }
     y -= gap;
   };
   const heading = (text: string) => { need(34); y -= 10; doc.text(MARGIN, y - 9, text.toUpperCase(), {size: 8.5, font: 'bold', gray: 0.3}); y -= 14; doc.line(MARGIN, y, MARGIN + W, y); y -= 8; };

@@ -1,6 +1,7 @@
 // Writing an agreement on their page: which questions are asked, of whom, in what order, and that answering always
 // gets to the end (docs/new-look.md, NL-53). Pure, seeded.
 import '../support/fc-setup.mjs';
+import * as AR from '../../lib/i18n/ar-work.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
@@ -98,7 +99,7 @@ test('every question, reason, choice and clause is there in Hindi and Tamil', ()
   }
   assert.ok(lines.size > 80, String(lines.size));
   const own = x => /^[\d₹$€£.,\s]+$/.test(x), bad = [];
-  for (const x of lines) if (!own(x) && x !== 'SEO') for (const lang of ['hi', 'ta']) if (sayText({WORK, SAID}, lang, x) === x) bad.push(lang + ': ' + x);
+  for (const x of lines) if (!own(x) && x !== 'SEO') for (const lang of ['hi', 'ta', 'ar']) if (sayText(lang === 'ar' ? AR : {WORK, SAID}, lang, x) === x) bad.push(lang + ': ' + x);
   assert.deepEqual(bad, []);
 });
 

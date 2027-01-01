@@ -24,10 +24,10 @@ test('visual #6: the banner drops the deposit conflict once it is fixed, and kee
 
 test('C62/C24/C39/C63: account errors sit by their section; one placeholder while loading', () => {
   const page = src('app/account/page.tsx');
-  for (const e of ['loadError', 'modeError', 'settingsError', 'profileError', 'keyError']) assert.match(page, new RegExp(`\\{${e}&&`), `${e} rendered`);
-  assert.match(page, /checking\?<div className="account-loading"><Skeleton/);
+  for (const e of ['loadError', 'modeError', 'settingsError', 'profileError', 'keyError']) assert.match(page, new RegExp(`\\{${e} ?&&`), `${e} rendered`);
+  assert.match(page, /checking ?\? ?<div className="account-loading"><Skeleton/);
   assert.match(page, /id="profile-block"/);
-  assert.match(page, /Type DELETE to confirm<input[^\n]*disabled={busy} autoFocus\/>/);
+  assert.match(page, /\{w\('Type DELETE to confirm'\)\}<input[^\n]*disabled={busy} autoFocus\/>/);
   assert.match(page, /id="gate-key"/, 'BUG-9 gate text is still server-rendered');
 });
 
@@ -35,7 +35,7 @@ test('C30: the account page is called Settings in the menu, the title and the pa
   assert.match(src('app/ui.tsx'), /ACCOUNT=\['\/account',/);
   assert.match(src('lib/i18n/app-strings.ts'), /accountLinks: \[\s*\{title: 'Settings'/);
   assert.match(src('app/account/layout.tsx'), /title: 'Settings — ContractLock'/);
-  assert.match(src('app/account/page.tsx'), /<h1>Settings<\/h1>/);
+  assert.match(src('app/account/page.tsx'), /<h1>\{w\('Settings'\)\}<\/h1>/);
   for (const f of ['app/ui.tsx', 'app/account/page.tsx', 'app/invoice-panel.tsx', 'app/site-footer.tsx', 'app/retention-settings.tsx', 'app/privacy/page.tsx']) assert.ok(!src(f).includes('Data controls'), f);
 });
 

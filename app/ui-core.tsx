@@ -3,7 +3,7 @@
 // The few pieces every page needs. Kept apart from ui.tsx (header menus, dialogs, the scope sheet) so that
 // the footer and the client's pages do not load the owner's interface.
 import Link from 'next/link';
-import {LANG_STORAGE_KEY} from '@/lib/i18n/core';
+import {LANG_STORAGE_KEY,isAppLang} from '@/lib/i18n/core';
 import {pageAccountHeaders} from '@/lib/auth/page-account';
 import {heardFrom} from '@/lib/server-clock';
 
@@ -12,7 +12,7 @@ export function Mark(){return <span className="mark" aria-hidden="true"><svg vie
 export function Brand({beta=false,href='/',onClick,prefetch}:{beta?:boolean;href?:string;/** False where the reader is not on their way to the workspace: following the link would otherwise download it now. */prefetch?:false;onClick?:(e:React.MouseEvent)=>void}){return <Link className="brand" prefetch={prefetch} href={href} onClick={onClick} aria-label="ContractLock home"><Mark/><span className="mark-slips" aria-hidden="true"/><span className="wordmark">Contract<em>Lock</em></span>{beta&&<span className="beta">EARLY ACCESS</span>}</Link>;}
 export type ApiError=Error&{status?:number;code?:string;data?:Record<string,unknown>};
 /** The server's message in the language of the owner's app. The client's pages translate their own (lib/i18n/errors.ts). */
-async function inAppLanguage(path:string,message:string){if(/^\/api\/(review|cosign|payments)\//.test(path))return message;try{const lang=localStorage.getItem(LANG_STORAGE_KEY);return lang==='hi'||lang==='ta'?(await import('@/lib/i18n/owner-errors')).sayOwnerError(message,lang):message;}catch{return message;}}
+async function inAppLanguage(path:string,message:string){if(/^\/api\/(review|cosign|payments)\//.test(path))return message;try{const lang=localStorage.getItem(LANG_STORAGE_KEY);return lang!=='en'&&isAppLang(lang)?(await import('@/lib/i18n/owner-errors')).sayOwnerError(message,lang):message;}catch{return message;}}
 /** The request got no answer at all: no connection, or it dropped on the way. */
 const NO_ANSWER='You are offline, or the connection dropped. Nothing you typed is lost; try again once you are connected.';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers read endpoint-specific JSON shapes

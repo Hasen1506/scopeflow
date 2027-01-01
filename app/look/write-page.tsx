@@ -57,7 +57,7 @@ export function WritePage({w}: {w: Ws}) {
   const root = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null);
   const own = scopeFieldCopy(draft), copy = sayCopy(own, say), today = localToday();
 
-  const openAsks = useMemo(() => asksFor(draft, today).filter(a => !skipped.has(a.id)), [draft, today, skipped]);
+  const openAsks = useMemo(() => asksFor(draft, today, say).filter(a => !skipped.has(a.id)), [draft, today, say, skipped]);
   const same = (line: LineId) => line === open || (line === 'items' && !!open?.startsWith('item:'));
   const ask = held?.ask ?? (asking ? openAsks.find(a => !same(a.line)) : undefined), left = openAsks.length, must = missing(draft);
   const text = held?.text ?? '';
@@ -100,7 +100,7 @@ export function WritePage({w}: {w: Ws}) {
     flushSync(() => { setPast(p => [...p, {id: a.id, before, after}]); if (forget) setSkipped(x => new Set(x).add(a.id)); setHeld(null); setNeeded(false); setFresh(sameContent(before, after) ? null : a.line); });
     focusCard();
   };
-  const stillOpen = (a: Ask, d: Scope) => asksFor(d, today).some(x => x.id === a.id);
+  const stillOpen = (a: Ask, d: Scope) => asksFor(d, today, say).some(x => x.id === a.id);
   const next = () => {
     if (!ask) return;
     // Their own words count as an answer even when they do not contain a word we would recognise; only nothing usable is sent back.
@@ -218,7 +218,7 @@ export function WritePage({w}: {w: Ws}) {
       <p className={s.count}>{ask.must ? must.length === 1 ? L('One thing is needed') : must.length ? L('{n} things are needed', {n: must.length}) : L('That is all that is needed') : left === 1 ? L('Last question') : L('{n} questions left', {n: left})}</p>
       <h2 id="ask-h" tabIndex={-1}>{say(ask.ask)}</h2>
       {ask.why && <p id="ask-why">{say(ask.why)}</p>}
-      {ask.adds && <blockquote>{ask.adds}</blockquote>}
+      {ask.adds && <blockquote>{say(ask.adds)}</blockquote>}
       {choicesFirst && choices}
       {ask.kind !== 'pick' && <div className={s.reply}>
         {ask.kind === 'text' && (ask.must ? <input value={text} maxLength={160} placeholder={ask.hint && say(ask.hint)} autoComplete="off" {...says} onChange={e => typed(e.target.value)} onKeyDown={enter} /> : <textarea rows={2} maxLength={500} placeholder={choicesFirst ? L('Or in your own words') : L('In your own words')} value={text} {...says} onChange={e => typed(e.target.value)} onKeyDown={enter} />)}

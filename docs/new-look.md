@@ -57,7 +57,7 @@ the rest of the money before the work is done.
 | NL-45 | Asha | "When is the label design ready?" was called new work, asking for "ready", with a price to fill in | Read as a question about the agreed work |
 | NL-46 | Asha | A payment recorded on the page did not move "still to invoice" until the next visit | It moves at once |
 | NL-47 | Asha, in Hindi or Tamil | A refused invoice, payment or refund said why in English | Said in Hindi and Tamil, with its own figures |
-| NL-48 | Asha, in Hindi or Tamil | The form where an agreement is written, its clarity check, the project settings, the retainer, pop-ups and refusals were still English | All of it in Hindi and Tamil, in both looks. Clauses the check suggests are shown as they will be written into the agreement, and stay in English |
+| NL-48 | Asha, in Hindi or Tamil | The form where an agreement is written, its clarity check, the project settings, the retainer, pop-ups and refusals were still English | All of it in Hindi and Tamil, in both looks. Clauses the check suggests were in English at first; they are now written in the language of the agreement |
 | NL-49 | Asha, in the older look | The Projects list, its stages and "All insights" were English whatever the language | In Hindi and Tamil too |
 | NL-50 | Asha | A one-click fix read "Add Add a clause…", and some warnings gave figures nobody could show a source for ("#1 scam", "25–40%") | The label is the clause's own name; the warnings say what can go wrong, without a figure |
 | NL-51 | Asha | Starting from "Rent & Deposits" set off the app's own warning that the line "sounds plural" | Each start names one piece of work, such as "Flat or room rent" |

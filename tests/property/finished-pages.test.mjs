@@ -31,7 +31,7 @@ test('a new draft starts in the currency of the reader’s country, and that alo
 });
 
 test('Tamil and Hindi are never letter-spaced: tracking pulls joined letters apart', () => {
-  assert.match(readFileSync('app/globals.css', 'utf8'), /:lang\(ta\),:lang\(hi\)\{letter-spacing:normal!important\}/);
+  assert.match(readFileSync('app/globals.css', 'utf8'), /:lang\(ta\),:lang\(hi\),:lang\(ar\)\{letter-spacing:normal!important\}/);
 });
 
 test('a refused delivery is settled by a later delivery of the same milestone, or of the whole project, and by nothing else', () => {

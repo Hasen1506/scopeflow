@@ -15,5 +15,5 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .row label { flex: 1 1 140px; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }
-.table th, .table td { border-bottom: 1px solid var(--rule); padding: 6px 4px; text-align: left; }
-.table td.num, .table th.num { text-align: right; }
+.table th, .table td { border-bottom: 1px solid var(--rule); padding: 6px 4px; text-align: start; }
+.table td.num, .table th.num { text-align: end; }

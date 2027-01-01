@@ -1,5 +1,6 @@
 // The audit of 29 December 2026, area "pages": pages, what they keep while you work, accessibility, languages and PDFs.
 import '../support/ts-resolve.mjs';
+import '../../lib/i18n/ar-app.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
@@ -274,7 +275,7 @@ test('UX-14: the message for WhatsApp has the deposit of the agreement, to the p
 });
 test('UX-14: what fails is said or let go, never left hanging', () => {
   assert.match(src('app/plans/upgrade.tsx'), /Your plan could not be loaded/); assert.match(src('app/share/share-client.tsx'), /\{shared: 'link'\}\)\)\.catch\(/);
-  assert.match(src('app/verify/check-saved-copy.tsx'), /catch \{ setError\('That photo could not be read/); assert.doesNotMatch(src('app/look/you-page.tsx'), /Promise\.all/);
+  assert.match(src('app/verify/check-saved-copy.tsx'), /catch \{ setError\(w\('That photo could not be read/); assert.doesNotMatch(src('app/look/you-page.tsx'), /Promise\.all/);
   assert.equal(src('app/review/[token]/review.tsx').match(/addEventListener\('online'/g).length, 1); assert.match(src('app/review/[token]/review.tsx'), /if \(online\.current\) return;/);
 });
 
@@ -296,7 +297,7 @@ test('I18N-02: every pop-up goes through the reader’s language, and those of t
 test('I18N-02: the footer, the sign-out question, the looks and the currencies are in the reader’s language', async () => {
   assert.doesNotMatch(src('app/site-footer.tsx'), />[A-Z][a-z]+[^<{]*<\/(?:Link|h2|p|a|label)>/); assert.doesNotMatch(src('app/sign-out.tsx'), />[A-Z][a-z]+ [^<{]*</);
   const {getAppStrings} = await lib('i18n/app-strings');
-  for (const lang of ['hi', 'ta']) for (const [id, name] of Object.entries(getAppStrings(lang).nav.lookNames)) assert.notEqual(name, getAppStrings('en').nav.lookNames[id]);
+  for (const lang of ['hi', 'ta', 'ar']) for (const [id, name] of Object.entries(getAppStrings(lang).nav.lookNames)) assert.notEqual(name, getAppStrings('en').nav.lookNames[id]);
   const {currencyName, currencyList} = await lib('currency'); assert.equal(currencyName(currencyList[0], 'en'), currencyList[0].name); assert.match(currencyName({code: 'INR', name: 'Indian rupee'}, 'ta'), /\p{Script=Tamil}/u);
 });
 

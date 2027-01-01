@@ -1,4 +1,5 @@
 'use client';
+import {dirOf} from '@/lib/i18n/core';
 import {ClientFooter} from './client-footer';
 import Link from 'next/link';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
@@ -270,7 +271,7 @@ export default function Review({token, first, early = null}: {token: string; fir
     <KeptHere token={token} side={side} check={data?.kept_check ?? null} signer={scope.signer ?? ''} name={name || (scope.signer ?? '')} setName={setName} readonly={ro.readonly} t={t} onChanged={load} /></>;
   return <>
     <ClientHeader lang={lang} onLang={chooseLang} />
-    <main id="content" tabIndex={-1} lang={lang} data-client-page="" className={'review-shell ' + styles.shell} aria-busy={!scope && !problem} style={brandInk.rule ? {['--brand-accent' as string]: brandInk.rule} : undefined}>
+    <main id="content" tabIndex={-1} lang={lang} dir={dirOf(lang)} data-client-page="" className={'review-shell ' + styles.shell} aria-busy={!scope && !problem} style={brandInk.rule ? {['--brand-accent' as string]: brandInk.rule} : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the owner logo is small, fixed-height and content-addressed; next/image adds nothing */}
       {brand && (brand.logo_url || brand.name) && <div className={'client-brand no-print' + (brand.color ? ' has-accent' : '')}>{brand.logo_url ? <img src={brand.logo_url} alt={brand.name || 'Logo'} height={40} /> : <strong style={brandInk.text ? {color: brandInk.text} : undefined}>{brand.name}</strong>}{brand.logo_url && brand.name && <span className="quiet">{brand.name}</span>}</div>}
       {!scope && !problem && (early ? <>

@@ -24,7 +24,7 @@ import {formatMoney, itemsOf, type Scope} from '@/lib/scope';
 import {computable, totals} from '@/lib/money';
 import {useAppLang} from './app-lang-provider';
 import {useWork} from '@/app/use-work';
-import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
+import {buildLocalizedRecap} from '@/lib/i18n/recap';
 
 type Props = {
   open: boolean;
@@ -34,7 +34,7 @@ type Props = {
 };
 
 function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
-  const {lang} = useAppLang(), {w: L} = useWork();
+  const {lang} = useAppLang(), {w: L, t} = useWork();
   const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
   const [reviewerName, setReviewerName] = useState(scope.client || '');
   const [consent, setConsent] = useState(false);
@@ -146,6 +146,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
               scope={safeScope}
               version={version}
               status={decision?.kind ?? 'pending'}
+              t={t}
             />
           </div>
 

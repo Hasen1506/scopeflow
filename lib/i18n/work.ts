@@ -1,16 +1,21 @@
 // The words of the working panels (changes, money, invoices, approval) in the app's other languages, keyed by the
 // English sentence: what an English reader sees is the key itself, and a key without a translation does not compile
 // (work-strings.ts). The book is loaded only for a reader who needs it.
-import type {AppLang} from './core';
+import {apart, type AppLang} from './core';
+import type {PAGES} from './page-strings';
 import type {SAID, WORK} from './work-strings';
 
 export type WorkKey = keyof typeof WORK;
-export type Book = {WORK: Readonly<Record<string, readonly [hi: string, ta: string]>>; SAID: Readonly<Record<string, readonly [hi: string, ta: string]>>};
+/** The pages around the workspace: settings, plans, templates, help, sign-in (page-strings.ts). */
+export type PageKey = keyof typeof PAGES;
+/** Hindi and Tamil share a book; Arabic has one of its own, with the words alone. */
+type Words = string | readonly [hi: string, ta: string];
+export type Book = {WORK: Readonly<Record<string, Words>>; SAID: Readonly<Record<string, Words>>};
 export type SaidKey = keyof typeof SAID;
 type Vars = Record<string, string | number>;
 
-const put = (text: string, vars: Vars = {}) => text.replace(/\{(\w+)\}/g, (all, k: string) => k in vars ? String(vars[k]) : all);
-const pick = (pair: readonly [string, string] | undefined, lang: AppLang) => pair && (lang === 'hi' ? pair[0] : pair[1]);
+const put = (text: string, vars: Vars = {}) => text.replace(/\{(\w+)\}/g, (all, k: string) => k in vars ? apart(text, vars[k]) : all);
+const pick = (said: Words | undefined, lang: AppLang) => typeof said === 'string' ? said : said && (lang === 'hi' ? said[0] : said[1]);
 
 export function sayWork(book: Book | null, lang: AppLang, key: string, vars?: Vars): string {
   return put((lang !== 'en' && pick(book?.WORK[key], lang)) || key, vars);
@@ -53,6 +58,6 @@ function known(book: Book, lang: AppLang, text: string): string | null {
 }
 /** The language a message is written in, as far as its letters tell: an answer to it is written in the same one. */
 export function scriptOf(text: string): AppLang {
-  const n = (r: RegExp) => text.match(r)?.length ?? 0, hi = n(/\p{Script=Devanagari}/gu), ta = n(/\p{Script=Tamil}/gu);
-  return Math.max(hi, ta) <= n(/[a-z]/gi) ? 'en' : hi >= ta ? 'hi' : 'ta';
+  const n = (r: RegExp) => text.match(r)?.length ?? 0, hi = n(/\p{Script=Devanagari}/gu), ta = n(/\p{Script=Tamil}/gu), ar = n(/\p{Script=Arabic}/gu), most = Math.max(hi, ta, ar);
+  return most <= n(/[a-z]/gi) ? 'en' : most === hi ? 'hi' : most === ta ? 'ta' : 'ar';
 }
