@@ -174,7 +174,11 @@ test('MON-PAY-01 / MON-PAY-04 / JOB-05 / SEC-06: reconcile second capture, stale
   sharedBreaker.success('resend');
   let prevRemind = [], remindOwner = null;
   try {
-    const p3 = await project(A, 'Queued reminder', {approve: true});
+    // In rupees, like the invoice below: an invoice in another currency than the agreement's is not chased.
+    const made = await call('/api/scopes', {method: 'POST', cookie: A.cookie, body: scope('Queued reminder', {currency: 'INR'})});
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    const p3 = {project_id: made.json.scope.project_id};
+    await decide(made.json.scope.token, 'approved');
     const uid3 = (await db.query('SELECT owner FROM scopeflow.projects WHERE id=$1', [p3.project_id])).rows[0].owner;
     remindOwner = uid3;
     const invId = randomUUID();
