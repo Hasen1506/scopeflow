@@ -10,7 +10,7 @@ import {signEvidence} from '@/lib/otp';
 import {cosignMessage} from '@/lib/cosign';
 import {zoneOrUtc} from '@/lib/time';
 import {canonical, evidenceStatement, maskAddress} from '@/lib/evidence';
-import {checkDecisionProof, signingBlocked, signingUnavailable} from '@/lib/identity';
+import {checkDecisionProof, releaseDecisionProof, signingBlocked, signingUnavailable} from '@/lib/identity';
 import {IN_FORCE} from '@/lib/ledger-server';
 import {resolveCosignToken, roleDestination} from '@/lib/cosign-server';
 import {recordEvidence} from '@/lib/record-evidence';
@@ -68,21 +68,23 @@ export async function POST(request: Request, ctx: Ctx) {
     // A role with an address proves control of it with a code bound to this role (M14).
     const proof = await checkDecisionProof({versionId: r.id, requireOtp: !!dest, otpSession: parsed.data.otp_session, action: 'cosign', target: r.cosigner_id});
     if (!proof.ok) return json({error: proof.error.replace('your email', 'your address'), code: proof.code}, proof.status);
+    const release = () => releaseDecisionProof(r.id, parsed.data.otp_session, proof);
     const anchor = await anchorOf(r);
     const verifiedTo = proof.evidence && dest ? maskAddress(dest.channel, dest.to) : null;
     const identity = proof.evidence ? {identity: proof.evidence, identity_signature: await signEvidence(`${anchor}:cosign:${r.cosigner_id}`, proof.evidence), verified_to: verifiedTo} : {};
     const signed = new Date().toISOString();
     const cosign = {cosigner_id: r.cosigner_id, role: r.role, signer: parsed.data.signer, signed};
     const signature = await sealRecord(await cosignMessage(anchor, cosign));
-    if (!signature && signingBlocked()) return signingUnavailable();
+    if (!signature && signingBlocked()) { await release(); return signingUnavailable(); }
     const context = await decisionContext(request, r.owner, {channel: 'cosign_link', acknowledged: true, content_sha256: contentHash, ...identity});
     try {
       // AGR-04: under the lock an approval takes, so a version replaced since the check above is not countersigned.
       const saved = await db().prepare(`INSERT INTO version_cosigns (id,project_id,version,cosigner_id,role,signer,signed,signature,context) SELECT ?,?,?,?,?,?,?,?,?
         WHERE EXISTS (SELECT 1 FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.id=? AND v.status='approved' AND v.revoked=0 AND v.version=${IN_FORCE})`)
         .bind(crypto.randomUUID(), r.project_id, r.version, r.cosigner_id, r.role, cosign.signer, signed, signature, JSON.stringify(context), r.id).lock('scopeflow:project:' + r.project_id).run();
-      if (!saved.meta.changes) return json({error: 'Only the current approved version can be countersigned.', code: 'not_approved'}, 409);
+      if (!saved.meta.changes) { await release(); return json({error: 'Only the current approved version can be countersigned.', code: 'not_approved'}, 409); }
     } catch (e) {
+      await release();
       if (String(e).includes('UNIQUE') || String(e).includes('duplicate')) return json({error: `${r.role} has already countersigned this version.`, code: 'already_signed'}, 409);
       if (String(e).includes('closed this account')) return json({error: 'The creator closed their ContractLock account; this record is read-only.', code: 'account_closed'}, 409);
       throw e;

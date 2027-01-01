@@ -188,10 +188,11 @@ export async function drainNotifyEvents({projectId, limit = 20, budgetMs = 20_00
       // More tries than allowed: the server died in every one of them.
       const outcome: NotifyOutcome = e.attempts > MAX_ATTEMPTS ? {event: e.event, delivered: false, channel: 'log', status: 'failed', reason: 'error'} : await deliverNotify(e.event, {project_id: e.project_id, data: {seq: Number(e.ref)}});
       const after = afterNotify(outcome, e);
-      await db().prepare("UPDATE scopeflow.notify_events SET status=?, attempts=?, next_attempt=?, processed=? WHERE id=? AND status='pending'").bind(after.status, after.attempts, after.next, iso(), id).run();
+      await db().prepare("UPDATE scopeflow.notify_events SET status=?, attempts=?, next_attempt=?, processed=? WHERE id=? AND status='pending' AND attempts=?").bind(after.status, after.attempts, after.next, iso(), id, e.attempts).run();
       out.push(outcome);
     } catch (e) { console.error('[scopeflow:notify] a queued notice failed', id, e instanceof Error ? e.message : 'unknown'); }
   }
-  if (!projectId) await retryDue();
+  const left = budgetMs - (Date.now() - begun);
+  if (!projectId && left > 0) await retryDue(25, process.env, left);
   return out;
 }

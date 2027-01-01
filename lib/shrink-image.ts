@@ -31,12 +31,13 @@ async function draw(file: Blob, quality = 0.82): Promise<Blob | null> {
  */
 export async function readyToKeep(file: File): Promise<Ready | {why: 'type' | 'size'}> {
   const pdf = file.type === 'application/pdf';
-  if (!pdf && file.type && !file.type.startsWith('image/')) return {why: 'type'};
+  if (file.type === 'image/svg+xml' || (!pdf && file.type && !file.type.startsWith('image/'))) return {why: 'type'};
   if (file.size > (pdf ? SIDE_FILE_BYTES : ORIGINAL_BYTES)) return {why: 'size'};
   if (pdf) return {name: file.name.slice(-160), blob: file, sha256: await hex(await file.arrayBuffer())};
   let drawn = await draw(file);
-  if (drawn && drawn.size > SIDE_FILE_BYTES) drawn = await draw(file, 0.5);
-  if (!drawn) return {why: 'type'};
+  const tooBig = !!(drawn && drawn.size > SIDE_FILE_BYTES);
+  if (tooBig) drawn = await draw(file, 0.5);
+  if (!drawn) return {why: tooBig ? 'size' : 'type'};
   if (drawn.size > SIDE_FILE_BYTES) return {why: 'size'};
   return {name: file.name.replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 150) + '.jpg', blob: drawn, sha256: await hex(await file.arrayBuffer())};
 }

@@ -65,25 +65,40 @@ const CURVE = {'2a8648ce3d030107': ['P-256', 32], '2b81040022': ['P-384', 48], '
 /** Whether `t.token` is a signed timestamp over `t.digest` at `t.gen_time`: {state: 'valid' | 'invalid' | 'unsupported', by}. */
 async function checkToken(t) {
   try {
-    const raw = atob(t.token), root = der(Uint8Array.from(raw, c => c.charCodeAt(0)));
+    const raw = atob(t.token), bytes = Uint8Array.from(raw, c => c.charCodeAt(0)), root = der(bytes);
+    if (root.all.length !== bytes.length || root.kids.length !== 2 || root.kids[1].id !== 160 || root.kids[1].kids.length !== 1) return {state: 'invalid'};
     // Every part is read from its one place: a date anywhere else in the token is not signed.
-    const signedData = root.kids[1].kids[0], [, , encap] = signedData.kids, infos = signedData.kids.at(-1), signer = infos.kids[0], info = encap.kids[1].kids[0];
-    if (!isOid(root.kids[0], PKCS7 + '02') || !isOid(encap.kids[0], PKCS9 + '100104') || encap.id !== 48 || info.id !== 4 || infos.id !== 49 || infos.kids.length !== 1) return {state: 'invalid'};
-    const [, , imprint, , time] = der(info.body).kids, date = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\.\d+)?Z$/.exec(String.fromCharCode(...time.body));
+    const signedData = root.kids[1].kids[0];
+    if (signedData.kids.length < 4) return {state: 'invalid'};
+    const [, algs, encap] = signedData.kids, infos = signedData.kids.at(-1), signer = infos.kids[0];
+    if (!isOid(root.kids[0], PKCS7 + '02') || encap.id !== 48 || encap.kids.length !== 2 || !isOid(encap.kids[0], PKCS9 + '100104') || encap.kids[1].id !== 160 || encap.kids[1].kids.length !== 1) return {state: 'invalid'};
+    const info = encap.kids[1].kids[0];
+    if (info.id !== 4 || infos.id !== 49 || infos.kids.length !== 1 || algs.id !== 49 || !algs.kids.length) return {state: 'invalid'};
+    const parsedInfo = der(info.body);
+    if (parsedInfo.all.length !== info.body.length) return {state: 'invalid'};
+    const [, , imprint, , time] = parsedInfo.kids, date = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\.\d+)?Z$/.exec(String.fromCharCode(...time.body));
     if (HASH[hex(imprint.kids[0].kids[0].body)] !== 'SHA-256' || hex(imprint.kids[1].body) !== t.digest || !date) return {state: 'invalid'};
-    if (Date.parse(`${date[1]}-${date[2]}-${date[3]}T${date[4]}:${date[5]}:${date[6]}${date[7] ?? ''}Z`) !== Date.parse(t.gen_time)) return {state: 'invalid'};
+    const dt = new Date(`${date[1]}-${date[2]}-${date[3]}T${date[4]}:${date[5]}:${date[6]}${date[7] ?? ''}Z`);
+    if (Number.isNaN(dt.getTime()) || dt.getUTCFullYear() !== Number(date[1]) || dt.getUTCMonth() + 1 !== Number(date[2]) || dt.getUTCDate() !== Number(date[3])
+      || dt.getUTCHours() !== Number(date[4]) || dt.getUTCMinutes() !== Number(date[5]) || dt.getUTCSeconds() !== Number(date[6])
+      || dt.getTime() !== Date.parse(t.gen_time)) return {state: 'invalid'};
     // The signer's certificate: the one named by issuer and serial number, and by its own fingerprint.
+    if (signer.kids[1]?.id !== 48 || signer.kids[1].kids.length !== 2) return {state: 'invalid'};
     const [issuer, serial] = signer.kids[1].kids, certs = signedData.kids.find(k => k.id === 160)?.kids ?? [];
     const fields = c => { const tbs = c.kids[0].kids; return tbs.slice(tbs[0].id === 160 ? 1 : 0); };
-    const named = certs.filter(c => hex(fields(c)[0].all) === hex(serial.all)), cert = named.find(c => hex(fields(c)[2].all) === hex(issuer.all)) ?? named[0];
+    const named = certs.filter(c => hex(fields(c)[0].all) === hex(serial.all)), cert = named.find(c => hex(fields(c)[2].all) === hex(issuer.all));
     const algorithm = HASH[hex(signer.kids[2].kids[0].body)], attrs = signer.kids.find(k => k.id === 160), signature = signer.kids.find(k => k.id === 4).body;
     const attribute = oid => attrs.kids.find(a => isOid(a.kids[0], PKCS9 + oid))?.kids[1].kids[0];
     const digest = async (name, bytes) => hex(new Uint8Array(await crypto.subtle.digest(name, bytes)));
-    if (!cert || !algorithm || !isOid(attribute('03') ?? encap.kids[0], PKCS9 + '100104') || hex(attribute('04').body) !== await digest(algorithm, info.body)) return {state: 'invalid'};
+    if (!cert || !algorithm || !isOid(attribute('03'), PKCS9 + '100104') || hex(attribute('04').body) !== await digest(algorithm, info.body)) return {state: 'invalid'};
+    let sawCertId = false;
     for (const [oid, usual] of [['10020c', 'SHA-1'], ['10022f', 'SHA-256']]) {
       const id = attribute(oid)?.kids[0].kids[0].kids;
-      if (id && hex(id.find(k => k.id === 4).body) !== await digest(id[0].id === 48 ? HASH[hex(id[0].kids[0].body)] : usual, cert.all)) return {state: 'invalid'};
+      if (!id) continue;
+      sawCertId = true;
+      if (hex(id.find(k => k.id === 4).body) !== await digest(id[0].id === 48 ? HASH[hex(id[0].kids[0].body)] : usual, cert.all)) return {state: 'invalid'};
     }
+    if (!sawCertId) return {state: 'invalid'};
     const subject = fields(cert)[4], spki = fields(cert)[5], [type, parameters] = spki.kids[0].kids;
     const by = subject.kids.map(k => k.kids[0]).find(a => isOid(a.kids[0], '550403')), curve = CURVE[hex(parameters?.body ?? [])];
     let scheme, value = signature;
@@ -140,7 +155,7 @@ async function checkSide(side, ring, seal, add) {
     if (hidden) add('Private entries', 'pass', `${hidden} private ${hidden === 1 ? 'entry is' : 'entries are'} in the chain by fingerprint only.`);
     // Only a private entry, and the removal of its copy, may be without contents; once shown it is not private.
     const shown = new Set(entries.filter(e => e.kind === 'shown').map(e => e.payload?.ref_seq));
-    leftOut(entries.filter(e => e.payload === null && (e.kind === 'kept' ? shown.has(e.seq) : e.kind !== 'file_removed')), add);
+    leftOut(entries.filter(e => e.payload === null && (e.kind === 'kept' ? shown.has(e.seq) : e.kind !== 'file_removed' || shown.size > 0)), add);
   }
   const c = side.checkpoint;
   if (!c) add('Length of what was kept', 'warn', 'No sealed count: entries could be missing from the end.');
@@ -258,7 +273,8 @@ async function checkRecord(record, options, checks, add) {
   }
   if (record.checkpoint) {
     const c = record.checkpoint;
-    if (c.project_id !== p || c.count !== entries.length || c.head !== (broken ? c.head : prev)) add('Length of the record', 'fail', `The sealed count says ${c.count} entries, but this file has ${entries.length}.`);
+    if (broken) add('Length of the record', 'fail', 'The chain is broken, so its final fingerprint cannot be checked.');
+    else if (c.project_id !== p || c.count !== entries.length || c.head !== prev) add('Length of the record', 'fail', `The sealed count says ${c.count} entries, but this file has ${entries.length}.`);
     else seal('Length of the record', await checkSignature(ring, `scopeflow-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}, so none can be dropped from this copy.`);
   } else if (f.status === 'approved') add('Length of the record', 'warn', 'No sealed count: entries could be missing from the end.');
   if (expect) {
@@ -279,7 +295,7 @@ async function checkRecord(record, options, checks, add) {
     seal(`Countersignature (${c.role})`, await checkSignature(ring, message, c.signature), `"${c.signer}" countersigned on ${c.signed}.`, c.signed);
   }
   for (const t of record.timestamps ?? []) {
-    await checkStamp(t, digests.get(t.subject)?.has(t.digest) || entries.some(e => 'ledger:' + e.seq === t.subject && e.hash === t.digest), add);
+    await checkStamp(t, digests.get(t.subject)?.has(t.digest) || entries.some(e => 'ledger:' + e.seq === t.subject && e.hash === t.digest && e.baseline_version <= d.version), add);
   }
   if (side) await checkSide(side, ring, seal, add);
   if (expectSide) sideContains('What was kept, compared with your earlier copy');

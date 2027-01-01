@@ -81,6 +81,7 @@ ${text.trim() || '(No typed text — inspect the attached image carefully and tr
       model: CAREFUL_MODELS.gemini,
       contents: {parts},
       config: {
+        maxOutputTokens: 2048,
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,

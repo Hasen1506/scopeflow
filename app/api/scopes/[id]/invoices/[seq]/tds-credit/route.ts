@@ -2,6 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {json, body, safeOrigin, allowWrite, failure} from '@/lib/server';
 import {loadLedger} from '@/lib/ledger-server';
 import {appendMoneyEntry} from '@/lib/ledger-hooks';
+import {checkEntry} from '@/lib/ledger';
+import {entryContext} from '@/lib/ledger-math';
 import {projectFor, withLockedLedger} from '@/lib/invoice-api';
 import {invoicingState, type Sql} from '@/lib/invoice-server';
 import {amountProblem, fromMinorOf, toMinorOf} from '@/lib/invoice';
@@ -37,6 +39,11 @@ export async function POST(request: Request, ctx: Ctx) {
       const bad = amountProblem(c.amount, v.currency);
       if (bad) return {error: json({error: bad, code: 'invalid_amount'}, 400)};
       const amount = toMinorOf(c.amount, v.currency), entry = {amount_minor: amount, currency: v.currency, invoice_number: v.number, section: s.docs.invoices.find(i => i.row.seq === v.seq)?.content.tds?.section_2025 ?? '', certificate: c.certificate_no, credited: c.received, note: `Form ${c.form}, ${c.quarter}`};
+      // MON-06: validate agreement currency and date bounds before inserting so an invalid request never leaves an orphan row + 503.
+      if (l.baseline && l.content && l.agreement) {
+        const problem = checkEntry('tds_credit', entry, l.content, l.agreement, 'owner', entryContext(p.row.timezone, l.baseline.decided));
+        if (problem) return {error: json({error: problem, code: v.currency !== l.content.currency ? 'currency_mismatch' : 'invalid_date'}, v.currency !== l.content.currency ? 409 : 400)};
+      }
       const known = (await tx.unsafe('SELECT id,amount_minor,certificate_no,received FROM scopeflow.tds_credits WHERE project_id=$1 AND invoice_seq=$2', [id, v.seq])).find(r => certificateKey(String(r.certificate_no)) === c.certificate_no);
       if (known) {
         const ref = 'tds:' + known.id;

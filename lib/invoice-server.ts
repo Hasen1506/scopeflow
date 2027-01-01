@@ -195,7 +195,7 @@ export function capToBalance(views: InvoiceView[], balance: number, currency: st
   return views.map(v => {
     const open = toMinorOf(v.open, currency), ask = Math.min(open, left);
     left -= ask;
-    return ask === open ? v : {...v, open: fromMinorOf(ask, currency), billed_open: v.open, ...(ask === 0 ? {overdue: false, days_overdue: 0, ...(v.covered > 0 ? {status: 'paid' as const} : {})} : {})};
+    return ask === open ? v : {...v, open: fromMinorOf(ask, currency), open_with_tds: fromMinorOf(Math.max(0, toMinorOf(v.open_with_tds, currency) - (open - ask)), currency), billed_open: v.open, ...(ask === 0 ? {overdue: false, days_overdue: 0, ...(v.covered > 0 ? {status: 'paid' as const} : {})} : {})};
   });
 }
 
@@ -316,7 +316,8 @@ type MsmedInput = {profile: MsmeProfile | null; contract_date: string | null; ti
  */
 export function acceptanceFor<A extends AcceptanceDoc>(acceptances: A[], milestone: string | null, today: string): A | null {
   const whole = acceptances.filter(a => !a.milestone_id).at(-1), own = milestone ? acceptances.filter(a => a.milestone_id === milestone).at(-1) : undefined;
-  if (own && (!whole || acceptanceDay(own, today).day)) return own;
+  void today;
+  if (own) return own;
   return whole ?? (milestone ? null : acceptances.at(-1) ?? null);
 }
 /**

@@ -38,10 +38,10 @@ type Job = {
 };
 /** In the order they run. What a client is waiting for goes first. */
 export const JOBS: Record<string, Job> = {
-  notify: {every: 10, run: async () => { const sent = await drainNotifyEvents({limit: 100}); await pruneBodies(); return {processed: sent.length, delivered: sent.filter(r => r.delivered).length, failed: sent.filter(r => r.status === 'failed').length}; }},
+  notify: {every: 10, run: async () => { const sent = await drainNotifyEvents({limit: 100, budgetMs: 8_000}); await pruneBodies(); return {processed: sent.length, delivered: sent.filter(r => r.delivered).length, failed: sent.filter(r => r.status === 'failed').length}; }},
   heads: {every: 6 * 60, run: async () => { const d = await publishDigest(yesterday()); return {date: d.date, projects: d.projects, signed: !!d.signature, timestamped: !!d.tsa_token}; }},
   reminders: {every: 4 * 60, run: origin => sendReminders(sql(), {origin, quietAtNight: true})},
-  reconcile: {every: 6 * 60, run: async () => { const r = await reconcilePayments(); return {repaired: r.repaired, checked: r.checked, unreachable: r.unreachable, refunds: r.refunds.length, failed: r.checked ? 0 : r.unreachable}; }},
+  reconcile: {every: 6 * 60, run: async () => { const r = await reconcilePayments(); return {repaired: r.repaired, checked: r.checked, unreachable: r.unreachable, refunds: r.refunds.length, inbox_failed: r.inbox.failed, failed: r.unreachable + r.inbox.failed}; }},
   retention: {every: 20 * 60, run: () => applyRetention(sql())},
   housekeeping: {every: 20 * 60, run: housekeeping},
   analytics: {every: 20 * 60, run: async () => { const r = await exportAnalytics(); if (r.error) throw new Error(r.error); return r; }},
@@ -63,10 +63,13 @@ export async function claim(job: string, every: number, now = Date.now()): Promi
 export const outcomeOf = (detail: unknown): 'ok' | 'failed' => Number((detail as {failed?: unknown} | null)?.failed) > 0 ? 'failed' : 'ok';
 
 export type JobResult = {job: string; status: 'ok' | 'failed'; detail: unknown};
-/** Runs what is due, one after another, and starts nothing new after `budgetMs`. */
+/** Runs what is due, one after another (least-recently-run first so no fast job starves older ones), starting nothing new after `budgetMs`. */
 export async function runDueJobs(origin: string, {budgetMs = 20_000}: {budgetMs?: number} = {}): Promise<JobResult[]> {
   const begun = Date.now(), done: JobResult[] = [];
-  for (const [job, {every, run}] of Object.entries(JOBS)) {
+  const lastRows = await db().prepare('SELECT job, max(started) AS last_started FROM scopeflow.cron_runs GROUP BY job').all<{job: string; last_started: string}>();
+  const lastBy = new Map(lastRows.results.map(r => [r.job, r.last_started]));
+  const ordered = Object.entries(JOBS).sort(([a], [b]) => (lastBy.get(a) ?? '').localeCompare(lastBy.get(b) ?? ''));
+  for (const [job, {every, run}] of ordered) {
     if (Date.now() - begun > budgetMs) break;
     const id = await claim(job, every);
     if (!id) continue;

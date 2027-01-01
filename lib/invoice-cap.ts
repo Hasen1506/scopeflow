@@ -2,6 +2,7 @@ import type {AdvanceAdjusted, InvoiceContent, Invoiceable} from './invoice';
 import type {ReceiptVoucherContent} from './receipt-voucher';
 import type {CreditNoteContent} from './credit-note';
 import type {Acceptance} from './msmed';
+import {mulDiv} from './minor';
 
 // WS-03 (C2, H11, H12): the pure part of the invoicing documents of a project: the loaded documents,
 // which invoices are cancelled by credit notes, which advances are still to be adjusted, and the cap
@@ -23,7 +24,7 @@ export function unadjustedAdvances(docs: Docs, currency?: string): AdvanceAdjust
   for (const v of docs.vouchers) {
     if (currency && v.content.currency !== currency) continue;
     // What earlier invoices adjusted is gone, and so is money that was given back; only the rest is still an advance.
-    const u = used.get(v.seq) ?? {taxable: 0, total: 0}, back = Math.min(v.refunded ?? 0, v.amount), back_taxable = v.amount > 0 ? Math.round(v.taxable * back / v.amount) : 0;
+    const u = used.get(v.seq) ?? {taxable: 0, total: 0}, back = Math.min(v.refunded ?? 0, v.amount), back_taxable = v.amount > 0 ? mulDiv(v.taxable, BigInt(back), BigInt(v.amount)) : 0;
     const total = v.amount - u.total - back, taxable = Math.min(total, Math.max(0, v.taxable - u.taxable - back_taxable));
     if (total <= 0) continue;
     out.push({seq: v.seq, number: v.number, issued: v.issued.slice(0, 10), taxable, tax: total - taxable, total});

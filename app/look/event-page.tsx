@@ -114,14 +114,18 @@ function AskAll({start, rows, getYes, onAsked}: {/** A day was just changed in t
   if (!can.length) return <><p>{p.noneToAsk}</p>{cannot[0] && <button type="button" className={s.fill} onClick={() => getYes(cannot[0].v)}>{p.getYes}: {cannot[0].v.vendorName}</button>}</>;
   async function ask(e: FormEvent) {
     e.preventDefault(); setBusy(true); setProblems([]); setDone(false);
+    let sentAny = false;
     try {
-      const asked = await askEveryone(to.map(r => r.deal!.project_id), projects => api('/api/side-ask', post({projects, group, question: {topic, text, wants_price: price}})) as Promise<{asked: {project_id: string; seq?: number; error?: string}[]}>);
+      const asked = await askEveryone(to.map(r => r.deal!.project_id), projects => api('/api/side-ask', post({projects, group, question: {topic, text, wants_price: price}})) as Promise<{asked: {project_id: string; seq?: number; error?: string}[]}>, () => { sentAny = true; });
       const failed = asked.filter(a => !a.seq);
       setProblems(failed.map(a => fill(p.askedNot, {who: to.find(r => r.deal!.project_id === a.project_id)?.v.vendorName ?? '', why: a.error ?? ''})));
       // The same question may be sent again to whoever was missed: one group never asks anyone twice.
       if (!failed.length) { setTopic(''); setText(''); setGroup(newGroup()); setOff([]); setDone(true); }
       await onAsked();
-    } catch (x) { setProblems([(x as Error).message]); } finally { setBusy(false); }
+    } catch (x) {
+      if (sentAny) await onAsked().catch(() => {});
+      setProblems([(x as Error).message]);
+    } finally { setBusy(false); }
   }
   return (
     <form className={s.askAll} onSubmit={ask} data-testid="ask-all">

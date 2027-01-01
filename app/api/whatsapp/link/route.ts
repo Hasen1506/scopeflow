@@ -53,12 +53,17 @@ export async function POST(request: Request) {
     if (!input.success) return json({error: 'Provide your WhatsApp number in international format and accept the consent text, or the 6-digit code.', consent: CONSENT}, 400);
     const {phone} = input.data;
     if (!await allowWrite('wa-link:' + user.userId, 3)) return json({error: 'Too many codes. Try again in a minute.'}, 429);
-    const prior = await db().prepare('SELECT sent,created FROM scopeflow.wa_link_codes WHERE owner=?').bind(user.userId).first<{sent: number; created: string}>();
-    const recent = prior && Date.now() - Date.parse(prior.created) < 3600_000;
-    if (recent && prior.sent >= 3) return json({error: 'You asked for 3 codes in the last hour. Try again later.', code: 'code_limit'}, 429);
+    const nowMs = Date.now(), now = new Date(nowMs).toISOString(), cutoff = new Date(nowMs - 3600_000).toISOString();
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    await db().prepare('INSERT INTO scopeflow.wa_link_codes AS c (owner,phone,code_hash,expires,attempts,sent,created) VALUES (?,?,?,?,0,1,?) ON CONFLICT (owner) DO UPDATE SET phone=excluded.phone, code_hash=excluded.code_hash, expires=excluded.expires, attempts=0, sent=CASE WHEN ? THEN c.sent+1 ELSE 1 END, created=CASE WHEN ? THEN c.created ELSE excluded.created END')
-      .bind(user.userId, phone, hash(user.userId, phone, code), new Date(Date.now() + 600_000).toISOString(), new Date().toISOString(), !!recent, !!recent).run();
+    // JOB-16d: check and increment under one locked statement so concurrent requests cannot exceed 3 codes/hour.
+    const kept = await db().prepare(`INSERT INTO scopeflow.wa_link_codes AS c (owner,phone,code_hash,expires,attempts,sent,created) VALUES (?,?,?,?,0,1,?)
+      ON CONFLICT (owner) DO UPDATE SET phone=excluded.phone, code_hash=excluded.code_hash, expires=excluded.expires, attempts=0,
+        sent=CASE WHEN c.created::timestamptz > ?::timestamptz THEN c.sent+1 ELSE 1 END,
+        created=CASE WHEN c.created::timestamptz > ?::timestamptz THEN c.created ELSE excluded.created END
+      WHERE c.created::timestamptz <= ?::timestamptz OR c.sent < 3 RETURNING sent`)
+      .bind(user.userId, phone, hash(user.userId, phone, code), new Date(nowMs + 600_000).toISOString(), now, cutoff, cutoff, cutoff)
+      .lock('scopeflow:wa-link:' + user.userId).first<{sent: number}>();
+    if (!kept) return json({error: 'You asked for 3 codes in the last hour. Try again later.', code: 'code_limit'}, 429);
     try {
       const sent = await sendOtpMessage('whatsapp', phone, code, {title: 'linking WhatsApp', idempotencyKey: `scopeflow-walink-${user.userId}-${Date.now()}`});
       return json({sent: true, to: maskPhone(phone), channel: sent.channel, expires_in: 600});

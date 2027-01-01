@@ -14,7 +14,7 @@ const NAME = /^projects\/[\w:.-]+\/locations\/[\w-]+\/keyRings\/[\w-]+\/cryptoKe
 /** A stand-in for tests, accepted only when the app itself runs on this machine. */
 function emulator(env: Env) {
   const url = env.SCOPEFLOW_KMS_EMULATOR?.trim();
-  if (!url) return null;
+  if (!url || env.RENDER || env.K_SERVICE || env.CLOUD_RUN_JOB || env.FLY_APP_NAME || env.RAILWAY_ENVIRONMENT) return null;
   try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.APP_URL ?? '').hostname) ? url.replace(/\/$/, '') : null; } catch { return null; }
 }
 export function kmsConfig(env: Env = process.env): KmsConfig | null {

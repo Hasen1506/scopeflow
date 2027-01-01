@@ -1,11 +1,12 @@
 import {z} from 'zod';
 import {appendFileSync} from 'node:fs';
+import {lockKey, type Sql} from '@/db/client';
+import {getConnection} from '@/db/connection.mjs';
 import {db, json, body, safeOrigin, ownerAuth, allowWrite, failure} from '@/lib/server';
 import {clientEmailSchema} from '@/lib/mail';
 import {contactMessage} from '@/lib/contact';
 import {sealRecord} from '@/lib/signing';
 import {otpDevMode} from '@/lib/otp';
-import {endClientCodes} from '@/lib/otp-server';
 import {notify} from '@/lib/notify';
 import {getUser} from '@/lib/auth/server';
 import {dayInZone, maskAddress} from '@/lib/evidence';
@@ -54,20 +55,30 @@ export async function POST(request: Request, ctx: Ctx) {
     // "On file since" speaks of the address codes go to, so a change of the other one leaves it as it is.
     const since = (field === 'email') === ((p.otp_channel ?? 'email') === 'email') ? (next ? at : null) : p.contact_since;
     let notice: {event: string; to: string | null; delivered: boolean; channel: string} = {event: 'contact_changed_old_address', to: record.from_masked, delivered: false, channel: 'none'};
-    await db().batch([
-      db().prepare(`UPDATE projects SET ${field === 'email' ? 'client_email' : 'client_phone'}=?,contact_since=? WHERE id=? AND owner=?`).bind(next, since, id, auth.user),
-      endClientCodes(id, at),
-      db().prepare('INSERT INTO scopeflow.contact_history (id,project_id,field,from_masked,to_masked,reason,at,signature,notice) VALUES (?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(), id, field, record.from_masked, record.to_masked, record.reason, at, signature, JSON.stringify(old ? {event: notice.event, to: notice.to, outbox: `${notice.event}:${id}:${at}`} : notice)),
-    ]);
+    const savedNotice = old && field === 'email' ? {event: notice.event, to: notice.to, outbox: `${notice.event}:${id}:${at}`} : notice;
+    // JOB-14: lock the project and re-check the snapshot so concurrent contact/OTP edits never overwrite or leave stale history.
+    const conflict = await getConnection().begin(async (tx: Sql) => {
+      await tx.unsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockKey('project', id)]);
+      const cur = (await tx.unsafe('SELECT client_email,client_phone,contact_since,require_otp,otp_channel,owner_deleted FROM scopeflow.projects WHERE id=$1 AND owner=$2', [id, auth.user]))[0];
+      if (!cur || cur.owner_deleted !== null) return 'missing';
+      const curOld = field === 'email' ? cur.client_email : cur.client_phone;
+      if ((curOld ?? null) !== (old ?? null) || (cur.contact_since ?? null) !== (p.contact_since ?? null) || Boolean(cur.require_otp) !== Boolean(p.require_otp) || (cur.otp_channel ?? null) !== (p.otp_channel ?? null)) return 'changed';
+      await tx.unsafe(`UPDATE scopeflow.projects SET ${field === 'email' ? 'client_email' : 'client_phone'}=$1,contact_since=$2 WHERE id=$3 AND owner=$4`, [next, since, id, auth.user]);
+      await tx.unsafe("UPDATE scopeflow.review_otps SET expires=least(expires,$1),consumed=coalesce(consumed,$1) WHERE action<>'cosign' AND version_id IN (SELECT id FROM scopeflow.versions WHERE project_id=$2)", [at, id]);
+      await tx.unsafe('INSERT INTO scopeflow.contact_history (id,project_id,field,from_masked,to_masked,reason,at,signature,notice) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [crypto.randomUUID(), id, field, record.from_masked, record.to_masked, record.reason, at, signature, JSON.stringify(savedNotice)]);
+      return null;
+    });
+    if (conflict === 'missing') return json({error: 'Project not found.'}, 404);
+    if (conflict === 'changed') return json({error: 'The contact changed while saving. Reload and try again.', code: 'conflict'}, 409);
     // JOB-14: the old address hears about it only once the change is saved. The history row cannot change
-    // afterwards, so it names the outbox row (its dedupe key) that says what became of the email.
-    if (old) {
-      const sent = await notify('contact_changed_old_address', {project_id: id, owner: auth.user, to: old, data: {title, field, from_masked: record.from_masked, to_masked: record.to_masked, at, reason: record.reason, reply_to: owner?.email ?? null, text}}).catch(() => null);
+    // afterwards, so email changes name the outbox row (its dedupe key) that says what became of the email.
+    if (old && field === 'email') {
+      const sent = await notify('contact_changed_old_address', {project_id: id, owner: auth.user, to: old, data: {title, field, from_masked: record.from_masked, to_masked: record.to_masked, at, reason: record.reason, reply_to: owner?.email ?? null, text}})
+        .catch(e => { console.error('ContractLock contact-change notice failed', JSON.stringify({project_id: id, error: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200)})); return null; });
       notice = {...notice, delivered: !!sent?.delivered, channel: sent?.channel ?? 'log'};
-      // Local/CI only: the mail stub log (the same dev log one-time codes go to), so tests can read the notice.
-      // integration: with WS-06's mail router a CI stub provider can report delivered; log the notice in dev mode either way
-      if (otpDevMode() && process.env.SCOPEFLOW_OTP_DEV_LOG) { try { appendFileSync(process.env.SCOPEFLOW_OTP_DEV_LOG, JSON.stringify({kind: 'notice', event: 'contact_changed_old_address', project_id: id, to: old, text, at}) + '\n'); } catch { /* dev log only */ } }
     }
+    // Local/CI only: the mail stub log (the same dev log one-time codes go to), so tests can read the notice.
+    if (old && otpDevMode() && process.env.SCOPEFLOW_OTP_DEV_LOG) { try { appendFileSync(process.env.SCOPEFLOW_OTP_DEV_LOG, JSON.stringify({kind: 'notice', event: 'contact_changed_old_address', project_id: id, to: old, text, at}) + '\n'); } catch { /* dev log only */ } }
     return json({changed: true, field, contact_since: since, contact_history: {...record, signature}, notice});
   } catch (e) {
     if (String(e).includes('closed this account')) return json({error: 'This account is closed; the project is read-only.', code: 'account_closed'}, 409);

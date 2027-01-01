@@ -16,7 +16,7 @@ export const BODY_LIMITS = {json: 24_000, oauth: 8_000, webhook: 256 * 1024, sha
  * before anything is read; a body without one is read as a stream and cancelled at the limit.
  * A request without a body gives an empty array.
  */
-export async function readBytes(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBytes(request: Request | Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const declared = Number(request.headers.get('content-length') || 0);
   if (declared > limit) throw new BodyTooLarge(limit);
   const reader = request.body?.getReader();
@@ -51,8 +51,19 @@ export function parseJson(text: string): ReturnType<typeof JSON.parse> {
  * JSON.parse for a message somebody else sent (e-mail, WhatsApp): NUL characters are left out rather
  * than refused, because the provider would only send the same message again.
  */
+function stripNul(v: unknown): unknown {
+  if (typeof v === 'string') return v.replaceAll('\0', '');
+  if (Array.isArray(v)) return v.map(stripNul);
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) out[k.replaceAll('\0', '')] = stripNul(val);
+    return out;
+  }
+  return v;
+}
 export function parseMessageJson(text: string): ReturnType<typeof JSON.parse> {
-  return text.includes('\\u0000') ? JSON.parse(text, (_, v) => typeof v === 'string' ? v.replaceAll('\0', '') : v) : JSON.parse(text);
+  const parsed = JSON.parse(text);
+  return text.includes('\\u0000') || text.includes('\0') ? stripNul(parsed) : parsed;
 }
 
 /** A form body (multipart or urlencoded) parsed only after it was read within `limit` bytes. */

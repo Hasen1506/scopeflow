@@ -41,8 +41,10 @@ export function typedAmount(text: string): number | null {
   if (spaced && !/^\d{1,3}(\s+\d{2,3})*\s+\d{3}([.,]\d*)?$/.test(spaced)) return null;
   let v = text.trim().toLowerCase().replace(/[^\d.,a-z\u0900-\u0bff]/g, '');
   if (!v) return 0;
+  // UX-07: check dot-thousands ("Rp 500.000", "500.000 IDR", "500.000 VND", "500.000 CLP") before stripping trailing currency codes.
+  if (/\d+\.\d{3}(?:idr|vnd|clp|pyg|krw|jpy|cop)$/.test(v)) return null;
+  if (/^(?!rs|inr|usd|eur|gbp)[a-z][^\d]*\d+\.\d{3}(?:$|[a-z])/.test(v)) return null;
   v = v.replace(BEHIND, '$1');
-  if (/^(?!rs|inr|usd|eur|gbp)[a-z][^\d]*\d+\.\d{3}$/.test(v)) return null; // "Rp 500.000" is thousands there and a decimal here
   const many = /(lakhs?|lacs?|l|लाख|லட்சம்|crores?|cr|करोड़|கோடி|k|हज़ार|हजार|ஆயிரம்)$/.exec(v)?.[1] ?? '';
   v = v.slice(0, v.length - many.length).replace(IN_FRONT, '');
   if (/^[\d.]+,\d{1,2}$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(/,/g, '');
@@ -69,9 +71,13 @@ export const putPerson = (c: EventCollection, v: EventVendor): EventCollection =
 // ---- One question to many people ---------------------------------------------------------------------
 /** UX-04: the server takes 20 people per call, so everyone chosen is asked 20 at a time. One group never asks anyone twice. */
 export const ASK_AT_ONCE = 20;
-export async function askEveryone<A>(ids: string[], send: (part: string[]) => Promise<{asked: A[]}>): Promise<A[]> {
+export async function askEveryone<A>(ids: string[], send: (part: string[]) => Promise<{asked: A[]}>, onSent?: (count: number) => void): Promise<A[]> {
   const out: A[] = [];
-  for (let i = 0; i < ids.length; i += ASK_AT_ONCE) out.push(...(await send(ids.slice(i, i + ASK_AT_ONCE))).asked);
+  for (let i = 0; i < ids.length; i += ASK_AT_ONCE) {
+    const batch = (await send(ids.slice(i, i + ASK_AT_ONCE))).asked;
+    out.push(...batch);
+    if (batch.length) onSent?.(out.length);
+  }
   return out;
 }
 /** UX-04: what the answers add up to, per currency: people agreed in another currency are not left out of the sum in silence. */

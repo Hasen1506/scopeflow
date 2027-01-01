@@ -44,7 +44,7 @@ export const normalizeTds = (t: TdsInput): Tds => ({section_2025: t.section_2025
  * the nearest minor unit otherwise. `taxable` is in minor units. Pure.
  */
 export function tdsAmount(taxable: Minor, rate_pct: number, currency = 'INR'): Minor {
-  if (!Number.isSafeInteger(taxable) || taxable <= 0 || !(rate_pct > 0)) return 0;
+  if (!Number.isSafeInteger(taxable) || taxable <= 0 || !Number.isFinite(rate_pct) || rate_pct <= 0 || rate_pct > 100) return 0;
   const {digits, scale} = parseDecimal(rate_pct); // exact, however many decimals the rate has
   const unit = currency === 'INR' ? BigInt(100) : BigInt(1);
   return safe(divRound(BigInt(taxable) * digits, BigInt(100) * BigInt(10) ** BigInt(scale) * unit) * unit);

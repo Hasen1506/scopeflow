@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
+import {lockKey} from '@/db/client';
 import {db, json, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/server';
 import {checkEntry, deliveriesOf, payloadSchemas} from '@/lib/ledger';
 import {appendEntries, loadLedger, LedgerConflict} from '@/lib/ledger-server';
@@ -78,7 +79,8 @@ export async function POST(request: Request, ctx: Ctx) {
     if (acceptedOn) entries.push({kind: 'delivery_accepted', actor: 'owner',
       payload: payloadSchemas.delivery_accepted.parse({accepted: acceptedOn, evidence: a.evidence.slice(0, 500), delivery_seq: seq, note: `Delivered on ${a.delivered_on}${a.milestone_id ? `; milestone ${a.milestone_id}` : ''}${a.objection_on ? `; objection on ${a.objection_on}, removed on ${acceptedOn}` : ''}.`})});
     const first = known ? null : checkEntry('delivery', entries[0].payload, l.content, l.agreement, 'owner', {deliveries});
-    const problem = first ?? (known && acceptedOn ? checkEntry('delivery_accepted', entries.at(-1)!.payload, l.content, l.agreement, 'owner', {deliveries}) : null);
+    const deliveriesAfter = known ? deliveries : [...deliveries, {seq, delivered: a.delivered_on, ...(a.milestone_id ? {milestone_id: a.milestone_id} : {}), note: a.evidence.slice(0, 1000), state: 'open' as const, by: '', on: '', reason: '', answer_seq: null}];
+    const problem = first ?? (acceptedOn ? checkEntry('delivery_accepted', entries.at(-1)!.payload, l.content, l.agreement, 'owner', {deliveries: deliveriesAfter}) : null);
     if (problem) return json({error: problem}, /already/.test(problem) ? 409 : 400);
     // A repeated press adds no second copy: the newest one is what counts, and it could hide the client's answer.
     const facts = [id, a.milestone_id ?? null, a.delivered_on, a.accepted_on ?? null, a.objection_on ?? null, a.objection_removed_on ?? null], now = new Date().toISOString();
@@ -86,7 +88,7 @@ export async function POST(request: Request, ctx: Ctx) {
       .bind(randomUUID(), p.auth.user, ...facts, a.evidence, now, ...(entries.length ? [] : facts.slice(0, 3)));
     try {
       if (entries.length) await appendEntries({baseline: l.baseline, expectedHead: l.head, entries, also: [copy]});
-      else await copy.run();
+      else await copy.lock(lockKey('project', id)).run();
     } catch (e) {
       if (!(e instanceof LedgerConflict)) { console.error('ContractLock delivery_accepted ledger write failed', JSON.stringify({project_id: id, error: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200)})); throw e; }
       return json({error: e.message}, e.message.includes('supports') ? 429 : 409);

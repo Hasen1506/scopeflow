@@ -53,6 +53,10 @@ export async function verifyCode(t: {versionId: string; channel: OtpChannel; des
   const session = secret();
   // Single use: only the first correct submission wins (verified IS NULL in the WHERE clause).
   const marked = await db().prepare('UPDATE review_otps SET verified=?,session_hash=? WHERE id=? AND verified IS NULL AND attempts < ? RETURNING id').bind(new Date(now).toISOString(), await hash(session), otp.id, OTP_MAX_ATTEMPTS).first<{id: string}>();
-  if (!marked) return json({error: 'This code was already used. Send a new one.', code: 'otp_used'}, 409);
+  if (!marked) {
+    const cur = await db().prepare('SELECT attempts,verified FROM review_otps WHERE id=?').bind(otp.id).first<{attempts: number; verified: string | null}>();
+    if (cur && cur.verified === null && cur.attempts >= OTP_MAX_ATTEMPTS) return json({error: 'Too many wrong codes. Send a new one.', code: 'otp_locked'}, 429);
+    return json({error: 'This code was already used. Send a new one.', code: 'otp_used'}, 409);
+  }
   return json({verified: true, otp_session: session, email: maskAddress(t.channel, t.destination), channel: t.channel});
 }
