@@ -19,8 +19,8 @@ export async function housekeeping() {
     // Meta stops repeating a message after a week.
     db().prepare('DELETE FROM scopeflow.wa_seen WHERE created < ?').bind(new Date(now - 30 * 86400_000).toISOString()),
     db().prepare('DELETE FROM review_otps o WHERE o.created < ? AND NOT EXISTS (SELECT 1 FROM versions v JOIN projects p ON p.id=v.project_id WHERE v.id=o.version_id AND p.legal_hold)').bind(new Date(now - OTP_KEEP_DAYS * 86400_000).toISOString()),
-    // MON-PAY-02: kept a week after the account was closed, for a payment that was under way (migration 0037).
-    db().prepare("DELETE FROM scopeflow.payment_accounts a USING scopeflow.owner_tombstones t WHERE t.owner=a.owner AND a.status='disconnected' AND a.disconnected_at<=t.deleted AND a.disconnected_at < ?").bind(new Date(now - 7 * 86400_000).toISOString()),
+    // MON-PAY-02: kept at least a week after the account was closed, and longer (up to 30 days) while an unpaid order could still settle.
+    db().prepare("DELETE FROM scopeflow.payment_accounts a USING scopeflow.owner_tombstones t WHERE t.owner=a.owner AND a.status='disconnected' AND a.disconnected_at<=t.deleted AND a.disconnected_at < ? AND NOT EXISTS (SELECT 1 FROM scopeflow.payments x WHERE x.account_id=a.id AND x.status='created' AND x.created::timestamptz > ?::timestamptz)").bind(new Date(now - 7 * 86400_000).toISOString(), new Date(now - 30 * 86400_000).toISOString()),
   ]);
   return { idempotency_keys: keys.meta.changes, oauth_codes: codes.meta.changes, oauth_tokens: tokens.meta.changes, cron_runs: runs.meta.changes, unkept_files: files.meta.changes, whatsapp_ids: seen.meta.changes, one_time_codes: otps.meta.changes, closed_payment_accounts: accounts.meta.changes };
 }

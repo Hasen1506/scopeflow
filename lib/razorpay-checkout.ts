@@ -11,7 +11,7 @@ function loadCheckout() {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${CHECKOUT_SRC}"]`);
     const s = existing ?? document.createElement('script');
     const fail = () => { checkoutLoading = null; s.remove(); reject(new Error('Razorpay Checkout could not be loaded.')); };
-    s.addEventListener('load', () => resolve(), {once: true});
+    s.addEventListener('load', () => { if ((window as unknown as {Razorpay?: unknown}).Razorpay) resolve(); else fail(); }, {once: true});
     s.addEventListener('error', fail, {once: true});
     if (!existing) { s.src = CHECKOUT_SRC; s.async = true; document.head.appendChild(s); }
   });

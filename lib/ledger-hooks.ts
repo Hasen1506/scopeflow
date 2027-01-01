@@ -23,6 +23,8 @@ export type AppendEntryOptions = {
   /** Ignored: the current head is read on every attempt. Kept so Phase 0 callers compile. */
   expectedHead?: string;
   kind: EntryKind; payload: unknown; actor: Actor; ref?: string | null; context?: unknown;
+  /** Optional statements run atomically in the same locked transaction as the ledger insert. */
+  also?: ReturnType<ReturnType<typeof db>['prepare']>[];
 };
 export type MoneyEntryErrorCode = 'not_money_kind' | 'invalid_payload' | 'no_approved_baseline' | 'conflict';
 export class MoneyEntryError extends Error {
@@ -63,7 +65,7 @@ export async function appendMoneyEntry(opts: AppendEntryOptions, {attempts = 5}:
     const parsed = payloadSchemas[opts.kind as keyof typeof payloadSchemas].safeParse(payload);
     if (!parsed.success) throw new MoneyEntryError(parsed.error.issues.map(i => `${i.path.join('.') || opts.kind}: ${i.message}`).join('; '), 'invalid_payload');
     try {
-      const entry = await appendEntry({baseline: current, expectedHead: await head(projectId), kind: opts.kind, payload: parsed.data, actor: opts.actor, ref: opts.ref, context: opts.context});
+      const entry = await appendEntry({baseline: current, expectedHead: await head(projectId), kind: opts.kind, payload: parsed.data, actor: opts.actor, ref: opts.ref, context: opts.context, also: opts.also});
       return {...entry, ...(payload.order_baseline !== undefined ? {order_baseline: payload.order_baseline as number} : {})};
     } catch (e) {
       if (!(e instanceof LedgerConflict)) throw e;
@@ -77,8 +79,8 @@ export async function appendMoneyEntry(opts: AppendEntryOptions, {attempts = 5}:
  * The money on a project's record across every baseline, in minor units (C4: money is project-scoped).
  * Money in another currency, and a refund of it, is left out, as in moneyState() and carryForwardOk().
  */
-export function moneyOnRecord(entries: Pick<LedgerEntry, 'seq' | 'kind' | 'payload'>[], currency: string) {
-  const foreign = foreignPaymentSeqs(entries, currency);
+export function moneyOnRecord(entries: Pick<LedgerEntry, 'seq' | 'kind' | 'payload'>[] & {baseline_version?: number}[], currency: string, versionCurrencies?: ReadonlyMap<number, string>) {
+  const foreign = foreignPaymentSeqs(entries, currency, versionCurrencies);
   let received = 0, refunded = 0, tds = 0;
   const m = (n: unknown) => toMinor(Number(n) || 0, currency);
   for (const e of entries) {
@@ -104,12 +106,17 @@ export async function onBaselineApproved(project: string, from: number | null, t
   const version = await db().prepare("SELECT content FROM versions WHERE project_id=? AND version=? AND status='approved'").bind(project, to).first<{content: string}>();
   if (!version) return;
   const currency = (JSON.parse(version.content) as {currency: string}).currency;
-  const rows = await db().prepare('SELECT seq,kind,payload FROM ledger_entries WHERE project_id=? ORDER BY seq').bind(project).all<{seq: number; kind: EntryKind; payload: string}>();
-  const entries = rows.results.map(r => ({seq: r.seq, kind: r.kind, payload: JSON.parse(r.payload)}));
-  // What the invoices still ask for: less the credit notes against them, so a cancelled invoice counts for nothing.
-  const issued = await db().prepare('SELECT amount FROM invoices WHERE project_id=? AND currency=?').bind(project, currency).all<{amount: number}>();
-  const credited = await db().prepare('SELECT amount_minor FROM scopeflow.credit_notes WHERE project_id=? AND currency=?').bind(project, currency).all<{amount_minor: number | string}>();
-  const money = moneyOnRecord(entries, currency);
+  const [rows, vRows, issued, credited] = await Promise.all([
+    db().prepare('SELECT seq,kind,baseline_version,payload FROM ledger_entries WHERE project_id=? ORDER BY seq').bind(project).all<{seq: number; kind: EntryKind; baseline_version: number; payload: string}>(),
+    db().prepare('SELECT version,content FROM versions WHERE project_id=?').bind(project).all<{version: number; content: string}>(),
+    // What the invoices still ask for: less the credit notes against them, so a cancelled invoice counts for nothing.
+    db().prepare('SELECT amount FROM invoices WHERE project_id=? AND currency=?').bind(project, currency).all<{amount: number}>(),
+    db().prepare('SELECT amount_minor FROM scopeflow.credit_notes WHERE project_id=? AND currency=?').bind(project, currency).all<{amount_minor: number | string}>(),
+  ]);
+  const versionCurrencies = new Map<number, string>();
+  for (const v of vRows.results) { try { const c = (JSON.parse(v.content) as {currency?: string}).currency; if (c) versionCurrencies.set(v.version, c); } catch { /* ignore unreadable version */ } }
+  const entries = rows.results.map(r => ({seq: r.seq, kind: r.kind, baseline_version: r.baseline_version, payload: JSON.parse(r.payload)}));
+  const money = moneyOnRecord(entries, currency, versionCurrencies);
   await appendMoneyEntry({
     baseline: {project_id: project, version: to}, kind: 'baseline_superseded', actor: 'system', ref: `superseded:${from}:${to}`,
     payload: {from, to, currency, ...money, invoiced_minor: invoicedOnRecord(issued.results.map(i => i.amount), credited.results.map(c => Number(c.amount_minor)), currency), entries_before: entries.length},

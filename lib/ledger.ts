@@ -394,15 +394,36 @@ function daysBetween(from: string, to: string) {
  */
 export const feeToDate = (a: Pick<Agreement, 'fee' | 'fee_to_date'>) => a.fee_to_date ?? a.fee;
 
-/** AGR-01: the months and approved change orders of the retainer versions approved before `version`. `entries` are the project's. */
+/** AGR-01: the months started under the consecutive retainer versions approved before `version` (stops at a non-retainer version), merging usage when multiple versions open the same month. */
 export function earlierRetainer(versions: {version: number; content: Scope}[], entries: LedgerEntry[], version: number): EarlierRetainer {
   const now = versions.find(v => v.version === version)?.content, months = new Map<string, EarlierMonth>(), changes: number[] = [];
   if (now?.engagement !== 'retainer') return {months: [], changes_minor: 0};
-  for (const v of versions.filter(v => v.version < version).sort((a, b) => a.version - b.version)) {
+  const streak: {version: number; content: Scope}[] = [];
+  for (const v of versions.filter(v => v.version < version).sort((a, b) => b.version - a.version)) {
+    if (v.content.engagement !== 'retainer' || !v.content.retainer) break;
+    streak.unshift(v);
+  }
+  for (const v of streak) {
     const a = computeAgreement(v.content, v.version, entries.filter(e => e.baseline_version === v.version));
     if (!a.retainer) continue;
     const same = v.content.currency === now.currency;
-    for (const period of a.retainer.periods) months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : null, period});
+    for (const period of a.retainer.periods) {
+      const prev = months.get(period.period);
+      if (!prev) {
+        months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : null, period});
+      } else {
+        // Merge same-month usage across consecutive retainer versions so v3 sees v1+v2 consumption instead of overwriting v1.
+        const lines = period.lines.map(l => {
+          const old = prev.period.lines.find(x => x.item_id === l.item_id);
+          if (!old) return l;
+          const used = Math.round((old.used + l.used) * 10000) / 10000;
+          const over = Math.round((old.over + l.over) * 10000) / 10000;
+          return {...l, used, over};
+        });
+        for (const old of prev.period.lines) if (!lines.some(l => l.item_id === old.item_id)) lines.push(old);
+        months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : prev.fee_minor, period: {...period, lines, overage_cos: [...prev.period.overage_cos, ...period.overage_cos]}});
+      }
+    }
     if (same) changes.push(...a.change_orders.filter(c => c.status === 'approved').map(c => toMinor(c.fee_delta, now.currency)));
   }
   return {months: [...months.values()].sort((a, b) => a.period.period.localeCompare(b.period.period)), changes_minor: sumMinor(changes)};
@@ -518,7 +539,7 @@ export function minorToDecimal(minor: number, currency: string) { return fromMin
  * a refund of it) keeps its line, marked with its own `currency`, and is left out of `paid` (as moneyState does).
  */
 export type PaymentLine = {seq: number; created: string; source: 'razorpay' | 'stripe' | 'owner' | 'refund'; amount: number; method: string; received: string; reference: string; note: string; provider_refund_id?: string; refund_of?: number; /** Only when it is not the agreement's. */ currency?: string};
-export function paymentsOf(entries: LedgerEntry[], currency?: string): {lines: PaymentLine[]; paid: number} {
+export function paymentsOf(entries: LedgerEntry[], currency?: string, versionCurrencies?: ReadonlyMap<number, string>): {lines: PaymentLine[]; paid: number} {
   const lines: PaymentLine[] = [];
   for (const e of entries) {
     if (!e.payload) continue;
@@ -530,7 +551,12 @@ export function paymentsOf(entries: LedgerEntry[], currency?: string): {lines: P
   }
   if (currency) {
     const own = new Map(entries.map(e => [e.seq, (e.payload as {currency?: unknown} | null)?.currency]));
-    for (const l of lines) { const c = own.get(l.refund_of ?? l.seq); if (typeof c === 'string' && c && c !== currency) l.currency = c; }
+    const base = new Map(entries.map(e => [e.seq, e.baseline_version]));
+    for (const l of lines) {
+      const origin = l.refund_of ?? l.seq;
+      const c = own.get(origin) ?? (versionCurrencies ? versionCurrencies.get(base.get(origin) ?? -1) : undefined);
+      if (typeof c === 'string' && c && c !== currency) l.currency = c;
+    }
   }
   return {lines, paid: tidy(lines.reduce((s, l) => l.currency ? s : s + l.amount, 0))};
 }

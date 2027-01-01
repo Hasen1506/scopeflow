@@ -97,7 +97,7 @@ test('UX-02: once a link is replaced or closed, the old one is not on the page, 
 test('UX-02, UX-03: a link that was replaced closes the question before the page is read again; a refusal is said inside it', () => {
   const code = src('app/workspace/project-actions.ts'), link = code.slice(code.indexOf('async function manageLink'), code.indexOf('return {manageLink'));
   const closed = link.indexOf('setLinkAction(null)'), again = link.indexOf("await api(`/api/scopes/${active.project_id}`)");
-  assert.ok(closed > link.indexOf('/review-link`') && again > closed); assert.match(link.slice(again), /^[^\n]*\}catch\{[^\n]*\}\}catch\(e\)\{setActionError\(/);
+  assert.ok(closed > link.indexOf('/review-link`') && again > closed); assert.match(link.slice(again), /^[^\n]*\}catch\{[^\n]*\}\}catch\(e\)\{(?:if\(same\(\)\))?setActionError\(/);
   assert.match(src('app/workspace/dialogs.tsx'), /linkCopy\.body\)\}<\/DialogDescription>\{linkAction&&actionError&&<p className="error" role="alert">/);
 });
 

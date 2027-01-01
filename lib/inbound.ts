@@ -76,11 +76,19 @@ export function authVerdicts(r: Record<string, unknown>): AuthVerdicts {
   const receivedSpf = first('received-spf'), results = first('authentication-results');
   if (receivedSpf !== null) out.spf ??= verdict(receivedSpf);
   if (results !== null) {
-    out.spf ??= verdict(/\bspf=(\w+)/i.exec(results)?.[1]);
-    // One mail can carry several signatures; one that passes is enough.
-    const dkim = [...results.matchAll(/\bdkim=(\w+)/gi)].map(m => verdict(m[1]));
-    out.dkim ??= dkim.includes('pass') ? 'pass' : dkim[0] ?? null;
-    out.dmarc ??= verdict(/\bdmarc=(\w+)/i.exec(results)?.[1]);
+    const cleaned = results.replace(/"(?:\\.|[^"\\])*"/g, ' ').replace(/\((?:\\.|[^()\\])*\)/g, ' ');
+    const parts = cleaned.split(';').map(c => c.trim());
+    const clauses = /^(spf|dkim|dmarc)\s*=/i.test(parts[0] ?? '') ? parts : parts.slice(1);
+    const dkim: (string | null)[] = [];
+    for (const c of clauses) {
+      const m = /^(spf|dkim|dmarc)\s*=\s*([a-z]+)/i.exec(c);
+      if (!m) continue;
+      const k = m[1].toLowerCase(), v = verdict(m[2]);
+      if (k === 'spf') out.spf ??= v;
+      else if (k === 'dkim') dkim.push(v);
+      else if (k === 'dmarc') out.dmarc ??= v;
+    }
+    if (dkim.length) out.dkim ??= dkim.includes('pass') ? 'pass' : dkim[0] ?? null;
   }
   return out;
 }

@@ -54,9 +54,14 @@ export function oneSaveAtATime() {
   return (save: Save, auto: boolean): Promise<void> => {
     if (running) { waiting = {save, auto: auto && (waiting?.auto ?? true)}; return running; }
     running = (async () => {
+      let lastError: unknown;
       try {
-        for (let next: typeof waiting = {save, auto}; next; next = waiting) { waiting = null; await next.save(next.auto); }
+        for (let next: typeof waiting = {save, auto}; next; next = waiting) {
+          waiting = null;
+          try { await next.save(next.auto); lastError = undefined; } catch (e) { lastError = e; }
+        }
       } finally { running = null; }
+      if (lastError !== undefined) throw lastError;
     })();
     return running;
   };

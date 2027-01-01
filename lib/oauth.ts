@@ -122,20 +122,24 @@ export function verifiedDomains(env: Record<string, string | undefined> = proces
 const onDomain = (host: string, domain: string) => host === domain || host.endsWith('.' + domain);
 // Letters of other alphabets that look like the Latin ones in the names above.
 const LOOKALIKES: Record<string, string> = Object.fromEntries([
-  ['a', 'аαɑ'], ['c', 'сϲᴄ'], ['d', 'ԁ'], ['e', 'еєε'], ['f', 'ғ'], ['g', 'ɡց'], ['h', 'һнհ'], ['k', 'кκ'], ['l', 'іӏιıłӀ'], ['m', 'мм'], ['n', 'пոη'],
+  ['a', 'аαɑ'], ['c', 'сϲᴄ'], ['d', 'ԁ'], ['e', 'еєε'], ['f', 'ғ'], ['g', 'ɡց'], ['h', 'һнհ'], ['k', 'кκ'], ['l', 'іӏιıłӀ'], ['m', 'мμ'], ['n', 'пոη'],
   ['o', 'оοօ'], ['p', 'рρ'], ['r', 'г'], ['s', 'ѕ'], ['t', 'тτ'], ['u', 'υսц'], ['w', 'ԝ'],
 ].flatMap(([latin, others]) => [...others].map(x => [x, latin])));
 /** A name as the eye reads it: lower case, no accents or spaces, look-alike letters and digits folded together. A letter of another alphabet that is not known stays as "?". */
 const seenAs = (name: string) => name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').replace(/[^a-z0-9]/gu, x => LOOKALIKES[x] ?? '?').replace(/0/g, 'o').replace(/[1i]/g, 'l');
+const foldDigraphs = (s: string) => s.replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/cl/g, 'd');
 /** SEC-10: whether the brand reads anywhere in the name; "?" may stand for any letter as long as most of the brand is there. */
 function namesBrand(seen: string, brand: string) {
+  const match = (hay: string, want: string) => {
+    for (let i = 0; i + want.length <= hay.length; i++) {
+      let unknown = 0, j = 0;
+      while (j < want.length && (hay[i + j] === want[j] || (hay[i + j] === '?' && ++unknown))) j++;
+      if (j === want.length && unknown * 2 < want.length) return true;
+    }
+    return false;
+  };
   const want = seenAs(brand);
-  for (let i = 0; i + want.length <= seen.length; i++) {
-    let unknown = 0, j = 0;
-    while (j < want.length && (seen[i + j] === want[j] || (seen[i + j] === '?' && ++unknown))) j++;
-    if (j === want.length && unknown * 2 < want.length) return true;
-  }
-  return false;
+  return match(seen, want) || match(foldDigraphs(seen), foldDigraphs(want));
 }
 /** The reason a client name is refused, or null. Exported for tests. */
 export function reservedNameViolation(name: string, redirectUris: string[], env: Record<string, string | undefined> = process.env): string | null {

@@ -37,9 +37,17 @@ const minorOf = (payload: unknown, currency: string) => {
  * payment claim, an `excess_payment` flag) cannot be counted at face value. Returns the seqs of such
  * payments, so refunds of them are left out too.
  */
-export function foreignPaymentSeqs(entries: readonly {seq: number; kind: string; payload: unknown}[], currency: string): Set<number> {
+export function foreignPaymentSeqs(entries: readonly {seq: number; kind: string; baseline_version?: number; payload: unknown}[], currency: string, versionCurrencies?: ReadonlyMap<number, string>): Set<number> {
   const out = new Set<number>();
-  for (const e of entries) if ((e.kind === 'payment' || e.kind === 'payment_claim_confirmed') && isForeign(e.payload, currency)) out.add(e.seq);
+  for (const e of entries) {
+    if (e.kind === 'payment' || e.kind === 'payment_claim_confirmed') {
+      if (isForeign(e.payload, currency)) out.add(e.seq);
+    } else if (e.kind === 'payment_received' && versionCurrencies && e.baseline_version !== undefined) {
+      const c = (e.payload as {currency?: unknown} | null)?.currency;
+      const cur = typeof c === 'string' && c ? c : versionCurrencies.get(e.baseline_version);
+      if (currency && cur && cur !== currency) out.add(e.seq);
+    }
+  }
   return out;
 }
 export const isForeign = (payload: unknown, currency: string) => {
@@ -48,8 +56,8 @@ export const isForeign = (payload: unknown, currency: string) => {
 };
 export const refundOf = (payload: unknown) => Number((payload as {refund_of?: unknown} | null)?.refund_of);
 
-export function moneyState(entries: LedgerEntry[], agreement: MoneyAgreement): MoneyState {
-  const foreign = foreignPaymentSeqs(entries, agreement.currency);
+export function moneyState(entries: LedgerEntry[], agreement: MoneyAgreement, versionCurrencies?: ReadonlyMap<number, string>): MoneyState {
+  const foreign = foreignPaymentSeqs(entries, agreement.currency, versionCurrencies);
   const by_purpose: Partial<Record<MoneyPurpose, number>> = {};
   const add = (k: MoneyPurpose, v: number) => { by_purpose[k] = (by_purpose[k] ?? 0) + v; };
   let received = 0, refunded = 0, tds = 0;

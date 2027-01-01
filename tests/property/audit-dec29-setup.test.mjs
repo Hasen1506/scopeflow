@@ -65,6 +65,7 @@ test('INF-02: the hourly call tries a passing fault again, fails on a lasting on
 /** Read by the code, and not in .env.example for the reason given. */
 const NOT_FOR_OPERATORS = {
   NODE_ENV: 'set by Next and the host', RENDER: 'set by Render',
+  K_SERVICE: 'set by Cloud Run', CLOUD_RUN_JOB: 'set by Cloud Run Jobs', FLY_APP_NAME: 'set by Fly.io', RAILWAY_ENVIRONMENT: 'set by Railway',
   COVERAGE_STRICT: 'the coverage check in CI',
   NEXT_BUILD_CPUS: 'build machine only (next.config.ts)', SCOPEFLOW_BUILD_SKIP_TYPECHECK: 'set by npm run build:capped',
   TOKEN: 'the hourly GitHub workflow', SCOPEFLOW_APP_URL: 'a repository variable for the hourly GitHub workflow (docs/DEPLOY.md)',

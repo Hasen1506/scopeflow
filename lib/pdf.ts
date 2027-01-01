@@ -194,7 +194,7 @@ export class PdfDocument {
     }
     objects[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
     objects[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
-    const infoEntries = Object.entries(this.info).map(([k, v]) => `/${k.replace(/[^A-Za-z]/g, '')} ${pdfString(v)}`).join(' ');
+    const infoEntries = Object.entries(this.info).map(([k, v]) => { this.unprintable ||= hasUnprintable(v); return `/${k.replace(/[^A-Za-z]/g, '')} ${pdfString(v)}`; }).join(' ');
     const info = add(`<< ${infoEntries} >>`);
     let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
     const offsets: number[] = [];

@@ -119,6 +119,7 @@ export async function POST(request: Request, ctx: Ctx) {
         const why = sent.status === 'suppressed' ? 'This address bounced or complained before, so ContractLock will not email it.' : sent.last_error ?? 'The email providers did not accept the message.';
         return json({error: why + ' Copy the link or use your mail app instead.', code: sent.status === 'suppressed' ? 'suppressed' : 'mail_failed', sent: false, configured: true, queued: sent.status === 'queued', to: email, ...fallback}, 502);
       }
+      await markSent(id, row.version, 'email');
       const tracked = await db().prepare('UPDATE projects SET last_sent=?, reminders=CASE WHEN ? AND sent_version=? THEN reminders+1 WHEN ? THEN 1 ELSE 0 END, sent_version=? WHERE id=? AND owner=? AND owner_deleted IS NULL AND (NOT ? OR last_sent IS NOT DISTINCT FROM ?) RETURNING last_sent,sent_version,reminders')
         // One reminder is counted once, whichever request or job gets here first.
         .bind(new Date().toISOString(), reminder, row.version, reminder, row.version, id, user.userId, reminder, project.last_sent).lock(lockKey('project', id)).first<ProjectRow>();
