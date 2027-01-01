@@ -2,7 +2,7 @@ import {IN_FORCE} from '@/lib/ledger-server';
 import {db, json, owner, allowRead, failure} from '@/lib/server';
 import {computeAgreement, earlierRetainer, deliveriesOf, openRequests, paymentAnswers, paymentsOf, refusedDelivery, type LedgerEntry, feeToDate} from '@/lib/ledger';
 import {computeInsights} from '@/lib/insights';
-import {totals} from '@/lib/money';
+import {totals, totalsToDate} from '@/lib/money';
 import {fromMinor, tidy} from '@/lib/minor';
 import {paymentsStatus, routeStatus} from '@/lib/razorpay';
 import {chooseRoute} from '@/lib/payment-accounts';
@@ -71,7 +71,7 @@ export async function GET(request: Request) {
       const replaced = signed.engagement === 'retainer' ? retainers.results.filter(v => v.project_id === row.project_id).map(v => ({version: v.version, content: JSON.parse(v.content) as Scope})) : [];
       const agreement = computeAgreement(signed, row.in_force, entries, earlierRetainer(replaced, byProject.get(row.project_id) ?? [], row.in_force));
       if (!senderPays(signed)) agreements.push({project_id: row.project_id, title: signed.title, client: signed.client, agreement});
-      const agreed = totals(signed, feeToDate(agreement)), atSignature = totals(signed);
+      const agreed = totalsToDate(signed, agreement), atSignature = totals(signed);
       const proposed = agreement.change_orders.filter(c => c.status === 'proposed');
       // integration: C4 (WS-04) — money belongs to the project, so payments recorded against an earlier, superseded
       // baseline still count (WS-05 supersede); the agreement itself is still the current version's.

@@ -92,6 +92,39 @@ test('AGR-01: a retainer replaced by a new version keeps its months: the total, 
   assert.ok(JSON.stringify(insights).includes(String(total)), 'insights count the replaced months');
 });
 
+test('AGR-01: months agreed at another tax rate keep it, and are invoiced on their own first', async () => {
+  const x = await agreed(posts()), period = (v, body) => call(x.P + '/periods', {body: {baseline_version: v, ...body}});
+  is(await period(1, {action: 'open', period: month}), 201); is(await period(1, {action: 'close', period: month}), 201);
+  const profile = is(await call('/api/profile'), 200).profile;
+  is(await call('/api/profile', {method: 'PUT', body: {...profile, business_name: 'TEST Studio'}}), 200);
+  const token = await replaced(x, posts({fee: 1500, tax_label: 'GST', tax_pct: 18}));
+  is(await period(2, {action: 'open', period: nextMonth}), 201);
+  // By hand: 1,000 with no tax, and 1,500 + 18% = 1,770. It used to say 2,500 + 18% = 2,950.
+  let s = is(await call(x.P + '/invoices'), 200);
+  assert.deepEqual([s.invoiceable.agreement_total, s.invoiceable.by_rate.map(r => [r.rate, r.total])], [2770, [[0, 1000], [18, 1770]]]);
+  const project = is(await call('/api/overview'), 200).projects.find(p => p.project_id === x.id);
+  assert.equal(project.balance, 2770, 'the projects page says the same');
+  const over = is(await call(x.P + '/invoices', {body: {amount: 2770}}), 409);
+  assert.match(over.error, /with no tax, as agreed for the earlier months/);
+  const first = is(await call(x.P + '/invoices', {body: {amount: 1000}}), 201).invoice;
+  const second = is(await call(x.P + '/invoices', {body: {amount: 1500}}), 201).invoice; // before tax, at the new rate
+  s = is(await call(x.P + '/invoices'), 200);
+  assert.deepEqual([first.amount, second.amount, s.invoiceable.total], [1000, 1770, 0]);
+  assert.deepEqual(is(await call('/api/review/' + token, {}, null), 200).ledger.invoices.map(i => i.open).sort((a, b) => a - b), [1000, 1770], 'the client is asked for both');
+});
+
+test('AGR-01: a fixed price in place of a retainer says to both sides that the months are in it', async () => {
+  const x = await agreed(posts());
+  is(await call(x.P + '/periods', {body: {baseline_version: 1, action: 'open', period: month}}), 201);
+  const body = {content: content({fee: 9000}), expected_version: 1};
+  const refusal = is(await call(x.P, {body}), 409);
+  assert.deepEqual([refusal.code, refusal.retainer_ends], ['agreement_has_ledger', true]);
+  assert.match(refusal.error, /including months already started/);
+  assert.equal(is(await call(x.P, {body: {...body, content: posts({fee: 1500})}}), 409).retainer_ends, undefined, 'a retainer after a retainer ends nothing');
+  const token = is(await call(x.P, {body: {...body, supersede_agreement: true}}), 201).scope.token;
+  assert.equal(is(await call('/api/review/' + token, {}, null), 200).replaces.months, true);
+});
+
 test('AGR-03: only the client takes back their objection; a repeated press never hides their answer', async () => {
   const x = await agreed(), record = body => call(x.P + '/acceptance', {body: {delivered_on: day(), ...body}});
   is(await record({}), 201);

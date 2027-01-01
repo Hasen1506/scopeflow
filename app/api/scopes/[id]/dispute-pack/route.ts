@@ -53,7 +53,7 @@ export async function GET(request: Request, ctx: Ctx) {
 }
 async function pack(request: Request, ctx: Ctx, auth: Auth) {
   const {id} = await ctx.params;
-  const project = await db().prepare('SELECT id,owner,timezone,client_email,client_gstin,client_state,client_address FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<ProjectRow>();
+  const project = await db().prepare('SELECT id,owner,timezone,client_email,client_gstin,client_state,client_address,client_pays_foreign FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<ProjectRow>();
   if (!project) return json({error: 'Project not found.'}, 404);
   const asked = new URL(request.url).searchParams.get('variant');
   if (asked && !VARIANTS.includes(asked as PackVariant)) return json({error: 'variant must be standard, msmed or consumer.'}, 400);
@@ -107,6 +107,7 @@ async function pack(request: Request, ctx: Ctx, auth: Auth) {
   for (const inv of s.docs.invoices)
     files.push({name: `invoices/${inv.row.number.replace(/[^A-Za-z0-9._-]/g, '-')}.pdf`, data: await maybeSignPdf(renderInvoicePdf(inv.content, null, {cancelled_by: inv.cancelled_by})), description: `Invoice ${inv.row.number}${inv.cancelled_by.length ? ` (cancelled by ${inv.cancelled_by.join(', ')})` : ''}`});
   for (const c of s.docs.credits) files.push({name: `credit-notes/${c.number}.pdf`, data: await maybeSignPdf(renderCreditNotePdf(c.content)), description: `Credit note ${c.number} against ${c.content.invoice.number}`});
+  for (const r of s.docs.refunds ?? []) files.push({name: `refund-vouchers/${r.number}.pdf`, data: await maybeSignPdf(renderReceiptVoucherPdf(r.content)), description: `Refund voucher ${r.number} for the advance of ${r.content.receipt_voucher.number}`});
   for (const v of s.docs.vouchers) files.push({name: `receipt-vouchers/${v.number}.pdf`, data: await maybeSignPdf(renderReceiptVoucherPdf(v.content)), description: `${v.content.kind === 'receipt_voucher' ? 'Receipt voucher' : 'Payment receipt'} ${v.number} for an advance`});
 
   const money = (v: number) => formatMoney(v, s.currency);

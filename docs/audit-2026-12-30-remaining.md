@@ -1,6 +1,6 @@
 # ScopeFlow / ContractLock — Remaining Fixes, Deferred Items & Deploy Handoff (2026-12-30)
 
-Snapshot recorded when pausing work right after opening [PR #97](https://github.com/Hasen1506/scopeflow/pull/97).
+Written when work paused right after opening [PR #97](https://github.com/Hasen1506/scopeflow/pull/97), which has since been merged. Sections 1, 2 and 6 describe that moment; section 4 is kept up to date.
 
 Hosting names (project, database host, job and secret names) are left out because this repository is public. They are in the Google Cloud and Neon consoles.
 
@@ -83,18 +83,25 @@ Hosting names (project, database host, job and secret names) are left out becaus
 
 ---
 
-## 4. Deferred "Left open" Items (Owner / CA / Specialist Decisions Required)
+## 4. The items left open on 30 December
 
-These are intentionally **not** changed in PR #97 because they require product, legal, tax/CA, or format-versioning decisions (matching `docs/audit-fixes/*.md`):
+The owner asked for all of them to be done. Where tax law is involved the app now follows the rule as written in the Act; a chartered accountant should still read the wording before it is relied on.
+
+### Done: tax and money
+
+| ID | What the app does now |
+| --- | --- |
+| `MON-04` | The client's billing details ask whether a client outside India pays in foreign currency, or in rupees as the RBI allows. Only then is an invoice an export; otherwise IGST applies and the owner is told why. Until the owner answers, an agreement in another currency than the rupee counts as paid in foreign currency. |
+| `MON-PAY-17b` | An account in India (by GSTIN, state, or the country chosen at sign-up) buys a plan in rupees with GST. A dollar subscription it already has is invoiced with GST, not as an export. |
+| `LEFT-2` | An advance given back before it was invoiced gets a refund voucher (CGST Act s.31(3)(e), rule 51) on its own, in the series `RF-0001`, naming the receipt voucher and taking back its tax. Needs migration `0044_tax_choices.sql`. |
+| `MON-19` | A new invoice prefix may not contain `_`. One saved earlier keeps working. |
+| `AGR-01` (tax rate) | Months keep the tax rate they were agreed at, in every total, the statement and what can be invoiced. An invoice has one rate, so the earlier months are invoiced first, on their own. |
+| `AGR-01` (retainer to fixed price) | The meaning is unchanged: the fixed price covers everything, and money already paid counts toward it. Both sides are now told so before they agree. |
+
+### Still open
 
 | ID | Area | What remains open |
 | --- | --- | --- |
-| `MON-04` | GST / Export wording | `"Outside India (export)"` still prints export/LUT wording even though `forex_confirmed` has no UI field. Needs owner + CA decision to add a per-project checkbox (`paid in foreign currency, or in INR as RBI allows`) before enforcing `forex_confirmed`. |
-| `MON-PAY-17b` | GST / Foreign currency | An Indian buyer paying in USD is billed as a zero-rated export. Tax rule decision for owner + CA (e.g., sell INR only to buyers with an Indian state/GSTIN). |
-| `LEFT-2` | GST / Refund vouchers | No GST refund voucher document is generated when an advance is refunded. Needs CA-approved wording before adding a new document type. |
-| `MON-19` | Invoice numbering | `_` is still allowed in invoice number prefixes (even though the error message names only `-` and `/`) so existing saved profiles do not break. Decide with CA whether to disallow `_` for new prefixes only. |
-| `AGR-01` (tax rate change) | Retainers | Changing tax rate on a new retainer version displays earlier months under the new version's rate (issued invoices keep their own). Decide with CA whether per-month rates are needed. |
-| `AGR-01` (retainer → fixed) | Retainers | Replacing a retainer with a fixed-price version treats the fixed price as replacing everything (earlier months not rolled in). Owner choice (recommended: keep as-is, start a new project for fixed-price work). |
 | `REC-12` | Public record format | Countersignature removal cannot be detected **without** `--earlier-copy` because the sealed count does not cover countersignatures. Requires a new version of the public record format. |
 | `SEC-05` | Inbound email auth | With no DMARC header present, an SPF/DKIM pass still counts even if it belongs to another domain than `From`. Requiring DMARC is stricter but holds more legitimate mail for manual release; decide once production mail provider is finalized. |
 | `JOB-12d` | Amazon SES webhook | Reports are checked via URL token only, not SNS X.509 signature. Recommended: set `SCOPEFLOW_SES_WEBHOOK_TOKEN` and `SCOPEFLOW_SES_SNS_TOPIC_ARN`, and add SNS signature verification if SES becomes primary provider. |

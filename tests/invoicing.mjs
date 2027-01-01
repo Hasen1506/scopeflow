@@ -114,8 +114,10 @@ eq(second.status, 201); eq(second.data.invoice.due, second.data.invoice.issued);
   const rest = await call(I, {method: 'POST', cookie, body: {milestone_id: 'm_beta'}});
   eq(rest.data.invoice.amount, 32600);
 }
-// Export: a client outside India under the seller's LUT.
+// Export: a client outside India who pays in foreign exchange. Until the owner says so it is not an export (MON-04).
 eq((await call(P, {method: 'PATCH', cookie, body: {client_state: '96'}})).status, 200);
+eq((await call(I, {cookie})).data.tax.kind, 'inter');
+eq((await call(P, {method: 'PATCH', cookie, body: {client_pays_foreign: true}})).status, 200);
 {
   const r = await call(I, {method: 'POST', cookie, body: {amount: 1000, includes_tax: true, description: 'Export check'}}); // changed by WS-03: includes_tax keeps the old ₹1,000 total
   const pdf = await pdfText(`${I}/${r.data.invoice.seq}`, cookie);

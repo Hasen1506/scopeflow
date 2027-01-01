@@ -133,12 +133,18 @@ test('MON-PAY-03 / REC-22: hosted env vars disable localServer, doubleAllowed, a
   assert.equal(doubleAllowed({APP_URL: 'http://[::1]:5173', SCOPEFLOW_ESIGN_DOUBLE_SECRET: 's'}), true);
 });
 
-test('MON-04: agreementMoney keeps warnings on supplier fallback and leaves export warning off until forex_confirmed UI exists', () => {
+test('MON-04: a client abroad is an export only when they pay in foreign exchange, and the owner is told what that needs', () => {
   const profile = {gst_state: '27', tax_id: '', sac_code: '998314', lut_arn: ''};
   const billing = {client_gstin: '', client_state: '', client_address: ''};
   const exportMoney = agreementMoney(scopeBase({currency: 'USD', tax_label: 'GST', tax_pct: 18, client_country: 'US'}), [], 1, profile, billing);
   assert.equal(exportMoney.kind, 'export');
-  assert.equal(exportMoney.warnings, undefined);
+  assert.match(exportMoney.warnings[0], /LUT/, 'no LUT on file: the owner is told');
+  const us = over => scopeBase({tax_label: 'GST', tax_pct: 18, client_country: 'US', ...over}), kind = (scope, pays, p = profile) => { const m = agreementMoney(scope, [], 1, p, {...billing, client_pays_foreign: pays}); return [m.kind, m.warnings?.length ?? 0]; };
+  assert.deepEqual(kind(us({currency: 'USD'}), null, {...profile, lut_arn: 'AD270125000123X'}), ['export', 0], 'the LUT is on file: nothing left to say');
+  assert.deepEqual(kind(us({currency: 'USD'}), false), ['inter', 1], 'the owner said it does not come in foreign exchange: IGST');
+  assert.deepEqual(kind(us({currency: 'INR'}), null), ['inter', 1], 'in rupees and nothing said: IGST');
+  assert.deepEqual(kind(us({currency: 'INR'}), true)[0], 'export', 'in rupees as the RBI allows');
+  assert.deepEqual(kind(scopeBase({currency: 'INR', tax_label: 'GST', tax_pct: 18, client_country: 'IN'}), true)[0], 'intra', 'a client in India is never an export');
   const unknownMoney = agreementMoney(scopeBase({currency: 'USD', tax_label: 'GST', tax_pct: 18}), [], 1, profile, billing);
   assert.ok(unknownMoney.warnings?.length);
 });
@@ -295,4 +301,55 @@ test('tsa recorded DigiCert and FreeTSA fixtures still verify with tightened che
     assert.equal(tsa.readToken(buf, recorded).digest, recorded, name);
     assert.equal(tsa.verifyToken(buf), true, name);
   }
+});
+
+// ---- The items left open on 30 December: refund vouchers, invoices by tax rate, the invoice prefix -----------------
+const {refundsDue, invoiceableParts} = await import('../../lib/invoice-server.ts');
+const {refundVoucherContent, receiptVoucherContent, renderReceiptVoucherPdf} = await import('../../lib/receipt-voucher.ts');
+const {invoicePrefixProblem} = await import('../../lib/invoice.ts');
+
+const heads = (taxable, rate) => ({taxable, heads: [{name: 'CGST', rate: rate / 2, amount: Math.round(taxable * rate / 200)}, {name: 'SGST', rate: rate / 2, amount: Math.round(taxable * rate / 200)}], round_off: 0, total: taxable + 2 * Math.round(taxable * rate / 200)});
+const seller = {name: 'Ada Studio', address: 'Chennai', tax_id: '33ABCDE1234F1Z7', state: '33', payment_details: ''};
+const rv = (seq, ledger_seq, taxable, over = {}) => { const b = heads(taxable, 18); return {seq, ledger_seq, number: `RV-000${seq}`, amount: b.total, taxable, issued: '2026-12-01', refunded: 0,
+  content: {kind: 'receipt_voucher', number: `RV-000${seq}`, issued: '2026-12-01', received: '2026-12-01', seller, client: {name: 'Kaveri', address: '', gstin: '', state: '33'}, project: {title: 'Site', version: 1}, currency: 'INR', amount: b.total, breakdown: b, place_of_supply: '33', sac: '998314', payment: {ledger_seq, method: 'UPI', reference: ''}, total_in_words: ''}, ...over}; };
+const back = (seq, amount, refund_of) => ({seq, amount: -amount, received: '2026-12-20', method: 'Refund · UPI', reference: 'R' + seq, ...(refund_of ? {refund_of} : {})});
+const papers = over => ({invoices: [], credits: [], vouchers: [], tdsCredits: [], acceptances: [], refunds: [], ...over});
+
+test('LEFT-2: what was given back of an advance gets one refund voucher per refund, and never more than was given back', () => {
+  const due = (docs, lines) => refundsDue(docs, lines).map(d => [d.voucher.seq, d.amount, d.refund.ledger_seq]);
+  const v = rv(1, 2, 100000, {refunded: 50000});
+  assert.deepEqual(due(papers({vouchers: [v]}), [back(3, 500, 2)]), [[1, 50000, 3]]);
+  const issued = {seq: 1, number: 'RF-0001', refund_seq: 3, voucher_seq: 1, amount: 50000, taxable: 42373, issued: '2026-12-20', content: {}};
+  assert.deepEqual(due(papers({vouchers: [v], refunds: [issued]}), [back(3, 500, 2)]), [], 'once');
+  // The rest goes back later, in two refunds that name no payment.
+  assert.deepEqual(due(papers({vouchers: [{...v, refunded: 118000}], refunds: [issued]}), [back(3, 500, 2), back(4, 300), back(5, 380)]), [[1, 30000, 4], [1, 38000, 5]]);
+  // An invoice already adjusted 800 of the 1,180: only 380 can still be a refund of an advance.
+  const invoice = {row: {seq: 1, currency: 'INR'}, content: {advance: {vouchers: [{seq: 1, total: 80000}]}}, cancelled_by: [], credited: 0, gross: 80000, total: 0};
+  assert.deepEqual(due(papers({vouchers: [{...v, refunded: 118000}], invoices: [invoice]}), [back(3, 1180, 2)]), [[1, 38000, 3]]);
+  // A plain payment receipt (no GSTIN) charged no tax, so its refund has none to take back.
+  assert.deepEqual(due(papers({vouchers: [{...v, content: {...v.content, kind: 'payment_receipt'}}]}), [back(3, 500, 2)]), []);
+});
+test('LEFT-2: the refund voucher takes back the voucher’s own tax and says what rule 51 asks', () => {
+  const v = rv(1, 2, 100000).content, refund = {ledger_seq: 3, date: '2026-12-20', method: 'UPI', reference: 'R3'};
+  const whole = refundVoucherContent({seq: 1, issued: '2026-12-20', voucher: v, amount: v.amount, refund});
+  assert.deepEqual(whole.breakdown, v.breakdown);
+  const part = refundVoucherContent({seq: 2, issued: '2026-12-20', voucher: v, amount: 59000, refund});
+  assert.deepEqual([part.breakdown.taxable, ...part.breakdown.heads.map(h => h.amount), part.breakdown.total], [50000, 4500, 4500, 59000]);
+  const pdf = Buffer.from(renderReceiptVoucherPdf(part)).toString('latin1').replace(/\\([()])/g, '$1');
+  for (const s of ['REFUND VOUCHER', 'RF-0002', 'RV-0001', 'REFUNDED TO', 'GSTIN: 33ABCDE1234F1Z7', 'Taxable value refunded', 'Amount refunded', 'rule 51', 'Authorised signatory']) assert.ok(pdf.includes(s), s);
+  assert.throws(() => refundVoucherContent({seq: 1, issued: '', voucher: {...v, kind: 'payment_receipt'}, amount: 1, refund}));
+});
+test('AGR-01: what can be invoiced is counted at each tax rate, and never more than the whole', () => {
+  const agreement = {rate: 18, label: 'GST', total: 604000, taxable: 550000, currency: 'INR', parts: [{rate: 0, label: 'Tax', total: 250000, taxable: 250000}, {rate: 18, label: 'GST', total: 354000, taxable: 300000}]};
+  const inv = (seq, gross, taxable, rate) => ({row: {seq, currency: 'INR'}, content: {currency: 'INR', tax: {label: 'GST', pct: rate, amount: gross - taxable}, ...(rate ? {gst: {rate}} : {})}, total: gross, gross, gross_taxable: taxable, credited: 0, credited_taxable: 0, cancelled_by: []});
+  const left = docs => invoiceableParts(agreement, docs).map(p => [p.rate, p.cap.gross_total]);
+  assert.deepEqual(left(papers()), [[0, 250000], [18, 354000]]);
+  assert.deepEqual(left(papers({invoices: [inv(1, 250000, 250000, 0)]})), [[0, 0], [18, 354000]]);
+  assert.deepEqual(left(papers({invoices: [inv(1, 250000, 250000, 0), inv(2, 118000, 100000, 18)]})), [[0, 0], [18, 236000]]);
+  // An invoice from before this rule that took everything at 18%: nothing is left at either rate.
+  assert.deepEqual(left(papers({invoices: [inv(1, 604000, 511864, 18)]})), [[0, 0], [18, 0]]);
+});
+test('MON-19: a new prefix has only what GST allows in an invoice number', () => {
+  assert.match(invoicePrefixProblem('AB_', 1), /"_"/);
+  for (const p of ['AB-', 'AB/26-', '']) assert.equal(invoicePrefixProblem(p, 1), null);
 });

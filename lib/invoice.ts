@@ -4,7 +4,7 @@ import {PdfDocument, textWidth, UNPRINTABLE_NOTE_PROJECT, wrap, type Font} from 
 import {drawPdfBrand, type PdfBrand} from './brand';
 import {formatMoney} from './currency';
 import {formatDay} from './time';
-import {EXPORT_STATE, gstSplit, isGstLabel, placeOfSupply, rupeesInWords, stateName, type GstSplit} from './gst';
+import {EXPORT_STATE, isGstLabel, placeOfSupply, rupeesInWords, stateName, type GstSplit} from './gst';
 import {exponentOf, fitsExponent, fromMinor, tidy, timesMinor, toMinor} from './minor';
 import {capTotal, gstFromExclusive, gstFromInclusive, taxOf, type HeadKind} from './invoice-gst';
 import {tdsAmount, tdsInputSchema, tdsLabel, TDS_BANNER, type Tds} from './tds';
@@ -92,12 +92,16 @@ export const NUMBER_TOO_LONG = 'Invoice numbers must be 16 characters or fewer';
 export function invoiceNumberProblem(number: string): string | null {
   if (number.length > 16) return `${NUMBER_TOO_LONG} (GST rule 46): "${number}" has ${number.length}. Use a shorter invoice prefix.`;
   // Rule 46(b) names "-" and "/" as the special characters; "_" is still accepted because profiles saved
-  // before WS-03 may use it (lib/profile.ts allows it). Needs CA review.
+  // earlier may use it; a new prefix may not (invoicePrefixProblem).
   if (!/^[A-Za-z0-9/_-]+$/.test(number)) return 'Invoice numbers may use only letters, digits, "-" and "/" (GST rule 46).';
   return null;
 }
 /** For the profile form (WS-08): whether the owner's next number (`next`) fits with this prefix. Numbers have at least 4 digits, so 12 is the longest prefix. */
-export function invoicePrefixProblem(prefix: string, next = 1): string | null { return prefix ? invoiceNumberProblem(invoiceNumber(prefix, next)) : null; }
+export function invoicePrefixProblem(prefix: string, next = 1): string | null {
+  // MON-19: a prefix saved earlier with "_" keeps working; a new one follows the rule.
+  if (prefix.includes('_')) return 'Invoice numbers may use only letters, digits, "-" and "/" (GST rule 46), so "_" cannot be in the prefix.';
+  return prefix ? invoiceNumberProblem(invoiceNumber(prefix, next)) : null;
+}
 
 const addDays = (day: string, days: number) => new Date(Date.parse(day + 'T00:00:00Z') + days * 86400_000).toISOString().slice(0, 10);
 
@@ -194,7 +198,7 @@ export type InvoiceInput = {
   amount: number; includes_tax?: boolean;
   seller: InvoiceContent['seller']; client: InvoiceContent['client']; project: InvoiceContent['project'];
   currency: string; tax_label: string; tax_pct: number; agreed_total: number; paid: number; payment_terms: string;
-  gst?: {seller_state: string; sac: string; lut_arn: string; client_gstin: string; client_state: string; client_address: string; /** MON-04: the country in the signed scope, when it names one. */ client_country?: string};
+  gst?: {seller_state: string; sac: string; lut_arn: string; client_gstin: string; client_state: string; client_address: string; /** MON-04: the country in the signed scope, when it names one. */ client_country?: string; /** MON-04: the client pays in foreign exchange, or in rupees as the RBI allows. */ forex_confirmed?: boolean};
   milestone?: InvoiceContent['milestone'];
   change_order?: InvoiceContent['change_order'];
   fx?: {currency: string; rate: number; as_of: string; source: string};
@@ -210,10 +214,10 @@ export type InvoiceInput = {
 /** Where the tax goes for a project: a GST tax invoice (intra/inter/export) or a single head. Pure. */
 export function taxPlacement(input: Pick<InvoiceInput, 'gst' | 'currency' | 'tax_label' | 'tax_pct'>): {kind: HeadKind; pos: ReturnType<typeof placeOfSupply> | null; gstInvoice: boolean} {
   const g = input.gst;
-  const pos = g?.seller_state ? placeOfSupply({client_gstin: g.client_gstin, client_state: g.client_state, client_country: g.client_country, currency: input.currency, seller_state: g.seller_state}) : null;
+  const pos = g?.seller_state ? placeOfSupply({client_gstin: g.client_gstin, client_state: g.client_state, client_country: g.client_country, currency: input.currency, seller_state: g.seller_state, forex_confirmed: g.forex_confirmed}) : null;
   const gstInvoice = !!(g && pos && (isGstLabel(input.tax_label) || (input.tax_pct === 0 && pos.code === EXPORT_STATE)));
   if (!gstInvoice || !pos) return {kind: 'single', pos, gstInvoice: false};
-  return {kind: gstSplit(1, g!.seller_state, pos.code).kind, pos, gstInvoice: true};
+  return {kind: pos.supply, pos, gstInvoice: true};
 }
 
 /** The gross breakdown (before advances) of an invoice request. Pure. */

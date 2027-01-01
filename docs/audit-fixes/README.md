@@ -18,8 +18,7 @@
 - **Information only:** SEC-14.
 - LEFT-4, SEC-10 (API keys) and REC-23 were the owner's to decide; the stricter rule was chosen for each on 29 December 2026.
 - MON-02 (one currency once money is recorded), MON-PAY-17m, INF-02 (DigiCert) and INF-05 (two scripts deleted) were chosen by the owner the same evening.
-- **Still open:** 13 parts, marked "Left open" (14 rows: SES accepting the Postmark secret stands under JOB-12e and SEC-13). Five touch tax or money rules (MON-PAY-17b, MON-04, LEFT-2 and the two of AGR-01).
-- They need a decision of the owner, a tax adviser, or a new version of the public record format. Each says which, with a recommendation.
+- **Left open then, and since:** the 13 parts that were left open are listed in [audit-2026-12-30-remaining.md](../audit-2026-12-30-remaining.md), which says which are done. The six on tax and money are.
 
 Not covered: section 6 of the audit (live providers, real devices, native speakers, legal and tax review) and section 7 (suggestions).
 

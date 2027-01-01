@@ -54,7 +54,9 @@ export async function POST(request: Request, ctx: Ctx) {
       if (!s.profile.business_name) return json({error: 'Add your business name in Settings (Business details) first: it is printed on the invoice.', code: 'profile_required'}, 409);
       if (!l.baseline || !l.content || !l.agreement || !s.agreement || !s.cap) return json({error: 'Invoices are issued once the client approves the scope.', code: 'not_approved'}, 409);
       if (senderPays(l.content)) return json({error: 'Under this agreement you pay the other side, so they invoice you. Record what you paid instead.', code: 'sender_pays'}, 409);
-      const content = l.content, a = s.agreement, cap = s.cap, currency = a.currency;
+      // AGR-01: an invoice has one tax rate. Months agreed at another rate, under an earlier version, are invoiced first, at theirs; a milestone or a change order is always the current version's.
+      const content = l.content, currency = s.agreement.currency, now = s.parts[s.parts.length - 1], part = req.milestone_id || req.change_order_seq ? now : s.parts.find(x => x.cap.gross_total > 0) ?? now;
+      const a = {...s.agreement, rate: part.rate, label: part.label}, cap = part.cap;
       // M9: a milestone invoice: its frozen share, less what earlier live invoices for it asked for (min with C2).
       let milestone: InvoiceContent['milestone'], change_order: InvoiceContent['change_order'];
       let amount = req.amount, includes_tax = req.includes_tax ?? false, ceiling: number | null = null;
@@ -87,6 +89,7 @@ export async function POST(request: Request, ctx: Ctx) {
       const {gross, final, problem, over_ceiling} = planInvoice(grossBreakdown({amount, includes_tax, currency, tax_pct: a.rate, tax_label: a.label, gst}), cap,
         {currency, rate: a.rate, kind, pieces, rounded, adjust: req.adjust_advances, typed: req.amount !== undefined && includes_tax && toMinorOf(amount, currency) !== ceiling, ceiling});
       if (over_ceiling) return json({error: `Only ${formatMoney(fromMinorOf(ceiling!, currency), currency)} is left to invoice on this ${milestone ? 'milestone' : 'change order'}.`, code: 'exceeds_uninvoiced', invoiceable: fromMinorOf(Math.min(ceiling!, cap.total), currency)}, 409);
+      if (problem && part !== now && problem.code === 'exceeds_uninvoiced') return json({error: `Only ${formatMoney(fromMinorOf(cap.total || cap.gross_total, currency), currency)} is left to invoice ${part.rate > 0 ? `with ${part.rate}% ${part.label}` : 'with no tax'}, as agreed for the earlier months. Invoice that first; the rest follows with ${now.rate > 0 ? `${now.rate}% ${now.label}` : 'no tax'}.`, code: problem.code, invoiceable: problem.invoiceable}, problem.status);
       if (problem) return json({error: problem.error, code: problem.code, invoiceable: problem.invoiceable}, problem.status);
       const advances = final ? unadjustedAdvances(s.docs, currency) : [];
       if (advances.reduce((t, v) => t + v.taxable, 0) > gross.taxable + advances.length) return json({error: 'This invoice is smaller than the advances it would adjust. Invoice the whole balance.', code: 'advance_exceeds_invoice'}, 409);
@@ -111,7 +114,7 @@ export async function POST(request: Request, ctx: Ctx) {
       if (!ins) throw new ReplayConflict();
       const docs = await loadDocs(tx, id);
       const view = viewsOf(docs, allocationOf(docs, l.entries, currency, s.today)).find(v => v.seq === seq)!;
-      return json({invoice: view, invoiceable: fromMinorOf(Math.max(0, cap.total - (final ? 0 : gross.total)), currency)}, 201);
+      return json({invoice: view, invoiceable: fromMinorOf(Math.max(0, s.cap.total - (final ? 0 : gross.total)), currency)}, 201);
     }).catch(async e => { if (e instanceof ReplayConflict) return (await replay()) ?? json({error: 'Another invoice was issued at the same moment. Try again.', code: 'conflict'}, 409); throw e; });
     return out;
   } catch (e) { return failure(e); }

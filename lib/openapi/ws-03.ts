@@ -28,6 +28,7 @@ export const fragment: OpenApiFragment = {
       post: {operationId: 'issueReceiptVoucher', summary: 'Issue the voucher for one advance payment on the record; an existing one is returned. 409 exceeds_uninvoiced when nothing is left to invoice, other_currency, not_approved or profile_required.', security, requestBody: json('ReceiptVoucherInput'), responses: {'200': {description: 'Already issued: receipt_voucher, replayed'}, '201': {description: 'receipt_voucher: seq, number, amount'}, ...errors}},
     },
     '/api/scopes/{id}/invoices/receipt-vouchers/{seq}': {parameters: [id, seq], get: {operationId: 'getReceiptVoucherPdf', summary: 'A receipt voucher as PDF.', security, responses: {...pdf, ...errors}}},
+    '/api/scopes/{id}/invoices/refund-vouchers/{seq}': {parameters: [id, seq], get: {operationId: 'getRefundVoucherPdf', summary: 'The refund voucher (GST rule 51, RF-0001 …) of an advance given back before it was invoiced, as PDF. Issued on its own; GET /invoices lists them as refund_vouchers.', security, responses: {...pdf, ...errors}}},
     '/api/scopes/{id}/invoices/{seq}/tds-credit': {
       parameters: [id, seq],
       post: {operationId: 'recordTdsCredit', summary: 'Record the TDS certificate (Form 16A / 131) for an invoice paid net of TDS; it becomes tds_credited.', security, requestBody: json('TdsCreditInput'), responses: {'201': {description: 'invoice'}, ...errors}},

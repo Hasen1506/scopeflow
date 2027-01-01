@@ -1,7 +1,7 @@
 import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
 import {GRACE_DAYS, PLANS, isPlanId, planCreditSeconds, resolvePlan, type Limits, type PlanId, type PlanRow, type PlanState} from './plans';
 import {checkGstin} from './gstin';
-import {gstFromInclusive} from './gst';
+import {EXPORT_STATE, gstFromInclusive} from './gst';
 import {localServer} from './origin';
 import {verifyStripeSignature as verifyStripe} from './stripe';
 import type {Sql} from './jobs/sql';
@@ -169,7 +169,7 @@ export function billingSeller(env: Env = process.env): BillingSeller {
   const gstin = str(env.SCOPEFLOW_BILLING_SELLER_GSTIN), g = gstin ? checkGstin(gstin) : null;
   return {name: str(env.SCOPEFLOW_BILLING_SELLER_NAME) ?? 'ContractLock', address: str(env.SCOPEFLOW_BILLING_SELLER_ADDRESS) ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : null, sac: str(env.SCOPEFLOW_BILLING_SAC) ?? '998315', lut: str(env.SCOPEFLOW_BILLING_LUT_ARN)};
 }
-export type BillingBuyer = {name: string; address: string; gstin: string | null; state: string | null};
+export type BillingBuyer = {name: string; address: string; gstin: string | null; state: string | null; /** The buyer is in India although no state is on file (MON-PAY-17b). */ india?: boolean};
 export type BillingTax = {kind: 'intra' | 'inter' | 'export' | 'unregistered'; rate: number; taxable_minor: number; cgst_minor: number; sgst_minor: number; igst_minor: number; /** What the heads leave over or go beyond, as on the app's own invoices (lib/gst.ts gstFromInclusive). Invoices issued before have none. */ round_off_minor?: number};
 export type BillingInvoiceContent = {
   number: string; issued: string; title: 'Tax invoice' | 'Invoice'; seller: BillingSeller; buyer: BillingBuyer;
@@ -178,14 +178,14 @@ export type BillingInvoiceContent = {
 };
 /**
  * Prices include GST at 18%. Registered seller: CGST+SGST when the buyer is in the seller's state
- * (or gave no state), IGST across states; a non-INR (foreign) customer is an export of services
- * (zero-rated; under LUT when SCOPEFLOW_BILLING_LUT_ARN is set). Unregistered seller: no GST.
+ * (or gave no state), IGST across states, whatever the currency; a customer outside India who pays in
+ * another currency is an export of services (zero-rated; under LUT when SCOPEFLOW_BILLING_LUT_ARN is set). Unregistered seller: no GST.
  * All in minor units, by the rule of lib/gst.ts: CGST and SGST are equal, and the parts and the round-off sum to the total.
  */
-export function billingTax(total: number, currency: string, seller: Pick<BillingSeller, 'gstin' | 'state'>, buyer: Pick<BillingBuyer, 'state'>, rate = 18): BillingTax {
+export function billingTax(total: number, currency: string, seller: Pick<BillingSeller, 'gstin' | 'state'>, buyer: Pick<BillingBuyer, 'state' | 'india'>, rate = 18): BillingTax {
   const none = {cgst_minor: 0, sgst_minor: 0, igst_minor: 0, rate: 0, taxable_minor: total};
   if (!seller.gstin || !seller.state) return {kind: 'unregistered', ...none};
-  if (currency !== 'INR') return {kind: 'export', ...none};
+  if (currency !== 'INR' && !buyer.india && (!buyer.state || buyer.state === EXPORT_STATE)) return {kind: 'export', ...none};
   const kind = !buyer.state || buyer.state === seller.state ? 'intra' as const : 'inter' as const;
   const g = gstFromInclusive(total, rate, kind), head = (name: string) => g.heads.find(h => h.name === name)?.amount ?? 0;
   return {kind, rate, taxable_minor: g.taxable, cgst_minor: head('CGST'), sgst_minor: head('SGST'), igst_minor: head('IGST'), ...(g.round_off ? {round_off_minor: g.round_off} : {})};
@@ -218,6 +218,13 @@ export class BillingError extends Error {
   constructor(message: string, status: number, code: string) { super(message); this.status = status; this.code = code; }
 }
 
+/** MON-PAY-17b: whether the account is in India: its GSTIN or state first, else the country it signed up with. */
+export async function buysFromIndia(owner: string): Promise<boolean> {
+  const db = await database();
+  const r = await db.prepare('SELECT (SELECT country FROM account_settings WHERE owner=?) AS country, (SELECT coalesce(tax_id,\'\') FROM business_profiles WHERE owner=?) AS tax_id, (SELECT coalesce(gst_state,\'\') FROM business_profiles WHERE owner=?) AS gst_state').bind(owner, owner, owner).first<{country: string | null; tax_id: string | null; gst_state: string | null}>();
+  return checkGstin(r?.tax_id ?? '').ok || (r?.gst_state ? r.gst_state !== EXPORT_STATE : r?.country === 'IN');
+}
+
 /** N2: what a signed-in owner sees when a plan cannot be bought on this server. Names no env var or vendor setup. */
 export const BILLING_UNAVAILABLE = 'This plan isn’t on sale yet. Your account and projects are not affected.';
 /** N2: the operator detail (which env var is missing) goes to the server log; the owner gets the neutral line. */
@@ -237,6 +244,8 @@ export async function startCheckout(owner: string, plan: PlanId, interval: Inter
   if (!PLANS[plan].purchasable) throw new BillingError('That plan cannot be bought.', 400, 'plan_not_purchasable');
   const provider = providerFor(currency, env);
   if (!provider) { const reason = billingStatus(env).reason; if (reason) billingUnavailable(reason); throw new BillingError(`Paying in ${currency} is not available yet; choose INR or USD.`, 409, 'billing_unavailable'); }
+  // MON-PAY-17b: a sale to someone in India is never an export, so it is priced in rupees with GST.
+  if (currency !== 'INR' && await buysFromIndia(owner)) throw new BillingError('Accounts in India pay in rupees, with GST in the price. Choose Indian rupees.', 409, 'inr_only');
   const db = await database(), now = new Date().toISOString();
   const current = await planRowFor(owner);
   if (current && current.plan === plan && current.interval === interval && current.status === 'active') throw new BillingError(`You are already on ${PLANS[plan].name}.`, 409, 'already_subscribed');
@@ -372,7 +381,7 @@ async function issueBillingInvoice(run: Run, owner: string, provider: BillingPro
   if (prior) return prior.number;
   const profile = await run<{business_name: string | null; business_address: string | null; tax_id: string | null; gst_state: string | null}>('SELECT business_name,business_address,tax_id,gst_state FROM business_profiles WHERE owner=?', owner);
   const g = profile?.tax_id ? checkGstin(profile.tax_id) : null;
-  const buyer: BillingBuyer = {name: profile?.business_name || 'ContractLock customer', address: profile?.business_address ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : profile?.gst_state || null};
+  const buyer: BillingBuyer = {name: profile?.business_name || 'ContractLock customer', address: profile?.business_address ?? '', gstin: g?.ok ? g.gstin : null, state: g?.ok ? g.state : profile?.gst_state || null, ...(!g?.ok && !profile?.gst_state && (await run<{country: string | null}>('SELECT country FROM scopeflow.account_settings WHERE owner=?', owner))?.country === 'IN' ? {india: true} : {})};
   const seq = Number((await run<{seq: number}>('SELECT coalesce(max(seq),0)+1 AS seq FROM scopeflow.billing_invoices'))!.seq), number = `SF-${billingInvoiceYear(issued)}-${String(seq).padStart(5, '0')}`;
   const content = JSON.stringify(billingInvoiceContent({number, issued, seller: billingSeller(), buyer, plan, interval, period: {start: payment.period_start ?? null, end: payment.period_end ?? null}, currency: payment.currency, total_minor: payment.amount_minor, provider, payment: payment.id}));
   await run('INSERT INTO scopeflow.billing_invoices (id,owner,seq,number,provider,provider_payment,amount_minor,currency,issued,content) VALUES (?,?,?,?,?,?,?,?,?,?)', randomUUID(), owner, seq, number, provider, payment.id, payment.amount_minor, payment.currency, issued, content);

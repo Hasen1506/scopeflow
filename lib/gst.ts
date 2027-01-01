@@ -53,7 +53,7 @@ export type PlaceOfSupply = {
   warnings: string[];
 };
 export const EXPORT_NOTE = 'Zero-rated export of services: issue it under a Letter of Undertaking (LUT) or bond without IGST, or pay IGST and claim a refund (IGST Act s.16). Needs CA review.';
-export const NOT_EXPORT_WARNING = 'Not zero-rated: a client outside India is an export of services only when payment is received in convertible foreign exchange (or in Indian rupees where the RBI permits). Confirm that to zero-rate it; until then IGST applies.';
+export const NOT_EXPORT_WARNING = 'Not zero-rated: a client outside India is an export of services only when payment is received in convertible foreign exchange (or in Indian rupees where the RBI permits). Tick “paid in foreign currency” in the client’s billing details if that is so; until then IGST applies.';
 export const CURRENCY_NOT_LOCATION_WARNING = "The invoice currency doesn't decide the place of supply. Add the client's country and state to get the right tax heads.";
 
 /**

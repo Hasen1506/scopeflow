@@ -396,7 +396,7 @@ export const feeToDate = (a: Pick<Agreement, 'fee' | 'fee_to_date'>) => a.fee_to
 
 /** AGR-01: the months started under the consecutive retainer versions approved before `version` (stops at a non-retainer version), merging usage when multiple versions open the same month. */
 export function earlierRetainer(versions: {version: number; content: Scope}[], entries: LedgerEntry[], version: number): EarlierRetainer {
-  const now = versions.find(v => v.version === version)?.content, months = new Map<string, EarlierMonth>(), changes: number[] = [];
+  const now = versions.find(v => v.version === version)?.content, months = new Map<string, EarlierMonth>(), changes: NonNullable<EarlierRetainer['changes']> = [];
   if (now?.engagement !== 'retainer') return {months: [], changes_minor: 0};
   const streak: {version: number; content: Scope}[] = [];
   for (const v of versions.filter(v => v.version < version).sort((a, b) => b.version - a.version)) {
@@ -406,11 +406,11 @@ export function earlierRetainer(versions: {version: number; content: Scope}[], e
   for (const v of streak) {
     const a = computeAgreement(v.content, v.version, entries.filter(e => e.baseline_version === v.version));
     if (!a.retainer) continue;
-    const same = v.content.currency === now.currency;
+    const same = v.content.currency === now.currency, tax = {label: v.content.tax_label || 'Tax', pct: v.content.tax_pct ?? 0};
     for (const period of a.retainer.periods) {
       const prev = months.get(period.period);
       if (!prev) {
-        months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : null, period});
+        months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : null, tax, period});
       } else {
         // Merge same-month usage across consecutive retainer versions so v3 sees v1+v2 consumption instead of overwriting v1.
         const lines = period.lines.map(l => {
@@ -421,12 +421,13 @@ export function earlierRetainer(versions: {version: number; content: Scope}[], e
           return {...l, used, over};
         });
         for (const old of prev.period.lines) if (!lines.some(l => l.item_id === old.item_id)) lines.push(old);
-        months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : prev.fee_minor, period: {...period, lines, overage_cos: [...prev.period.overage_cos, ...period.overage_cos]}});
+        months.set(period.period, {version: v.version, carry_over: a.retainer.carry_over, fee_minor: same ? toMinor(v.content.fee, now.currency) : prev.fee_minor, tax: same ? tax : prev.tax, period: {...period, lines, overage_cos: [...prev.period.overage_cos, ...period.overage_cos]}});
       }
     }
-    if (same) changes.push(...a.change_orders.filter(c => c.status === 'approved').map(c => toMinor(c.fee_delta, now.currency)));
+    const fee_minor = same ? sumMinor(a.change_orders.filter(c => c.status === 'approved').map(c => toMinor(c.fee_delta, now.currency))) : 0;
+    if (fee_minor) changes.push({fee_minor, tax});
   }
-  return {months: [...months.values()].sort((a, b) => a.period.period.localeCompare(b.period.period)), changes_minor: sumMinor(changes)};
+  return {months: [...months.values()].sort((a, b) => a.period.period.localeCompare(b.period.period)), changes_minor: sumMinor(changes.map(c => c.fee_minor)), ...(changes.length ? {changes} : {})};
 }
 
 /** Entries must be those of one baseline, in sequence order. `earlier`: what the retainers it replaced leave behind (earlierRetainer). */
@@ -493,7 +494,7 @@ export function computeAgreement(baseline: Scope, baselineVersion: number, entri
   if (baseline.engagement === 'retainer' && baseline.retainer) {
     agreement.retainer = retainerState(baseline, entries, change_orders);
     agreement.months = Math.max(1, agreement.retainer.periods.length);
-    const before = earlier && earlierMoney(agreement.retainer, earlier);
+    const before = earlier && earlierMoney(agreement.retainer, earlier, baseline.tax_pct ?? 0);
     if (before && (before.months || before.fee_minor)) agreement.earlier = before;
     agreement.fee_to_date = roundMajor(agreement.fee + baseline.fee * (agreement.months - 1) + fromMinor(before?.fee_minor ?? 0, baseline.currency), baseline.currency);
   }

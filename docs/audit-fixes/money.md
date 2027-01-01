@@ -15,7 +15,7 @@ Pure tests are in `tests/property/audit-dec29-money.test.mjs`, server tests in `
 | MON-03 | Invoices of a project that changed currency share one exponent | Fixed (allocation, cap, client page, statement, workspace lists) | Pure and server "MON-03…" |
 | MON-04 | `client_country` of the signed scope ignored, so a foreign client is taxed as in the seller's state | Fixed for new documents | Pure "MON-04: a client whose signed scope names a country…", server "MON-04…" |
 | MON-04 | Another currency and no place on record: silently CGST + SGST | Fixed: the warning the rules already had is now shown on the invoice form; the help sentence that promised "treated as an export" now says what happens | "MON-04: billing in another currency with no place on record…" |
-| MON-04 | "Outside India (export)" prints the export or LUT line although `forex_confirmed` is never asked | Left open | Nobody can enter that fact in the app, so using it would take the export line off every invoice. Owner's choice (with a CA): add a tick "paid in foreign currency, or in rupees as the RBI allows" per project. Recommended. |
+| MON-04 | "Outside India (export)" prints the export or LUT line although `forex_confirmed` is never asked | Fixed later | The client's billing details ask it per project. Pure "MON-04: a client abroad is an export only…", server "MON-04: the owner says how a client abroad pays…" |
 | MON-05 | Ledger read before the project lock (invoices, receipt vouchers, TDS, reads that issue vouchers) | Fixed | Server "MON-05…" |
 | MON-06 | The signed copy of a TDS certificate failed silently | Fixed. Worse than reported: its shape was wrong, so none was ever written. Sending an old certificate again now completes it | Server "MON-06: a TDS certificate…", "MON-06: a certificate whose signed copy failed…" |
 | MON-06 | Three-decimal currencies cut to two | Fixed | Server "MON-06: a TDS certificate…" |
@@ -46,7 +46,7 @@ Pure tests are in `tests/property/audit-dec29-money.test.mjs`, server tests in `
 | MON-18 | Claims in two currencies overwrite each other | Fixed | Server "MON-18…" |
 | MON-18 | Overdue counted in UTC | Fixed: the project's zone | Server "MON-18…" |
 | MON-19 | Prefix check assumes four digits | Fixed: checked with the owner's next number when the prefix changes | Pure and server "MON-19…prefix…" |
-| MON-19 | `_` allowed in invoice numbers although the message names only `-` and `/` | Left open | Deliberate and commented: profiles saved earlier use it, and refusing it would stop them from invoicing. Owner's choice after asking a CA. Recommended: refuse it in new prefixes only. |
+| MON-19 | `_` allowed in invoice numbers although the message names only `-` and `/` | Fixed later | Refused in new prefixes only; a saved one keeps working. Pure "MON-19: a new prefix…", server "MON-19…prefix…" |
 | MON-19 | An amount typed before tax is moved to "what is left" once many invoices exist | Fixed | "MON-19: an amount typed before tax…", "MON-19: a hundred invoices…" |
 | AGR-10 | Summary, pack and `acceptance.json` pick different acceptances | Fixed | Pure and server "AGR-10…" |
 | AGR-10 | One acceptance date for every milestone | Fixed: each milestone's own, else the whole project's | Pure and server "AGR-10…" |

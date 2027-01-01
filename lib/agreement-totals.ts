@@ -45,6 +45,8 @@ export type AgreementTotals = {
   change_orders: Minor;
   /** Part of `total` no milestone covers (approved change orders with their tax) when there is a schedule; else 0. */
   unscheduled: Minor;
+  /** AGR-01: what is agreed at each tax rate, oldest first, the current version's last. Only when there is more than one. */
+  parts?: {fee: Minor; rate: number; label: string; tax: Minor; total: Minor}[];
   /** The supply type the heads were computed for. */
   supply: SupplyType;
   /** The place of supply when one was given (with its warnings, e.g. an unconfirmed export). */
@@ -84,7 +86,13 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
     })) : [];
     return {b: rate > 0 ? b : {taxable: amount, heads: [], round_off: 0, total: amount}, heads};
   };
-  const now = taxOn(fee), signed = taxOn(baseFee);
+  // AGR-01: months agreed at another tax rate, under a version this one replaced, keep that rate.
+  const before = agreement.earlier?.taxed ?? [], rest = taxOn(fee - sumMinor(before.map(x => x.fee_minor)));
+  const parts = [...before.map(x => { const same = isGstLabel(x.label) || opts.supply !== undefined, b = gstFromExclusive(x.fee_minor, x.pct, same ? supply : 'none');
+    return {fee: x.fee_minor, rate: x.pct, label: x.label, heads: x.pct > 0 ? b.heads.map(h => ({name: same ? h.name : 'OTHER' as const, label: same && supply !== 'none' ? h.name : x.label, rate: h.rate, amount: h.amount})) : []}; }),
+    {fee: rest.b.taxable, rate, label, heads: rest.heads}].map(p => ({...p, tax: sumMinor(p.heads.map(h => h.amount))}));
+  const signed = taxOn(baseFee), heads = parts.flatMap(p => p.heads);
+  const now = {heads, b: before.length ? {taxable: fee, heads: parts.flatMap(p => p.heads.map(h => ({name: h.name === 'OTHER' ? 'GST' as const : h.name, rate: h.rate, amount: h.amount}))), round_off: 0, total: sumMinor([fee, ...parts.map(p => p.tax)])} : rest.b};
   const tax = sumMinor(now.heads.map(h => h.amount)), baseTax = sumMinor(signed.heads.map(h => h.amount));
   const total = sumMinor([fee, tax]), baseTotal = sumMinor([baseFee, baseTax]);
   const milestones = scheduleMinor(content, baseTotal);
@@ -96,5 +104,6 @@ export function agreementTotals(content: Scope, entries: LedgerEntry[], opts: Ag
     change_orders,
     unscheduled: milestones.length ? total - sumMinor(milestones.map(m => m.amount)) : 0,
     supply: gst ? supply : 'none', place, breakdown: now.b,
+    ...(before.length ? {parts: parts.map(({fee, rate, label, tax}) => ({fee, rate, label, tax, total: sumMinor([fee, tax])}))} : {}),
   };
 }

@@ -54,6 +54,7 @@
   "decide.paidToYouCarries": "Die bereits an Sie gezahlten {amount} werden übernommen.",
   "decide.paidCarries": "Die bereits gezahlten {amount} werden übernommen.",
   "decide.keepsOld": "Bis dahin bleibt Version {version} Ihre Vereinbarung.",
+  "decide.monthsEnd": "Die monatliche Vereinbarung endet damit: Der neue Preis deckt alles ab, auch die bereits begonnenen Monate.",
   "decide.replaces": "Ihre Zustimmung ersetzt Version {version}, der Sie früher zugestimmt haben.",
   "decide.paused": "Zustimmen ist im Moment nicht möglich. ContractLock kann gerade nichts signieren, daher ließe sich Ihre Antwort nicht speichern. Sie können alles auf dieser Seite lesen; kommen Sie bitte etwas später wieder oder geben Sie dem Absender Bescheid.",
   "decide.currency": "Diese Version lautet auf eine andere Währung als das Geld, das zu dieser Vereinbarung schon erfasst ist. Deshalb kann ihr nicht zugestimmt werden. Bitten Sie unten um Änderungen; der Absender kann sie in der Währung der Vereinbarung neu senden.",
