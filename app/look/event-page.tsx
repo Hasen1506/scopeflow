@@ -15,7 +15,7 @@ import {formatMoney, type Version} from '@/lib/scope';
 import type {PointView} from '@/lib/side-record';
 import {waLink} from '@/lib/whatsapp-share';
 import {MoneyBar, Sheets, TwoSlips, type YesState} from './mark';
-import {usePayerWords} from './words';
+import {usePayerWords} from './payer-words';
 import s from './look.module.css';
 
 type Asked = {project_id: string; points: PointView[]};

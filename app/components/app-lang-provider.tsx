@@ -1,8 +1,7 @@
 'use client';
 
 import {createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore} from 'react';
-import {Direction} from 'radix-ui';
-import {APP_LANGS, dirOf, isAppLang, LANG_STORAGE_KEY, type AppLang as Lang} from '@/lib/i18n/core';
+import {APP_LANGS, isAppLang, LANG_STORAGE_KEY, type AppLang as Lang} from '@/lib/i18n/core';
 import {getAppStrings, type AppStrings} from '@/lib/i18n/app-strings';
 import {setAppPageLang} from '@/lib/page-lang';
 
@@ -88,8 +87,7 @@ export function AppLangProvider({children}: {children: React.ReactNode}) {
     [lang, setLang],
   );
 
-  // Tabs, menus and lists write a direction of their own on the page, left to right unless they are told otherwise.
-  return <AppLangContext.Provider value={value}><Direction.Provider dir={dirOf(lang)}>{children}</Direction.Provider></AppLangContext.Provider>;
+  return <AppLangContext.Provider value={value}>{children}</AppLangContext.Provider>;
 }
 
 export function useAppLang() {

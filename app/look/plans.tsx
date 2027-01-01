@@ -4,7 +4,7 @@ import {useEffect, useState} from 'react';
 import {api} from '../ui-core';
 import type {EventCollection} from '@/lib/event-collections';
 import {notBooked} from '@/lib/event-plan';
-import {usePayerWords} from './words';
+import {usePayerWords} from './payer-words';
 import s from './look.module.css';
 
 /** The events someone is planning, on Today, so a wedding with nine vendors is one line there and one step away. */

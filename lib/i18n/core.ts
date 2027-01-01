@@ -78,3 +78,6 @@ export function makeTranslator(catalogs: Partial<Record<Lang, Catalog>> & {en: C
 export function placeholders(template: string): string[] {
   return [...template.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 }
+
+/** A line with its blanks filled in; a blank nobody has a value for stays as it is. */
+export const fill = (line: string, v: Record<string, string | number>) => line.replace(/\{(\w+)\}/g, (m, k) => v[k] == null ? m : apart(line, v[k]));

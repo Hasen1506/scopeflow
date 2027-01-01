@@ -18,7 +18,7 @@ import {readPrivate, writePrivate} from '@/lib/private-storage';
 import {useAppLang} from '@/app/components/app-lang-provider';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
 import WhatsAppShare from '@/app/components/slots/whatsapp-share';
-import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
+import {buildLocalizedRecap} from '@/lib/i18n/recap';
 import {useWork} from '@/app/use-work';
 import {itemLine} from '@/lib/scope';
 import {APP_LANGS, LANG_NAMES, type AppLang as Lang} from '@/lib/i18n/core';

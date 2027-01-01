@@ -4,6 +4,8 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
+import { useAppLang } from "@/app/components/app-lang-provider"
+import { dirOf } from "@/lib/i18n/core"
 import { cn } from "@/lib/utils"
 
 function Tabs({
@@ -11,8 +13,11 @@ function Tabs({
   orientation = "horizontal",
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  // It writes a direction of its own on the page: left to right, unless it is told otherwise.
+  const { lang } = useAppLang()
   return (
     <TabsPrimitive.Root
+      dir={dirOf(lang)}
       data-slot="tabs"
       data-orientation={orientation}
       orientation={orientation}

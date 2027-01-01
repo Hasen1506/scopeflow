@@ -2,7 +2,7 @@
 import type {Agreement, LedgerEntry} from '@/lib/ledger';
 import {paidAhead} from '@/lib/paid-ahead';
 import {formatMoney, type Scope} from '@/lib/scope';
-import {usePayerWords} from './words';
+import {usePayerWords} from './payer-words';
 
 /** Before the next payment: what you will have paid, beside what you both agreed to have paid by now. In both looks. */
 export function PaidAhead({content, agreement, entries, today, adding = 0}: {content: Scope; agreement: Agreement; entries: LedgerEntry[]; today: string; adding?: number}) {

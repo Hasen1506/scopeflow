@@ -14,7 +14,8 @@ import {
   verticalById,
   type VerticalId,
 } from './universal-verticals';
-import {buildLocalizedRecap, type Lang} from './i18n/app-strings';
+import type {Lang} from './i18n/app-strings';
+import {buildLocalizedRecap} from './i18n/recap';
 
 const verticalIds = UNIVERSAL_VERTICALS.map((v) => v.id) as [VerticalId, ...VerticalId[]];
 const verticalEnum = z.enum(verticalIds);

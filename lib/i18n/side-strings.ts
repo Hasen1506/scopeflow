@@ -1,4 +1,4 @@
-import {apart, type AppLang} from './core';
+import type {AppLang} from './core';
 
 /** The owner's words around what is kept and what is asked (app/side/). `{who}` is the other side's name. */
 export interface SideStrings {
@@ -61,7 +61,7 @@ export const SIDE_STRINGS: Record<AppLang, SideStrings> = {
   ar: sideEn, // Arabic takes its place when it is loaded (ar-app.ts)
 };
 /** Fills `{who}`-style places. */
-export const fill = (line: string, v: Record<string, string | number>) => line.replace(/\{(\w+)\}/g, (m, k) => v[k] == null ? m : apart(line, v[k]));
+export {fill} from './core';
 
 /** Private notes on this device → an agreement's signed record (app/vault/to-record.tsx). */
 const moveEn = {button: 'Put this on a signed record', body: 'These notes live only on this device, and anyone could say you wrote them later. On an agreement’s record each one is sealed and dated today, and it stays if you lose this phone.', signIn: 'Sign in to do this', loading: 'Looking for your agreements…', none: 'You have no agreement yet.', start: 'Start one first', which: 'Which agreement?', show: 'Let {who} see these too', move: 'Put {n} on the record', moving: 'Saving {n} of {of}…', stays: 'Stays on this device: {names}. Its fingerprint is on the record, so the original can still be matched.', onlyPrint: 'Kept on my own device; its fingerprint:', done: 'These notes are on the signed record.', openIt: 'Open it'};

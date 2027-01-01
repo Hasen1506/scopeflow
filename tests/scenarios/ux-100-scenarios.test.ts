@@ -19,7 +19,8 @@ import {
   evaluateDeal,
   formatCurrencyAmount,
 } from '../../lib/universal-verticals';
-import {buildLocalizedRecap, getAppStrings, type Lang} from '../../lib/i18n/app-strings';
+import {getAppStrings, type Lang} from '../../lib/i18n/app-strings';
+import {buildLocalizedRecap} from '../../lib/i18n/recap';
 import {classifyMediaKind, formatFileSize} from '../../lib/media-store';
 import {
   BREACH_OPTIONS,

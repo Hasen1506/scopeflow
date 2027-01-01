@@ -24,7 +24,7 @@ import {formatMoney, itemsOf, type Scope} from '@/lib/scope';
 import {computable, totals} from '@/lib/money';
 import {useAppLang} from './app-lang-provider';
 import {useWork} from '@/app/use-work';
-import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
+import {buildLocalizedRecap} from '@/lib/i18n/recap';
 
 type Props = {
   open: boolean;

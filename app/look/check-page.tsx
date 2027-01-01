@@ -11,7 +11,7 @@ import {CHECK_FORM_KEY, handToEditor} from '@/lib/deal-draft';
 import {draftFromChat} from '@/lib/from-chat';
 import {blank} from '@/lib/scope';
 import {waLink} from '@/lib/whatsapp-share';
-import {usePayerWords} from './words';
+import {usePayerWords} from './payer-words';
 import s from './look.module.css';
 import {localToday} from '@/lib/time';
 

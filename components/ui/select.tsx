@@ -4,12 +4,16 @@ import * as React from "react"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
 
+import { useAppLang } from "@/app/components/app-lang-provider"
+import { dirOf } from "@/lib/i18n/core"
 import { cn } from "@/lib/utils"
 
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+  // It writes a direction of its own on the page: left to right, unless it is told otherwise.
+  const { lang } = useAppLang()
+  return <SelectPrimitive.Root dir={dirOf(lang)} data-slot="select" {...props} />
 }
 
 function SelectGroup({

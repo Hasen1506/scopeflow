@@ -18,7 +18,8 @@ import {PLAN_STRINGS, type PlanStrings} from '@/lib/i18n/plan-strings';
 import {privateStore} from '@/lib/private-storage';
 import {formatMoney} from '@/lib/scope';
 import {waLink} from '@/lib/whatsapp-share';
-import {usePayerWords, useWords} from './words';
+import {usePayerWords} from './payer-words';
+import {useWords} from './words';
 import s from './look.module.css';
 
 type Say = PlanStrings & {trades: Record<VendorCategory, string>};

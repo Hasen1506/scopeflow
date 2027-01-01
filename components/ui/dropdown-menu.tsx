@@ -4,12 +4,16 @@ import * as React from "react"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
+import { useAppLang } from "@/app/components/app-lang-provider"
+import { dirOf } from "@/lib/i18n/core"
 import { cn } from "@/lib/utils"
 
 function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  // It writes a direction of its own on the page: left to right, unless it is told otherwise.
+  const { lang } = useAppLang()
+  return <DropdownMenuPrimitive.Root dir={dirOf(lang)} data-slot="dropdown-menu" {...props} />
 }
 
 function DropdownMenuPortal({

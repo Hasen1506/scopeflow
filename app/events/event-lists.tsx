@@ -23,7 +23,8 @@ import {
   type SubEventStatus,
   type VendorAgreementStatus,
 } from '@/lib/event-collections';
-import { buildLocalizedRecap, type AppStrings } from '@/lib/i18n/app-strings';
+import type { AppStrings } from '@/lib/i18n/app-strings';
+import { buildLocalizedRecap } from '@/lib/i18n/recap';
 import type {AppLang as Lang} from '@/lib/i18n/core';
 
 const VENDOR_STATUS_HINT: Record<VendorAgreementStatus, string> = {
