@@ -169,7 +169,7 @@ function Answers({rows}: {rows: Row[]}) {
               <TwoSlips state={x.state === 'settled' ? 'both' : last ? 'them' : 'you'} />
               <div><h4>{r.v.vendorName}</h4></div>
               <p>{x.state === 'settled' ? p.bothYes : x.state === 'refused' ? p.theySayNo : last ? last.text : p.noAnswer}</p>
-              <p className={s.price}>{amount !== null && (x.amount_is === 'extra' ? (amount > 0 ? '+' : amount < 0 ? '−' : '') + formatMoney(Math.abs(amount), r.currency) : fill(p.asWhole, {amount: formatMoney(amount, r.currency)}))}</p>
+              <p className={s.price}>{amount !== null && (x.amount_is === 'extra' ? <bdi dir="ltr">{(amount > 0 ? '+' : amount < 0 ? '−' : '') + formatMoney(Math.abs(amount), r.currency)}</bdi> : fill(p.asWhole, {amount: formatMoney(amount, r.currency)}))}</p>
               {x.turn === 'client' ? <a className="secondary" href={waLink(r.v.whatsappNumber || r.v.contactPhone, fill(p.tellText, {topic: g.topic, link}))} target="_blank" rel="noreferrer">{p.tell}<span className="sr-only">: {r.v.vendorName}</span></a> : <Link className="secondary" href={`/?project=${r.deal!.project_id}&tab=changes`}>{p.openIt}<span className="sr-only">: {r.v.vendorName}</span></Link>}
             </li>;
           })}</ul>

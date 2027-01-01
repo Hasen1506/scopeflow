@@ -11,7 +11,7 @@ The new Hindi and Tamil sentences were written by the assistant; **no native spe
 | PDF-02 | The Section 63 certificate, invoice, credit note and receipt voucher print "?" without a note | Fixed. The writer itself now knows when it drew a "?", so the note appears exactly then. These papers have no verify link, so their note points to the project instead | P "PDF-02…" |
 | PDF-04 | A long word can be cut inside a letter (emoji, conjuncts, vowel signs) | Fixed | P "PDF-04…" |
 | PDF-05 | Combining marks no font has are printed as "?" and not told | Fixed. Also: characters that draw nothing (joiners, direction marks, the invisible half of "™️") were printed as "?"; they are left out now | P "PDF-05…" |
-| PDF-06 | Text is placed left to right only | Left open: a feature. Arabic, Hebrew and Urdu have no font in the app, so they print "?" with the note. Recommended: leave until someone needs such a document | - |
+| PDF-06 | Text is placed left to right only | Fixed later: fonts for Arabic, Hebrew and Urdu, and lines laid out from the right | `tests/property/pdf-fonts.test.mjs` |
 | UX-01 | A payment still being confirmed was shown as cancelled | Fixed by the payments area; there was no test, so one was added | P "UX-01…" |
 | UX-02 | A slow project A replaces project B opened after it | Fixed | P "UX-02: a slow project…" |
 | UX-02 | The same for re-reading the open project and "Refresh decision" | Fixed | same |
@@ -59,8 +59,8 @@ The new Hindi and Tamil sentences were written by the assistant; **no native spe
 | I18N-02 | `look/plan-page.tsx` price line | Not a bug: every word of it comes from the translated strings | `event-plan` "every word…" |
 | I18N-02 | 26 files show pop-ups past the translation | Fixed: all go through it, and those of translated pages have their words. Seven notices of the workspace had none and got them | P "I18N-02: every pop-up…" |
 | I18N-02 | Old footer | Fixed | P "I18N-02: the footer…" |
-| I18N-02 | 11 owner and public pages with no translation at all | Left open: a feature, not a slip. Owner's choice. Recommended order: settings, plans, templates, help | - |
-| I18N-03 | The owner's side has only English, Hindi and Tamil, and no right-to-left | Left open: a feature. Recommended: add a language when a paying user asks | - |
+| I18N-02 | 11 owner and public pages with no translation at all | Fixed later, in Hindi, Tamil and Arabic | `page-words` |
+| I18N-03 | The owner's side has only English, Hindi and Tamil, and no right-to-left | Fixed later: Arabic, from right to left, on both sides and in both looks | `tests/e2e/arabic.spec.ts` |
 | A11Y-01 | Advisor: `aria-modal` and focus trap | Not a bug: it is not a modal box. It stands beside the editor, which must stay usable to apply an answer; a trap would lock people out of it | - |
 | A11Y-01 | Advisor: focus is lost when it closes; Escape meant for a box in front closes it too | Fixed | P "A11Y-01…" (source) |
 | A11Y-01 | Advisor: tabs without arrow keys or panels | Fixed: they choose who answers, so they are pressed or not pressed (`aria-pressed`), which needs neither | same |

@@ -76,8 +76,8 @@
   font-size: var(--fs-1);
   line-height: var(--lh-2);
   color: var(--ink-2);
-  border-left: 2px solid var(--accent);
-  padding-left: 10px;
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: 10px;
   margin: 2px 0 0;
 }
 .warn {
@@ -104,7 +104,7 @@
 .table th {
   border-bottom: 1px solid var(--rule);
   padding: 6px 8px;
-  text-align: left;
+  text-align: start;
   vertical-align: top;
 }
 .clause {

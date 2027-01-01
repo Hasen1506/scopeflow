@@ -129,7 +129,7 @@ function PriceIt({text, request, onDone, projectId, scope, agreement, who, busy,
         </div>
         {usual?.text === text && fee.trim() === '' && <p className="fine flush"><button type="button" className="link-button" onClick={() => setFee(String(usual.amount))}>{w('Use {amount}', {amount: formatMoney(usual.amount, cur)})}</button> · {usual.source === 'price_history' ? w('your price for “{item}”', {item: usual.matched}) : w('from your rate card, “{item}”', {item: usual.matched})}</p>}
         <p className="fine ask-sees" id={id + '-sees'}>{total
-          ? <>{rich(scope.tax_pct && amount ? '{who} sees {amount} with {tax}.' : '{who} sees {amount}.', {who, tax: scope.tax_label || w('tax'), amount: <strong>{amount ? `+${formatMoney(fromMinor(total.total_incl_tax_minor, cur), cur)}` : w('no charge')}</strong>})}{' '}
+          ? <>{rich(scope.tax_pct && amount ? '{who} sees {amount} with {tax}.' : '{who} sees {amount}.', {who, tax: scope.tax_label || w('tax'), amount: <strong dir={amount ? 'ltr' : undefined}>{amount ? `+${formatMoney(fromMinor(total.total_incl_tax_minor, cur), cur)}` : w('no charge')}</strong>})}{' '}
             {shift && agreement.due ? w('The fee goes from {a} to {b}, delivery from {d} to {e}.', {a: formatMoney(agreement.fee, cur), b: formatMoney(agreement.fee + (amount ?? 0), cur), d: day(agreement.due), e: day(addDays(agreement.due, shift))}) : w('The fee goes from {a} to {b}.', {a: formatMoney(agreement.fee, cur), b: formatMoney(agreement.fee + (amount ?? 0), cur)})}</>
           : w('Nothing changes until {who} says yes on their link.', {who})}</p>
       </>}

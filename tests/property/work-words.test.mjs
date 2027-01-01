@@ -1,4 +1,4 @@
-// The workspace (editor, clarity check, changes, money, approval, settings) in Hindi and Tamil: every sentence is there with the same
+// The workspace (editor, clarity check, changes, money, approval, settings) in Hindi, Tamil and Arabic: every sentence is there with the same
 // blanks, and what the shared rules answer in English is said again in the reader's language.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,17 +26,21 @@ const {feeCheck} = await import('../../lib/money.ts');
 const {STAGE_LABEL, trackerSteps} = await import('../../lib/stage.ts');
 const {daysAgo} = await import('../../lib/time.ts');
 
-const book = {WORK, SAID}, holes = s => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]))].sort();
+const AR = await import('../../lib/i18n/ar-work.ts');
+const bookOf = lang => lang === 'ar' ? AR : {WORK, SAID};
+/** Each sentence with its words in the three languages. */
+const all = [...Object.entries(WORK).map(([k, p]) => [k, [...p, AR.WORK[k]]]), ...Object.entries(SAID).map(([k, p]) => [k, [...p, AR.SAID[k]]])], SCRIPT = [/\p{Script=Devanagari}/u, /\p{Script=Tamil}/u, /\p{Script=Arabic}/u];
+const holes = s => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]))].sort();
 const FILES = ['change-desk', 'ledger-panel', 'workspace/money', 'workspace/changes', 'workspace/approval', 'workspace/client-notices', 'invoice-panel', 'items-editor', 'scope-check', 'trust-settings', 'components/slots/rate-card-picker', 'components/slots/whatsapp-share', 'components/slots/tds-field', 'components/slots/msmed-terms',
   'workspace/editor', 'workspace/settings', 'workspace/dialogs', 'workspace/shell', 'workspace/project-list', 'workspace/unsaved-card', 'workspace/home-cards', 'insights-panel', 'terms-editor', 'lint-panel', 'a11y', 'saved-status', 'retention-settings', 'inbound-panel', 'retainer-panel', 'look/project', 'look/write-page', 'components/contact-directory-picker', 'components/slots/timezone-select', 'components/slots/contact-change', 'components/slots/cosigner-editor', 'components/client-preview-modal', 'components/advisor-chat'];
 /** A sentence that still has English in it, once the names, numbers and terms people use as they are have been taken out. */
-const english = (text, own = []) => [...own, 'name@example.com', 'UPI ID',  'shcilestamp.com', '“etc.”', '“minor”'].reduce((t, x) => t.split(x).join(''), text).match(/\b(?!AI|PDF|JSON|CSV|SMS|ZIP|GSTIN|GST|PAN|TDS|MSMED|MSME|RBI|CA|QR|UPI|UTR|CO|CN|BSA|JPY|INR|Figma|Instagram|WhatsApp|ContractLock|Udyam|Silpi|Mahakali|NBCC|reference|pending|Income|tax|Act|receipt|refund|voucher|IGST|LUT|AAPFU|ZV|FU|SHCIL|SEO|VAT|DJ|OTP|EMI|RTO|RC|NEFT|BHK|Form|ECB|USD|API|DELETE|Ctrl|Esc|Wi|Fi|Z\b)[A-Za-z]{2,}\b/g) ?? [];
+const english = (text, own = []) => [...own, 'name@example.com', 'UPI ID',  'shcilestamp.com', '“etc.”', '“minor”'].reduce((t, x) => t.split(x).join(''), text).match(/\b(?!AI|PDF|JSON|CSV|SMS|ZIP|GSTIN|GST|PAN|TDS|MSMED|MSME|RBI|CA|QR|UPI|UTR|CO|CN|BSA|JPY|INR|Figma|Instagram|WhatsApp|ContractLock|Udyam|Silpi|Mahakali|NBCC|reference|pending|Income|tax|Act|receipt|refund|voucher|IGST|LUT|AAPFU|ZV|FU|SHCIL|SEO|VAT|DJ|OTP|EMI|RTO|RC|NEFT|BHK|Form|ECB|USD|API|DELETE|Ctrl|Parivahan|Stripe|SVG|PNG|Century|BWP|Hettich|Hafele|PG|B2B|GSM|Creta|SX|Hyundai|KA|MX|SaaS|NOC|IS|Esc|Wi|Fi|Z\b)[A-Za-z]{2,}\b/g) ?? [];
 
-test('every sentence is there in Hindi and Tamil, with the same blanks and no English left in it', () => {
-  for (const [key, pair] of [...Object.entries(WORK), ...Object.entries(SAID)]) pair.forEach((line, i) => {
-    assert.ok(line.trim(), key); assert.deepEqual(holes(line), holes(key), `${['hi', 'ta'][i]}: ${key}`);
-    assert.deepEqual(english(line.replace(/\{\w+\}/g, '')), [], `${['hi', 'ta'][i]}: ${key}`);
-    if (/\p{L}{3}/u.test(key.replace(/\{\w+\}/g, '')) && !/^(UPI|ZIP|SEO)$/.test(key)) assert.match(line, i ? /\p{Script=Tamil}/u : /\p{Script=Devanagari}/u, key);
+test('every sentence is there in Hindi, Tamil and Arabic, with the same blanks and no English left in it', () => {
+  for (const [key, words] of all) words.forEach((line, i) => {
+    assert.ok(line.trim(), key); assert.deepEqual(holes(line), holes(key), `${['hi', 'ta', 'ar'][i]}: ${key}`);
+    assert.deepEqual(english(line.replace(/\{\w+\}/g, '')), [], `${['hi', 'ta', 'ar'][i]}: ${key}`);
+    if (/\p{L}{3}/u.test(key.replace(/\{\w+\}/g, '')) && !/^(UPI|ZIP|SEO)$/.test(key)) assert.match(line, SCRIPT[i], key);
   });
 });
 
@@ -55,8 +59,8 @@ test('every reason and reply of the check has the reader’s words, whatever the
   const messages = ['Can you also print 500 flyers?', 'Printing of the cards please', 'We need 12 social media posts', 'More social media posts please', 'Could you add a landing page and an email template too?', 'Please change the colour of the logo, I do not like it', 'When is the logo design ready?', 'Hello there', 'Can you change the logo design and the social media posts?', 'Also a video for the logo design', 'paid advertising on Instagram'];
   for (const text of messages) for (const used of [0, 2]) {
     const r = checkRequest(text, scope, agreement(used));
-    for (const line of [...r.reasons, r.reply].filter(Boolean)) for (const lang of ['hi', 'ta']) {
-      const out = sayText(book, lang, line), theirs = [...line.matchAll(/“([^”]*)”/g)].map(m => m[1]);
+    for (const line of [...r.reasons, r.reply].filter(Boolean)) for (const lang of ['hi', 'ta', 'ar']) {
+      const out = sayText(bookOf(lang), lang, line), theirs = [...line.matchAll(/“([^”]*)”/g)].map(m => m[1]);
       said.add(line.slice(0, 18));
       assert.notEqual(out, line, `${lang} does not know: ${line}`);
       assert.deepEqual(english(out, [...own, ...theirs]), [], `${lang}: ${line} → ${out}`);
@@ -75,11 +79,11 @@ test('statuses, ways to pay and the warnings of the forms have them too', () => 
     ...[-1, Infinity, -Infinity].map(n => amountProblem(n, 'INR')), amountProblem(-1, 'INR', 'Price each'),
   ];
   assert.ok(lines.length > 25 && lines.every(Boolean));
-  for (const line of lines) for (const lang of ['hi', 'ta']) { const out = sayText(book, lang, line); assert.notEqual(out, line, `${lang} does not know: ${line}`); assert.deepEqual(english(out), [], out); }
+  for (const line of lines) for (const lang of ['hi', 'ta', 'ar']) { const out = sayText(bookOf(lang), lang, line); assert.notEqual(out, line, `${lang} does not know: ${line}`); assert.deepEqual(english(out), [], out); }
 });
 
 /** What is missing in either language, all of it at once. What a person wrote, a clause that goes into the agreement and a sum are left out of it. */
-const missing = (lines, own = []) => [...new Set(lines)].flatMap(line => ['hi', 'ta'].flatMap(lang => { const out = sayText(book, lang, line), left = english(out.replace(/“[^”]*”/g, ''), own); return out === line ? [`${lang} does not know: ${line}`] : left.length ? [`${lang} still says ${left.join(' ')}: ${out}`] : []; }));
+const missing = (lines, own = []) => [...new Set(lines)].flatMap(line => ['hi', 'ta', 'ar'].flatMap(lang => { const out = sayText(bookOf(lang), lang, line), left = english(out.replace(/“[^”]*”/g, ''), own); return out === line ? [`${lang} does not know: ${line}`] : left.length ? [`${lang} still says ${left.join(' ')}: ${out}`] : []; }));
 
 test('the editor names every field and gives every example in the reader’s language', () => {
   const titles = [...UNIVERSAL_VERTICALS.flatMap(v => [v.title, v.shortName, ...(v.keywords ?? [])]), ...templates.map(t => t.name), 'Flat rent deposit', 'Wedding decor', 'Wedding catering', 'Wedding photography', 'Kitchen renovation', 'Dental treatment', 'Coaching course', 'Dog boarding', 'Bulk supply order', 'Home nurse', 'Villa stay', 'Loan to a friend', 'Used car sale', 'Packers and movers', ''];
@@ -112,12 +116,17 @@ test('the clarity check says what it found, how to fix it and what it did', () =
   assert.ok(rules.size >= 18, [...rules].join(' '));
 });
 
-test('a trap is explained in the reader’s language, and the clause it suggests is shown as it will be written', () => {
-  const lines = UNIVERSAL_VERTICALS.flatMap(v => [v.shortName, ...v.traps.flatMap(t => [t.title, t.whyItHurts, t.safeguardLabel])]);
+test('a trap and the clause it suggests are in the reader’s language, and a clause written in it is not asked for again', () => {
+  const lines = UNIVERSAL_VERTICALS.flatMap(v => [v.shortName, v.counterpartyRole, v.userRole, v.workName, v.name, ...v.traps.flatMap(t => [t.title, t.whyItHurts, t.safeguardLabel, t.safeguardClause])]);
   assert.deepEqual(missing(lines, ['MSMED Act s.16']), []);
   for (const line of lines) assert.doesNotMatch(line, /#1 |\d+–\d+% (?:to|onto)|scam/i, 'no figure we cannot back up');
-  const clause = UNIVERSAL_VERTICALS[0].traps[0].safeguardClause;
-  for (const lang of ['hi', 'ta']) { const out = sayText(book, lang, `Recommended clause: “${clause}”`); assert.notEqual(out, `Recommended clause: “${clause}”`); assert.ok(out.includes(clause)); }
+  for (const lang of ['hi', 'ta', 'ar']) {
+    const say = x => sayText(bookOf(lang), lang, x), flat = {...scope, title: 'Flat rent deposit', payer: 'sender', items: [{id: 'a1b2c3d4', title: 'Flat rent', qty: 1, unit: '', acceptance: ''}], deliverables: '', notes: ''};
+    const trap = lintScope(flat, '2026-12-01', say).issues.find(x => x.rule === 'vertical-trap'), fixed = applySmartFix(flat, trap, say).next, clause = say(trap.meta.safeguardClause);
+    assert.ok(say(trap.fix).includes(clause) && fixed.notes.includes(clause), lang);
+    const after = lintScope(fixed, '2026-12-01', say).issues.filter(x => x.rule === 'vertical-trap').map(x => x.meta.safeguardId);
+    assert.ok(!after.includes(trap.meta.safeguardId), 'the clause is known again');
+  }
 });
 
 test('every notice, problem and question of the workspace has the reader’s words', () => {
@@ -141,7 +150,7 @@ test('every notice, problem and question of the workspace has the reader’s wor
 
 test('a refusal while invoicing, recording or refunding says what to do, with its own figures', () => {
   const at = lang => m => sayOwnerError(m, lang);
-  for (const lang of ['hi', 'ta']) {
+  for (const lang of ['hi', 'ta', 'ar']) {
     for (const [message, keeps] of [['Only ₹1,200.00 is left to invoice on this agreement.', '₹1,200.00'], ['Reference UTR99 is already on the record: ₹500.00 received 2 Jan 2027 (entry 4). Record it again only if this is another payment.', 'UTR99'], ['A refund cannot be more than the ₹900.00 paid so far.', '₹900.00'], ['At most 55.00 of this payment can still be refunded.', '55.00']]) {
       const out = at(lang)(message); assert.notEqual(out, message); assert.ok(out.includes(keeps), out); assert.doesNotMatch(out, /\$\d|undefined/);
     }
@@ -151,12 +160,12 @@ test('a refusal while invoicing, recording or refunding says what to do, with it
 });
 
 test('an unknown sentence stays as it is, English readers see the key, and names are never eaten', () => {
-  assert.equal(sayText(book, 'hi', 'Something new'), 'Something new');
+  assert.equal(sayText(bookOf('hi'), 'hi', 'Something new'), 'Something new');
   assert.equal(sayText(null, 'hi', 'Approved'), 'Approved');
   assert.equal(sayWork(null, 'ta', 'Copied'), 'Copied');
   fc.assert(fc.property(fc.string({maxLength: 30}), fc.constantFrom('hi', 'ta', 'en'), (name, lang) => {
-    assert.ok(sayWork(book, lang, 'Waiting for {who}', {who: name}).includes(name));
-    if (name) assert.ok(sayText(book, lang, `Relates to the agreed deliverable “${name}”.`).includes(name));
+    assert.ok(sayWork(bookOf(lang), lang, 'Waiting for {who}', {who: name}).includes(name));
+    if (name) assert.ok(sayText(bookOf(lang), lang, `Relates to the agreed deliverable “${name}”.`).includes(name));
   }));
 });
 

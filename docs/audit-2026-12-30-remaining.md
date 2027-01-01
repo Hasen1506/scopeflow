@@ -109,13 +109,21 @@ The owner asked for all of them to be done. Where tax law is involved the app no
 | `SEC-13` | Pages run only their own inline scripts (`lib/csp.ts`). `'unsafe-inline'` remains for styles, which React needs. |
 | `ARC-05` | The SQLite leftovers are gone; what their test checked is checked on Postgres. |
 
+### Done: languages and right-to-left
+
+| ID | What the app does now |
+| --- | --- |
+| `PDF-06` | Papers print Arabic, Hebrew and Urdu, joined and in the right order, with their own fonts in the file. |
+| `I18N-02` | Every page around the workspace is in Hindi, Tamil and Arabic, and so are the deal check, its clauses, the example agreement and the not-found page. In the older look, `/check` and `/events` were English in any language; they now show the newer page in the older colours, unless the language is English. |
+| `I18N-03` | The whole app, both sides and both looks, is in Arabic and runs from right to left. Numbers, amounts, addresses and names typed in another script keep their own order. The pay and countersign links now open in the agreement's language too; before, only the review link did. |
+
+Kept in English on purpose: the legal pages (each says so in the reader's language), `/plans/invoices`, `/setup`, the prompt for an AI assistant, the quotes from the law on `/check`, and the line of the seal, which is the same on every record.
+
+**No native speaker has read the Hindi, Tamil or Arabic.** That includes the clauses the app offers, which go into agreements once accepted. They need one before they are relied on.
+
 ### Still open
 
-| ID | Area | What remains open |
-| --- | --- | --- |
-| `PDF-06` | PDF / RTL | PDF layout is LTR only; Arabic/Hebrew/Urdu have no bundled font and print `?` with the unprintable warning note. |
-| `I18N-02` | Localization | 11 owner/public pages have no translations yet (recommended order: settings, plans, templates, help). |
-| `I18N-03` | Localization | Owner UI currently supports English, Hindi, and Tamil only (no RTL). |
+Nothing from this list.
 
 ---
 

@@ -43,6 +43,12 @@ const TEMPLATES: Record<ShareLang, Record<ShareKind, Template>> = {
     invoice: v => `வணக்கம் ${v.client || ''},\n\n"${v.title}" க்கான விலைப்பட்டியல் ${v.number} தயார்${v.amount ? `: ${v.amount}` : ''}${v.due ? `, செலுத்த வேண்டிய நாள் ${v.due}` : ''}. விலைப்பட்டியலும் கணக்கு அறிக்கையும் இங்கே:\n${v.link}\n\nநன்றி!${v.seller ? `\n${v.seller}` : ''}`,
     reminder: v => `வணக்கம் ${v.client || ''},\n\n${v.number ? `விலைப்பட்டியல் ${v.number}` : `"${v.title}"`} பற்றிய ஒரு மென்மையான நினைவூட்டல்${v.amount ? ` (${v.amount} நிலுவை)` : ''}. அனைத்தும் இங்கே:\n${v.link}\n\nஏற்கனவே செலுத்தியிருந்தால் நன்றி, இதைப் புறக்கணிக்கவும்.${v.seller ? `\n${v.seller}` : ''}`,
   },
+  ar: {
+    scope: v => `مرحبًا${v.client ? ` ${v.client}` : ''}،\n\nالاتفاق على "${v.title}" جاهز لمراجعتك. يمكنك قراءته والموافقة عليه (أو طلب تعديلات) هنا:\n${v.link}\n\nشكرًا لك!${v.seller ? `\n${v.seller}` : ''}`,
+    change_order: v => `مرحبًا${v.client ? ` ${v.client}` : ''}،\n\nأقترح التغيير CO-${v.seq} "${v.co_title}" على "${v.title}"${v.amount ? ` (${v.amount})` : ''}. ولا يسري إلا إذا وافقت عليه:\n${v.link}\n\nشكرًا لك!${v.seller ? `\n${v.seller}` : ''}`,
+    invoice: v => `مرحبًا${v.client ? ` ${v.client}` : ''}،\n\nالفاتورة ${v.number} عن "${v.title}" جاهزة${v.amount ? `: ${v.amount}` : ''}${v.due ? `، وتستحق في ${v.due}` : ''}. الفاتورة وكشف الحساب هنا:\n${v.link}\n\nشكرًا لك!${v.seller ? `\n${v.seller}` : ''}`,
+    reminder: v => `مرحبًا${v.client ? ` ${v.client}` : ''}،\n\nتذكير لطيف بشأن ${v.number ? `الفاتورة ${v.number}` : `"${v.title}"`}${v.amount ? ` (المتبقي ${v.amount})` : ''}. كل شيء هنا:\n${v.link}\n\nإن كان الأمر قد تم فشكرًا لك، وتجاهل هذه الرسالة.${v.seller ? `\n${v.seller}` : ''}`,
+  },
   es: {
     scope: v => `Hola${v.client ? ` ${v.client}` : ''}:\n\nEl acuerdo para "${v.title}" está listo para que lo revise. Puede leerlo y aprobarlo (o pedir cambios) aquí:\n${v.link}\n\n¡Gracias!${v.seller ? `\n${v.seller}` : ''}`,
     change_order: v => `Hola${v.client ? ` ${v.client}` : ''}:\n\nLe propongo el cambio CO-${v.seq} "${v.co_title}" para "${v.title}"${v.amount ? ` (${v.amount})` : ''}. Solo se aplica si usted lo aprueba:\n${v.link}\n\n¡Gracias!${v.seller ? `\n${v.seller}` : ''}`,

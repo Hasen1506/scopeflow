@@ -19,7 +19,9 @@ import {useAppLang} from '@/app/components/app-lang-provider';
 import {VoiceRecorderButton} from '@/app/components/voice-recorder-btn';
 import WhatsAppShare from '@/app/components/slots/whatsapp-share';
 import {buildLocalizedRecap} from '@/lib/i18n/app-strings';
-import type {AppLang as Lang} from '@/lib/i18n/core';
+import {useWork} from '@/app/use-work';
+import {itemLine} from '@/lib/scope';
+import {APP_LANGS, LANG_NAMES, type AppLang as Lang} from '@/lib/i18n/core';
 
 const KINDS = UNIVERSAL_VERTICALS.map((v) => v.id);
 type StagedFile = EvidenceAttachment & {file: File};
@@ -48,7 +50,7 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
   const router = useRouter();
   const {user, loading: authLoading} = useAuth();
   const {lang, strings} = useAppLang();
-  const H = strings.hub;
+  const H = strings.hub, {say, t, lang: saidIn} = useWork();
 
   const [deal, setDeal] = useState<DealDraft>(() => emptyDeal(initialId ?? 'freelance-creators', !!initialId));
   const set = (patch: Partial<DealDraft>) => setDeal((d) => ({...d, ...patch}));
@@ -100,17 +102,21 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
       verticalId: deal.kind, rawText: deal.quote, currency: deal.currency, amount: deal.total, advancePct: deal.advance,
       partyName: deal.party, yourName: deal.you, subject: deal.title, date: deal.date, enabledSafeguardIds: deal.terms,
     });
-    if (deal.utr.trim()) s.payment_terms = `Advance reference: ${deal.utr.trim()}. Balance ${formatCurrencyAmount(result.balanceAmount, deal.currency)} payable on completion.`;
     s.language = messageLang ?? lang;
-    return s;
-  }, [deal, lang, messageLang, result.balanceAmount]);
+    if (deal.utr.trim()) s.payment_terms = `Advance reference: ${deal.utr.trim()}. Balance ${formatCurrencyAmount(result.balanceAmount, deal.currency)} payable on completion.`;
+    if (saidIn === 'en' || s.language !== saidIn) return s;
+    // The sentences we put in are written in the language the agreement is in; what was typed stays as it was typed.
+    const items = (s.items ?? []).map((i, n) => ({...i, title: n || !deal.title.trim() ? say(i.title) : i.title, acceptance: say(i.acceptance)}));
+    return {...s, items, deliverables: items.map(itemLine).join('\n'), exclusions: say(s.exclusions), ...(s.payment_terms ? {payment_terms: say(s.payment_terms)} : {}), ...(s.milestones ? {milestones: s.milestones.map((m) => ({...m, title: say(m.title)}))} : {})};
+  }, [deal, lang, messageLang, result.balanceAmount, say, saidIn]);
 
   const chosenTerms = kind.traps.filter((t) => deal.terms.includes(t.safeguardId));
+  const said = (text: string) => say(text, messageLang ?? lang);
   const message = buildLocalizedRecap({
-    lang: messageLang ?? lang, counterparty: deal.party || kind.counterpartyRole, dealTitle: deal.title || kind.shortName,
+    lang: messageLang ?? lang, counterparty: deal.party || said(kind.counterpartyRole), dealTitle: deal.title || said(kind.shortName),
     totalFormatted: formatCurrencyAmount(deal.total, deal.currency), advanceFormatted: formatCurrencyAmount(result.advanceAmount, deal.currency), advancePct: deal.advance,
     balanceFormatted: formatCurrencyAmount(result.balanceAmount, deal.currency), balancePct: Math.max(0, 100 - deal.advance),
-    date: deal.date, utr: deal.utr.trim() || undefined, safeguards: chosenTerms.map((t) => `${t.title}: ${t.safeguardClause}`),
+    date: deal.date, utr: deal.utr.trim() || undefined, safeguards: chosenTerms.map((t) => `${said(t.title)}: ${said(t.safeguardClause)}`),
   });
 
   /** A quote suggests the kind and the amount, but never replaces what the person chose or typed. */
@@ -230,7 +236,7 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
             <Link className="secondary" href={`/?project=${sent.id}`}>{H.openProject}<ArrowRight size={15} aria-hidden="true" /></Link>
           </div>
         </section>
-        <aside className="deal-side"><Paper scope={sent.scope} status="pending" /></aside>
+        <aside className="deal-side"><Paper scope={sent.scope} status="pending" t={t} /></aside>
       </div>
     </div>
   );
@@ -263,7 +269,7 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
           <fieldset>
             <legend>{H.kindLabel}</legend>
             <div className="chips">
-              {UNIVERSAL_VERTICALS.map((v) => <label key={v.id} className="chip"><input type="radio" name="deal-kind" checked={v.id === deal.kind} onChange={() => set({kind: v.id, picked: true, terms: []})} />{v.shortName}</label>)}
+              {UNIVERSAL_VERTICALS.map((v) => <label key={v.id} className="chip"><input type="radio" name="deal-kind" checked={v.id === deal.kind} onChange={() => set({kind: v.id, picked: true, terms: []})} />{say(v.shortName)}</label>)}
             </div>
           </fieldset>
 
@@ -279,9 +285,9 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
                   <label className="pick-row">
                     <input type="checkbox" checked={deal.terms.includes(t.safeguardId)} onChange={() => toggle(t.safeguardId)} />
                     <span>
-                      <b>{t.safeguardLabel}</b>
-                      {found.get(t.id) === 'clause-detected' && <span className="pick-note warn-ink">{H.inQuote}: {t.title}</span>}
-                      <span className="pick-note">{t.whyItHurts}</span>
+                      <b>{say(t.safeguardLabel)}</b>
+                      {found.get(t.id) === 'clause-detected' && <span className="pick-note warn-ink">{H.inQuote}: {say(t.title)}</span>}
+                      <span className="pick-note">{say(t.whyItHurts)}</span>
                     </span>
                   </label>
                 </li>
@@ -292,8 +298,8 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
           <section aria-labelledby="deal-details">
             <h2 id="deal-details">{H.dealTitle}</h2>
             <div className="deal-fields">
-              <label className="wide">{H.titleLabel}<input value={deal.title} maxLength={160} placeholder={kind.defaultDeal.subject} {...field('title')} onChange={(e) => fill('title', {title: e.target.value})} />{fieldError('title')}</label>
-              <label className="wide">{kind.counterpartyRole}<input value={deal.party} maxLength={120} autoComplete="off" {...field('party')} onChange={(e) => fill('party', {party: e.target.value})} />{fieldError('party')}</label>
+              <label className="wide">{H.titleLabel}<input value={deal.title} maxLength={160} placeholder={say(kind.defaultDeal.subject)} {...field('title')} onChange={(e) => fill('title', {title: e.target.value})} />{fieldError('title')}</label>
+              <label className="wide">{say(kind.counterpartyRole)}<input value={deal.party} maxLength={120} autoComplete="off" {...field('party')} onChange={(e) => fill('party', {party: e.target.value})} />{fieldError('party')}</label>
               <label>{H.totalLabel}<span className="money-field"><select aria-label="Currency" value={deal.currency} onChange={(e) => set({currency: e.target.value === 'USD' ? 'USD' : 'INR'})}><option value="INR">₹</option><option value="USD">$</option></select><input type="number" inputMode="decimal" min={0} value={deal.total || ''} {...field('total')} onChange={(e) => fill('total', {total: Math.max(0, Number(e.target.value) || 0)})} /></span>{fieldError('total')}</label>
               <label>{H.advanceLabel}<input type="number" inputMode="decimal" min={0} max={100} value={deal.advance || ''} onChange={(e) => set({advance: Math.min(100, Math.max(0, Number(e.target.value) || 0))})} /></label>
               <label>{H.dateLabel}<input type="date" value={deal.date} onChange={(e) => set({date: e.target.value})} /></label>
@@ -316,7 +322,7 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
         </div>
 
         <aside className="deal-side">
-          <div className="deal-sheet" tabIndex={0} role="region" aria-label={H.sheetTitle}><Paper scope={scope} /></div>
+          <div className="deal-sheet" tabIndex={0} role="region" aria-label={H.sheetTitle}><Paper scope={scope} t={t} /></div>
           <button type="button" className="primary block" disabled={busy || authLoading} onClick={() => void getLink()}>{busy ? H.saving : user || authLoading ? H.getLink : H.getLinkSignedOut}<ArrowRight size={16} aria-hidden="true" /></button>
           {!user && !authLoading && <p className="fine flush center"><Link className="help-link" href="/auth/sign-in?return_to=%2Fhub">{H.signInInstead}</Link></p>}
           {error && <p className="error" role="alert">{error}</p>}
@@ -327,7 +333,7 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
           <details className="more">
             <summary>{H.messageInstead}</summary>
             <p className="fine">{H.messageNote}</p>
-            <label>{H.messageLang}<select value={messageLang ?? lang} onChange={(e) => setMessageLang(e.target.value as Lang)}><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></label>
+            <label>{H.messageLang}<select value={messageLang ?? lang} onChange={(e) => setMessageLang(e.target.value as Lang)}>{APP_LANGS.map(l => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}</select></label>
             <pre className="message-text">{message}</pre>
             <div className="actions">
               <a className="secondary" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" onClick={() => void keepInVault('whatsapp_sent')}><MessageCircle size={14} aria-hidden="true" />{H.openWa}</a>

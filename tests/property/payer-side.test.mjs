@@ -1,4 +1,5 @@
 // What the person who pays is told: which words to worry about, what they have paid ahead, and who has answered.
+import '../../lib/i18n/ar-app.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
@@ -18,7 +19,7 @@ const code = readdirSync(new URL('../../app', import.meta.url), {recursive: true
 
 test('every word for the payer exists in every language, with the same blanks, and none is left over', () => {
   const en = Object.fromEntries(leaves(PAYER_STRINGS.en));
-  for (const lang of ['hi', 'ta']) {
+  for (const lang of ['hi', 'ta', 'ar']) {
     const there = Object.fromEntries(leaves(PAYER_STRINGS[lang]));
     assert.deepEqual(Object.keys(there).sort(), Object.keys(en).sort(), lang);
     for (const [k, line] of Object.entries(en)) { assert.ok(there[k].trim(), `${lang}.${k}`); assert.deepEqual(holes(there[k]), holes(line), `${lang}.${k}`); }
@@ -122,7 +123,7 @@ test('the first line of a new agreement is what is being given, never the money 
 });
 test('the page about how you are paid has every word in every language', async () => {
   const {PAY_STRINGS} = await import('../../lib/i18n/pay-strings.ts'), en = Object.fromEntries(leaves(PAY_STRINGS.en));
-  for (const lang of ['hi', 'ta']) {
+  for (const lang of ['hi', 'ta', 'ar']) {
     const there = Object.fromEntries(leaves(PAY_STRINGS[lang]));
     assert.deepEqual(Object.keys(there).sort(), Object.keys(en).sort());
     for (const [k, line] of Object.entries(en)) { assert.ok(there[k].trim() && there[k] !== line, `${lang}.${k}`); assert.deepEqual(holes(there[k]), holes(line), `${lang}.${k}`); }

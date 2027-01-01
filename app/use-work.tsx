@@ -16,17 +16,17 @@ const subscribe = (f: () => void) => { listeners.add(f); return () => { listener
 function load(lang: AppLang) {
   if (ready.has(lang) || asked.has(lang)) return;
   asked.add(lang);
-  Promise.all([bookOf(), loadCatalog(lang)]).then(([words]) => { books[lang] = {WORK: {...books[lang]?.WORK, ...words.WORK}, SAID: {...books[lang]?.SAID, ...words.SAID}}; tell(lang); }, () => { asked.delete(lang); });
+  Promise.all([bookOf(lang), loadCatalog(lang)]).then(([words]) => { books[lang] = {WORK: {...books[lang]?.WORK, ...words.WORK}, SAID: {...books[lang]?.SAID, ...words.SAID}}; tell(lang); }, () => { asked.delete(lang); });
 }
-const bookOf = (): Promise<Book> => import('@/lib/i18n/work-strings');
-const pagesOf = (): Promise<Book> => import('@/lib/i18n/page-strings').then(m => ({WORK: m.PAGES, SAID: m.PAGE_SAID}));
+const bookOf = (lang: AppLang): Promise<Book> => lang === 'ar' ? import('@/lib/i18n/ar-work') : import('@/lib/i18n/work-strings');
+const pagesOf = (lang: AppLang): Promise<Book> => (lang === 'ar' ? import('@/lib/i18n/ar-pages') : import('@/lib/i18n/page-strings')).then(m => ({WORK: m.PAGES, SAID: m.PAGE_SAID}));
 function tell(name: string) { ready.add(name); state = [...ready].join(); listeners.forEach(f => f()); }
 /** The pages around the workspace (settings, plans, templates, help, sign-in) have a book of their own: the workspace does not wait for it. */
 function loadPages(lang: AppLang) {
   const name = lang + '+';
   if (ready.has(name) || asked.has(name)) return;
   asked.add(name);
-  Promise.all([bookOf(), pagesOf()]).then(([, words]) => { books[lang] = {WORK: {...books[lang]?.WORK, ...words.WORK}, SAID: {...books[lang]?.SAID, ...words.SAID}}; tell(name); }, () => { asked.delete(name); });
+  Promise.all([bookOf(lang), pagesOf(lang)]).then(([, words]) => { books[lang] = {WORK: {...books[lang]?.WORK, ...words.WORK}, SAID: {...books[lang]?.SAID, ...words.SAID}}; tell(name); }, () => { asked.delete(name); });
 }
 
 /** For a message shown outside a component (a pop-up): the same words, in the language the page is in now. */

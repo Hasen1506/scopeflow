@@ -156,7 +156,7 @@ test('R4-04: agreement money figures never break mid-number; a narrow card gives
   assert.match(ag, /<strong className="money-fig">\{formatMoney\(a\.months \? a\.fee_base : a\.fee, cur\)\}/);
   assert.match(ag, /<strong className="money-fig">\{formatMoney\(a\.goodwill_value, cur\)\}/);
   assert.match(ag, /const sign = \(n: number\) => fig\(\(n < 0 \? '−' : '\+'\) \+ fmt\(/, 'sign and figure are one nowrap span');
-  assert.match(ag, /<span key=\{i\} className="whitespace-nowrap">\{figs\[Number\(p\)\]\}<\/span>/);
+  assert.match(ag, /<span key=\{i\} dir="ltr" className="whitespace-nowrap">\{figs\[Number\(p\)\]\}<\/span>/);
   assert.match(read('app/ledger-panel.tsx'), /<strong className="money-fig">\{formatMoney\(a\.months \? a\.fee_base : a\.fee, cur\)\}/);
   // Every money tile on the insights panel is marked (figures joined by " + " wrap between them only).
   const ins = read('app/insights-panel.tsx');

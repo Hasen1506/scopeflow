@@ -6,6 +6,9 @@ import {Header,api} from '../ui';
 import {sample} from '@/lib/scope';
 import {useAuth} from '@/lib/auth/client';
 import {useAppLang} from '../components/app-lang-provider';
+import {usePages} from '../use-work';
+import {useNewLook} from '../components/slots/theme-switcher';
+import {LOOK_STRINGS} from '@/lib/i18n/look-strings';
 import styles from '../oauth/authorize/consent.module.css';
 
 // M24: one entry per grant (each time you allowed an app), with its verified or unverified domain.
@@ -21,11 +24,10 @@ type LiveScanSample={
   recap:string;
 };
 
-const when=(iso:string|null)=>iso?new Date(iso).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'never';
-
 export default function Connect(){
  const {user:fbUser,loading:authLoading}=useAuth();
- const {lang}=useAppLang();
+ const {lang}=useAppLang(),{w,say,rich,lang:saidIn}=usePages(),newLook=useNewLook();
+ const when=(iso:string|null)=>iso?new Date(iso).toLocaleString(saidIn==='en'?undefined:saidIn+'-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}):w('never');
  const [token,setToken]=useState('');
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
@@ -60,7 +62,7 @@ export default function Connect(){
    setCopiedKind(kind);
    setTimeout(()=>setCopiedKind(k=>k===kind?null:k),1800);
   }catch{
-   setMessage('Could not copy automatically — select the text and copy it manually.');
+   setMessage(w('Could not copy automatically — select the text and copy it manually.'));
   }
  }
 
@@ -77,12 +79,12 @@ export default function Connect(){
    const data=await res.json() as {result?:{tools?:McpToolSummary[]};error?:{message?:string}};
    const elapsed=Math.max(1,Math.round(performance.now()-started));
    if(!res.ok||data.error||!data.result?.tools){
-    throw new Error(data.error?.message||'MCP endpoint did not return a tool list.');
+    throw new Error();
    }
    setMcpToolsList(data.result.tools);
    setMcpLatencyMs(elapsed);
-  }catch(e){
-   setMcpError((e as Error).message||'Unable to reach /mcp.');
+  }catch{
+   setMcpError(w('The assistant’s address did not answer. Try again in a moment.'));
   }finally{
    setTestingMcp(false);
   }
@@ -131,7 +133,7 @@ export default function Connect(){
    const elapsed=Math.max(1,Math.round(performance.now()-started));
    const sc=data.result?.structuredContent;
    if(!res.ok||data.error||data.result?.isError||!sc){
-    throw new Error(data.error?.message||'Live quote scan tool failed.');
+    throw new Error();
    }
    setLiveScan({
     latencyMs:elapsed,
@@ -142,8 +144,8 @@ export default function Connect(){
     trapTitles:(sc.triggered_traps??[]).map(t=>t.title),
     recap:sc.recommended_recap||'',
    });
-  }catch(e){
-   setMcpError((e as Error).message||'Unable to run live quote scan.');
+  }catch{
+   setMcpError(w('The assistant’s address did not answer. Try again in a moment.'));
   }finally{
    setRunningScan(false);
   }
@@ -155,9 +157,9 @@ export default function Connect(){
   try{
    const d=await api('/api/key',{method:remove?'DELETE':'POST'});
    setToken(d.token||'');
-   setMessage(remove?'API token revoked.':`Token expires ${new Date(d.expires).toLocaleDateString()}. Copy it now; it is shown only once. Any previous token has been revoked.`);
+   setMessage(remove?w('API token revoked.'):w('Token expires {date}. Copy it now; it is shown only once. Any previous token has been revoked.',{date:new Date(d.expires).toLocaleDateString(saidIn==='en'?undefined:saidIn+'-u-nu-latn')}));
   }catch(e){
-   setMessage((e as Error).message);
+   setMessage(say((e as Error).message));
   }finally{
    setBusy(false);
   }
@@ -169,9 +171,9 @@ export default function Connect(){
   try{
    await api('/api/oauth/grants'+(grant?'?grant='+encodeURIComponent(grant.id):''),{method:'DELETE'});
    setApps(a=>grant?a.filter(x=>x.id!==grant.id):[]);
-   setMessage(grant?`${grant.name} (${grant.domain}) disconnected. It must ask you for access again.`:'Connected apps disconnected. They must ask you for access again.');
+   setMessage(grant?w('{name} ({domain}) disconnected. It must ask you for access again.',{name:grant.name,domain:grant.domain}):w('Connected apps disconnected. They must ask you for access again.'));
   }catch(e){
-   setMessage((e as Error).message);
+   setMessage(say((e as Error).message));
   }finally{
    setBusy(false);
   }
@@ -179,7 +181,7 @@ export default function Connect(){
 
  // BUG-10/BUG-12: token controls are disabled with a visible reason until the user is signed in.
  const gated=signedIn!==true;
- const gate=signedIn===null?'Checking your sign-in…':signedIn===false?'Sign in to create, rotate or revoke a token.':null;
+ const gate=signedIn===null?w('Checking your sign-in…'):signedIn===false?w('Sign in to create, rotate or revoke a token.'):null;
  const instantTools=(mcpToolsList??[]).filter(t=>t.securitySchemes?.[0]?.type==='noauth');
  const accountTools=(mcpToolsList??[]).filter(t=>t.securitySchemes?.[0]?.type!=='noauth');
 
@@ -187,39 +189,38 @@ export default function Connect(){
   <>
    <Header/>
    <main id="content" tabIndex={-1} className="shell overflow-x-clip">
-    <header className="page-top"><h1>Connect an assistant</h1><p className="lead">ChatGPT, Claude, Cursor and Codex can check a quote and draft an agreement for you. Once you sign in, they can also work with your saved projects. They never approve anything for a client.</p></header>
+    <header className="page-top"><h1>{w('Connect an assistant')}</h1><p className="lead">{w('ChatGPT, Claude, Cursor and Codex can check a quote and draft an agreement for you. Once you sign in, they can also work with your saved projects. They never approve anything for a client.')}</p></header>
 
     <div className="work-grid">
      <section className="editor min-w-0">
-      <h2>Connect it live</h2>
+      <h2>{w('Connect it live')}</h2>
       <div className="min-w-0">
        <p className="mt-2">
-        Add <code className="break-all">{mcpUrl||'/mcp'}</code> to ChatGPT, Claude, Cursor, or Codex.
-        Checking quotes works without signing in; reading or saving your scopes asks you to sign in (OAuth 2.1).
+        {rich('Add {url} to ChatGPT, Claude, Cursor, or Codex. Checking quotes works without signing in; reading or saving your scopes asks you to sign in (OAuth 2.1).',{url:<code className="break-all">{mcpUrl||'/mcp'}</code>})}
        </p>
        <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="primary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(mcpUrl||'/mcp','url')}>
-         {copiedKind==='url'?<><Check size={13} aria-hidden="true"/> Copied URL</>:<><Copy size={13} aria-hidden="true"/> Copy MCP URL</>}
+         {copiedKind==='url'?<><Check size={13} aria-hidden="true"/> {w('Copied URL')}</>:<><Copy size={13} aria-hidden="true"/> {w('Copy MCP URL')}</>}
         </button>
         <button type="button" className="secondary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(mcpConfigJson,'config')}>
-         {copiedKind==='config'?<><Check size={13} aria-hidden="true"/> Copied JSON</>:<><Copy size={13} aria-hidden="true"/> Copy Claude / Cursor JSON</>}
+         {copiedKind==='config'?<><Check size={13} aria-hidden="true"/> {w('Copied JSON')}</>:<><Copy size={13} aria-hidden="true"/> {w('Copy Claude / Cursor JSON')}</>}
         </button>
        </div>
        <p className="fine mt-2.5 flex items-start gap-1.5">
         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-[var(--good)]" aria-hidden="true"/>
-        <span>An assistant never gets your client’s review link, so it can’t sign or approve for anyone.</span>
+        <span>{w('An assistant never gets your client’s review link, so it can’t sign or approve for anyone.')}</span>
        </p>
       </div>
 
       {/* Live verification buttons */}
       <div className="section-gap">
-       <h3>Try it here</h3>
+       <h3>{w('Try it here')}</h3>
        <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="secondary !min-h-[38px] !px-3.5 !text-sm" onClick={testMcpConnection} disabled={testingMcp}>
-         <Zap size={14} aria-hidden="true"/> {testingMcp?'Testing /mcp…':'Test the connection'}
+         <Zap size={14} aria-hidden="true"/> {testingMcp?w('Testing /mcp…'):w('Test the connection')}
         </button>
         <button type="button" className="secondary !min-h-[38px] !px-3.5 !text-sm" onClick={runLiveAgentQuoteScan} disabled={runningScan}>
-         <Play size={14} aria-hidden="true"/> {runningScan?'Running agent scan…':'Scan an example quote'}
+         <Play size={14} aria-hidden="true"/> {runningScan?w('Running agent scan…'):w('Scan an example quote')}
         </button>
        </div>
 
@@ -228,12 +229,12 @@ export default function Connect(){
        {mcpToolsList&&(
         <div className="mt-3 border-t border-[var(--rule)] pt-3" data-testid="mcp-live-tools">
          <p className="text-xs font-semibold text-[var(--good)]">
-          Live &amp; accurate · {mcpToolsList.length} tools advertised in {mcpLatencyMs}ms
+          {w('It works: {n} tools answered in {ms} ms',{n:mcpToolsList.length,ms:mcpLatencyMs??0})}
          </p>
          <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
           <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-3)]">
-            Instant deal tools ({instantTools.length} · zero auth)
+            {w('Without signing in ({n})',{n:instantTools.length})}
            </p>
            <ul className="mt-1.5 space-y-1 text-xs text-[var(--ink-2)]">
             {instantTools.map(t=>(
@@ -246,7 +247,7 @@ export default function Connect(){
           </div>
           <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-3)]">
-            Account &amp; ledger tools ({accountTools.length} · OAuth 2.1)
+            {w('With your account ({n}, OAuth 2.1)',{n:accountTools.length})}
            </p>
            <ul className="mt-1.5 space-y-1 text-xs text-[var(--ink-2)]">
             {accountTools.slice(0,8).map(t=>(
@@ -255,7 +256,7 @@ export default function Connect(){
              </li>
             ))}
             {accountTools.length>8&&(
-             <li className="text-xs text-[var(--ink-3)]">+{accountTools.length-8} more invoice, radar &amp; retainer tools</li>
+             <li className="text-xs text-[var(--ink-3)]">{w('and {n} more',{n:accountTools.length-8})}</li>
             )}
            </ul>
           </div>
@@ -266,21 +267,21 @@ export default function Connect(){
        {liveScan&&(
         <div className="mt-3 border-t border-[var(--rule)] pt-3" data-testid="mcp-live-scan">
          <p className="text-xs font-semibold text-[var(--ink)]">
-          Agent scan result ({liveScan.latencyMs}ms) · {liveScan.verticalName}
+          {w('Result in {ms} ms · {kind}',{ms:liveScan.latencyMs,kind:say(liveScan.verticalName)})}
          </p>
          <p className="mt-1 text-xs text-[var(--ink-2)]">
-          Risk: <strong>{liveScan.riskScore}/100 ({liveScan.riskBand})</strong> · At risk: <strong>{liveScan.moneyAtRiskFormatted}</strong> · {liveScan.trapTitles.length} traps caught
+          {rich('Risk: {score} ({band}) · At risk: {amount} · Traps found: {n}',{score:<strong><bdi dir="ltr">{liveScan.riskScore}/100</bdi></strong>,band:say(liveScan.riskBand),amount:<strong><bdi dir="ltr">{liveScan.moneyAtRiskFormatted}</bdi></strong>,n:liveScan.trapTitles.length})}
          </p>
          {liveScan.trapTitles.length>0&&(
           <ul className="mt-1.5 space-y-0.5 text-xs text-[var(--ink-2)]">
            {liveScan.trapTitles.map(title=>(
-            <li key={title}>• {title}</li>
+            <li key={title}>• {say(title)}</li>
            ))}
           </ul>
          )}
          <details className="mt-2">
           <summary className="cursor-pointer text-xs font-medium text-[var(--accent)]">
-           View ready-to-send confirmation message returned by MCP ({lang.toUpperCase()})
+           {w('The message it wrote, ready to send')}
           </summary>
           <pre className="mt-1.5 whitespace-pre-wrap break-words rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2.5 text-xs text-[var(--ink-2)]">{liveScan.recap}</pre>
          </details>
@@ -290,70 +291,70 @@ export default function Connect(){
 
       {signedIn&&(
        <div className="section-gap">
-        <h3>Connected apps</h3>
+        <h3>{w('Connected apps')}</h3>
         {apps.length?(
          <>
           <ul data-testid="connected-apps">
            {apps.map(a=>(
             <li key={a.id} data-testid="connected-app" data-grant={a.id}>
              <strong>{a.name}</strong>{' '}
-             <span className={a.verified?styles.verified:styles.unverified}>{a.verified?'Verified domain':'Unverified'} · {a.domain}</span>
+             <span className={a.verified?styles.verified:styles.unverified}>{a.verified?w('Verified domain'):w('Unverified')} · <bdi>{a.domain}</bdi></span>
              <br/>
-             <span className="fine">Access: {a.scopes.map(s=>s==='scopes:write'?'read and write':'read').join(', ')} · connected {when(a.created)} · last used {when(a.last_used)}</span>
+             <span className="fine">{w(a.scopes.includes('scopes:write')?'Can read and write · connected {when} · last used {last}':'Can read · connected {when} · last used {last}',{when:when(a.created),last:when(a.last_used)})}</span>
              <br/>
-             <button className="secondary" disabled={busy} onClick={()=>disconnect(a)} aria-label={`Disconnect ${a.name} (${a.domain}, connected ${when(a.created)})`}>Disconnect</button>
+             <button className="secondary" disabled={busy} onClick={()=>disconnect(a)} aria-label={w('Disconnect {name} ({domain}, connected {when})',{name:a.name,domain:a.domain,when:when(a.created)})}>{w('Disconnect')}</button>
             </li>
            ))}
           </ul>
-          <button className="secondary section-gap" disabled={busy} onClick={()=>disconnect()}>Disconnect all apps</button>
+          <button className="secondary section-gap" disabled={busy} onClick={()=>disconnect()}>{w('Disconnect all apps')}</button>
          </>
-        ):<p className="fine">No apps are connected with OAuth.</p>}
+        ):<p className="fine">{w('No apps are connected with OAuth.')}</p>}
        </div>
       )}
 
       <div className="section-gap">
-       <h3>Account API token (REST &amp; static Bearer MCP)</h3>
-       <p className="fine">Tokens expire after 30 days and have access to scopes in your account. Creating a new token revokes the old one.</p>
+       <h3>{w('Account API token (REST & static Bearer MCP)')}</h3>
+       <p className="fine">{w('Tokens expire after 30 days and have access to scopes in your account. Creating a new token revokes the old one.')}</p>
        <div className="actions section-gap">
-        <button className="secondary" onClick={()=>key()} disabled={busy||gated} aria-describedby={gate?'token-gate':undefined}>Create / rotate token</button>
-        <button className="secondary" onClick={()=>key(true)} disabled={busy||gated} aria-describedby={gate?'token-gate':undefined}>Revoke token</button>
+        <button className="secondary" onClick={()=>key()} disabled={busy||gated} aria-describedby={gate?'token-gate':undefined}>{w('Create / rotate token')}</button>
+        <button className="secondary" onClick={()=>key(true)} disabled={busy||gated} aria-describedby={gate?'token-gate':undefined}>{w('Revoke token')}</button>
        </div>
-       {gate&&<p id="token-gate" className="fine">{gate} {signedIn===false&&<Link className="help-link" href="/auth/sign-in?return_to=%2Fconnect">Sign in</Link>}</p>}
+       {gate&&<p id="token-gate" className="fine">{gate} {signedIn===false&&<Link className="help-link" href="/auth/sign-in?return_to=%2Fconnect">{w('Sign in')}</Link>}</p>}
        {message&&<p className="muted-box" role="status">{message}</p>}
        {token&&(
         <label>
-         Token · copy once
+         {w('Token · copy once')}
          <input readOnly type="password" value={token} onFocus={e=>e.target.select()}/>
-         <button className="secondary section-gap" onClick={async()=>{try{await navigator.clipboard.writeText(token);setMessage('Token copied. Use the secure credential flow, not a chat message.');}catch{setMessage('Select the token field and copy it manually.');}}}>Copy token</button>
+         <button className="secondary section-gap" onClick={async()=>{try{await navigator.clipboard.writeText(token);setMessage(w('Token copied. Use the secure credential flow, not a chat message.'));}catch{setMessage(w('Select the token field and copy it manually.'));}}}>{w('Copy token')}</button>
         </label>
        )}
-       <p className="fine">Enter credentials only through your agent’s secure credential flow. Never paste them into a conversation.</p>
+       <p className="fine">{w('Enter credentials only through your agent’s secure credential flow. Never paste them into a conversation.')}</p>
       </div>
 
       <p className="section-gap">
-       <a className="help-link" href="/api/openapi" target="_blank" rel="noreferrer">OpenAPI 3.1 spec</a>
+       <a className="help-link" href="/api/openapi" target="_blank" rel="noreferrer">{w('OpenAPI 3.1 spec')}</a>
        {' · '}
-       <a className="help-link" href="/api" target="_blank" rel="noreferrer">API discovery JSON</a>
+       <a className="help-link" href="/api" target="_blank" rel="noreferrer">{w('API discovery JSON')}</a>
        {' · '}
-       <Link className="help-link" href="/reviewer-guide">Security &amp; testing guide</Link>
+       <Link className="help-link" href="/reviewer-guide">{w('Security & testing guide')}</Link>
       </p>
      </section>
 
      <section className="editor min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-       <h2>Draft with any AI chat (zero setup)</h2>
+       <h2>{w('Draft with any AI chat (zero setup)')}</h2>
        <button type="button" className="secondary !min-h-[34px] !px-3 !text-xs" onClick={()=>copyText(prompt,'prompt')}>
-        {copiedKind==='prompt'?<><Check size={13} aria-hidden="true"/> Copied prompt</>:<><Copy size={13} aria-hidden="true"/> Copy prompt</>}
+        {copiedKind==='prompt'?<><Check size={13} aria-hidden="true"/> {w('Copied prompt')}</>:<><Copy size={13} aria-hidden="true"/> {w('Copy prompt')}</>}
        </button>
       </div>
       <p className="quiet section-gap">
-       Copy this prompt into ChatGPT, Claude, or Gemini with your brief, then paste the JSON into “Import a draft (JSON)…” under a new agreement in your workspace.
+       {w('Copy this prompt into ChatGPT, Claude, or Gemini with your brief, then paste the JSON into “{import}” under a new agreement in your workspace.',{import:newLook?LOOK_STRINGS[lang].importIt:w('Import JSON…')})}
       </p>
       <label>
-       Drafting prompt
-       <textarea rows={14} readOnly value={prompt} onFocus={e=>e.target.select()}/>
+       {w('Drafting prompt')}
+       <textarea dir="ltr" rows={14} readOnly value={prompt} onFocus={e=>e.target.select()}/>
       </label>
-      <p className="fine">The example values show the format; your assistant should replace them using your brief. Always review terms before sending.</p>
+      <p className="fine">{w('The example values show the format; your assistant should replace them using your brief. Always review terms before sending.')}</p>
      </section>
     </div>
    </main>

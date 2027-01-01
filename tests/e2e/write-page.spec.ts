@@ -5,6 +5,8 @@ import {randomUUID} from 'node:crypto';
 import {signInApi} from './session';
 import {LOOK_STRINGS} from '../../lib/i18n/look-strings';
 import {WORK, SAID} from '../../lib/i18n/work-strings';
+import * as AR from '../../lib/i18n/ar-work';
+import '../../lib/i18n/ar-app';
 import {ack} from '../support/local.mjs';
 import {sayText, sayWork, type WorkKey} from '../../lib/i18n/work';
 
@@ -17,7 +19,7 @@ const sheet = (page: Page) => page.locator('.paper'), press = (page: Page, name:
 const change = (page: Page, what: string) => page.getByRole('button', {name: 'Change: ' + what, exact: true});
 const saved = async (page: Page) => { await expect(page).toHaveURL(/project=/); const id = new URL(page.url()).searchParams.get('project')!, r = await (await page.request.get('/api/scopes')).json(); const all = r.scopes ?? r.projects ?? r; return all.filter((s: {project_id: string}) => s.project_id === id).sort((a: {version: number}, b: {version: number}) => b.version - a.version)[0]; };
 
-async function writer(page: Page, baseURL: string, {pays = false, lang = 'en' as 'en' | 'hi' | 'ta', mode = 'light'} = {}) {
+async function writer(page: Page, baseURL: string, {pays = false, lang = 'en' as 'en' | 'hi' | 'ta' | 'ar', mode = 'light'} = {}) {
   await signInApi(page.request, baseURL, {name: 'Asha', email: `page-${randomUUID()}@example.test`});
   await page.request.put('/api/theme', {headers: {Origin: baseURL}, data: {theme: 'e', mode}});
   await page.addInitScript(l => localStorage.setItem('scopeflow:client-lang', l), lang);
@@ -164,9 +166,9 @@ test('someone without an account writes the page first, and it is there after th
   await expect(sheet(page)).toContainText('TEST Poster design'); await expect(sheet(page)).toContainText('40,000.00');
 });
 
-for (const lang of ['hi', 'ta'] as const) test(`${lang}: the questions, the choices and what they write are in the writer’s language`, async ({page, baseURL}) => {
+for (const lang of ['hi', 'ta', 'ar'] as const) test(`${lang}: the questions, the choices and what they write are in the writer’s language`, async ({page, baseURL}) => {
   await writer(page, baseURL!, {lang});
-  const w = (k: WorkKey) => sayWork({WORK, SAID}, lang, k), say = (k: string) => sayText({WORK, SAID}, lang, k), work = lang === 'hi' ? 'शादी का खाना' : 'திருமண சாப்பாடு';
+  const w = (k: WorkKey) => sayWork(lang === 'ar' ? AR : {WORK, SAID}, lang, k), say = (k: string) => sayText(lang === 'ar' ? AR : {WORK, SAID}, lang, k), work = {hi: 'शादी का खाना', ta: 'திருமண சாப்பாடு', ar: 'طعام العرس'}[lang];
   for (const x of [work, 'Meera', work, '50000']) { await box(page).fill(x); await press(page, w('Next')); }
   await press(page, say('No fixed date')); await press(page, say('Half now, half when it is done'));
   await expect(sheet(page)).toContainText(say('The rest when the work is done.'));

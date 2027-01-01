@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Devanagari, Anek_Latin, Anek_Tamil, Fraunces, Instrument_Sans } from "next/font/google";
+import { Anek_Devanagari, Anek_Latin, Anek_Tamil, Fraunces, Instrument_Sans, Noto_Sans_Arabic } from "next/font/google";
 import { Toaster } from "sonner";
 import { SiteFooter, SkipLink } from "./site-footer";
 import { SESSION_SCRIPT } from "@/lib/inline-scripts";
@@ -23,6 +23,9 @@ const instrument = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", 
 const anekLatin = Anek_Latin({ subsets: ["latin"], weight: "variable", axes: ["wdth"], variable: "--font-anek-latin", display: "swap" });
 const anekDevanagari = Anek_Devanagari({ subsets: ["devanagari"], weight: "variable", axes: ["wdth"], variable: "--font-anek-devanagari", display: "swap", preload: false });
 const anekTamil = Anek_Tamil({ subsets: ["tamil"], weight: "variable", axes: ["wdth"], variable: "--font-anek-tamil", display: "swap", preload: false });
+
+// Arabic in both looks.
+const arabic = Noto_Sans_Arabic({ subsets: ["arabic"], weight: "variable", variable: "--font-arabic", display: "swap", preload: false });
 
 // M11 (gap audit): a canonical base and a share card for WhatsApp/LinkedIn links. No client data:
 // review pages inherit only this generic card.
@@ -112,7 +115,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="e" data-mode="system" data-scheme="light" className={`${fraunces.variable} ${instrument.variable} ${anekLatin.variable} ${anekDevanagari.variable} ${anekTamil.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="e" data-mode="system" data-scheme="light" className={`${fraunces.variable} ${instrument.variable} ${anekLatin.variable} ${anekDevanagari.variable} ${anekTamil.variable} ${arabic.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

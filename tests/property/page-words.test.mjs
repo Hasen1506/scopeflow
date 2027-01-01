@@ -6,17 +6,19 @@ import {readdirSync, readFileSync} from 'node:fs';
 const {PAGES, PAGE_SAID} = await import('../../lib/i18n/page-strings.ts');
 const {WORK, SAID} = await import('../../lib/i18n/work-strings.ts');
 const {sayText} = await import('../../lib/i18n/work.ts');
-const book = {WORK: {...WORK, ...PAGES}, SAID: {...SAID, ...PAGE_SAID}}, holes = s => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
+const AR = await import('../../lib/i18n/ar-pages.ts'), ARW = await import('../../lib/i18n/ar-work.ts');
+const bookOf = lang => lang === 'ar' ? {WORK: {...ARW.WORK, ...AR.PAGES}, SAID: {...ARW.SAID, ...AR.PAGE_SAID}} : {WORK: {...WORK, ...PAGES}, SAID: {...SAID, ...PAGE_SAID}};
+const SCRIPT = [/\p{Script=Devanagari}/u, /\p{Script=Tamil}/u, /\p{Script=Arabic}/u], holes = s => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
 const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
 const files = readdirSync(new URL('../../app', import.meta.url), {recursive: true}).filter(f => /\.tsx?$/.test(f)).map(f => ({f, src: read('app/' + f)}));
-const unknown = lines => [...new Set(lines)].filter(Boolean).flatMap(x => ['hi', 'ta'].filter(lang => sayText(book, lang, x) === x).map(lang => `${lang} does not know: ${x}`));
+const unknown = lines => [...new Set(lines)].filter(Boolean).flatMap(x => ['hi', 'ta', 'ar'].filter(lang => sayText(bookOf(lang), lang, x) === x).map(lang => `${lang} does not know: ${x}`));
 /** Names that are the same in every language. */
 const NAMES = /^(Pro|TDS|PDF|API|GSTIN|UPI|UPI ID|MSMED|SHA-256: \{\w+\})$/;
 
-test('every sentence of the pages is there in Hindi and Tamil, with the same blanks', () => {
-  for (const [key, pair] of [...Object.entries(PAGES), ...Object.entries(PAGE_SAID)]) pair.forEach((line, i) => {
-    assert.ok(line.trim(), key); assert.deepEqual(holes(line), holes(key), `${['hi', 'ta'][i]}: ${key}`);
-    if (/\p{L}{3}/u.test(key.replace(/\{\w+\}/g, '')) && !NAMES.test(key)) assert.match(line, i ? /\p{Script=Tamil}/u : /\p{Script=Devanagari}/u, key);
+test('every sentence of the pages is there in Hindi, Tamil and Arabic, with the same blanks', () => {
+  for (const [key, words] of [...Object.entries(PAGES).map(([k, p]) => [k, [...p, AR.PAGES[k]]]), ...Object.entries(PAGE_SAID).map(([k, p]) => [k, [...p, AR.PAGE_SAID[k]]])]) words.forEach((line, i) => {
+    assert.ok(line.trim(), key); assert.deepEqual(holes(line), holes(key), `${['hi', 'ta', 'ar'][i]}: ${key}`);
+    if (/\p{L}{3}/u.test(key.replace(/\{\w+\}/g, '')) && !NAMES.test(key)) assert.match(line, SCRIPT[i], key);
   });
 });
 
@@ -29,12 +31,12 @@ test('no sentence is left over once the pages stop using it, and none is kept tw
 
 test('no plain English is left in the pages around the workspace', () => {
   // The legal pages and ContractLock's own tax invoices stay in English on purpose; /setup is the operator's.
-  const PAGE = /^(about|account|auth|contact|msme-interest|onboarding|payment-return|plans(?!\/invoices)|reviewer-guide|share|support|templates|verify)\//;
+  const PAGE = /^(not-found|(about|account|auth|connect|contact|msme-interest|onboarding|payment-return|plans(?!\/invoices)|reviewer-guide|share|support|templates|verify)\/)/;
   const left = files.filter(x => PAGE.test(x.f)).flatMap(x => [...x.src.matchAll(/>([^<>{}]*[A-Za-z]{3,} [a-z]{2,}[^<>{}=;()]*)</g)].map(m => `${x.f}: ${m[1].trim()}`));
   assert.deepEqual(left, []);
 });
 
-test('what the plans, the modes, the guided packs and the rules say is known in both languages', async () => {
+test('what the plans, the modes, the guided packs and the rules say is known in every language', async () => {
   const lib = f => import('../../lib/' + f + '.ts');
   const [modes, packs, shield, plans, templates, gstin, vpa, theme] = await Promise.all(['mode-core', 'protection-packs', 'legal-shield', 'plans', 'templates', 'gstin', 'vpa', 'theme'].map(lib));
   const money = n => `₹${n}`;
@@ -48,7 +50,7 @@ test('what the plans, the modes, the guided packs and the rules say is known in 
   ]), []);
 });
 
-test('everything the record checker can answer is known in both languages', () => {
+test('everything the record checker can answer is known in every language', () => {
   const src = read('public/contractlock-verify.mjs');
   // Each answer of the checker with sample figures in its blanks; a new one that is not in the book fails here.
   const fill = s => s.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, x => /answer/.test(x) ? 'approved' : /ring\.size/.test(x) ? 'the 2 keys' : / \? '[^']*' : '([^']*)'/.test(x) ? / \? '[^']*' : '([^']*)'/.exec(x)[1] : '7');

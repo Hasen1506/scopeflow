@@ -3,8 +3,8 @@ import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import Link from 'next/link';
 import {ArrowLeft,Columns2,Eye,FileText,PanelLeft,Plus,Printer,Keyboard,X,MessageSquareText} from 'lucide-react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
-import {formatMoney,hasDepositScheduleConflict,DEPOSIT_SCHEDULE_CONFLICT} from '@/lib/scope';
-import {bannerAfterFix} from '@/lib/editor';
+import {formatMoney,hasDepositScheduleConflict,DEPOSIT_SCHEDULE_CONFLICT,sample} from '@/lib/scope';
+import {bannerAfterFix,meaningfulDraft,sayExample} from '@/lib/editor';
 import {computable} from '@/lib/money';
 import {StageChip,StageTracker,NextStep} from '../workflow';
 import {Header,Paper,Skeleton} from '../ui';
@@ -35,12 +35,15 @@ const LookShell=dynamic(()=>import('../look/shell'),{ssr:false,loading:()=><main
 /** The signed-in workspace and the try-without-account editor (split from app/workspace.tsx, L8: no behaviour change). */
 export default function Workspace(){
   const authHint=useAuthHint(),newLook=useNewLook();
-  const {strings,lang}=useAppLang(),{w:L,say,rich}=useWork();
+  const {strings,lang}=useAppLang(),{w:L,say,rich,t}=useWork();
   const E=strings.editor,C=strings.chat;
   /* The page this unsaved draft came from (/hub, /check, /events), for the way back. */
   const cameFrom=useSyncExternalStore(()=>()=>{},editorCameFrom,()=>null);
   const [layoutMode,setLayoutMode]=useState<'split'|'edit'|'preview'>('split');
   const w=useWorkspace(),said=sayNext(w.next,lang);const {leaveGuided,fbUser,authLoading,shortcutsOn,cards,active,activeOv,applyGuidedScope,changed,draft,error,goHome,isSample,loading,openWorkspace,parkAndNewScope,parkedDrafts,next,nextActions,notice,opening,preview,setGuidedOpen,setKeysOpen,setNotice,setPreviewModalOpen,setTab,setTrying,setUndo,showLanding,signedIn,stage,steps,tab,tryEditor,trying,undo,undoReplace}=w;
+  // The example is in the reader's language too, until it is changed.
+  const {setDraft}=w;
+  useEffect(()=>{if(!isSample||active||meaningfulDraft(draft,sample))return;const x=sayExample(sample,say);if(x.title!==draft.title)setDraft(x);},[isSample,active,draft,say,setDraft]);
   const totalDraftCount=(w.unsavedCard?1:0)+parkedDrafts.length;
   const hasSessionUser=signedIn||Boolean(fbUser);
   const authPending=authLoading||(Boolean(fbUser)&&loading);
@@ -92,7 +95,7 @@ export default function Workspace(){
      {settingsStep(w)}
      <div className="notice-dock" ref={dock}>{shownError&&<p className="error" role="alert">{say(shownError)}</p>}{notice&&<p className="muted-box" role="status"><span>{say(notice)}</span><button type="button" className="dismiss" aria-label={L('Dismiss message')} onClick={()=>setNotice('')}><X size={14}/></button></p>}{undo&&<p className="muted-box" role="status"><span>{L('Your previous draft was replaced.')} <button className="help-link" onClick={undoReplace}>{L('Undo')}</button> <button className="help-link" onClick={()=>setUndo(null)}>{L('Dismiss')}</button></span></p>}</div>
     </div>
-    <div className="preview-col"><div className="preview-bar no-print"><p className="eyebrow">{sheet?E.todaySheet:active&&!changed?E.lockedSheet:E.liveSheet}</p><div className="actions"><button className="secondary events-compact-btn" title={L('See the exact page your client opens')} onClick={()=>setPreviewModalOpen(true)}><Eye size={14}/>{E.testReviewLink}</button><button className="secondary events-compact-btn" onClick={()=>window.print()}><Printer size={14}/>{E.printPdf}</button></div></div>{sheet?<Paper scope={sheet.scope} now={sheet.now} version={active!.version} status={active!.status}/>:<Paper scope={computable(preview)} version={active?active.version+(changed?1:0):1} status={active&&!changed?active.status:'draft'}/>}<p className="fine no-print">{L('A record of what was agreed. People type their own names; this is not a verified electronic signature.')}</p></div></div>
+    <div className="preview-col"><div className="preview-bar no-print"><p className="eyebrow">{sheet?E.todaySheet:active&&!changed?E.lockedSheet:E.liveSheet}</p><div className="actions"><button className="secondary events-compact-btn" title={L('See the exact page your client opens')} onClick={()=>setPreviewModalOpen(true)}><Eye size={14}/>{E.testReviewLink}</button><button className="secondary events-compact-btn" onClick={()=>window.print()}><Printer size={14}/>{E.printPdf}</button></div></div>{sheet?<Paper scope={sheet.scope} now={sheet.now} version={active!.version} status={active!.status} t={t}/>:<Paper scope={computable(preview)} version={active?active.version+(changed?1:0):1} status={active&&!changed?active.status:'draft'} t={t}/>}<p className="fine no-print">{L('A record of what was agreed. People type their own names; this is not a verified electronic signature.')}</p></div></div>
     </div>
    </TabsContent>
   </Tabs></>}</main>

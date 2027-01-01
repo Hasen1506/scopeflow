@@ -48,7 +48,7 @@ export function LintPanel({
 }) {
   const [open, setOpen] = useState(false), aiOn = useAdvisorAvailable(), {w, say} = useWork();
   const deferredScope = useDeferredValue(scope);
-  const result = useMemo(() => lintScope(deferredScope), [deferredScope]);
+  const result = useMemo(() => lintScope(deferredScope, undefined, say), [deferredScope, say]);
   const serious = result.issues.filter(i => i.severity !== 'info').length;
   const trapCount = result.issues.filter(i => i.rule === 'vertical-trap').length;
   const shown = open ? result.issues : result.issues.filter(i => i.severity !== 'info').slice(0, 5);
@@ -109,7 +109,7 @@ export function LintPanel({
       <ul>
         {shown.map((issue, n) => {
           const Icon = icons[issue.severity];
-          const smart = onApply ? applySmartFix(scope, issue) : null;
+          const smart = onApply ? applySmartFix(scope, issue, say) : null;
           const target = issueTargetField(issue);
           const targetLabel = fieldLabelForTarget(target, scope);
           return (

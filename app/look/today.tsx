@@ -48,7 +48,7 @@ export function Today({w, claims, onClaim, open, start, error}: {w: Ws; claims: 
       const age = waiting(c);
       theirs.push({key, rank: 0, title: fill(t.has, v), body: <>{v.title}, {money(c.s.content)}. {start1(fill(o?.last_sent ? t.sent : t.made, {when: ago(o?.last_sent ?? c.s.created)}))}, {o?.viewed ? fill(t.opened, {when: ago(o.viewed.last)}) : t.unopened}.</>, acts: <div className={s.acts}>{copy(c)}{age.due && <button type="button" className={s.line} disabled={w.busy} onClick={() => void w.remind(c.s)}>{t.remind}</button>}</div>});
     }
-    if (o?.pending_changes) theirs.push({key: key + 'change', rank: 0, title: fill(t.hasChange, v), body: <>{v.title}{o.pending_value ? `, ${o.pending_value > 0 ? '+' : '−'}${formatMoney(Math.abs(o.pending_value), o.currency)}` : ''}</>, acts: <div className={s.acts}>{copy(c)}</div>});
+    if (o?.pending_changes) theirs.push({key: key + 'change', rank: 0, title: fill(t.hasChange, v), body: <>{v.title}{!!o.pending_value && <>, <bdi dir="ltr">{(o.pending_value > 0 ? '+' : '−') + formatMoney(Math.abs(o.pending_value), o.currency)}</bdi></>}</>, acts: <div className={s.acts}>{copy(c)}</div>});
     if (o?.points_them) theirs.push({key: key + 'point', rank: 0, title: fill(t.hasPoint, v), body: v.title, acts: <div className={s.acts}>{copy(c)}</div>});
   }
   mine.sort((a, b) => a.rank - b.rank);

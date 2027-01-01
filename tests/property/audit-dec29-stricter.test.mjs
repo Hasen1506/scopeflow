@@ -12,7 +12,7 @@ test('LEFT-4: months from the one of the approval on may be started, and none be
   assert.equal(beforeRetainer('2026-12', '2026-12-29'), null); assert.equal(beforeRetainer('2027-01', '2026-12-29'), null);
   assert.equal(beforeRetainer('2026-12', null), null);
   for (const m of ['2026-11', '2025-12', '2019-01']) assert.match(beforeRetainer(m, '2026-12-01'), new RegExp(`in 2026-12, so ${m} cannot be started`));
-  for (const lang of ['hi', 'ta']) { const said = sayOwnerError(beforeRetainer('2026-11', '2026-12-01'), lang); assert.match(said, /2026-12.*2026-11/); assert.doesNotMatch(said, /cannot be started/); }
+  for (const lang of ['hi', 'ta', 'ar']) { const said = sayOwnerError(beforeRetainer('2026-11', '2026-12-01'), lang); assert.match(said, /2026-12.*2026-11/); assert.doesNotMatch(said, /cannot be started/); }
 });
 test('SEC-10: a period keeps less only when it ends sooner; no period keeps longest', () => {
   assert.deepEqual([keepsLess(180, 180), keepsLess(180, 181), keepsLess(180, 179), keepsLess(null, 3650), keepsLess(1, null), keepsLess(null, null)], [false, false, true, true, false, false]);

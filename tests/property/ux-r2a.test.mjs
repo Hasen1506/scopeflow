@@ -3,6 +3,7 @@
 // detail, the brand-name colour, money that never wraps and prices that never read as unit prices.
 // Pure rules plus source guards. Seeded, no network.
 import '../support/fc-setup.mjs';
+import '../../lib/i18n/ar-app.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, statSync} from 'node:fs';
@@ -114,7 +115,7 @@ test('N7: the credit-note dialog ignores close while issuing and resets when reo
 });
 
 test('N8: the retry countdown has a singular form in every language', () => {
-  for (const lang of ['en', 'hi', 'ta']) {
+  for (const lang of ['en', 'hi', 'ta', 'ar']) {
     const cat = JSON.parse(src(`messages/${lang}.json`));
     assert.ok(cat['decide.retryInOne']?.includes('{seconds}'), `${lang} retryInOne`);
   }
@@ -152,7 +153,7 @@ test('visual #9: a price shows the line total; a unit price says "each"; a legac
     assert.equal(v.line, money.lineTotal({qty, price: null, unit_price: unit}, 'USD'));
     assert.equal(v.each, qty > 1 ? unit : null);
   }));
-  for (const lang of ['en', 'hi', 'ta']) {
+  for (const lang of ['en', 'hi', 'ta', 'ar']) {
     const cat = JSON.parse(src(`messages/${lang}.json`));
     assert.ok(cat['doc.priceEach'].includes('{amount}') && cat['doc.priceForAll'].includes('{qty}'), lang);
   }

@@ -61,6 +61,11 @@ const en = {
   stHintIn: "For clients paying in other currencies. Stripe is invite-only for new Indian accounts.",
   stHint: "Clients pay by card on Stripe’s own page, and the money goes to your Stripe account. Keys are encrypted at rest.",
   alerts: {excess_payment: "A client paid more than was due", short_payment: "A payment was less than its order", payment_unrecorded: "A payment arrived but is not on the record yet", refund_unrecorded: "A refund was issued but is not on the record yet", stale_order: "An old unpaid order needs a check", currency_mismatch: "A payment came in another currency"},
+  keyId: "Key ID",
+  keySecret: "Key secret",
+  hookSecret: "Webhook secret",
+  stKey: "Secret or restricted key",
+  stHook: "Webhook signing secret",
 } satisfies Record<string, string | Record<string, string>>;
 export type PayStrings = typeof en;
 
@@ -124,6 +129,11 @@ const hi: PayStrings = {
   stHintIn: "दूसरी मुद्रा में पैसे देने वाले क्लाइंट के लिए। भारत के नए खातों को Stripe सिर्फ़ न्योते पर मिलता है।",
   stHint: "क्लाइंट Stripe के अपने पेज पर कार्ड से पैसे देते हैं, और पैसा आपके Stripe खाते में जाता है। चाबियाँ एन्क्रिप्ट करके रखी जाती हैं।",
   alerts: {excess_payment: "क्लाइंट ने ज़रूरत से ज़्यादा पैसे दिए", short_payment: "एक भुगतान तय रकम से कम था", payment_unrecorded: "पैसा आया है पर अभी रिकॉर्ड में नहीं है", refund_unrecorded: "पैसा लौटाया गया पर अभी रिकॉर्ड में नहीं है", stale_order: "एक पुराना बिना चुका ऑर्डर देखें", currency_mismatch: "भुगतान दूसरी मुद्रा में आया"},
+  keyId: "Key ID (कुंजी का नंबर)",
+  keySecret: "Key secret (गुप्त कुंजी)",
+  hookSecret: "Webhook secret (गुप्त कुंजी)",
+  stKey: "Secret या restricted key",
+  stHook: "Webhook signing secret (गुप्त कुंजी)",
 };
 
 const ta: PayStrings = {
@@ -186,6 +196,11 @@ const ta: PayStrings = {
   stHintIn: "வேறு நாணயத்தில் கொடுக்கும் வாடிக்கையாளர்களுக்கு. புதிய இந்தியக் கணக்குகளுக்கு Stripe அழைப்பின் பேரில் மட்டும்.",
   stHint: "வாடிக்கையாளர்கள் Stripe இன் சொந்தப் பக்கத்தில் அட்டையால் கொடுக்கிறார்கள்; பணம் உங்கள் Stripe கணக்குக்குப் போகும். சாவிகள் குறியாக்கம் செய்யப்படும்.",
   alerts: {excess_payment: "வாடிக்கையாளர் தேவைக்கு மேல் கொடுத்துள்ளார்", short_payment: "ஒரு கட்டணம் கேட்டதை விடக் குறைவு", payment_unrecorded: "பணம் வந்துள்ளது, இன்னும் பதிவில் இல்லை", refund_unrecorded: "பணம் திருப்பப்பட்டது, இன்னும் பதிவில் இல்லை", stale_order: "பழைய செலுத்தப்படாத ஆணையைப் பார்க்கவும்", currency_mismatch: "கட்டணம் வேறு நாணயத்தில் வந்தது"},
+  keyId: "Key ID (விசை எண்)",
+  keySecret: "Key secret (ரகசிய விசை)",
+  hookSecret: "Webhook secret (ரகசிய விசை)",
+  stKey: "Secret அல்லது restricted key",
+  stHook: "Webhook signing secret (ரகசிய விசை)",
 };
 
-export const PAY_STRINGS: Record<AppLang, PayStrings> = {en, hi, ta};
+export const PAY_STRINGS: Record<AppLang, PayStrings> = /* Arabic is put here when it is first wanted (ar-app.ts) */ {en, hi, ta, ar: en}; // Arabic takes its place when it is loaded (ar-app.ts)

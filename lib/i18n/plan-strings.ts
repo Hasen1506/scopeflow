@@ -349,4 +349,4 @@ const ta: PlanStrings = {
   },
 };
 
-export const PLAN_STRINGS: Record<AppLang, PlanStrings> = {en, hi, ta};
+export const PLAN_STRINGS: Record<AppLang, PlanStrings> = /* Arabic is put here when it is first wanted (ar-app.ts) */ {en, hi, ta, ar: en}; // Arabic takes its place when it is loaded (ar-app.ts)

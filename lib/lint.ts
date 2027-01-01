@@ -120,7 +120,11 @@ export function detectUniversalVerticalForScope(s: Scope) {
 
 const weights: Record<Severity, number> = {error: 25, warn: 8, info: 3};
 
-export function lintScope(s: Scope, today = new Date().toISOString().slice(0, 10)): LintResult {
+/** Says one of the app's own sentences in the writer's language, so a clause that went in in Hindi is known again. */
+type Say = (text: string) => string;
+const asIs: Say = text => text;
+
+export function lintScope(s: Scope, today = new Date().toISOString().slice(0, 10), say: Say = asIs): LintResult {
   const issues: LintIssue[] = [];
   const add = (i: LintIssue) => issues.push(i);
   const items = itemsOf(s);
@@ -195,7 +199,7 @@ export function lintScope(s: Scope, today = new Date().toISOString().slice(0, 10
     for (const trap of matchedVertical.traps) {
       const labelPresent = fullText.toLowerCase().includes(trap.safeguardLabel.toLowerCase());
       const clausePrefix = trap.safeguardClause.slice(0, 36).toLowerCase();
-      const clausePresent = clausePrefix.length >= 16 && fullText.toLowerCase().includes(clausePrefix);
+      const clausePresent = (clausePrefix.length >= 16 && fullText.toLowerCase().includes(clausePrefix)) || fullText.includes(say(trap.safeguardClause));
       const safeguardCovered =
         labelPresent ||
         clausePresent ||
@@ -317,7 +321,7 @@ export type SmartFixResult = {
  * Pure 1-click "Address" fix for any clarity suggestion.
  * Returns null only when the issue genuinely requires user judgment (e.g. a past delivery date or zero fee).
  */
-export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null {
+export function applySmartFix(s: Scope, issue: LintIssue, say: Say = asIs): SmartFixResult | null {
   const copy = scopeFieldCopy(s);
 
   if (issue.rewrite) {
@@ -330,7 +334,7 @@ export function applySmartFix(s: Scope, issue: LintIssue): SmartFixResult | null
 
   if (issue.rule === 'vertical-trap' && issue.meta?.safeguardClause) {
     const label = issue.meta.safeguardLabel || 'Add safeguard';
-    const notes = appendLine(s.notes, `${label}: ${issue.meta.safeguardClause}`);
+    const notes = appendLine(s.notes, `${say(label)}: ${say(issue.meta.safeguardClause)}`);
     if (notes === null) return null;
     return {
       next: {...s, notes},

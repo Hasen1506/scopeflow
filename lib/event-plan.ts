@@ -12,7 +12,8 @@ export const isDay = (v: string) => /^[12]\d{3}-\d\d-\d\d$/.test(v);
 /** Days as they happen: dated ones first and in order, the rest in the order they were written. */
 export const inOrder = (days: SubEvent[]) => [...days].sort((a, b) => (isDay(a.eventDate) ? a.eventDate : '9').localeCompare(isDay(b.eventDate) ? b.eventDate : '9') || a.sortOrder - b.sortOrder);
 
-const TO_BOOK = Object.values(PLAN_STRINGS).map(p => `(${p.toBook})`);
+// Arabic is written out: its words are not here until an Arabic reader comes, but a plan made in it can be opened in any language.
+const TO_BOOK = [...new Set([...Object.values(PLAN_STRINGS).map(p => p.toBook), 'للحجز'])].map(x => `(${x})`);
 /** "Caterer (to book)" is a role, not a person: there is nobody yet to ask for a yes. */
 export const notBooked = (v: Pick<EventVendor, 'vendorName'>) => TO_BOOK.some(x => v.vendorName.trim().endsWith(x));
 export const roleOf = (v: Pick<EventVendor, 'vendorName'>) => TO_BOOK.reduce((n, x) => n.endsWith(x) ? n.slice(0, -x.length).trim() : n, v.vendorName.trim());

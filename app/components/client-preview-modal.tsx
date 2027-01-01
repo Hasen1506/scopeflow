@@ -34,7 +34,7 @@ type Props = {
 };
 
 function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
-  const {lang} = useAppLang(), {w: L} = useWork();
+  const {lang} = useAppLang(), {w: L, t} = useWork();
   const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
   const [reviewerName, setReviewerName] = useState(scope.client || '');
   const [consent, setConsent] = useState(false);
@@ -146,6 +146,7 @@ function ClientPreviewBody({scope, version}: {scope: Scope; version: number}) {
               scope={safeScope}
               version={version}
               status={decision?.kind ?? 'pending'}
+              t={t}
             />
           </div>
 

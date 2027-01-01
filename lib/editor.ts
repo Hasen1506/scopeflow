@@ -1,5 +1,5 @@
 // Pure helpers for the scope editor (unit-tested in tests/unit.mjs).
-import type {Item, Scope} from './scope';
+import {itemLine, itemsOf, type Item, type Scope} from './scope';
 import {formatMoney} from './currency';
 import {exactUnitPrice, itemsTotal, lineTotal} from './money';
 
@@ -89,11 +89,20 @@ export function restoreDraft(raw: string | null, now = Date.now(), account: stri
     return null;
   }
 }
+/** The example in the languages it was shown in here: untouched, it is as little worth keeping as the English one. */
+const examples: Scope[] = [];
+/** The example agreement with our words in the reader's language. */
+export function sayExample(example: Scope, say: (text: string) => string): Scope {
+  const items = itemsOf(example).map(i => ({...i, title: say(i.title), unit: i.unit && say(i.unit), acceptance: i.acceptance && say(i.acceptance)}));
+  const said = {...example, title: say(example.title), client: say(example.client), deliverables: items.map(itemLine).join('\n'), items, client_inputs: example.client_inputs?.map(c => ({...c, title: say(c.title)})), exclusions: say(example.exclusions), notes: say(example.notes)};
+  if (!examples.some(x => x.title === said.title)) examples.push(said);
+  return said;
+}
 /** Is this draft worth keeping (i.e. not the untouched example or an empty form)? */
 export function meaningfulDraft(draft: Scope, sample: Scope, ...blanks: Scope[]) {
   // Which side the writer is on, and no rounds of changes, are how the new look starts an empty page: not something typed.
   const {payer: _side, ...rest} = draft, same = (b: Scope) => JSON.stringify({...rest, revisions: draft.revisions || b.revisions}) === JSON.stringify(b);
-  return !same(sample) && JSON.stringify(draft) !== JSON.stringify(sample) && !blanks.some(same);
+  return !same(sample) && JSON.stringify(draft) !== JSON.stringify(sample) && !blanks.some(same) && !examples.some(same);
 }
 /** Browser only: forget every stored draft (sign-out, account deletion, switching account). */
 export function forgetDrafts() {

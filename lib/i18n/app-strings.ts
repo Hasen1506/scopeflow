@@ -899,7 +899,7 @@ const HI: AppStrings = {
   },
 };
 
-export const APP_STRINGS: Record<Lang, AppStrings> = {en: EN, ta: TA, hi: HI};
+export const APP_STRINGS: Record<Lang, AppStrings> = /* Arabic is put here when it is first wanted (ar-app.ts) */ {en: EN, ta: TA, hi: HI, ar: EN}; // Arabic takes its place when it is loaded (ar-app.ts)
 
 export function getAppStrings(lang: Lang): AppStrings {
   return APP_STRINGS[lang] ?? EN;
@@ -937,6 +937,25 @@ export function buildLocalizedRecap(args: {
       for (const s of safeguards.slice(0, 4)) lines.push(`✓ ${s}`);
     }
     lines.push('', 'சரியாக இருந்தால் "Confirmed" எனப் பதிலளிக்கவும். நன்றி! (ContractLock பதிவு)');
+    return lines.join('\n');
+  }
+
+  if (lang === 'ar') {
+    // An unseen left-to-right mark keeps “$” on the left of its number, as on the page.
+    const sum = (money: string) => '\u200e' + money;
+    const lines = [
+      `مرحبًا${counterparty ? ` ${counterparty}` : ''}،`,
+      `أؤكد هنا ما اتفقنا عليه بشأن *${dealTitle}* ليكون كل شيء واضحًا لنا:`,
+      `• الإجمالي المتفق عليه: ${sum(totalFormatted)}`,
+      `• الدفعة المقدمة (${advancePct}%): ${sum(advanceFormatted)}${utr ? ` (UTR: ${utr})` : ''}`,
+      `• الباقي (${balancePct}%): ${sum(balanceFormatted)} عند الإنجاز أو التسليم`,
+      ...(date ? [`• الموعد المتفق عليه: ${date}`] : []),
+    ];
+    if (safeguards.length > 0) {
+      lines.push('', 'أهم الشروط المتفق عليها:');
+      for (const s of safeguards.slice(0, 4)) lines.push(`✓ ${s}`);
+    }
+    lines.push('', 'يرجى الرد بكلمة "Confirmed" ليبقى ذلك محفوظًا لدينا. شكرًا لك! (سجل ContractLock)');
     return lines.join('\n');
   }
 

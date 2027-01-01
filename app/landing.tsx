@@ -10,6 +10,7 @@ import type {ChatDraft} from '@/lib/from-chat';
 import {FromChat} from './from-chat';
 import {Paper} from './ui';
 import {useAppLang} from './components/app-lang-provider';
+import {useWork} from './use-work';
 
 /** An example price of a believable size in each currency: the same small website everywhere. */
 const sampleIn = (code: string) => code === 'INR' ? 120000 : ({IDR: 25000000, VND: 60000000, UGX: 9000000, COP: 9000000, TZS: 6000000, KRW: 3200000, CLP: 2200000, ARS: 2400000, NGN: 1500000, HUF: 850000, PKR: 400000, LKR: 450000, JPY: 350000, KES: 200000, BDT: 180000, PHP: 90000, EGP: 80000, TRY: 80000, THB: 65000, TWD: 60000, RUB: 180000, CZK: 45000, MXN: 40000, ZAR: 32000, UAH: 80000, NPR: 180000, GHS: 25000, SEK: 24000, NOK: 24000, MAD: 18000, DKK: 16000, CNY: 15000, HKD: 18000, BRL: 9000, PLN: 9000, AED: 8800, SAR: 9000, QAR: 8800, MYR: 9000, ILS: 8500, PEN: 8000, RON: 10000, KWD: 700, BHD: 900, OMR: 900} as Record<string, number>)[code] ?? 2400;
@@ -25,7 +26,7 @@ export default function Landing({onTry, onStart, signedIn = false, onOpenWorkspa
   onOpenWorkspace?: () => void;
 }) {
   const {strings} = useAppLang();
-  const L = strings.landing, C = strings.chat;
+  const L = strings.landing, C = strings.chat, {t} = useWork();
   const [way, setWay] = useState<'type' | 'paste'>('type'), [read, setRead] = useState<ChatDraft | null>(null);
   const [client, setClient] = useState(''), [work, setWork] = useState(''), [fee, setFee] = useState(0), [currency, setCurrency] = useState('INR');
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function Landing({onTry, onStart, signedIn = false, onOpenWorkspa
           </form>}
           <p className="lp-under">{signedIn ? <button type="button" className="help-link" onClick={onOpenWorkspace ?? onTry}>{L.ctaPrimarySignedIn}</button> : <span>{L.fineNoAccount}</span>}<Link className="help-link" href="/hub">{L.ctaCheckQuote}</Link></p>
         </div>
-        <div className="lp-sheet" aria-label={L.sheetLabel} role="group"><Paper scope={way === 'paste' && read && (read.found.work || read.found.price) ? read.scope : shown} /></div>
+        <div className="lp-sheet" aria-label={L.sheetLabel} role="group"><Paper scope={way === 'paste' && read && (read.found.work || read.found.price) ? read.scope : shown} t={t} /></div>
       </section>
 
       <section className="lp-part" aria-labelledby="lp-how">
@@ -82,7 +83,7 @@ export default function Landing({onTry, onStart, signedIn = false, onOpenWorkspa
             <li key={r.title}>
               <span className="lp-n" aria-hidden="true">{i + 1}</span>
               <div><h3>{r.title.replace('{client}', who)}</h3><p>{r.body}</p></div>
-              <span className="lp-fig">{figures[i]}</span>
+              <span className="lp-fig" dir="ltr">{figures[i]}</span>
             </li>
           ))}
           <li className="lp-total"><span /><div><h3>{L.recordTotal}</h3></div><span className="lp-fig">{cash(base + extra)}</span></li>

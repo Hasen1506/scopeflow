@@ -1,4 +1,5 @@
 'use client';
+import {dirOf} from '@/lib/i18n/core';
 import {ClientFooter} from '@/app/review/[token]/client-footer';
 import {useCallback, useEffect, useState} from 'react';
 import {api, Skeleton} from '@/app/ui-core';
@@ -28,7 +29,7 @@ export function CosignPage({token, first}: {token: string; first: FirstLang}) {
   useEffect(() => { let live = true; api('/api/cosign/' + token).then(d => { if (live) setData(d); }, e => { if (live) setError((e as Error).message); }); return () => { live = false; }; }, [token]);
   const {lang, t, choose} = useClientLang(first, data?.scope.content.language);
   const tz = data?.time_zone ?? 'UTC', role = data?.role.role ?? '';
-  return <><ClientHeader lang={lang} onLang={choose} /><main id="content" tabIndex={-1} lang={lang} className="review-shell" aria-busy={!data && !error}>
+  return <><ClientHeader lang={lang} onLang={choose} /><main id="content" tabIndex={-1} lang={lang} dir={dirOf(lang)} className="review-shell" aria-busy={!data && !error}>
     {error && <div className="error" role="alert">{sayError(error, t)}</div>}
     {!data && !error && <div className="paper"><Skeleton lines={7} label={t('page.loading')} /></div>}
     {data && <>

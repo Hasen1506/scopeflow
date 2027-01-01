@@ -11,7 +11,7 @@ export {sayError} from './errors';
 const loaded: Partial<Record<Lang, Catalog>> & {en: Catalog} = {en};
 const cache = new Map<Lang, Translate>();
 const LOADERS: Record<Exclude<Lang, 'en'>, () => Promise<{default: Catalog}>> = {
-  hi: () => import('../../messages/hi.json'), ta: () => import('../../messages/ta.json'), es: () => import('../../messages/es.json'),
+  hi: () => import('../../messages/hi.json'), ta: () => import('../../messages/ta.json'), ar: () => import('../../messages/ar.json'), es: () => import('../../messages/es.json'),
   fr: () => import('../../messages/fr.json'), de: () => import('../../messages/de.json'), pt: () => import('../../messages/pt.json'),
 };
 export const hasCatalog = (lang: Lang) => !!loaded[lang];

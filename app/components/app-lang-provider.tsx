@@ -1,7 +1,8 @@
 'use client';
 
 import {createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore} from 'react';
-import {APP_LANGS, isAppLang, LANG_STORAGE_KEY, type AppLang as Lang} from '@/lib/i18n/core';
+import {Direction} from 'radix-ui';
+import {APP_LANGS, dirOf, isAppLang, LANG_STORAGE_KEY, type AppLang as Lang} from '@/lib/i18n/core';
 import {getAppStrings, type AppStrings} from '@/lib/i18n/app-strings';
 import {setAppPageLang} from '@/lib/page-lang';
 
@@ -21,9 +22,19 @@ const SHORT_LABELS: Record<Lang, string> = {
   en: 'EN',
   ta: 'தமிழ்',
   hi: 'हिन्दी',
+  ar: 'العربية',
 };
 
+const GROUP_LABEL: Record<Lang, string> = {en: 'Interface language', ta: 'செயலியின் மொழி', hi: 'ऐप की भाषा', ar: 'لغة التطبيق'};
+
 const listeners = new Set<() => void>();
+/** Arabic is a file of its own, fetched when it is first wanted; English shows until it is here. */
+let arabic: 'no' | 'asked' | 'here' = 'no';
+function fetchArabic() {
+  if (arabic !== 'no') return;
+  arabic = 'asked';
+  import('@/lib/i18n/ar-app').then(() => { arabic = 'here'; listeners.forEach(fn => fn()); }, () => { arabic = 'no'; });
+}
 
 function subscribeLang(listener: () => void) {
   listeners.add(listener);
@@ -41,6 +52,7 @@ function getClientLangSnapshot(): Lang {
   if (typeof window === 'undefined') return 'en';
   try {
     const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'ar' && arabic !== 'here') { fetchArabic(); return 'en'; }
     return isAppLang(saved) ? saved : 'en';
   } catch {
     return 'en';
@@ -61,7 +73,6 @@ export function AppLangProvider({children}: {children: React.ReactNode}) {
   const setLang = useCallback((next: Lang) => {
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, next);
-      setAppPageLang(next);
     } catch {
       /* ignore storage errors */
     }
@@ -77,7 +88,8 @@ export function AppLangProvider({children}: {children: React.ReactNode}) {
     [lang, setLang],
   );
 
-  return <AppLangContext.Provider value={value}>{children}</AppLangContext.Provider>;
+  // Tabs, menus and lists write a direction of their own on the page, left to right unless they are told otherwise.
+  return <AppLangContext.Provider value={value}><Direction.Provider dir={dirOf(lang)}>{children}</Direction.Provider></AppLangContext.Provider>;
 }
 
 export function useAppLang() {
@@ -92,7 +104,7 @@ export function LangSwitcher({compact = false}: {compact?: boolean}) {
         compact ? 'text-xs' : 'text-xs'
       }`}
       role="group"
-      aria-label="Interface language"
+      aria-label={GROUP_LABEL[lang]}
     >
       {APP_LANGS.map((code) => {
         const active = lang === code;

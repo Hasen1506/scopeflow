@@ -53,6 +53,6 @@ test('INF-05: the pages the deleted walkthroughs opened are all opened by tests/
 
 test('MON-02: the refusal is said in the reader’s language, to the client and to the owner', () => {
   assert.equal(errorKey('This version is in USD, but money is already recorded on this agreement in INR, so it can’t be approved. Request changes to get it in INR.'), 'decide.currency');
-  for (const l of ['hi', 'ta', 'fr', 'de', 'es', 'pt']) assert.notEqual(JSON.parse(read(`messages/${l}.json`))['decide.currency'], JSON.parse(read('messages/en.json'))['decide.currency']);
-  for (const l of ['hi', 'ta']) assert.match(sayOwnerError('Money is already recorded on this project in INR, so a new version keeps that currency. Set it back to INR, or start a new project for work in USD.', l), /INR/);
+  for (const l of ['hi', 'ta', 'ar', 'fr', 'de', 'es', 'pt']) assert.notEqual(JSON.parse(read(`messages/${l}.json`))['decide.currency'], JSON.parse(read('messages/en.json'))['decide.currency']);
+  for (const l of ['hi', 'ta', 'ar']) assert.match(sayOwnerError('Money is already recorded on this project in INR, so a new version keeps that currency. Set it back to INR, or start a new project for work in USD.', l), /INR/);
 });

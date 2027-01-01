@@ -3,6 +3,7 @@ import {Fragment, useMemo, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {toast} from '../toast';
 import {Header} from '../ui';
+import {usePages} from '../use-work';
 import {usePlace} from '../use-place';
 import {firstWork, guessScenario, marked, mostlyOtherScript, numbered, placeRules, trapsOf} from '@/lib/check-text';
 import {analyzeAgreementText, jurisdictionById, JURISDICTIONS, SCENARIOS, scenarioById, type JurisdictionId, type ScenarioId} from '@/lib/legal-shield';
@@ -28,7 +29,7 @@ function kept(): Kept {
 
 /** Before you pay: what in their words could cost you, and what to ask for. The polite message comes first, the link second. */
 export default function CheckPage() {
-  const {p, fill, lang} = usePayerWords(), place = usePlace(), router = useRouter(), [from] = useState(kept);
+  const {p, fill, lang} = usePayerWords(), {say} = usePages(), place = usePlace(), router = useRouter(), [from] = useState(kept);
   const [text, setText] = useState(from.clauseText), [reading, setReading] = useState(!!from.clauseText), [who, setWho] = useState(from.partyName), [off, setOff] = useState<string[]>(from.off), [own, setOwn] = useState<string | null>(null);
   const [kind, setKind] = useState<ScenarioId | ''>(from.scenario), [where, setWhere] = useState<JurisdictionId | ''>(from.jurisdiction);
   const scenario = kind || guessScenario(text), rules = where || placeRules(place.code), rule = jurisdictionById(rules);
@@ -50,7 +51,7 @@ export default function CheckPage() {
 
   const choose = <div className={s.pickers}>
     <label>{p.about}<select value={scenario} onChange={e => { setKind(e.target.value as ScenarioId); setOwn(null); }}>{SCENARIOS.map(x => <option key={x.id} value={x.id}>{p.kinds[x.id]}</option>)}</select></label>
-    <label>{p.where}<select value={rules} onChange={e => { setWhere(e.target.value as JurisdictionId); setOwn(null); }}>{JURISDICTIONS.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}</select></label>
+    <label>{p.where}<select value={rules} onChange={e => { setWhere(e.target.value as JurisdictionId); setOwn(null); }}>{JURISDICTIONS.map(j => <option key={j.id} value={j.id}>{say(j.label)}</option>)}</select></label>
   </div>;
 
   return <><Header /><main className={s.page} id="content" tabIndex={-1}>
@@ -72,7 +73,7 @@ export default function CheckPage() {
       {foreign && <p className="muted-box" role="note">{p.onlyEnglish}</p>}
       <div className={s.checked}>
         <div className={s.theirs}>
-          <figure className={s.quote}><figcaption>{p.theirWords}</figcaption><blockquote>{marked(text, traps).map((x, i) => x.n.length ? <Fragment key={i}><mark>{x.text}</mark><sup>{x.n.join(', ')}</sup></Fragment> : <span key={i}>{x.text}</span>)}</blockquote></figure>
+          <figure className={s.quote}><figcaption>{p.theirWords}</figcaption><blockquote dir="auto">{marked(text, traps).map((x, i) => x.n.length ? <Fragment key={i}><mark>{x.text}</mark><sup>{x.n.join(', ')}</sup></Fragment> : <span key={i}>{x.text}</span>)}</blockquote></figure>
         </div>
         <div className={s.found}>
           {traps.length ? <ol className={s.traps}>{traps.map((t, i) => { const w = words(t.id); return <li key={t.id}>
@@ -87,7 +88,7 @@ export default function CheckPage() {
             <div className={s.acts}><a className="primary" href={waLink(null, message)} target="_blank" rel="noreferrer">{p.whatsapp}</a><button type="button" className="secondary" onClick={() => void copy()}>{p.copy}</button></div>
           </section>}
           <section className={s.aside} aria-labelledby="then-h"><h2 id="then-h">{p.then}</h2><p>{p.thenBody}</p><button type="button" className="secondary" onClick={write}>{p.write}</button></section>
-          <details className="disclosure"><summary>{fill(p.rules, {place: rule.label})}</summary><div lang="en"><p className="fine">{p.rulesEn}</p><ul>{rule.keyRights.map(r => <li key={r.title}><strong>{r.title}</strong> <span className="quiet">{r.citation}</span><br />{r.detail}</li>)}</ul></div></details>
+          <details className="disclosure"><summary>{fill(p.rules, {place: say(rule.label)})}</summary><div lang="en"><p className="fine">{p.rulesEn}</p><ul>{rule.keyRights.map(r => <li key={r.title}><strong>{r.title}</strong> <span className="quiet">{r.citation}</span><br />{r.detail}</li>)}</ul></div></details>
         </div>
         <div className={s.about}>{choose}<p className={s.lead}>{p.limits}</p></div>
       </div>
