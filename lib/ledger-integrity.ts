@@ -1,5 +1,5 @@
 import {db} from './server';
-import {verifyChain, GENESIS, type LedgerEntry} from './ledger';
+import {verifyChain, GENESIS, sha256, type LedgerEntry} from './ledger';
 import {loadLedger, type RecordSeal} from './ledger-server';
 import {sealRecord} from './signing';
 import {digestOf, projectKey, verifyDigest, type Head} from './heads';
@@ -34,8 +34,24 @@ export async function ledgerIntegrity(projectId: string, ledger: Ledger): Promis
   return {...base, state: ledger.seal.state, reason: ledger.seal.state === 'unsigned' ? 'Some of this record was saved without a seal.' : null};
 }
 
-/** A signed "at this moment the record had this many entries and ended here", for copies people keep. */
-export const checkpointMessage = (projectId: string, count: number, head: string, at: string) => `scopeflow-head-v1:${projectId}:${count}:${head}:${at}`;
-export async function checkpoint(projectId: string, count: number, head: string, at = new Date().toISOString()) {
-  return {project_id: projectId, count, head, at, signature: await sealRecord(checkpointMessage(projectId, count, head, at))};
+type Cosign = {cosigner_id: string; role: string; signer: string; signed: string; signature: string | null};
+type Stamp = {subject: string; digest: string; tsa: string; gen_time: string; token: string};
+type Checkpoint = {project_id: string; version: number; count: number; head: string; cosigns: number; timestamps: number; parts: string; at: string};
+type Kept = {entries: {hash: string}[]; timestamps: Stamp[]} | null;
+const stampRow = (t: Stamp) => [t.subject, t.digest, t.tsa, t.gen_time, t.token];
+/** One fingerprint of everything in a copy beside the chain: countersignatures, timestamps, and the end of what was kept. */
+export const partsHash = (cosigns: Cosign[], timestamps: Stamp[], side: Kept) => sha256(JSON.stringify([
+  cosigns.map(c => [c.cosigner_id, c.role, c.signer, c.signed, c.signature]),
+  timestamps.map(stampRow),
+  side && [side.entries.length, side.entries.at(-1)?.hash ?? GENESIS, side.timestamps.map(stampRow)],
+]));
+/**
+ * A signed "at this moment the record had this many entries, countersignatures and timestamps", for copies
+ * people keep. REC-12: copies made before this one end with `scopeflow-head-v1:<project>:<count>:<head>:<at>`, which
+ * covers the entries only; the checker still reads those, and nothing here writes them any more.
+ */
+export const checkpointMessage = (c: Checkpoint) => `contractlock-head-v2:${c.project_id}:${c.version}:${c.count}:${c.head}:${c.cosigns}:${c.timestamps}:${c.parts}:${c.at}`;
+export async function checkpoint(projectId: string, version: number, entries: {count: number; head: string}, cosigns: Cosign[], timestamps: Stamp[], side: Kept, at = new Date().toISOString()) {
+  const end: Checkpoint = {project_id: projectId, version, count: entries.count, head: entries.head, cosigns: cosigns.length, timestamps: timestamps.length, parts: await partsHash(cosigns, timestamps, side), at};
+  return {...end, signature: await sealRecord(checkpointMessage(end))};
 }

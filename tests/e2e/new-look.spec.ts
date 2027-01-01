@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test, expect, type Page} from '@playwright/test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
@@ -210,7 +211,7 @@ for (const mode of ['light', 'dark']) test(`the new look in ${mode}: nothing is 
     await expect(page.locator('.skeleton')).toHaveCount(0, {timeout: 15_000});
     await expect(html(page)).toHaveAttribute('data-theme', 'e');
     await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
-    await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
+    await page.evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')); // not as a script of the page: its policy refuses those
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({width, height: 800});
       await page.waitForTimeout(150);

@@ -111,7 +111,7 @@ ok(await call(`/api/scopes/${p.id}/record`), 200);
 // ---- After the yes, both chains are in the one file, and an entry on it changes nothing agreed --------------
 ok(await call(p.link, 'POST', await ack(base, p.token, {decision: 'approved', signer: 'Asha Rao', comment: '', version: 1}), client), 200);
 ok(await call(p.side, 'POST', {kind: 'point', payload: {topic: 'Painting', text: 'Who pays for paint at the end?', wants_price: true}}), 201);
-const full = ok(await call(p.link + '/record', 'GET', undefined, client), 200); eq([full.format, full.side.entries.length, full.entries.length], ['contractlock-record-v1', 12, 0]);
+const full = ok(await call(p.link + '/record', 'GET', undefined, client), 200); eq([full.format, full.side.entries.length, full.entries.length], ['contractlock-record-v2', 12, 0]);
 verdict = await verifyRecordFile(full, {keys: trusted, expect_side: copyFile.value.side.checkpoint}); eq(verdict.verdict, 'verified', JSON.stringify(verdict.checks));
 // Taking the last entry away, or editing one in the database, shows.
 full.side.entries.pop(); eq((await verifyRecordFile(full, {keys: trusted})).verdict, 'failed');

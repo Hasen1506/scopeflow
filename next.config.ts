@@ -1,35 +1,12 @@
 import type { NextConfig } from "next";
+import { contentSecurityPolicy } from "./lib/csp";
 
-// SF-08: browser security headers on every response.
-// script-src keeps 'unsafe-inline' because Next's App Router emits inline bootstrap
-// scripts and most pages are statically prerendered (a per-request nonce would force
-// every page to render dynamically). Framing, plugins, base-uri hijacking and
-// third-party script/connect origins are all blocked.
 const isProduction = process.env.NODE_ENV === "production";
-// The sign-in test double (tests/support/firebase-auth.mjs); only a localhost address is ever added.
-const authDouble = /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR ?? "") ? " " + process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR : "";
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"} https://checkout.razorpay.com https://apis.google.com`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://cdn.razorpay.com https://lh3.googleusercontent.com",
-  "font-src 'self' data:",
-  // PR F: Razorpay Checkout + Firebase Auth endpoints for Google & Email sign-in.
-  `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://www.googleapis.com${authDouble}`,
-  "frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.firebaseapp.com https://accounts.google.com",
-  // Nobody may frame the app: a page that can be framed can trick a client into pressing Approve
-  // (clickjacking). Only `next dev` allows it, for the AI Studio preview.
-  ...(isProduction ? ["frame-ancestors 'none'"] : []),
-  "object-src 'none'",
-  "base-uri 'self'",
-  // The OAuth consent form redirects to the connecting app (https, or loopback for local clients).
-  "form-action 'self' https: http://localhost:* http://127.0.0.1:*",
-  "manifest-src 'self'",
-  "worker-src 'self' blob:",
-].join("; ");
 
+// SF-08: browser security headers on every response. The content security policy here lets nothing run inline; for
+// pages proxy.ts replaces it with one that names the page's own scripts (lib/csp.ts).
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
+  { key: "Content-Security-Policy", value: contentSecurityPolicy() },
   ...(isProduction ? [{ key: "X-Frame-Options", value: "DENY" }] : []),
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

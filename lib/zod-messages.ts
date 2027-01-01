@@ -2,6 +2,9 @@ import {z} from 'zod';
 
 // What the server says when a value is refused. Zod's own wording ("Too small: expected string to have >=3
 // characters") is written for programmers; these replies reach people. A message written on a field still wins.
+// In a browser it does not try to write code of its own first: the page's policy refuses that (lib/csp.ts), and every try
+// is reported as if something had been attacked.
+if (typeof window !== 'undefined') z.config({jitless: true});
 const n = (v: unknown) => Number(v).toLocaleString('en-US');
 z.config({customError: issue => {
   if (issue.code === 'invalid_type') {

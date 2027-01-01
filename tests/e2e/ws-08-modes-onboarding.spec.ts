@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test, expect, type Page, type APIRequestContext} from '@playwright/test';
 import {createHash, randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -35,7 +36,7 @@ test('ws-08: an Indian user is onboarded to INR and UPI; labels pass axe; the ti
   const page = await context.newPage();
   // LT-11: no label violations on the sign-up form (axe-core).
   await page.goto('/auth/sign-up');
-  await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
+  await page.evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')); // not as a script of the page: its policy refuses those
   const violations = await page.evaluate(async () => {
     const axe = (window as unknown as {axe: {run: (c: Document, o: object) => Promise<{violations: {id: string}[]}>}}).axe;
     const r = await axe.run(document, {runOnly: {type: 'rule', values: ['label', 'label-title-only', 'form-field-multiple-labels', 'aria-input-field-name']}});

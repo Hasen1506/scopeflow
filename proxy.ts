@@ -1,4 +1,5 @@
 import {NextResponse, type NextRequest} from 'next/server';
+import {pagePolicy} from '@/lib/csp';
 import {canonicalHostDecision, misdirectedResponse} from '@/lib/origin';
 
 const NO_STORE = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'};
@@ -24,7 +25,14 @@ export function proxy(request: NextRequest) {
         : new NextResponse('Bad request: malformed URL encoding.', {status: 400, headers: NO_STORE});
     }
   }
-  return NextResponse.next();
+  // Answers that are no page keep the strict policy of next.config.ts. Next.js reads the one-time mark for its own scripts
+  // from the policy on the request, so a page built for this request gets it there as well as on the answer.
+  if (process.env.NODE_ENV !== 'production' || /^\/(api|mcp|\.well-known)(\/|$)/.test(pathname)) return NextResponse.next();
+  const policy = pagePolicy(pathname), headers = new Headers(request.headers);
+  headers.set('Content-Security-Policy', policy);
+  const response = NextResponse.next({request: {headers}});
+  response.headers.set('Content-Security-Policy', policy);
+  return response;
 }
 
 // Every route except Next's own static assets (the canonical-host check applies to pages too) and

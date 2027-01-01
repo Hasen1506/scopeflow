@@ -1,12 +1,11 @@
-import {createHmac, timingSafeEqual} from 'node:crypto';
+import {createHmac, createPublicKey, timingSafeEqual, verify} from 'node:crypto';
 
 // Provider bounce and complaint webhooks (SF-19, M19; WS-06), parsed into one shape that feeds the
 // shared suppression list. Pure: signature checks and payload parsing, unit tested.
 //   resend    Svix-signed (RESEND_WEBHOOK_SECRET, "whsec_…"): email.bounced, email.complained
 //   postmark  basic auth with SCOPEFLOW_MAIL_WEBHOOK_SECRET as the password: Bounce, SpamComplaint
-//   ses       SNS HTTPS subscription with ?token=SCOPEFLOW_SES_WEBHOOK_TOKEN (S11; the deprecated fallback
-//             is SCOPEFLOW_MAIL_WEBHOOK_SECRET) (and the topic ARN
-//             in SCOPEFLOW_SES_SNS_TOPIC_ARN when set): Bounce (Permanent), Complaint
+//   ses       SNS HTTPS subscription with ?token=SCOPEFLOW_SES_WEBHOOK_TOKEN (S11), Amazon's own signature on the
+//             message (JOB-12), and the topic ARN in SCOPEFLOW_SES_SNS_TOPIC_ARN when set: Bounce (Permanent), Complaint
 
 export type MailEvent = {id: string; reason: 'hard_bounce' | 'complaint'; addresses: string[]};
 const eq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -50,7 +49,42 @@ export function parsePostmark(raw: unknown): MailEvent | null {
   if (r?.RecordType === 'Bounce' && POSTMARK_HARD.has(r.Type ?? '')) return {id, reason: 'hard_bounce', addresses: list(r.Email)};
   return null;
 }
-export type SnsEnvelope = {Type?: string; MessageId?: string; TopicArn?: string; SubscribeURL?: string; Message?: string};
+export type SnsEnvelope = {Type?: string; MessageId?: string; TopicArn?: string; SubscribeURL?: string; Message?: string; Subject?: string; Timestamp?: string; Token?: string; Signature?: string; SignatureVersion?: string; SigningCertURL?: string};
+/** The certificate that signed an SNS message, only ever from Amazon's own address. */
+export function snsCertUrl(url: unknown) {
+  try {
+    const u = new URL(typeof url === 'string' ? url : '');
+    return u.protocol === 'https:' && !u.port && !u.username && !u.password && !u.search && /^sns\.[a-z0-9-]+\.amazonaws\.com$/.test(u.hostname) && /^\/SimpleNotificationService-[A-Za-z0-9]+\.pem$/.test(u.pathname) ? u.toString() : null;
+  } catch { return null; }
+}
+/** The text Amazon signs: these fields, in this order, each as its name and its value on a line of their own. */
+export function snsSignedText(e: SnsEnvelope) {
+  const fields = e.Type === 'Notification' ? ['Message', 'MessageId', 'Subject', 'Timestamp', 'TopicArn', 'Type'] as const : ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn', 'Type'] as const;
+  return fields.filter(k => typeof e[k] === 'string').map(k => `${k}\n${e[k]}\n`).join('');
+}
+/** Signature version 1 is RSA with SHA-1, version 2 with SHA-256. */
+export function snsSignatureValid(e: SnsEnvelope, pem: string) {
+  const digest = e.SignatureVersion === '1' ? 'RSA-SHA1' : e.SignatureVersion === '2' ? 'RSA-SHA256' : null;
+  if (!digest || typeof e.Signature !== 'string') return false;
+  try { return verify(digest, Buffer.from(snsSignedText(e)), createPublicKey(pem), Buffer.from(e.Signature, 'base64')); } catch { return false; }
+}
+const certificates = new Map<string, string>();
+/** 'valid', 'invalid', or 'unreachable' when the certificate could not be read, so Amazon should send the message again. */
+export async function snsVerdict(e: SnsEnvelope): Promise<'valid' | 'invalid' | 'unreachable'> {
+  const url = snsCertUrl(e.SigningCertURL);
+  if (!url) return 'invalid';
+  let pem = certificates.get(url);
+  if (!pem) {
+    const r = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(5000)}).catch(() => null);
+    if (r?.status === 403 || r?.status === 404) return 'invalid';
+    const text = r?.ok ? await r.text().catch(() => '') : '';
+    if (!text.includes('-----BEGIN ') || text.length > 20_000) return 'unreachable';
+    pem = text;
+    if (certificates.size >= 20) certificates.clear();
+    certificates.set(url, pem);
+  }
+  return snsSignatureValid(e, pem) ? 'valid' : 'invalid';
+}
 export function parseSes(envelope: SnsEnvelope): MailEvent | null {
   if (envelope.Type !== 'Notification' || !envelope.Message) return null;
   let m: {notificationType?: string; eventType?: string; bounce?: {bounceType?: string; bouncedRecipients?: unknown}; complaint?: {complainedRecipients?: unknown}};
