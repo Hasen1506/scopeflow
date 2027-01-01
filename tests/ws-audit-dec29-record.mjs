@@ -111,12 +111,15 @@ test('REC-03, VER-01, SEC-02, MON-PAY-02: closing an account keeps the client’
   assert.equal((await verifyRecordFile(is(await call(`/api/review/${answered.token}/record`)), {keys})).verdict, 'verified');
   is(await call('/api/review/' + agreed.token));
   for (const [table, where] of [['oauth_grants', 'owner=$1'], ['otp_spend', 'owner=$1'], ['inbound_quarantine', 'project_id IN (SELECT id FROM scopeflow.projects WHERE owner=$1)'], ['inbound_allow', 'project_id IN (SELECT id FROM scopeflow.projects WHERE owner=$1)'], ['review_otps', 'version_id IN (SELECT v.id FROM scopeflow.versions v JOIN scopeflow.projects p ON p.id=v.project_id WHERE p.owner=$1)']]) assert.equal(await count(table, where, who), 0, table);
-  // The account a client may be paying into right now is switched off, and gone a week later.
+  // The account a client may be paying into right now is switched off, and goes a week later at the earliest.
   assert.equal(await count('payments', 'project_id=$1', agreed.project_id), 2);
   assert.equal((await one('SELECT status FROM scopeflow.payment_accounts WHERE id=$1', open))?.status, 'disconnected');
   assert.equal(await count('payment_accounts', 'id=$1', idle), 0);
   await housekeeping(); assert.equal(await count('payment_accounts', 'id=$1', open), 1);
   await db`UPDATE scopeflow.payment_accounts SET disconnected_at='2026-01-01T00:00:00.000Z' WHERE id=${open}`;
+  // Migration 0043: past that week it still stays while the order begun on it could be paid, for 30 days in all.
+  await housekeeping(); assert.equal(await count('payment_accounts', 'id=$1', open), 1);
+  await tamper('payments', "UPDATE scopeflow.payments SET created='2026-01-01T00:00:00.000Z' WHERE account_id=$1", open);
   await housekeeping(); assert.equal(await count('payment_accounts', 'id=$1', open), 0);
   // REC-13: nothing can be added to a closed record in any of its tables.
   for (const q of ["INSERT INTO scopeflow.contact_history (id,project_id,field,reason,at) VALUES ('x',$1,'email','r','t')", "INSERT INTO scopeflow.version_link_aliases (token,project_id,version,reason,created) VALUES ('x',$1,1,'r','t')",

@@ -288,7 +288,7 @@ test('I18N-01: a client’s page tells the browser the client’s language, and 
 });
 test('I18N-02: every pop-up goes through the reader’s language, and those of translated pages are translated', async () => {
   const {SAID, WORK} = await lib('i18n/work-strings'), {sayText} = await lib('i18n/work'), files = readdirSync(new URL('../../app', import.meta.url), {recursive: true}).filter(f => /\.tsx?$/.test(f));
-  assert.deepEqual(files.filter(f => /from ['"]sonner['"]/.test(src('app/' + f))).sort(), ['layout.tsx', 'toast.ts']);
+  assert.deepEqual(files.filter(f => /from ['"]sonner['"]/.test(src('app/' + f))).sort(), ['layout.tsx', 'sign-out.tsx', 'toast.ts'], 'sign-out has its own words');
   const translated = ['workspace/project-actions.ts', 'components/client-preview-modal.tsx', 'components/advisor-chat.tsx', 'components/guided-builder.tsx', 'components/voice-recorder-btn.tsx', 'hub/hub-client.tsx', 'vault/vault-client.tsx', 'events/events-hub.tsx'];
   const missing = translated.flatMap(f => [...src('app/' + f).matchAll(/\btoast(?:\.\w+)?\(\s*(?:[\w.!]+ \? )?(['`])((?:(?!\1).)+)\1(?: : '([^']+)')?/g)].flatMap(m => [m[2], m[3]]).filter(Boolean).map(x => x.replace(/\$\{[^}]*\? '([^']*)' : '[^']*'\}/g, '$1').replace(/\$\{[^}]*\}/g, '7')).filter(x => sayText({WORK, SAID}, 'hi', x) === x).map(x => f + ': ' + x));
   assert.deepEqual(missing, []);

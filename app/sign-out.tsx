@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {toast} from './toast';
+import {toast} from 'sonner'; // not ./toast: that one brings the owner's word lists (16 KiB) to every client's page
 import {fill} from '@/lib/i18n/side-strings';
 import {LOOK_STRINGS} from '@/lib/i18n/look-strings';
 import {useAppLang} from './components/app-lang-provider';
