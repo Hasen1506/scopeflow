@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test, expect, type Page} from '@playwright/test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
@@ -114,7 +115,7 @@ for (const [lang, days, make] of [['hi', 'दिन', 'योजना बना
     const words = (await main(page).innerText()).replace(/KES|KSh|Ksh|CSV|WhatsApp|UPI/g, '').match(/[A-Za-z]{4,}/g);
     expect(words, 'no English left on it').toBeNull();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
+    await page.evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')); // not as a script of the page: its policy refuses those
     expect(await page.evaluate(async () => (await (window as unknown as {axe: {run: (o: object) => Promise<{violations: {id: string; nodes: {html: string}[]}[]}>}}).axe.run({runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']})).violations.map(v => v.id + ' ' + v.nodes[0].html.slice(0, 160)))).toEqual([]);
   }
 });

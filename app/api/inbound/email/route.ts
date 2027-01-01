@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 // only when the owner asks, so unsolicited mail never spends model calls) and stored for the owner.
 // Unknown addresses are accepted and dropped (200), so the provider does not retry them.
 // WS-06 (L7): the project is chosen by the envelope recipient only; a sender outside the project's
-// allow-list, mail that fails SPF/DKIM/DMARC, or mail with no SPF/DKIM pass (S1: auth_unknown), is quarantined (200 {accepted: false, reason:
+// allow-list, mail that fails SPF/DKIM/DMARC, or mail with no pass for the From address's own domain (S1, SEC-05: auth_unknown), is quarantined (200 {accepted: false, reason:
 // 'quarantined'}) and never reaches the radar inbox until the owner releases it.
 const MAX = 256 * 1024;
 export async function POST(request: Request) {

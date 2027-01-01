@@ -49,6 +49,29 @@ test('SEC-05: only the receiving server’s own result counts, never one the sen
   assert.equal(inbound.authOutcome(read(['ARC-Authentication-Results', 'i=1; mx.example; dkim=pass; dmarc=pass'])), 'unknown');
   assert.equal(inbound.authOutcome(read(['Received-SPF', 'pass'], ['Authentication-Results', 'mx; dkim=fail header.d=list.example; dkim=pass header.d=client.example; dmarc=pass'])), 'pass', 'one good signature of two');
 });
+test('SEC-05: without a DMARC result, a pass counts only for the domain in the From address', () => {
+  const outcome = (from, value, more = {}, name = 'Authentication-Results') => inbound.authOutcome(inbound.parseInbound({From: from, To: 'scope-x@in.example', TextBody: 'x', Headers: value ? [{Name: name, Value: value}] : [], ...more}).auth);
+  const client = 'Ann <ann@client.example>';
+  for (const [value, expected, why] of [
+    ['mx.example; spf=pass smtp.mailfrom=ann@client.example', 'pass', 'its own return address'],
+    ['mx.example; spf=pass smtp.mailfrom=bounce.client.example', 'pass', 'a return address below it'],
+    ['mx.example; spf=none; dkim=pass header.d=client.example', 'pass', 'its own signature'],
+    ['mx.example; spf=none; dkim=pass header.i=@client.example', 'pass', 'the same, named the other way'],
+    ['mx.example; spf=pass smtp.mailfrom=eve@evil.example', 'unknown', 'somebody else’s return address'],
+    ['mx.example; dkim=pass header.d=evil.example', 'unknown', 'somebody else’s signature'],
+    ['mx.example; dkim=fail header.d=client.example; dkim=pass header.d=evil.example', 'unknown', 'the good signature is not the client’s'],
+    ['mx.example; spf=pass smtp.mailfrom="x smtp.mailfrom=client.example"@evil.example', 'unknown', 'header syntax in the return address'],
+    ['mx.example; spf=pass smtp.mailfrom=eve@notclient.example', 'unknown', 'only the end is the same'],
+    ['mx.example; dkim=pass header.d=example', 'unknown', 'a whole top-level domain'],
+    ['mx.example; spf=pass; dkim=pass', 'unknown', 'nobody is named'],
+    ['mx.example; spf=pass smtp.mailfrom=eve@evil.example; dmarc=pass', 'pass', 'DMARC vouches for From'],
+  ]) assert.equal(outcome(client, value), expected, why);
+  const spf = v => outcome(client, v, {}, 'Received-SPF');
+  assert.equal(spf('Pass (sender SPF authorized) identity=mailfrom; client-ip=192.0.2.1; helo=mail.client.example; envelope-from=ann@client.example; receiver=x'), 'pass', 'as Postmark writes it');
+  assert.equal(spf('Pass (ok) helo=envelope-from=client.example; envelope-from="envelope-from=ann@client.example;"@evil.example'), 'unknown');
+  assert.equal(outcome(client, null, {receipt: {spfVerdict: {status: 'PASS'}}, mail: {source: 'ann@client.example'}}), 'pass', 'as SES writes it');
+  assert.equal(outcome(client, null, {receipt: {spfVerdict: {status: 'PASS'}}, mail: {source: 'eve@evil.example'}}), 'unknown');
+});
 
 // ---- SEC-07 ----------------------------------------------------------------------------------------
 test('SEC-07: text in the dispute pack’s CSV files never runs as a formula; numbers stay numbers', () => {

@@ -37,6 +37,24 @@ test('JOB-10: a rate limit (429) is temporary: mail goes to the next provider, W
   await assert.rejects(wa.sendCloud(cloud, '+919876543210', {type: 'text', text: 'x'}, answer(400)), e => e.retryable === false);
 });
 
+test('JOB-12: an Amazon message counts only with Amazon’s own signature over it', async () => {
+  const {generateKeyPairSync, sign} = await import('node:crypto'), M = await import('../../lib/mail-events.ts');
+  const pair = generateKeyPairSync('rsa', {modulusLength: 2048}), pem = pair.publicKey.export({type: 'spki', format: 'pem'}), other = generateKeyPairSync('rsa', {modulusLength: 2048}).publicKey.export({type: 'spki', format: 'pem'});
+  const message = {Type: 'Notification', MessageId: 'm1', TopicArn: 'arn:t', Subject: 'Hi', Message: 'text', Timestamp: '2027-01-02T03:04:05.000Z'};
+  // The text to sign, written out as Amazon documents it.
+  const text = 'Message\ntext\nMessageId\nm1\nSubject\nHi\nTimestamp\n2027-01-02T03:04:05.000Z\nTopicArn\narn:t\nType\nNotification\n';
+  for (const [SignatureVersion, hash] of [['1', 'RSA-SHA1'], ['2', 'RSA-SHA256']]) {
+    const good = {...message, SignatureVersion, Signature: sign(hash, Buffer.from(text), pair.privateKey).toString('base64')};
+    assert.equal(M.snsSignatureValid(good, pem), true);
+    assert.equal(M.snsSignatureValid(good, other), false);
+    for (const k of Object.keys(message)) assert.equal(M.snsSignatureValid({...good, [k]: k === 'Type' ? 'SubscriptionConfirmation' : message[k] + 'x'}, pem), false, k);
+    assert.equal(M.snsSignatureValid({...good, SignatureVersion: '3'}, pem), false);
+  }
+  const confirm = {Type: 'SubscriptionConfirmation', MessageId: 'm', Token: 't', TopicArn: 'a', Message: 'x', SubscribeURL: 'https://sns.eu-west-1.amazonaws.com/?a', Timestamp: 'z'};
+  assert.equal(M.snsSignedText(confirm), 'Message\nx\nMessageId\nm\nSubscribeURL\nhttps://sns.eu-west-1.amazonaws.com/?a\nTimestamp\nz\nToken\nt\nTopicArn\na\nType\nSubscriptionConfirmation\n');
+  assert.ok(M.snsCertUrl('https://sns.ap-south-1.amazonaws.com/SimpleNotificationService-0123abcd.pem'));
+  for (const url of ['http://sns.ap-south-1.amazonaws.com/SimpleNotificationService-1.pem', 'https://sns.evil.example/SimpleNotificationService-1.pem', 'https://sns.x.amazonaws.com.evil.example/SimpleNotificationService-1.pem', 'https://evil.s3.amazonaws.com/SimpleNotificationService-1.pem', 'https://sns.x.amazonaws.com/other.pem', 'https://a@sns.x.amazonaws.com/SimpleNotificationService-1.pem', 'http://127.0.0.1:9/x.pem', '', null]) assert.equal(M.snsCertUrl(url), null, String(url));
+});
 test('JOB-12: Postmark reports without an id are not taken for repeats of each other', () => {
   const report = extra => hooks.parsePostmark({RecordType: 'Bounce', Type: 'HardBounce', Email: 'x@y.example', ...extra});
   assert.equal(report({}).id, '');

@@ -1,5 +1,5 @@
 import {db, json, failure, parseMessageJson, readText} from '@/lib/server';
-import {basicPasswordValid, parsePostmark, parseResend, parseSes, snsConfirmUrl, svixValid, tokenValid, type MailEvent, type SnsEnvelope} from '@/lib/mail-events';
+import {basicPasswordValid, parsePostmark, parseResend, parseSes, snsConfirmUrl, snsVerdict, svixValid, tokenValid, type MailEvent, type SnsEnvelope} from '@/lib/mail-events';
 import {mailDevMode, suppress} from '@/lib/mail-outbox';
 
 // Local dev mode only (SCOPEFLOW_OTP_DEV=1 on a localhost APP_URL): fixed test secrets, so the suites
@@ -35,15 +35,17 @@ export async function POST(request: Request, ctx: Ctx) {
       event = parsePostmark(data);
     } else {
       // S11: SES/SNS uses its own token (it travels in the URL query, so it lands in access logs);
-      // a leaked SES URL then no longer opens the Postmark webhook. Falling back to
-      // SCOPEFLOW_MAIL_WEBHOOK_SECRET is DEPRECATED and kept only so existing SNS subscriptions keep
-      // working until SCOPEFLOW_SES_WEBHOOK_TOKEN is set and the subscription URL is updated.
-      const sesToken = process.env.SCOPEFLOW_SES_WEBHOOK_TOKEN?.trim() || secret;
+      // a leaked SES URL then does not open the Postmark webhook, and the Postmark secret does not open this one.
+      const sesToken = process.env.SCOPEFLOW_SES_WEBHOOK_TOKEN?.trim() || (mailDevMode() ? DEV_WEBHOOK_SECRET : '');
       if (!sesToken) return json({error: 'SES webhooks are not configured (SCOPEFLOW_SES_WEBHOOK_TOKEN).'}, 503);
       if (!tokenValid(new URL(request.url).searchParams.get('token'), sesToken)) return json({error: 'Unauthorized.'}, 401);
       const envelope = data as SnsEnvelope;
       const topic = process.env.SCOPEFLOW_SES_SNS_TOPIC_ARN?.trim();
       if (topic && envelope.TopicArn !== topic) return json({error: 'Unknown topic.'}, 403);
+      // JOB-12: the token is in the address; that Amazon wrote the message is shown only by its signature.
+      const signed = await snsVerdict(envelope);
+      if (signed === 'unreachable') return json({error: 'The certificate of this message could not be read. Send it again.'}, 503);
+      if (signed !== 'valid') return json({error: 'Invalid signature.'}, 401);
       if (envelope.Type === 'SubscriptionConfirmation') {
         const url = snsConfirmUrl(envelope.SubscribeURL);
         if (!url) return json({error: 'Invalid subscription URL.'}, 400);

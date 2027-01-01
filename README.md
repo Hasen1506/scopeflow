@@ -44,8 +44,7 @@ directory approval require external setup and verification.
 
 ## Storage and limits
 
-PostgreSQL migrations are in `db/migrations`. Legacy SQLite migrations in
-`drizzle` are retained for historical regression tests. API tokens are hashed
+PostgreSQL migrations are in `db/migrations`. API tokens are hashed
 at rest, expire after 30 days, and can be revoked. Account ownership checks,
 transactional writes, immutable versions, link revocation, self-service deletion,
 and beta caps remain in place. The application uses a private `scopeflow`

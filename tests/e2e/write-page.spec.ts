@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test, expect, type Page} from '@playwright/test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
@@ -192,7 +193,7 @@ for (const mode of ['light', 'dark']) test(`${mode}: the page fits a phone, ever
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const small = await page.locator('.paper button, [aria-labelledby="ask-h"] button, [role=group] button').evaluateAll(all => all.filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label') ?? e.textContent, Math.round(r.width), Math.round(r.height)] as const; }).filter(([, a, b]) => a < 24 || b < 32));
     expect(small).toEqual([]);
-    await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
+    await page.evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')); // not as a script of the page: its policy refuses those
     const bad = await page.evaluate(async () => { const r = await (window as unknown as {axe: {run: (c: Document, o: object) => Promise<{violations: {id: string; nodes: {html: string}[]}[]}>}}).axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}); return r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.html.slice(0, 160)).join(' | ')); });
     expect(bad).toEqual([]);
   };

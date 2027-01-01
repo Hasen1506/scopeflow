@@ -37,7 +37,7 @@ Proof names are tests. "P" is `tests/property/audit-dec29-setup.test.mjs` (pure)
 | ARC-02 | Two import cycles | Fixed | P "ARC-02..." (no cycle anywhere) |
 | ARC-03 | Large files | Not a bug: size alone breaks nothing, and splitting them would only make this change harder to check | - |
 | ARC-04 | `db/client.ts` knows 21 of 78 tables | Not a bug: the list only adds the schema's name to older queries; every query on another table writes it out | P "ARC-04..." |
-| ARC-05 | `drizzle/` and `legacy-d1-migrate.mjs` are dead | Not a bug: `tests/review-regressions.mjs` runs both, and the documents say so | that suite |
+| ARC-05 | `drizzle/` and `legacy-d1-migrate.mjs` are dead | Removed, with the SQLite test that was their only user. What that test said about the record is now checked on Postgres, the database the app uses | suite "ARC-05: an entry written against an older end…", P "a drafted reply never claims…" |
 | VSYS-01 | Old statements in `docs/audit-2026-12.md` and `lib/openapi/index.ts` | Fixed (scheduled jobs, the old address, the number of looks, the empty fragments) | - |
 | VSYS-02 | Four methods missing from the description | Fixed: three are described. `DELETE /api/readiness` is left out on purpose: it answers 404 on any real server | P "VSYS-02: every path and method..." |
 | VSYS-02 | Stale: issuing an invoice. It said the amount includes tax, while the API adds tax on top, so a program following it would have billed the tax twice | Fixed | P "VSYS-02: every reference..." |

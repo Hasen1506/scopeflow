@@ -100,20 +100,28 @@ async function chain(P, list, side) {
   }
   return out;
 }
-/** A record file as lib/record-file.ts writes it. `seal`: 2, 1 (older) or 0 (none). */
-async function record({P = 'p_one', version = 1, seal = 2, status = 'approved', entries = [], side = [], cosigns = [], stamps = [], identity = null, decided = day(1), older = {}} = {}) {
+/** The sealed end as docs/record-format.md describes it, written here from the description and not with the app's own code. */
+async function endV2({P, version, list, end, at, signed, proofs, side}) {
+  const row = t => [t.subject, t.digest, t.tsa, t.gen_time, t.token];
+  const parts = sha(JSON.stringify([signed.map(c => [c.cosigner_id, c.role, c.signer, c.signed, c.signature]), proofs.map(row), side ? [side.entries.length, side.entries.at(-1).hash, side.timestamps.map(row)] : null]));
+  return {project_id: P, version, count: list.length, head: end, cosigns: signed.length, timestamps: proofs.length, parts, at, signature: S.signRecord(`contractlock-head-v2:${P}:${version}:${list.length}:${end}:${signed.length}:${proofs.length}:${parts}:${at}`)};
+}
+/** A record file as lib/record-file.ts writes it. `format` 1: as it was before January 2027. `seal`: 2, 1 (older) or 0 (none). */
+async function record({P = 'p_one', version = 1, seal = 2, status = 'approved', entries = [], side = [], cosigns = [], stamps = [], identity = null, decided = day(1), older = {}, format = 2} = {}) {
   const content = {title: 'Kitchen', fee: 1000}, signer = 'Ada', anchor = await L.anchorHash({project_id: P, version, content, signer, decided});
   const facts = Seal.decisionFacts({status, comment: '', decision_context: {acknowledged: true, identity}});
   const list = await chain(P, entries.map(e => ({anchor: older[e.baseline_version ?? 1] ?? anchor, ...e}))), end = list.at(-1)?.hash ?? L.GENESIS, at = day(9);
   const kept = await chain(P, side, true), keptEnd = kept.at(-1)?.hash;
   const signed = await Promise.all(cosigns.map(async c => ({...c, signature: S.signRecord(await cosignMessage(anchor, c))})));
+  const proofs = await Promise.all(stamps.map(s => s(anchor, facts, list)));
+  const kept_ = kept.length ? {format: 'contractlock-side-v1', project_id: P, entries: kept, checkpoint: {count: kept.length, head: keptEnd, at, signature: S.signRecord(Side.sideHeadMessage(P, kept.length, keptEnd, at))}, timestamps: []} : null;
   return copy({
-    format: 'contractlock-record-v1', project_id: P,
+    format: 'contractlock-record-v' + format, project_id: P,
     decision: {version, content, signer, decided, anchor, facts, signature: seal === 2 ? S.signRecord(Seal.decisionMessage(anchor, facts)) : seal === 1 ? S.signRecord(S.anchorMessage(anchor)) : null, identity_signature: identity ? S.signRecord(evidenceMessageSync(anchor, facts.identity)) : null},
     anchors: {...older, ...(list.length ? {[version]: anchor} : {})}, entries: list,
-    checkpoint: {project_id: P, count: list.length, head: end, at, signature: S.signRecord(`scopeflow-head-v1:${P}:${list.length}:${end}:${at}`)},
-    cosigns: signed, timestamps: await Promise.all(stamps.map(s => s(anchor, facts, list))),
-    ...(kept.length ? {side: {format: 'contractlock-side-v1', project_id: P, entries: kept, checkpoint: {count: kept.length, head: keptEnd, at, signature: S.signRecord(Side.sideHeadMessage(P, kept.length, keptEnd, at))}, timestamps: []}} : {}),
+    checkpoint: format === 2 ? await endV2({P, version, list, end, at, signed, proofs, side: kept_}) : {project_id: P, count: list.length, head: end, at, signature: S.signRecord(`scopeflow-head-v1:${P}:${list.length}:${end}:${at}`)},
+    cosigns: signed, timestamps: proofs,
+    ...(kept_ ? {side: kept_} : {}),
     keys,
   });
 }
@@ -125,7 +133,7 @@ async function stamp(subject, digest) {
   const t = await tsa.requestTimestamp(digest, at, authority.fetchImpl);
   return {subject, digest, tsa: t.tsa, gen_time: t.gen_time, token: Buffer.from(t.token).toString('base64')};
 }
-const whole = () => record({entries: [pay(), {kind: 'goodwill', payload: {note: 'x', visible: false}, hidden: true}, pay()], side: [note, {...note, hidden: true}], cosigns: [{cosigner_id: 'c1', role: 'Finance', signer: 'Bo', signed: day(2)}],
+const whole = (more = {}) => record({...more, entries: [pay(), {kind: 'goodwill', payload: {note: 'x', visible: false}, hidden: true}, pay()], side: [note, {...note, hidden: true}], cosigns: [{cosigner_id: 'c1', role: 'Finance', signer: 'Bo', signed: day(2)}],
   identity: {method: 'email_otp', email: 'a***@x.test', verified_at: day(1), otp_id: 'o1'}, stamps: [(a, f) => stamp('decision', sha(Seal.decisionMessage(a, f))), (a, f, l) => stamp('ledger:3', l[2].hash)]});
 
 test('honest record files of every kind keep verifying outside the app', async () => {
@@ -158,7 +166,8 @@ test('REC-07: contents taken out of anything but a private note are not passed o
   for (const side of [[note, {kind: 'point', payload: {topic: 't'}, hidden: true}], [{...note, hidden: true}, {kind: 'shown', payload: {ref_seq: 1}}]]) assert.notEqual(await verdict(await record({side})), 'verified');
 });
 test('REC-08: a timestamp counts only with a token that is signed over that very entry', async () => {
-  const good = await whole();
+  // In the older kind of file, whose seal does not cover timestamps, so each is judged by its own token alone.
+  const good = await whole({format: 1});
   for (const spoil of [t => { t.token = 'NOT_A_TOKEN'; }, t => { t.token = Buffer.from('GARBAGE').toString('base64'); }, t => { t.gen_time = '2020-01-01T00:00:00.000Z'; }, t => { t.subject = 'ledger:999'; }, t => { t.subject = 'ledger:1'; }, (t, r) => { t.token = r.timestamps[0].token; },
     t => { const b = Buffer.from(t.token, 'base64'); b[b.length - 5] ^= 1; t.token = b.toString('base64'); }]) {
     const r = copy(good); spoil(r.timestamps[1], r);
@@ -223,8 +232,29 @@ test('REC-10: a side count of another project, and a damaged file, fail in plain
     assert.equal(await verdict(bad), 'failed', String(spoil));
   }
 });
+test('REC-12: what was taken out of a copy is noticed without an earlier one', async () => {
+  const full = await whole();
+  const out = {
+    countersignature: r => { r.cosigns = []; }, timestamp: r => { r.timestamps.pop(); }, 'what was kept': r => { delete r.side; }, 'the sealed end': r => { delete r.checkpoint; },
+    'and the counts with it': r => { r.cosigns = []; r.checkpoint.cosigns = 0; r.checkpoint.parts = sha(JSON.stringify([[], [], null])); },
+    'the newer format': r => { r.cosigns = []; r.format = 'contractlock-record-v1'; }, 'the last entry of what was kept': r => { r.side.entries.pop(); delete r.side.checkpoint; },
+  };
+  for (const [what, edit] of Object.entries(out)) { const r = copy(full); edit(r); assert.equal(await verdict(r), 'failed', what); }
+  // The app writes the same end as the description says.
+  const I = await import('../../lib/ledger-integrity.ts'), c = full.checkpoint, mine = await I.checkpoint('p_one', 1, {count: c.count, head: c.head}, full.cosigns, full.timestamps, full.side, c.at);
+  assert.deepEqual({...mine, signature: null}, {...c, signature: null});
+  assert.equal(S.verifyRecordDetailed(I.checkpointMessage(mine), c.signature), 'valid');
+});
+test('REC-12: a file from before January 2027 still checks, and says what its seal leaves out', async () => {
+  const old = await record({format: 1, entries: [pay()], cosigns: [{cosigner_id: 'c1', role: 'Finance', signer: 'Bo', signed: day(2)}]}), r = await check(old);
+  assert.equal(r.verdict, 'verified', JSON.stringify(r.checks));
+  assert.match(r.checks.find(c => c.name === 'Length of the record').detail, /does not count countersignatures/);
+  // Its seal under a file of the newer kind proves nothing.
+  assert.equal(await verdict({...copy(old), format: 'contractlock-record-v2'}), 'failed');
+});
 test('REC-12: a countersignature taken out is noticed against an earlier copy', async () => {
-  const before = await whole(), now = copy(before); now.cosigns = [];
+  const before = await record({format: 1, cosigns: [{cosigner_id: 'c1', role: 'Finance', signer: 'Bo', signed: day(2)}]}), now = copy(before); now.cosigns = [];
+  assert.equal(await verdict(now), 'verified');
   const out = await check(now, {earlier: before});
   assert.equal(out.verdict, 'failed'); assert.ok(out.checks.some(c => c.name === 'Countersignature (Finance)' && c.result === 'fail'));
 });

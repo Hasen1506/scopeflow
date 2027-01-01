@@ -101,7 +101,8 @@ test('L7: inbound matches only the envelope recipient, reads SPF/DKIM verdicts a
   assert.deepEqual(m.envelope, ['other@in.example.com']);
   assert.equal(m.from, 'stranger@evil.example');
   assert.equal(inbound.authOutcome(m.auth), 'fail');
-  assert.equal(inbound.authOutcome({spf: 'pass', dkim: 'pass', dmarc: null}), 'pass');
+  assert.equal(inbound.authOutcome({spf: 'pass', dkim: 'pass', dmarc: null}), 'unknown', 'a pass that names nobody');
+  assert.equal(inbound.authOutcome({spf: 'pass', dkim: null, dmarc: null, aligned: true}), 'pass');
   assert.equal(inbound.authOutcome({spf: null, dkim: null, dmarc: null}), 'unknown');
   const allow = inbound.allowList('Client@Acme.co', ['cosigner@acme.co', null], '', 'owner@studio.in');
   assert.deepEqual(allow, ['client@acme.co', 'cosigner@acme.co', 'owner@studio.in']);

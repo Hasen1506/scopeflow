@@ -139,8 +139,7 @@ only for the table owner, that is inside SECURITY DEFINER functions such as
 `scopeflow.delete_project_tombstone`, and the runtime role cannot disable
 triggers; run the app as the `scopeflow_app` login role and migrations as the owner.
 
-The current checked-in migration chain lives in `db/migrations`. Legacy SQLite
-migrations in `drizzle` are retained only for historical regression tests.
+The migration chain lives in `db/migrations`.
 Write a schema change as a new numbered SQL file in `db/migrations`; never edit one
 that has been applied (their checksums are recorded).
 

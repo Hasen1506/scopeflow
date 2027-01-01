@@ -33,7 +33,7 @@ const D = `http://127.0.0.1:${double.address().port}`;
 const otpLog = process.env.SCOPEFLOW_OTP_DEV_LOG;
 delete process.env.SCOPEFLOW_OTP_DEV;
 Object.assign(process.env, {SCOPEFLOW_MAIL_FROM: 'ContractLock TEST <a@mail.example>', RESEND_API_KEY: 'ci', SCOPEFLOW_MAIL_API_URL_RESEND: D + '/mail', SCOPEFLOW_MAIL_ROUTES: 'bulk:resend;transactional:resend;auth:resend',
-  WHATSAPP_PHONE_NUMBER_ID: '1234567890', WHATSAPP_ACCESS_TOKEN: 'ci', WHATSAPP_API_URL: D + '/wa', WHATSAPP_APP_SECRET: 'jobs-ci-app-secret', SCOPEFLOW_MAIL_WEBHOOK_SECRET: 'jobs-ci-webhook-secret'});
+  WHATSAPP_PHONE_NUMBER_ID: '1234567890', WHATSAPP_ACCESS_TOKEN: 'ci', WHATSAPP_API_URL: D + '/wa', WHATSAPP_APP_SECRET: 'jobs-ci-app-secret', SCOPEFLOW_MAIL_WEBHOOK_SECRET: 'jobs-ci-webhook-secret', SCOPEFLOW_SES_WEBHOOK_TOKEN: 'jobs-ci-ses-token'});
 
 const {getConnection} = await import('../db/connection.mjs');
 const db = getConnection();
@@ -295,7 +295,7 @@ async function failing(table, when, work, at = 'INSERT') {
   try { return await work(); } finally { await db.unsafe(`DROP FUNCTION scopeflow.${f}() CASCADE`); }
 }
 
-test('JOB-12: a bounce is processed only once its address is on the list; reports without an id and long lists count too', async () => {
+test('JOB-12: a bounce is processed only once its address is on the list; reports without an id count too', async () => {
   const post = (provider, body, headers = {}) => mailHook.POST(new Request(`${base}/api/mail/events/${provider}?token=jobs-ci-webhook-secret`, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from('h:jobs-ci-webhook-secret').toString('base64'), ...headers}, body: JSON.stringify(body)}), {params: Promise.resolve({provider})});
   const onList = async a => !!await outbox.suppression(a);
   const a = `bounce-a-${tag}@jobs.example`, b = `bounce-b-${tag}@jobs.example`, c = `bounce-c-${tag}@jobs.example`, bounce = {RecordType: 'Bounce', Type: 'HardBounce', ID: tag, Email: a};
@@ -306,8 +306,25 @@ test('JOB-12: a bounce is processed only once its address is on the list; report
   assert.equal((await (await post('postmark', bounce)).json()).duplicate, true);
   for (const Email of [b, c]) await post('postmark', {RecordType: 'Bounce', Type: 'HardBounce', Email});
   assert.deepEqual([await onList(b), await onList(c)], [true, true], 'without an id');
+});
+
+test('JOB-12: Amazon reports need the SES token and Amazon’s signature, and a long list counts in full', async () => {
+  const {generateKeyPairSync, sign} = await import('node:crypto');
+  const pair = generateKeyPairSync('rsa', {modulusLength: 2048}), pem = pair.publicKey.export({type: 'spki', format: 'pem'});
+  // Amazon's address answers from here: nothing leaves this computer.
+  const at = name => `https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-${name}.pem`, real = globalThis.fetch;
+  globalThis.fetch = async (url, ...rest) => String(url) === at('cert') ? new Response(pem) : String(url) === at('down') ? new Response('', {status: 500}) : real(url, ...rest);
+  const post = (body, token) => mailHook.POST(new Request(`${base}/api/mail/events/ses?token=${token}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}), {params: Promise.resolve({provider: 'ses'})});
   const many = Array.from({length: 60}, (_, k) => ({emailAddress: `many-${k}-${tag}@jobs.example`}));
-  assert.equal((await (await post('ses', {Type: 'Notification', MessageId: 'sns-' + tag, Message: JSON.stringify({notificationType: 'Bounce', bounce: {bounceType: 'Permanent', bouncedRecipients: many}})})).json()).suppressed, 60);
+  const note = {Type: 'Notification', MessageId: 'sns-' + tag, TopicArn: 'arn:aws:sns:x', Timestamp: iso(), SignatureVersion: '2', SigningCertURL: at('cert'), Message: JSON.stringify({notificationType: 'Bounce', bounce: {bounceType: 'Permanent', bouncedRecipients: many}})};
+  note.Signature = sign('RSA-SHA256', Buffer.from(`Message\n${note.Message}\nMessageId\n${note.MessageId}\nTimestamp\n${note.Timestamp}\nTopicArn\n${note.TopicArn}\nType\nNotification\n`), pair.privateKey).toString('base64');
+  try {
+    assert.equal((await post(note, 'jobs-ci-webhook-secret')).status, 401, 'the Postmark secret does not open this address');
+    for (const [why, change] of Object.entries({unsigned: {Signature: undefined}, changed: {Message: note.Message.replace('many-0-', 'else-0-')}, 'another certificate address': {SigningCertURL: 'https://sns.evil.example/SimpleNotificationService-1.pem'}})) assert.equal((await post({...note, ...change}, 'jobs-ci-ses-token')).status, 401, why);
+    assert.equal((await post({...note, SigningCertURL: at('down')}, 'jobs-ci-ses-token')).status, 503, 'Amazon sends it again');
+    assert.equal(await outbox.suppression(`many-0-${tag}@jobs.example`) ? 'on the list' : 'not', 'not');
+    assert.equal((await (await post(note, 'jobs-ci-ses-token')).json()).suppressed, 60);
+  } finally { globalThis.fetch = real; }
 });
 
 test('JOB-13: WhatsApp messages: one that failed is answered on the next delivery, the others are not held up, and strangers get one reply', async () => {

@@ -98,19 +98,24 @@ The owner asked for all of them to be done. Where tax law is involved the app no
 | `AGR-01` (tax rate) | Months keep the tax rate they were agreed at, in every total, the statement and what can be invoiced. An invoice has one rate, so the earlier months are invoiced first, on their own. |
 | `AGR-01` (retainer to fixed price) | The meaning is unchanged: the fixed price covers everything, and money already paid counts toward it. Both sides are now told so before they agree. |
 
+### Done: the record and security
+
+| ID | What the app does now |
+| --- | --- |
+| `REC-12` | A saved record file ends with a seal over its entries, countersignatures, timestamps and what was kept (`contractlock-record-v2`), so nothing can be taken out of it unnoticed, also without an earlier copy. Files saved before still check. Described in `docs/record-format.md`. |
+| `SEC-05` | Without a DMARC result, an SPF or DKIM pass counts only when it belongs to the domain in the From address. Other mail waits for the owner. |
+| `JOB-12d` | Amazon's own signature on each bounce report is checked, beside the token and the topic. |
+| `JOB-12e` / `SEC-13` | The Postmark secret no longer opens the Amazon address. **If SES reports are in use, set `SCOPEFLOW_SES_WEBHOOK_TOKEN` and use it in the subscription's address before deploying.** |
+| `SEC-13` | Pages run only their own inline scripts (`lib/csp.ts`). `'unsafe-inline'` remains for styles, which React needs. |
+| `ARC-05` | The SQLite leftovers are gone; what their test checked is checked on Postgres. |
+
 ### Still open
 
 | ID | Area | What remains open |
 | --- | --- | --- |
-| `REC-12` | Public record format | Countersignature removal cannot be detected **without** `--earlier-copy` because the sealed count does not cover countersignatures. Requires a new version of the public record format. |
-| `SEC-05` | Inbound email auth | With no DMARC header present, an SPF/DKIM pass still counts even if it belongs to another domain than `From`. Requiring DMARC is stricter but holds more legitimate mail for manual release; decide once production mail provider is finalized. |
-| `JOB-12d` | Amazon SES webhook | Reports are checked via URL token only, not SNS X.509 signature. Recommended: set `SCOPEFLOW_SES_WEBHOOK_TOKEN` and `SCOPEFLOW_SES_SNS_TOPIC_ARN`, and add SNS signature verification if SES becomes primary provider. |
-| `JOB-12e` / `SEC-13` | SES secret fallback | Without `SCOPEFLOW_SES_WEBHOOK_TOKEN`, SES still accepts the Postmark secret as a compatibility bridge. Remove once SES token is set. |
-| `SEC-13` | CSP | `'unsafe-inline'` remains in CSP (tracked outside code-only quick fixes). |
 | `PDF-06` | PDF / RTL | PDF layout is LTR only; Arabic/Hebrew/Urdu have no bundled font and print `?` with the unprintable warning note. |
 | `I18N-02` | Localization | 11 owner/public pages have no translations yet (recommended order: settings, plans, templates, help). |
 | `I18N-03` | Localization | Owner UI currently supports English, Hindi, and Tamil only (no RTL). |
-| `ARC-05` | Legacy code | `drizzle/` and `legacy-d1-migrate.mjs` are intentionally retained for `tests/review-regressions.mjs`. |
 
 ---
 

@@ -193,7 +193,7 @@ export async function verifyRecordFile(record, options = {}) {
 async function checkRecord(record, options, checks, add) {
   const done = () => ({verdict: checks.some(c => c.result === 'fail') ? 'failed' : checks.some(c => c.result === 'warn') ? 'incomplete' : 'verified', checks});
   const sideOnly = record?.format === 'contractlock-side-v1' && Array.isArray(record.side?.entries);
-  if (!sideOnly && (!record || record.format !== 'contractlock-record-v1' || !record.decision)) { add('File', 'fail', 'This is not a ContractLock record file (contractlock-record-v1).'); return done(); }
+  if (!sideOnly && (!record || !['contractlock-record-v1', 'contractlock-record-v2'].includes(record.format) || !record.decision)) { add('File', 'fail', 'This is not a ContractLock record file (contractlock-record-v1 or contractlock-record-v2), or it is newer than this checker.'); return done(); }
   // A file that calls itself "only what was kept" is checked as that alone, so it may hold nothing else.
   if (sideOnly && ['decision', 'entries', 'anchors', 'checkpoint', 'cosigns', 'timestamps'].some(k => record[k] !== undefined)) { add('File', 'fail', 'This file says it holds only what was kept, but there is an agreement in it.'); return done(); }
   if (record.side != null && !Array.isArray(record.side.entries)) add('Kept, asked and answered', 'fail', 'This part of the file is damaged.');
@@ -275,8 +275,17 @@ async function checkRecord(record, options, checks, add) {
     const c = record.checkpoint;
     if (broken) add('Length of the record', 'fail', 'The chain is broken, so its final fingerprint cannot be checked.');
     else if (c.project_id !== p || c.count !== entries.length || c.head !== prev) add('Length of the record', 'fail', `The sealed count says ${c.count} entries, but this file has ${entries.length}.`);
-    else seal('Length of the record', await checkSignature(ring, `scopeflow-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}, so none can be dropped from this copy.`);
-  } else if (f.status === 'approved') add('Length of the record', 'warn', 'No sealed count: entries could be missing from the end.');
+    else if (record.format === 'contractlock-record-v2') {
+      // REC-12: this end covers countersignatures, timestamps and what was kept as well, so none of them can be taken out either.
+      const cosigns = record.cosigns ?? [], stamps = record.timestamps ?? [], row = t => [t.subject, t.digest, t.tsa, t.gen_time, t.token];
+      const parts = await sha256(JSON.stringify([cosigns.map(x => [x.cosigner_id, x.role, x.signer, x.signed, x.signature]), stamps.map(row), record.side ? [side?.entries.length, side?.entries.at(-1)?.hash ?? GENESIS, (side?.timestamps ?? []).map(row)] : null]));
+      if (c.version !== d.version) add('Length of the record', 'fail', `The sealed end is of version ${c.version}, but this file holds version ${d.version}.`);
+      else if (c.cosigns !== cosigns.length || c.timestamps !== stamps.length) add('Length of the record', 'fail', `The sealed end says ${c.cosigns} countersignatures and ${c.timestamps} timestamps, but this file has ${cosigns.length} and ${stamps.length}.`);
+      else if (c.parts !== parts) add('Length of the record', 'fail', 'The countersignatures, the timestamps or what was kept are not what was sealed.');
+      else seal('Length of the record', await checkSignature(ring, `contractlock-head-v2:${p}:${c.version}:${c.count}:${c.head}:${c.cosigns}:${c.timestamps}:${c.parts}:${c.at}`, c.signature), `Sealed on ${c.at} with ${c.count} ${c.count === 1 ? 'entry' : 'entries'}, ${c.cosigns} ${c.cosigns === 1 ? 'countersignature' : 'countersignatures'} and ${c.timestamps} ${c.timestamps === 1 ? 'timestamp' : 'timestamps'}, so none can be dropped from this copy.`, c.at);
+    } else seal('Length of the record', await checkSignature(ring, `scopeflow-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}, so none can be dropped from this copy. This older kind of file does not count countersignatures and timestamps: compare an earlier copy to see whether one is missing.`);
+  } else if (record.format === 'contractlock-record-v2') add('Length of the record', 'fail', 'The sealed end is missing. Every file of this kind has one, so something was taken out.');
+  else if (f.status === 'approved') add('Length of the record', 'warn', 'No sealed count: entries could be missing from the end.');
   if (expect) {
     const {count, head, project_id} = expect, same = (project_id ?? p) === p;
     add('Compared with your earlier copy', same && (count === 0 || entries.some(e => e.seq === count && e.hash === head)) ? 'pass' : 'fail', same ? `The earlier copy had ${count} ${count === 1 ? 'entry' : 'entries'}.` : 'The earlier copy belongs to another agreement.');
@@ -284,7 +293,7 @@ async function checkRecord(record, options, checks, add) {
   if (earlier?.decision && earlier.decision.version > d.version) add('Version', 'warn', `Your earlier copy is of version ${earlier.decision.version}; this one is of version ${d.version}.`);
   if (earlier?.decision && earlier.decision.version === d.version) {
     if (earlier.decision.anchor !== anchor || earlier.decision.facts?.status !== f.status) add('Decision', 'fail', 'Your earlier copy holds another decision on the same version.');
-    // Countersignatures are not in the sealed count, so only an earlier copy shows that one was taken out.
+    // In an older file (v1) countersignatures are not in the sealed count, so only an earlier copy shows that one was taken out.
     for (const c of earlier.cosigns ?? []) if (!(record.cosigns ?? []).some(x => x.cosigner_id === c.cosigner_id && x.signature === c.signature)) add(`Countersignature (${c.role})`, 'fail', 'It is in your earlier copy and missing here.');
   }
 

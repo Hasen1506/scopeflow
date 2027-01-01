@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anek_Devanagari, Anek_Latin, Anek_Tamil, Fraunces, Instrument_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { SiteFooter, SkipLink } from "./site-footer";
-import { SESSION_HINT_KEY, themeScript } from "@/lib/theme";
+import { SESSION_SCRIPT } from "@/lib/inline-scripts";
 import { configuredOrigin } from "@/lib/origin";
 import { SITE_ORIGIN_FALLBACK } from "@/config/site";
 import { ThemeProvider } from "./components/slots/theme-switcher";
@@ -106,18 +106,6 @@ export const viewport: Viewport = {
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#FFFFFF" }, { media: "(prefers-color-scheme: dark)", color: "#0E1513" }],
 };
 
-// Preview/dev-only compatibility guard: when embedded inside a host iframe bridge that defines window.fetch
-// with a getter only (no setter), Next.js dev tooling (e.g. navigation-testing-lock.js) throws a TypeError
-// when assigning window.fetch. Preserve the bridge getter while adding a safe delegating setter in dev only.
-const devFetchCompatScript =
-  process.env.NODE_ENV !== "production"
-    ? "try{var _fd=Object.getOwnPropertyDescriptor(window,'fetch');if(_fd&&_fd.configurable&&_fd.get&&!_fd.set){var _fv=_fd.get.call(window);Object.defineProperty(window,'fetch',{configurable:true,enumerable:_fd.enumerable!==false,get:function(){return _fv;},set:function(v){if(typeof v==='function')_fv=v;}});}}catch(e){}"
-    : "";
-
-// Before first paint: applies the saved theme/mode (lib/theme.ts, no flash) and marks a returning signed-in
-// owner, so the workspace heading shows without a layout shift.
-const sessionScript = `${devFetchCompatScript}${themeScript}try{if(localStorage.getItem('${SESSION_HINT_KEY}')==='1')document.documentElement.dataset.auth='in'}catch(e){}`;
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -126,7 +114,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-theme="e" data-mode="system" data-scheme="light" className={`${fraunces.variable} ${instrument.variable} ${anekLatin.variable} ${anekDevanagari.variable} ${anekTamil.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: sessionScript }} />
+        <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
       <body className="antialiased"><AuthProvider><AppLangProvider><SkipLink />{children}<SiteFooter /><Advisor /><ThemeProvider /><Toaster position="bottom-center" duration={2600} /></AppLangProvider></AuthProvider></body>

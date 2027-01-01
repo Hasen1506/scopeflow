@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test, expect, type Page} from '@playwright/test';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -18,7 +19,7 @@ async function look(page: Page, path: string, problems: string[]) {
   await page.goto(path, {waitUntil: 'load'});
   await page.locator('main').first().waitFor();
   await expect(page.locator('.skeleton')).toHaveCount(0, {timeout: 15_000});
-  await page.addScriptTag({path: require.resolve('axe-core/axe.min.js')});
+  await page.evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')); // not as a script of the page: its policy refuses those
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({width, height: 800});
     await page.waitForTimeout(250);

@@ -61,3 +61,6 @@ test('a request in another script keeps its own words as the title', () => {
   for (const m of ['दो और पोस्टर बना दीजिए। धन्यवाद।', 'இன்னும் இரண்டு போஸ்டர் வேண்டும்.', '请再做两张海报'])
 assert.ok(m.startsWith(shortTitle(m).replace(/…$/, '')), m + ' → ' + shortTitle(m));
 });
+test('a drafted reply never claims that something was sent', () => {
+  for (const message of ['Please add a website too', 'Could you also do the packaging?', 'One more round of changes please']) assert.doesNotMatch(ask(message, []).reply, /I.ve sent/, message);
+});

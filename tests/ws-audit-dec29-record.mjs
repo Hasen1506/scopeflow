@@ -13,7 +13,7 @@ assert.equal(new URL(base).hostname, 'localhost', 'Local fixtures only.');
 requireLocalDatabase();
 const {getConnection} = await import('../db/connection.mjs');
 const db = getConnection();
-const S = await import('../lib/signing.ts'), {loadLedger, appendEntry} = await import('../lib/ledger-server.ts'), {recordPaidPayment} = await import('../lib/payment-record.ts');
+const S = await import('../lib/signing.ts'), {loadLedger, appendEntry, LedgerConflict} = await import('../lib/ledger-server.ts'), {recordPaidPayment} = await import('../lib/payment-record.ts');
 const {loadSide, sideFileSection} = await import('../lib/side-record-server.ts'), {checkedTimestamps} = await import('../lib/record-proofs.ts');
 const {digestOf, projectKey, keepPublishedHeads} = await import('../lib/heads.ts'), {housekeeping} = await import('../lib/jobs/housekeeping.ts');
 
@@ -141,6 +141,19 @@ test('VER-01, VER-04: a draft whose contact was changed can be deleted; one the 
   const other = await create();
   await db`INSERT INTO scopeflow.contact_history (id,project_id,field,reason,at) VALUES (${randomUUID()},${other.project_id},'email','TEST',${now()})`;
   assert.equal((await one('SELECT scopeflow.delete_project_tombstone($1,$2) AS r', other.project_id, uid)).r, 'deleted');
+});
+
+// ---- Two writers ------------------------------------------------------------------------------------------
+test('ARC-05: an entry written against an older end of the record is refused, and a private note reaches the client by fingerprint only', async () => {
+  const s = await create(); is(await decide(s));
+  const before = await loadLedger(s.project_id), write = (l, kind, payload) => appendEntry({baseline: l.baseline, expectedHead: l.head, kind, payload, actor: 'owner'});
+  const first = await write(before, 'payment_received', {amount: 5, method: 'upi', received: '2026-12-01', reference: 'x', note: ''});
+  await assert.rejects(write(before, 'payment_received', {amount: 6, method: 'upi', received: '2026-12-01', reference: 'y', note: ''}), e => e instanceof LedgerConflict);
+  assert.equal(await count('ledger_entries', 'project_id=$1', s.project_id), 1);
+  const now = await loadLedger(s.project_id); assert.equal(now.head, first.hash);
+  assert.equal((await write(now, 'goodwill', {title: 'Private', value: 10, hours: 0, visible: false, note: ''})).seq, 2);
+  const client = await loadLedger(s.project_id, {forClient: true});
+  assert.deepEqual([client.entries[1].payload, client.agreement.goodwill_value], [null, 0]);
 });
 
 // ---- No seal, no entry -------------------------------------------------------------------------------------

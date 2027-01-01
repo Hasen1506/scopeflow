@@ -28,7 +28,7 @@ Pure tests (P) are in `tests/property/audit-dec29-record.test.mjs`, server tests
 | REC-11 | `loadSide` ignored a published list that does not verify | Fixed | S "REC-11, REC-19…" |
 | REC-11 | Side timestamps handed out without checking the token | Fixed | S "REC-08, REC-11…" |
 | REC-12 | A countersignature taken out of a copy goes unnoticed | Fixed against an earlier copy | P "REC-12…" |
-| REC-12 | The same without an earlier copy | Left open: the sealed count does not cover countersignatures, so this needs a new version of the public format; owner's choice. Said plainly in `docs/record-format.md` | |
+| REC-12 | The same without an earlier copy | Fixed with version 2 of the record file: the sealed end covers countersignatures, timestamps and what was kept. Older files stay checkable | P "REC-12: what was taken out…" |
 | REC-12 | The seal on a change of contact was never checked | Fixed for the client's page (`contact_history[].seal`). The owner's API still returns the raw signature, as before | S "REC-12: a rewritten change of contact…" |
 | REC-13 | `side_files`: a kept file could be deleted, the table emptied, a closed account added to | Fixed. Unkept uploads are still cleared, and a file can still be taken away with an entry that says so | S "REC-13…" |
 | REC-13 | New rows for a closed account in `credit_notes`, `receipt_vouchers`, `tds_credits`, `delivery_acceptances`, `payment_claims`, `refunds_pending`, `esign_records`, `version_links`, `version_link_aliases`, `contact_history` | Fixed. Updates stay possible, because a provider may still report how a refund or eSign ended | S "REC-03, VER-01, SEC-02, MON-PAY-02…" (its last part) |

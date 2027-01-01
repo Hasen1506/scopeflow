@@ -27,8 +27,8 @@ Proof names are tests. "Suite" is `tests/ws-audit-dec29-jobs.mjs` (database, wit
 | JOB-12a | A bounce was marked processed before the address was on the list | Fixed | suite "JOB-12: ..." |
 | JOB-12b | Only the first 50 addresses of a report counted | Fixed | same test |
 | JOB-12c | Postmark reports without an id were taken for repeats | Fixed | suite and pure "JOB-12: ..." |
-| JOB-12d | Amazon SES reports are checked by a token in the address only, not by Amazon's signature | Left open: owner's choice. It is documented (S11), and the worst a leaked token allows is blocking mail to an address. Recommended now: set `SCOPEFLOW_SES_WEBHOOK_TOKEN` and `SCOPEFLOW_SES_SNS_TOPIC_ARN`. Checking the signature means the server downloads Amazon's certificate; worth adding if SES becomes the main provider | |
-| JOB-12e | Without its own token, SES accepts the Postmark secret | Left open: owner's choice. It is a documented bridge for subscriptions already set up; removing it would silently stop their bounce reports. Recommended: set the SES token, then remove the bridge | |
+| JOB-12d | Amazon SES reports are checked by a token in the address only, not by Amazon's signature | Fixed: the signature on every SNS message is checked with Amazon's certificate, beside the token and the topic | P "JOB-12: an Amazon message…", suite "JOB-12: Amazon reports…" |
+| JOB-12e | Without its own token, SES accepts the Postmark secret | Fixed: SES needs `SCOPEFLOW_SES_WEBHOOK_TOKEN`. Who used the old bridge must set it and change the address of the subscription | same suite |
 | JOB-13a | A malformed WhatsApp delivery crashed the webhook | Fixed | pure "JOB-13: ..." |
 | JOB-13b | A message was marked seen before it was answered, so a passing fault lost it, and held up the others in the delivery | Fixed (migration 0042: taken, then done) | suite "JOB-13: ..." |
 | JOB-13c | A stranger's message repeated by Meta was answered again | Fixed (only a hash of the message id is kept, removed after 30 days) | same test |

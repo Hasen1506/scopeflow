@@ -107,16 +107,30 @@ is `side:<seq>` and its digest that entry's `hash`.
 
 ## The end of the record
 
-A chain that lost its last entries still looks perfect, so each file states how long it was:
+A chain that lost its last entries still looks perfect, and nothing in it says who countersigned. So each file
+ends with a seal over how long it was and what else was in it:
+
+    parts   = SHA-256( JSON( [cosigns, timestamps, kept] ) )
+    message = contractlock-head-v2:<project_id>:<version>:<count>:<head>:<number of cosigns>:<number of timestamps>:<parts>:<at>
+
+`cosigns` is a list of `[cosigner_id, role, signer, signed, signature]` and `timestamps` a list of
+`[subject, digest, tsa, gen_time, token]`, both in the order of the file. `kept` is `null`, or
+`[number of entries, hash of the last one, its timestamps]` for the part described above. Without entries
+`<head>` is 64 zeros. Every file that says `contractlock-record-v2` has this seal; without it, or with any other
+countersignature or timestamp than the sealed ones, the file is broken.
+
+**Version 1** (`contractlock-record-v1`, files saved before January 2027) sealed the entries only:
 
     message = scopeflow-head-v1:<project_id>:<count>:<head>:<at>
+
+Such a file still checks. That a countersignature was taken out of it shows only against an earlier copy. ContractLock
+no longer writes this seal, so a newer file cannot be passed off as an older one. A checker saved before January 2027
+says that it does not know a version 2 file: take the current one.
 
 Compare a later copy with it (`--earlier-copy`). ContractLock also publishes a daily signed list of
 the latest entry of every record at `/api/heads`, and the client's page remembers on the client's
 device how far the record had got. `published_head`, when present, is what that list last said about the whole
 record; in a file of an older version it can name an entry later than the ones in the file.
-
-The count does not cover countersignatures. That one was taken out of a file shows only against an earlier copy.
 
 ## Countersignatures and timestamps
 
