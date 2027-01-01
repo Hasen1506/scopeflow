@@ -12,7 +12,7 @@ for (const old of [false, true]) test(`the signed-in workspace does not jump whi
     await signInApi(context.request, baseURL!, {name: 'TEST Speed', email: `speed-${width}-${Date.now()}@example.test`});
     for (const n of [1, 2, 3]) expect((await context.request.post('/api/scopes', {headers: {Origin: baseURL!}, data: {...scope, title: 'TEST Speed ' + n}})).ok()).toBe(true);
     const page = await context.newPage();
-    // Whoever keeps the old look has been here before, so its letters are in their browser already.
+    // Whoever keeps the old look has been here before, so the browser knows that they are signed in.
     if (old) await page.goto('/auth/sign-in', {waitUntil: 'networkidle'});
     // Slow answers, as on a phone: the page shows its loading state long enough to matter.
     await page.route('**/api/**', async route => { await new Promise(r => setTimeout(r, 300)); await route.continue(); });
@@ -22,6 +22,24 @@ for (const old of [false, true]) test(`the signed-in workspace does not jump whi
     await page.waitForTimeout(500);
     const {shift, moved} = await page.evaluate(() => { const w = window as unknown as {shift: number; moved: string[]}; return {shift: w.shift, moved: w.moved}; });
     expect(shift, `${width} px: ${moved.join('; ')}`).toBeLessThan(0.1);
+    await context.close();
+  }
+});
+
+test('before the page’s code has arrived, someone signed in sees their place being prepared and a visitor the landing page', async ({browser, baseURL}) => {
+  for (const old of [false, true]) {
+    const context = await browser.newContext({viewport: {width: 390, height: 844}, ...(old ? {storageState: OLD_LOOK} : {})}), page = await context.newPage();
+    const withoutCode = async () => {
+      await page.route('**/_next/static/**/*.js', r => r.abort());
+      await page.goto('/');
+      const seen = [await page.locator('.landing').isVisible(), await page.locator('.boot-skeleton').isVisible()];
+      await page.unroute('**/_next/static/**/*.js');
+      return seen;
+    };
+    expect(await withoutCode(), 'a visitor').toEqual([true, false]);
+    await signInApi(context.request, baseURL!, {name: 'TEST Speed', email: `speed-code-${old}-${Date.now()}@example.test`});
+    await page.goto('/auth/sign-in', {waitUntil: 'networkidle'});
+    expect(await withoutCode(), 'someone who was here before').toEqual([false, true]);
     await context.close();
   }
 });
