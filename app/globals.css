@@ -657,6 +657,9 @@ label .inline-field{margin-top:7px}
 }
 /* Wordmark: A sets it lowercase and upright like an engraved imprint; B italicises "flow". */
 .wordmark{white-space:nowrap}
+/* Languages named in their own letters use the device's: one closed list would otherwise fetch 1 MB of fonts. */
+.lang-names{--font-ui:system-ui,-apple-system,'Segoe UI',sans-serif;font-family:var(--font-ui)}
+.lang-list{width:auto;min-height:44px;margin:0;padding-block:0;font-size:var(--fs-2)}
 .editor.editing .notice-dock{bottom:calc(var(--save-bar-h,106px) + 12px)}
 input:user-invalid~#password-hint{color:var(--bad)}
 @media (max-width:900px){

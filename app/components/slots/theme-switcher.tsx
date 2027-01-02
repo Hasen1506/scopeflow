@@ -8,6 +8,7 @@ import {Check, ChevronDown} from 'lucide-react';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {useAppLang} from '../app-lang-provider';
 import {THEMES, applyTheme, fromSnapshot, isClientPath, isNewLook, keepOther, normalizeMode, normalizeTheme, otherLook, parseChoice, serverThemeSnapshot, subscribeTheme, syncThemeColor, themeSnapshot, type ThemeChoice} from '@/lib/theme';
+import {dropEarly, takeEarly} from '@/lib/early';
 
 export function useTheme() {
   return fromSnapshot(useSyncExternalStore(subscribeTheme, themeSnapshot, serverThemeSnapshot));
@@ -20,11 +21,14 @@ export async function saveChoice(choice: ThemeChoice) {
   keepOther(fromSnapshot(themeSnapshot()), choice);
   applyTheme(choice);
   if (!signedIn()) return;
+  dropEarly();
   try { await fetch('/api/theme', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(choice)}); } catch { /* offline: kept in this browser */ }
 }
 
 /** Whether the new look is on. False on the server, so its parts load only where they are used. */
 export const useNewLook = () => isNewLook(useTheme().theme);
+/** The same for code that runs before React does; false on the server. */
+export const newLookNow = () => typeof document !== 'undefined' && isNewLook(fromSnapshot(themeSnapshot()).theme);
 /** Old look ⇄ new look. Everything stays where it is: same page, same agreements, only the arrangement changes. */
 export const switchLook = () => saveChoice(otherLook(fromSnapshot(themeSnapshot())));
 
@@ -39,7 +43,7 @@ export function ThemeProvider({children}: {children?: ReactNode}) {
       if (!signedIn() || last === 'in') { if (!signedIn()) last = ''; return; }
       last = 'in';
       try {
-        const r = await fetch('/api/theme', {cache: 'no-store'});
+        const r = await takeEarly('/api/theme') ?? await fetch('/api/theme', {cache: 'no-store'});
         const data = r.ok ? await r.json() : null;
         if (data?.theme) applyTheme(parseChoice(data));
       } catch { /* keep the browser copy */ }

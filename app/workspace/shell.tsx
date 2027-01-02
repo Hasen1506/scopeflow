@@ -23,14 +23,17 @@ import {SideStep} from '../side/side-record';
 import {Upkeep} from './upkeep';
 import {WorkspaceDialogs} from './dialogs';
 import dynamic from 'next/dynamic';
-import {useNewLook} from '../components/slots/theme-switcher';
+import {newLookNow,useNewLook} from '../components/slots/theme-switcher';
 import {sayNext} from '@/lib/i18n/next-strings';
 import {useAppLang} from '../components/app-lang-provider';
 import {useAuthHint} from '../use-auth-hint';
 import {useWork} from '../use-work';
 
 /** The new look: the same workspace arranged by whose turn it is. A separate download, for those who use it. */
-const LookShell=dynamic(()=>import('../look/shell'),{ssr:false,loading:()=><main className="shell" id="content"><Skeleton cards={2} lines={2}/></main>});
+const lookShell=()=>import('../look/shell');
+// Someone signed in goes straight to it, so it is fetched with this file instead of after the page has come to life.
+if(newLookNow()&&document.documentElement.dataset.auth==='in')void lookShell().catch(()=>{/* asked for again when it is shown */});
+const LookShell=dynamic(lookShell,{ssr:false,loading:()=><main className="shell" id="content"><Skeleton cards={2} lines={2}/></main>});
 
 /** The signed-in workspace and the try-without-account editor (split from app/workspace.tsx, L8: no behaviour change). */
 export default function Workspace(){

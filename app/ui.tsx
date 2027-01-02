@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import dynamic from 'next/dynamic';
-import ThemeSwitcher,{useNewLook} from './components/slots/theme-switcher';
+import ThemeSwitcher,{newLookNow,useNewLook} from './components/slots/theme-switcher';
 import {LangSwitcher, useAppLang} from './components/app-lang-provider';
 import {LOOK_STRINGS} from '@/lib/i18n/look-strings';
 import {useSignOut} from './sign-out';
@@ -17,7 +17,10 @@ export * from './ui-core';
 const TOOLS=['/hub','/check','/vault','/events','/msme-interest','/verify'],ACCOUNT=['/account','/connect','/plans'];
 /** The header of the look that is on. The new look's own header is a separate download, for those who use it. */
 export function Header(){return useNewLook()?<LookHeader/>:<FirstHeader/>;}
-const LookHeader=dynamic(()=>import('./look/header'),{ssr:false,loading:()=><div className="look-top-space" aria-hidden="true"/>});
+const lookHeader=()=>import('./look/header');
+// Fetched with this file instead of after the page has come to life: one wait less.
+if(newLookNow())void lookHeader().catch(()=>{/* asked for again when it is shown */});
+const LookHeader=dynamic(lookHeader,{ssr:false,loading:()=><div className="look-top-space" aria-hidden="true"/>});
 function FirstHeader(){const path=usePathname();const {strings,lang}=useAppLang();const {user}=useAuth();const signedEmail=user?.email??'';const isSignedIn=!!user;const menu=(hrefs:string[],names:{title:string;hint:string}[])=>hrefs.map((href,i)=>({href,...names[i]}));
  // Below ~720px the nav, Account menu and theme controls collapse behind one Menu button (aria-expanded;
  // Escape or a click outside closes it and returns focus to the button; a route change closes it).

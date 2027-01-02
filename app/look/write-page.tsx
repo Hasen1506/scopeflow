@@ -187,7 +187,7 @@ export function WritePage({w}: {w: Ws}) {
       case 'inputs': return <ClientInputsEditor inputs={draft.client_inputs ?? []} onChange={x => w.field('client_inputs', x)} copy={own} />;
       case 'exclusions': return area('exclusions', L('What is not included'), copy.exclusionsPlaceholder);
       case 'notes': return area('notes', copy.notes, copy.notesPlaceholder);
-      case 'language': return <label>{L('Language of your client’s page')}<select data-scope-field="language" value={draft.language ?? ''} onChange={e => w.field('language', (e.target.value || undefined) as Scope['language'])}><option value="">{L('Your client’s browser decides')}</option>{LANGS.map(l => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}</select><span className="field-hint">{L('Buttons, labels and emails. Your own words stay as you write them.')}</span></label>;
+      case 'language': return <label>{L('Language of your client’s page')}<select className="lang-names" data-scope-field="language" value={draft.language ?? ''} onChange={e => w.field('language', (e.target.value || undefined) as Scope['language'])}><option value="">{L('Your client’s browser decides')}</option>{LANGS.map(l => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}</select><span className="field-hint">{L('Buttons, labels and emails. Your own words stay as you write them.')}</span></label>;
     }
     return null;
   };

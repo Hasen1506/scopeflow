@@ -1,3 +1,4 @@
+import {EARLY_SCRIPT} from './early';
 import {SESSION_HINT_KEY, themeScript} from './theme';
 
 // The scripts the app itself writes into its pages. They are constants, so lib/csp.ts can allow them by their
@@ -12,5 +13,5 @@ const devFetchCompatScript =
     : "";
 
 // Before first paint: applies the saved theme/mode (lib/theme.ts, no flash) and marks a returning signed-in
-// owner, so the workspace heading shows without a layout shift.
-export const SESSION_SCRIPT = `${devFetchCompatScript}${themeScript}try{if(localStorage.getItem('${SESSION_HINT_KEY}')==='1')document.documentElement.dataset.auth='in'}catch(e){}`;
+// owner, so the workspace heading shows without a layout shift. Then it asks for what the page needs (lib/early.ts).
+export const SESSION_SCRIPT = `${devFetchCompatScript}${themeScript}try{if(localStorage.getItem('${SESSION_HINT_KEY}')==='1')document.documentElement.dataset.auth='in'}catch(e){}${EARLY_SCRIPT}`;

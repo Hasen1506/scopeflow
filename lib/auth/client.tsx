@@ -1,5 +1,6 @@
 'use client';
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {dropEarly, takeEarly} from '@/lib/early';
 import {rememberSession} from '@/lib/theme';
 import {setPageAccount} from './page-account';
 
@@ -18,7 +19,7 @@ const signedInFlag = () => /(?:^|;\s*)contractlock_in=1/.test(document.cookie);
 
 async function load(): Promise<SessionUser | null> {
   if (!signedInFlag()) return null;
-  const r = await fetch('/api/auth/session', {cache: 'no-store'});
+  const r = await takeEarly('/api/auth/session') ?? await fetch('/api/auth/session', {cache: 'no-store'});
   if (!r.ok) throw new Error('Session check failed');
   const {user} = await r.json() as {user: {account: string; email: string; emailVerified: boolean; displayName: string; advisor?: boolean} | null};
   return user && {uid: user.account, email: user.email, emailVerified: user.emailVerified, displayName: user.displayName, advisor: user.advisor === true};
@@ -51,6 +52,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
     return () => { live = false; document.removeEventListener('visibilitychange', check); };
   }, [refresh]);
   const signOutUser = useCallback(async (everywhere = false) => {
+    dropEarly();
     const r = await fetch('/api/auth/session' + (everywhere ? '?everywhere=1' : ''), {method: 'DELETE'});
     if (!r.ok) throw new Error('the server did not answer, so you are still signed in');
     current.current = null;

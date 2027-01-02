@@ -17,7 +17,7 @@ export default function LanguagePicker({value, onChange, id = 'client-language'}
   return (
     <span className={styles.picker}>
       <label htmlFor={id}>{t('lang.label')}{value !== 'en' ? ' · Language' : ''}</label>
-      <select id={id} value={value} onChange={e => { if (isLang(e.target.value)) onChange(e.target.value); }}>
+      <select className="lang-names" id={id} value={value} onChange={e => { if (isLang(e.target.value)) onChange(e.target.value); }}>
         {LANGS.map(l => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
       </select>
     </span>

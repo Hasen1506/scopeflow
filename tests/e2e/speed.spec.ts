@@ -44,16 +44,64 @@ test('before the page’s code has arrived, someone signed in sees their place b
   }
 });
 
-test('the header is one line on every phone, also before its letters have arrived', async ({browser}) => {
-  for (const width of [320, 360, 390]) {
+test('the header is one line on every phone and tablet, also before its letters have arrived', async ({browser}) => {
+  for (const width of [320, 360, 390, 800]) {
     const context = await browser.newContext({viewport: {width, height: 800}}), page = await context.newPage();
     await page.route('**/*.woff2', r => r.abort());
     await page.goto('/auth/sign-in');
     const signIn = page.getByRole('banner').getByRole('link', {name: 'Sign in'});
     await expect(signIn).toBeVisible();
-    expect(await signIn.evaluate(e => e.closest('header')!.getBoundingClientRect().height), `${width} px`).toBeLessThanOrEqual(66);
+    expect(await signIn.evaluate(e => e.closest('header')!.getBoundingClientRect().height), `${width} px`).toBeLessThanOrEqual(width < 760 ? 66 : 78);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} px`).toBeLessThanOrEqual(width);
+    // Letters come from the device until the app's own arrive, and some devices have wide ones.
+    await page.addStyleTag({content: 'header{letter-spacing:.06em}'});
+    const list = page.getByRole('banner').getByRole('combobox');
+    for (const lang of ['en', 'hi', 'ta', 'ar']) {
+      await list.selectOption(lang);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      const seen = await page.evaluate(() => {
+        const header = document.querySelector('header')!, box = (e: Element) => e.getBoundingClientRect();
+        const brand = header.querySelector('a')!, name = box(brand.querySelector('span')!), room = box(brand), list = box(header.querySelector('select')!), signIn = box(header.querySelector('a[href="/auth/sign-in"]')!);
+        return {cut: Math.ceil(Math.max(0, name.right - room.right) + Math.max(0, room.left - name.left)), touching: list.left < signIn.right && signIn.left < list.right, wider: document.documentElement.scrollWidth - innerWidth, height: box(header).height};
+      });
+      expect(seen, `${width} px, ${lang}`).toEqual({cut: 0, touching: false, wider: 0, height: width < 760 ? 64 : 76});
+    }
     await context.close();
+  }
+});
+
+test('opening the app signed in asks for everything at once, and once: no answer waits for another', async ({browser, baseURL}) => {
+  for (const [path, heading] of [['/', 'TEST Speed'], ['/money', 'No money agreed yet']]) {
+    const context = await browser.newContext({viewport: {width: 390, height: 844}});
+    await signInApi(context.request, baseURL!, {name: 'TEST Speed', email: `speed-open-${Date.now()}@example.test`});
+    expect((await context.request.post('/api/scopes', {headers: {Origin: baseURL!}, data: scope})).ok()).toBe(true);
+    const page = await context.newPage(), asked: string[] = [], first: string[] = [];
+    let answered = false;
+    page.on('request', r => { const p = new URL(r.url()).pathname; if (!p.startsWith('/api/')) return; asked.push(p); if (!answered) first.push(p); });
+    // A line on which each answer takes a while, as from another continent.
+    await page.route('**/api/**', async route => { await new Promise(r => setTimeout(r, 1200)); answered = true; await route.continue(); });
+    await page.goto(path);
+    await expect(page.getByText(heading).first()).toBeVisible();
+    for (const need of ['/api/auth/session', '/api/theme', '/api/scopes', '/api/overview', '/api/payments/claims', ...(path === '/' ? ['/api/me', '/api/unsaved-draft', '/api/settings', '/api/profile', '/api/templates'] : [])]) {
+      expect(first, `${path}: before any answer`).toContain(need);
+      expect(asked.filter(p => p === need), `${path}: ${need} is asked once`).toHaveLength(1);
+    }
+    // What was asked early is used once: a later look at the same address asks the server again.
+    expect(await page.evaluate(() => Object.keys((window as unknown as {__early?: {got: object}}).__early?.got ?? {}))).toEqual([]);
+    await context.close();
+  }
+});
+
+test('a visitor downloads only the letters they read, not those of the other languages', async ({browser}) => {
+  for (const [path, width] of [['/', 390], ['/auth/sign-in', 1280], ['/hub', 390]] as const) {
+    const page = await (await browser.newContext({viewport: {width, height: 844}})).newPage(), sizes: number[] = [], api: string[] = [];
+    page.on('response', async r => { if (r.url().includes('.woff2')) sizes.push((await r.body()).length / 1024); });
+    page.on('request', r => { if (r.url().includes('/api/unsaved-draft') || r.url().includes('/api/scopes')) api.push(r.url()); });
+    await page.goto(path, {waitUntil: 'networkidle'});
+    await expect(width === 390 ? page.getByRole('combobox', {name: 'Interface language'}) : page.getByRole('banner')).toContainText('العربية');
+    expect(sizes.reduce((a, b) => a + b, 0), `${path}: KiB of letters`).toBeLessThan(300);
+    expect(api, 'nothing is asked early for a visitor').toEqual([]);
+    await page.context().close();
   }
 });
 
