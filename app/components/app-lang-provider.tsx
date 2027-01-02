@@ -29,10 +29,11 @@ const GROUP_LABEL: Record<Lang, string> = {en: 'Interface language', ta: 'செ
 const listeners = new Set<() => void>();
 /** Arabic is a file of its own, fetched when it is first wanted; English shows until it is here. */
 let arabic: 'no' | 'asked' | 'here' = 'no';
+let arabicRetryAt = 0;
 function fetchArabic() {
-  if (arabic !== 'no') return;
+  if (arabic !== 'no' || Date.now() < arabicRetryAt) return;
   arabic = 'asked';
-  import('@/lib/i18n/ar-app').then(() => { arabic = 'here'; listeners.forEach(fn => fn()); }, () => { arabic = 'no'; });
+  import('@/lib/i18n/ar-app').then(() => { arabic = 'here'; listeners.forEach(fn => fn()); }, () => { arabic = 'no'; arabicRetryAt = Date.now() + 10_000; });
 }
 
 function subscribeLang(listener: () => void) {
@@ -47,15 +48,19 @@ function subscribeLang(listener: () => void) {
   };
 }
 
-function getClientLangSnapshot(): Lang {
+function savedLang(): Lang {
   if (typeof window === 'undefined') return 'en';
   try {
     const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
-    if (saved === 'ar' && arabic !== 'here') { fetchArabic(); return 'en'; }
     return isAppLang(saved) ? saved : 'en';
   } catch {
     return 'en';
   }
+}
+
+function getClientLangSnapshot(): Lang {
+  const saved = savedLang();
+  return saved === 'ar' && arabic !== 'here' ? 'en' : saved;
 }
 
 function getServerLangSnapshot(): Lang {
@@ -66,6 +71,7 @@ export function AppLangProvider({children}: {children: React.ReactNode}) {
   const lang = useSyncExternalStore(subscribeLang, getClientLangSnapshot, getServerLangSnapshot);
 
   useEffect(() => {
+    if (savedLang() === 'ar' && arabic !== 'here') fetchArabic();
     setAppPageLang(lang);
   }, [lang]);
 
@@ -75,6 +81,7 @@ export function AppLangProvider({children}: {children: React.ReactNode}) {
     } catch {
       /* ignore storage errors */
     }
+    if (next === 'ar' && arabic !== 'here') fetchArabic();
     listeners.forEach((fn) => fn());
   }, []);
 

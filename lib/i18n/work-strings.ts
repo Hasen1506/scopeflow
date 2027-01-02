@@ -1144,6 +1144,7 @@ export const WORK = {
   "Draft a full agreement, tighten a clause, or ask about vendor terms…": ["पूरा समझौता लिखवाएँ, कोई शर्त साफ़ करवाएँ, या विक्रेता की शर्तों के बारे में पूछें…", "முழு ஒப்பந்தம், ஒரு விதி, அல்லது விற்பனையாளர் விதிகள் பற்றிக் கேளுங்கள்…"],
   "Send": ["भेजें", "அனுப்பு"],
   "Try again": ["फिर से करें", "மீண்டும் முயலுங்கள்"],
+  "Letters, digits, - and / only.": ["सिर्फ़ अक्षर, अंक, - और / लिखें।", "எழுத்துகள், எண்கள், - மற்றும் / மட்டுமே."],
 } as const satisfies Words;
 export const SAID = {
   "Zero-rated export of services: issue it under a Letter of Undertaking (LUT) or bond without IGST, or pay IGST and claim a refund (IGST Act s.16). Needs CA review.": ["सेवाओं का शून्य-दर निर्यात: LUT या बॉन्ड पर बिना IGST के इनवॉइस बनाएँ, या IGST चुकाकर रिफंड लें (IGST कानून की धारा 16)। अपने CA से जाँच करा लें।", "சேவைகளின் பூஜ்ஜிய-வரி ஏற்றுமதி: LUT அல்லது பத்திரத்தின் கீழ் IGST இல்லாமல் இன்வாய்ஸ் தரவும், அல்லது IGST செலுத்தித் திரும்பப் பெறவும் (IGST சட்டம் பிரிவு 16). உங்கள் CA விடம் சரிபார்க்கவும்."],

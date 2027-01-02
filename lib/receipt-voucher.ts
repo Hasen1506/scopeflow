@@ -67,16 +67,29 @@ export type RefundVoucherContent = Omit<ReceiptVoucherContent, 'kind' | 'receive
 };
 export const refundVoucherNumber = (seq: number) => 'RF-' + String(seq).padStart(4, '0');
 /** The refund voucher for `amount` (minor units, tax included) of `voucher`. Pure. */
-export function refundVoucherContent({seq, issued, voucher: v, amount, refund}: {seq: number; issued: string; voucher: ReceiptVoucherContent; amount: Minor; refund: RefundVoucherContent['refund']}): RefundVoucherContent {
+export function refundVoucherContent({seq, issued, voucher: v, amount, refund, prior}: {seq: number; issued: string; voucher: ReceiptVoucherContent; amount: Minor; refund: RefundVoucherContent['refund']; prior?: readonly GstBreakdown[]}): RefundVoucherContent {
   const number = refundVoucherNumber(seq), problem = invoiceNumberProblem(number), b = v.breakdown;
   if (problem) throw new Error(problem);
   if (!b || v.kind !== 'receipt_voucher') throw new Error('Only a receipt voucher has a refund voucher.');
   const rate = b.heads.reduce((s, h) => s + h.rate, 0), names = b.heads.map(h => h.name);
   const kind = names.includes('CGST') ? 'intra' : names.includes('IGST') ? 'inter' : v.place_of_supply === '96' ? 'export' : 'single';
+  const priorTotal = (prior ?? []).reduce((s, p) => s + p.total, 0);
+  let breakdown: GstBreakdown;
+  if (amount === v.amount && !prior?.length) {
+    breakdown = b;
+  } else if (prior?.length && priorTotal + amount === v.amount) {
+    // Final partial refund takes the exact remaining taxable, tax heads, and round-off so partial vouchers sum to RV.
+    const taxable = Math.max(0, b.taxable - prior.reduce((s, p) => s + p.taxable, 0));
+    const heads = b.heads.map(h => ({...h, amount: Math.max(0, h.amount - prior.reduce((s, p) => s + (p.heads.find(x => x.name === h.name)?.amount ?? 0), 0))}));
+    const round_off = amount - taxable - heads.reduce((s, h) => s + h.amount, 0);
+    breakdown = {taxable, heads, round_off, total: amount};
+  } else {
+    breakdown = gstFromInclusive(amount, rate, kind);
+  }
   return {
     kind: 'refund_voucher', number, issued, seller: v.seller, client: v.client, project: v.project, currency: v.currency, amount,
     // The whole advance takes back exactly what its voucher charged; a part is worked out the same way.
-    breakdown: amount === v.amount ? b : gstFromInclusive(amount, rate, kind), place_of_supply: v.place_of_supply, sac: v.sac,
+    breakdown, place_of_supply: v.place_of_supply, sac: v.sac,
     receipt_voucher: {number: v.number, issued: v.issued, amount: v.amount}, refund,
     total_in_words: v.currency === 'INR' ? rupeesInWords(fromMinorOf(amount, v.currency)) : '',
   };
@@ -89,8 +102,8 @@ export function renderReceiptVoucherPdf(c: ReceiptVoucherContent | RefundVoucher
   const W = doc.width - MARGIN * 2, mm = (v: number) => formatMoney(fromMinorOf(v, c.currency), c.currency);
   doc.addPage();
   let y = doc.height - MARGIN;
-  const lines = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, x = MARGIN, width = W} = {}) => { const all = text ? wrap(text, width, size, font) : []; for (const l of all) { doc.text(x, y - size, l, {size, font, gray, width: all.length > 1 ? width : 0}); y -= size + 3; } };
-  const row = (k: string, v: string, font: Font = 'regular') => { doc.text(MARGIN + W - 260, y - 10, k, {size: 10, font, gray: font === 'bold' ? 0 : 0.3}); doc.text(MARGIN + W - textWidth(v, 10), y - 10, v, {size: 10, font}); y -= 15; };
+  const lines = (text: string, {size = 9.5, font = 'regular' as Font, gray = 0, x = MARGIN, width = W} = {}) => { const all = text ? wrap(text, width, size, font) : []; for (const l of all) { doc.text(x, y - size, l, {size, font, gray, width}); y -= size + 3; } };
+  const row = (k: string, v: string, font: Font = 'regular') => { doc.text(MARGIN + W - 260, y - 10, k, {size: 10, font, gray: font === 'bold' ? 0 : 0.3}); doc.text(MARGIN + W - textWidth(v, 10, font), y - 10, v, {size: 10, font}); y -= 15; };
   doc.text(MARGIN, 28, `${c.number} · ${c.project.title.slice(0, 60)} · prepared with ContractLock`, {size: 7, gray: 0.45});
   const title = back ? 'REFUND VOUCHER' : tax ? 'RECEIPT VOUCHER' : 'PAYMENT RECEIPT';
   doc.text(MARGIN + W - textWidth(title, 18, 'bold'), y - 18, title, {size: 18, font: 'bold'});

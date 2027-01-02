@@ -45,10 +45,10 @@ Hosting names (project, database host, job and secret names) are left out becaus
    - Export clean source with `git archive <merged-sha>` into a fresh build dir with the `node:24-slim` multi-stage `Dockerfile` (builder copies `package*.json`, `.npmrc`, `.node-version`, runs `npm ci --include=dev --include=optional`, `COPY . .`, `npm run build`; runner copies `.next/standalone`, `.next/static`, `public`, `assets`, `db`, `scripts/migrate.mjs`, `scripts/migrate-deploy.mjs`, `package.json`).
    - Build & push `gcr.io/<project-id>/contractlock:<merged-sha>` via `gcloud builds submit --quiet --project=<project-id>`.
 
-4. **Apply migration `0043_audit_followups.sql` to Neon PostgreSQL:**
+4. **Apply pending migrations to Neon PostgreSQL (`0043_audit_followups.sql`, `0044_tax_choices.sql`, `0045_audit_jan02_followups.sql`):**
    - Update/run the database Cloud Run Job using the **new image** with the database address mounted from Secret Manager and command `node scripts/migrate.mjs` so `scopeflow._migrations` records the exact checksum.
    - `0043_audit_followups.sql` is idempotent (`CREATE OR REPLACE FUNCTION` + `GRANT EXECUTE` to `scopeflow_app`).
-   - Confirm `42/42` migrations applied (`0000`–`0043`).
+   - Confirm `44/44` migrations applied (`0000`–`0045`; `0044` and `0045` follow PR #97).
 
 5. **Redeploy Cloud Run service `contractlock` to the new image:**
    - Preserve all existing settings:
@@ -63,7 +63,7 @@ Hosting names (project, database host, job and secret names) are left out becaus
    - `GET https://contractlock.ai.studio/auth/sign-in` → `200`
    - `GET https://contractlock.ai.studio/api/health` → `200` `{"status":"ok","signing":"dedicated"}`
    - `GET https://contractlock.ai.studio/api/auth/session` → `200` `{"user":null}`
-   - `POST https://contractlock.ai.studio/api/jobs/tick` (with admin/cron token) → `204`
+   - `POST https://contractlock.ai.studio/api/jobs/tick` (with admin/cron token) → `200` JSON (or `204` without summary)
    - Verify no 5xx or migration errors in Cloud Run logs.
 
 7. **Local cleanup (optional):**
@@ -93,7 +93,7 @@ The owner asked for all of them to be done. Where tax law is involved the app no
 | --- | --- |
 | `MON-04` | The client's billing details ask whether a client outside India pays in foreign currency, or in rupees as the RBI allows. Only then is an invoice an export; otherwise IGST applies and the owner is told why. Until the owner answers, an agreement in another currency than the rupee counts as paid in foreign currency. |
 | `MON-PAY-17b` | An account in India (by GSTIN, state, or the country chosen at sign-up) buys a plan in rupees with GST. A dollar subscription it already has is invoiced with GST, not as an export. |
-| `LEFT-2` | An advance given back before it was invoiced gets a refund voucher (CGST Act s.31(3)(e), rule 51) on its own, in the series `RF-0001`, naming the receipt voucher and taking back its tax. Needs migration `0044_tax_choices.sql`. |
+| `LEFT-2` | An advance given back before it was invoiced gets a refund voucher (CGST Act s.31(3)(e), rule 51) on its own, in the series `RF-0001`, naming the receipt voucher and taking back its tax. Needs migrations `0044_tax_choices.sql` and `0045_audit_jan02_followups.sql`. |
 | `MON-19` | A new invoice prefix may not contain `_`. One saved earlier keeps working. |
 | `AGR-01` (tax rate) | Months keep the tax rate they were agreed at, in every total, the statement and what can be invoiced. An invoice has one rate, so the earlier months are invoiced first, on their own. |
 | `AGR-01` (retainer to fixed price) | The meaning is unchanged: the fixed price covers everything, and money already paid counts toward it. Both sides are now told so before they agree. |
@@ -105,7 +105,7 @@ The owner asked for all of them to be done. Where tax law is involved the app no
 | `REC-12` | A saved record file ends with a seal over its entries, countersignatures, timestamps and what was kept (`contractlock-record-v2`), so nothing can be taken out of it unnoticed, also without an earlier copy. Files saved before still check. Described in `docs/record-format.md`. |
 | `SEC-05` | Without a DMARC result, an SPF or DKIM pass counts only when it belongs to the domain in the From address. Other mail waits for the owner. |
 | `JOB-12d` | Amazon's own signature on each bounce report is checked, beside the token and the topic. |
-| `JOB-12e` / `SEC-13` | The Postmark secret no longer opens the Amazon address. **If SES reports are in use, set `SCOPEFLOW_SES_WEBHOOK_TOKEN` and use it in the subscription's address before deploying.** |
+| `JOB-12e` / `SEC-13` | The Postmark secret no longer opens the Amazon address. **If SES reports are in use, set both `SCOPEFLOW_SES_WEBHOOK_TOKEN` (used in the subscription's address) and `SCOPEFLOW_SES_SNS_TOPIC_ARN` before deploying.** |
 | `SEC-13` | Pages run only their own inline scripts (`lib/csp.ts`). `'unsafe-inline'` remains for styles, which React needs. |
 | `ARC-05` | The SQLite leftovers are gone; what their test checked is checked on Postgres. |
 

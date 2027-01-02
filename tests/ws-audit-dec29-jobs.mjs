@@ -315,16 +315,23 @@ test('JOB-12: Amazon reports need the SES token and Amazon’s signature, and a 
   const at = name => `https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-${name}.pem`, real = globalThis.fetch;
   globalThis.fetch = async (url, ...rest) => String(url) === at('cert') ? new Response(pem) : String(url) === at('down') ? new Response('', {status: 500}) : real(url, ...rest);
   const post = (body, token) => mailHook.POST(new Request(`${base}/api/mail/events/ses?token=${token}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}), {params: Promise.resolve({provider: 'ses'})});
+  const topicArn = 'arn:aws:sns:eu-west-1:123456789012:jobs-test';
+  const prevTopic = process.env.SCOPEFLOW_SES_SNS_TOPIC_ARN;
+  process.env.SCOPEFLOW_SES_SNS_TOPIC_ARN = topicArn;
   const many = Array.from({length: 60}, (_, k) => ({emailAddress: `many-${k}-${tag}@jobs.example`}));
-  const note = {Type: 'Notification', MessageId: 'sns-' + tag, TopicArn: 'arn:aws:sns:x', Timestamp: iso(), SignatureVersion: '2', SigningCertURL: at('cert'), Message: JSON.stringify({notificationType: 'Bounce', bounce: {bounceType: 'Permanent', bouncedRecipients: many}})};
+  const note = {Type: 'Notification', MessageId: 'sns-' + tag, TopicArn: topicArn, Timestamp: iso(), SignatureVersion: '2', SigningCertURL: at('cert'), Message: JSON.stringify({notificationType: 'Bounce', bounce: {bounceType: 'Permanent', bouncedRecipients: many}})};
   note.Signature = sign('RSA-SHA256', Buffer.from(`Message\n${note.Message}\nMessageId\n${note.MessageId}\nTimestamp\n${note.Timestamp}\nTopicArn\n${note.TopicArn}\nType\nNotification\n`), pair.privateKey).toString('base64');
   try {
     assert.equal((await post(note, 'jobs-ci-webhook-secret')).status, 401, 'the Postmark secret does not open this address');
+    assert.equal((await post({...note, TopicArn: 'arn:aws:sns:eu-west-1:123456789012:other'}, 'jobs-ci-ses-token')).status, 403, 'wrong topic');
     for (const [why, change] of Object.entries({unsigned: {Signature: undefined}, changed: {Message: note.Message.replace('many-0-', 'else-0-')}, 'another certificate address': {SigningCertURL: 'https://sns.evil.example/SimpleNotificationService-1.pem'}})) assert.equal((await post({...note, ...change}, 'jobs-ci-ses-token')).status, 401, why);
     assert.equal((await post({...note, SigningCertURL: at('down')}, 'jobs-ci-ses-token')).status, 503, 'Amazon sends it again');
     assert.equal(await outbox.suppression(`many-0-${tag}@jobs.example`) ? 'on the list' : 'not', 'not');
     assert.equal((await (await post(note, 'jobs-ci-ses-token')).json()).suppressed, 60);
-  } finally { globalThis.fetch = real; }
+  } finally {
+    globalThis.fetch = real;
+    if (prevTopic === undefined) delete process.env.SCOPEFLOW_SES_SNS_TOPIC_ARN; else process.env.SCOPEFLOW_SES_SNS_TOPIC_ARN = prevTopic;
+  }
 });
 
 test('JOB-13: WhatsApp messages: one that failed is answered on the next delivery, the others are not held up, and strangers get one reply', async () => {

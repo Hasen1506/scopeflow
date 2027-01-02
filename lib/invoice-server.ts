@@ -118,7 +118,7 @@ export function agreementMoney(content: Scope, entries: LedgerEntry[], version: 
   const rate = content.tax_pct ?? 0, label = content.tax_label || 'Tax';
   const {kind, pos, gstInvoice} = taxPlacement({gst: gstContext(profile, project, content), currency: content.currency, tax_label: label, tax_pct: rate});
   return {currency: content.currency, fee: t.fee, rate, label, kind, total: t.total, taxable: t.fee, ...(gstInvoice && pos ? {place: pos.code} : {}), ...(t.parts ? {parts: t.parts.map(p => ({rate: p.rate, label: p.label, total: p.total, taxable: p.fee}))} : {}),
-    // The export note is about the LUT: a seller whose LUT is on the invoice has nothing left to do.
+    // The export note is about the LUT: a seller whose LUT is on a zero-rated invoice has nothing left to do.
     ...(gstInvoice && pos?.warnings.length && !(pos.zero_rated && profile.lut_arn) ? {warnings: pos.warnings} : {})};
 }
 
@@ -315,18 +315,25 @@ export async function ensureReceiptVouchers(tx: Sql, ctx: VoucherContext, only?:
 export async function ensureRefundVouchers(tx: Sql, ctx: Pick<VoucherContext, 'owner' | 'projectId' | 'entries' | 'project'> & {currency: string}): Promise<number> {
   const loaded = await loadDocs(tx, ctx.projectId);
   if (!loaded.vouchers.some(v => v.content.kind === 'receipt_voucher')) return 0;
-  const today = todayIn(ctx.project.timezone ?? null), due = refundsDue(withRefunds(loaded, allocationOf(loaded, ctx.entries, ctx.currency, today)), moneyLines(ctx.entries));
+  const inCurrency = moneyCurrencies(loaded, ctx.entries, ctx.currency);
+  const today = todayIn(ctx.project.timezone ?? null), due = refundsDue(withRefunds(loaded, allocationOf(loaded, ctx.entries, ctx.currency, today)), moneyLines(ctx.entries), inCurrency);
+  const priorByVoucher = new Map<number, NonNullable<VoucherDoc['content']['breakdown']>[]>(
+    loaded.vouchers.map(v => [v.seq, (loaded.refunds ?? []).filter(r => r.voucher_seq === v.seq).map(r => r.content.breakdown)]),
+  );
   for (const d of due) {
     await lockOwnerSeries(tx, ctx.owner, 'rf');
     const [n] = await tx.unsafe('SELECT coalesce(max(seq),0)+1 AS seq FROM scopeflow.refund_vouchers WHERE owner=$1', [ctx.owner]);
-    const seq = Number(n.seq), content = refundVoucherContent({seq, issued: today, voucher: d.voucher.content, amount: d.amount, refund: d.refund});
+    const prior = priorByVoucher.get(d.voucher.seq) ?? [];
+    const seq = Number(n.seq), content = refundVoucherContent({seq, issued: today, voucher: d.voucher.content, amount: d.amount, refund: d.refund, prior});
     await tx.unsafe('INSERT INTO scopeflow.refund_vouchers (id,owner,project_id,seq,number,refund_seq,voucher_seq,amount_minor,taxable_minor,currency,issued,content) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING',
       [randomUUID(), ctx.owner, ctx.projectId, seq, content.number, d.refund.ledger_seq, d.voucher.seq, d.amount, content.breakdown.taxable, content.currency, new Date().toISOString(), JSON.stringify(content)]);
+    prior.push(content.breakdown);
+    priorByVoucher.set(d.voucher.seq, prior);
   }
   return due.length;
 }
 /** What of each receipt voucher was given back and has no refund voucher yet, by refund entry. Pure. */
-export function refundsDue(docs: Docs, lines: PaymentLine[]): {voucher: VoucherDoc; amount: number; refund: {ledger_seq: number; date: string; method: string; reference: string}}[] {
+export function refundsDue(docs: Docs, lines: PaymentLine[], inCurrency?: ReadonlyMap<number, string>): {voucher: VoucherDoc; amount: number; refund: {ledger_seq: number; date: string; method: string; reference: string}}[] {
   const out: ReturnType<typeof refundsDue> = [], have = docs.refunds ?? [], backs = lines.filter(l => l.amount < 0);
   const spent = new Map<number, number>();
   for (const r of have) spent.set(r.refund_seq, (spent.get(r.refund_seq) ?? 0) + r.amount);
@@ -336,10 +343,11 @@ export function refundsDue(docs: Docs, lines: PaymentLine[]): {voucher: VoucherD
     let used = 0;
     for (const i of docs.invoices) if (!cancelled(i)) for (const a of i.content.advance?.vouchers ?? []) if (a.seq === v.seq) used += a.total;
     let left = Math.min(v.refunded ?? 0, v.amount - used) - have.filter(r => r.voucher_seq === v.seq).reduce((s, r) => s + r.amount, 0);
-    const named = backs.filter(l => l.refund_of === v.ledger_seq);
-    for (const l of [...named, ...backs.filter(l => l.refund_of !== v.ledger_seq && l.seq > v.ledger_seq)]) {
+    // Filter refunds to the voucher's currency, and never steal a refund explicitly tied to another payment.
+    const sameCur = backs.filter(l => !inCurrency || inCurrency.get(l.seq) === cur);
+    const named = sameCur.filter(l => l.refund_of === v.ledger_seq);
+    for (const l of [...named, ...sameCur.filter(l => !l.refund_of && l.seq > v.ledger_seq)]) {
       if (left <= 0) break;
-      if (have.some(r => r.refund_seq === l.seq && r.voucher_seq === v.seq)) continue;
       const amount = Math.min(left, toMinorOf(-l.amount, cur) - (spent.get(l.seq) ?? 0));
       if (amount <= 0) continue;
       out.push({voucher: v, amount, refund: {ledger_seq: l.seq, date: l.received, method: l.method.replace(/^Refund · /, ''), reference: l.reference}});

@@ -26,7 +26,10 @@ export function unadjustedAdvances(docs: Docs, currency?: string): AdvanceAdjust
   for (const v of docs.vouchers) {
     if (currency && v.content.currency !== currency) continue;
     // What earlier invoices adjusted is gone, and so is money that was given back; only the rest is still an advance.
-    const u = used.get(v.seq) ?? {taxable: 0, total: 0}, back = Math.min(v.refunded ?? 0, v.amount), back_taxable = v.amount > 0 ? mulDiv(v.taxable, BigInt(back), BigInt(v.amount)) : 0;
+    const u = used.get(v.seq) ?? {taxable: 0, total: 0}, back = Math.min(v.refunded ?? 0, v.amount);
+    const rvRefunds = (docs.refunds ?? []).filter(r => r.voucher_seq === v.seq);
+    const rvBack = rvRefunds.reduce((s, r) => s + r.amount, 0);
+    const back_taxable = rvRefunds.length && rvBack === back ? rvRefunds.reduce((s, r) => s + r.taxable, 0) : v.amount > 0 ? mulDiv(v.taxable, BigInt(back), BigInt(v.amount)) : 0;
     const total = v.amount - u.total - back, taxable = Math.min(total, Math.max(0, v.taxable - u.taxable - back_taxable));
     if (total <= 0) continue;
     out.push({seq: v.seq, number: v.number, issued: v.issued.slice(0, 10), taxable, tax: total - taxable, total});
@@ -58,6 +61,15 @@ export function computeInvoiceable(agreement: {total: number; taxable: number; c
 }
 
 export type RatePart = {rate: number; label: string; total: number; taxable: number};
+/** Match a receipt voucher to its tax-rate part when an agreement spans multiple rates (AGR-01). */
+export const voucherRateOf = (v: VoucherDoc, fallback: number) => v.content.breakdown?.heads.reduce((s, h) => s + h.rate, 0) ?? fallback;
+/** Unadjusted advances belonging to `part` (all advances when there is only one rate). Pure. */
+export function advancesForPart(docs: Docs, currency: string, part: RatePart, parts: readonly RatePart[]): AdvanceAdjusted[] {
+  const all = unadjustedAdvances(docs, currency);
+  if (parts.length < 2) return all;
+  const last = parts[parts.length - 1], partAt = (rate: number | undefined) => parts.find(p => p.rate === rate) ?? last;
+  return all.filter(a => { const v = docs.vouchers.find(x => x.seq === a.seq); return v ? partAt(voucherRateOf(v, last.rate)) === part : false; });
+}
 /**
  * AGR-01: what can still be invoiced at each tax rate the client agreed to, oldest first. An invoice has one rate,
  * so months agreed under an earlier version are invoiced at theirs. One part (the whole cap) for any other agreement.
@@ -68,7 +80,7 @@ export function invoiceableParts(agreement: RatePart & {currency?: string; parts
   const last = parts[parts.length - 1], partAt = (rate: number | undefined) => parts.find(p => p.rate === rate) ?? last;
   return parts.map(p => {
     const cap = computeInvoiceable({...p, currency: agreement.currency}, docs, {
-      invoice: i => partAt(invoiceRate(i.content)) === p, voucher: v => partAt(v.content.breakdown?.heads.reduce((s, h) => s + h.rate, 0) ?? last.rate) === p,
+      invoice: i => partAt(invoiceRate(i.content)) === p, voucher: v => partAt(voucherRateOf(v, last.rate)) === p,
     });
     // Invoicing beyond one part (issued before this rule) is never paid for twice: the whole agreement's cap still holds.
     for (const k of ['total', 'taxable', 'gross_total', 'gross_taxable'] as const) cap[k] = Math.min(cap[k], whole[k]);

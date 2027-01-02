@@ -6,6 +6,7 @@ import {formatMoney, senderPays, type Scope} from './scope';
 import {formatDay, stamp} from './time';
 import {recordWarning} from './receipt';
 import {gstFromExclusive, type HeadKind} from './invoice-gst';
+import {isGstLabel} from './gst';
 import {fromMinor, tidy, toMinor} from './minor';
 
 // Statement of account for an approved project: what the agreement says is owed (the current
@@ -55,7 +56,7 @@ export function statementModel({project_id, version, content, agreement, entries
   if (kind && taxed.some(x => x.pct > 0)) {
     // Per head, in minor units. The total stays the one the client signed (MON-06); heads that round
     // separately leave a round-off line, as on the last invoice.
-    const cur = agreement.currency, b = taxed.map(x => ({label: x.label, ...gstFromExclusive(toMinor(x.fee, cur), x.pct, kind)}));
+    const cur = agreement.currency, b = taxed.map(x => ({label: x.label, ...gstFromExclusive(toMinor(x.fee, cur), x.pct, isGstLabel(x.label) ? kind : 'none')}));
     heads = b.flatMap(x => x.heads.map(h => ({name: h.name === 'GST' ? x.label : h.name, rate: h.rate, amount: fromMinor(h.amount, cur)})));
     round_off = tidy(t.total - b.reduce((s, x) => s + fromMinor(x.total, cur), 0));
   }
@@ -110,7 +111,7 @@ export function renderStatementPdf(m: StatementModel, brand: PdfBrand | null = n
     need(labels.length * 13 + 14);
     labels.forEach((line, i) => doc.text(MARGIN, y - 10 - i * 13, line, {size: 10, font, gray: font === 'bold' ? 0 : 0.25}));
     // Amounts are digits and separators, which have the same advance in Helvetica and Helvetica-Bold.
-    doc.text(MARGIN + W - textWidth(v, 10), y - 10, v, {size: 10, font});
+    doc.text(MARGIN + W - textWidth(v, 10, font), y - 10, v, {size: 10, font});
     y -= labels.length * 13 + 1;
     if (note) { doc.text(MARGIN, y - 8, note, {size: 8, gray: 0.45}); y -= 12; }
   };

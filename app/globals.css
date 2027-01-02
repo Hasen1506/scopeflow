@@ -39,6 +39,7 @@
   --paper:#FFFDF8;--paper-ink:#1A2452;--paper-ink-2:#4A5578;--placeholder:#6A7392;--paper-rule:#E1D8C5;--paper-accent:#1F3FA8;
   --ok:#1E6A43;--ok-bg:#DDEBE0;--warn:#7A5410;--warn-bg:#F3E6C5;--bad:#A3201C;--bad-bg:#F8E1DC;--info-bg:#E4E7F3;
   --band:#1F3FA8;--on-band:#F3EBD9;--on-band-2:#DCD3BE;--band-rule:rgba(243,235,217,.38);
+  --you:var(--accent);--on-you:var(--on-accent);--them:var(--surface-3);--on-them:var(--ink);--both:var(--ink);--on-both:var(--surface);--you-soft:var(--accent-soft);--them-soft:var(--surface-2);
   --focus:#1F3FA8;--focus-halo:rgba(31,63,168,.22);
   --shadow-1:0 1px 0 rgba(26,36,82,.04),0 1px 2px rgba(26,36,82,.06);
   --shadow-2:0 1px 0 rgba(26,36,82,.04),0 10px 30px -12px rgba(26,36,82,.22);

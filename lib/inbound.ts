@@ -37,7 +37,24 @@ export function inboundAuthorized(header: string | null, secret: string) {
 export type AuthVerdicts = {spf: string | null; dkim: string | null; dmarc: string | null; aligned?: boolean};
 export type InboundMail = {recipients: string[]; /** Envelope recipients only (RCPT TO), L7. */ envelope: string[]; from: string; subject: string; text: string; messageId: string | null; auth: AuthVerdicts};
 const str = (v: unknown) => typeof v === 'string' ? v : '';
-const addresses = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).flatMap(x => typeof x === 'string' ? x.split(',') : x && typeof x === 'object' ? [str((x as {Email?: unknown; email?: unknown; address?: unknown}).Email ?? (x as {email?: unknown}).email ?? (x as {address?: unknown}).address)] : []).map(a => (a.match(/<([^<>]+)>/)?.[1] ?? a).trim().toLowerCase()).filter(a => a.includes('@'));
+const splitAddrList = (s: string) => {
+  const out: string[] = []; let cur = '', quoted = false, esc = false;
+  for (const ch of s) {
+    if (esc) { cur += ch; esc = false; continue; }
+    if (ch === '\\' && quoted) { cur += ch; esc = true; continue; }
+    if (ch === '"') { quoted = !quoted; cur += ch; continue; }
+    if (ch === ',' && !quoted) { out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  out.push(cur); return out;
+};
+const stripQuoted = (s: string) => s.replace(/"(?:\\.|[^"\\])*"/g, ' ');
+const extractAddr = (raw: string) => {
+  const unq = stripQuoted(raw);
+  const angles = [...unq.matchAll(/<([^<>]+)>/g)];
+  return (angles.length ? angles.at(-1)![1] : unq).trim().toLowerCase();
+};
+const addresses = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).flatMap(x => typeof x === 'string' ? splitAddrList(x) : x && typeof x === 'object' ? [str((x as {Email?: unknown; email?: unknown; address?: unknown}).Email ?? (x as {email?: unknown}).email ?? (x as {address?: unknown}).address)] : []).map(extractAddr).filter(a => a.includes('@'));
 
 /** Plain text from simple HTML (inbound providers send both; text is preferred). */
 export function htmlText(html: string) {
@@ -70,47 +87,60 @@ const verdict = (v: unknown) => { const m = /\b(pass|fail|softfail|neutral|none|
  */
 export function authVerdicts(r: Record<string, unknown>, from = ''): AuthVerdicts {
   const passed: {spf: string[]; dkim: string[]} = {spf: [], dkim: []};
-  const out: AuthVerdicts = {spf: verdict(r.spf), dkim: verdict(r.dkim), dmarc: verdict(r.dmarc)};
+  const dmarcDomains: string[] = [];
   const receipt = r.receipt as Record<string, {status?: unknown}> | undefined;
-  if (receipt) { out.spf ??= verdict(receipt.spfVerdict?.status); out.dkim ??= verdict(receipt.dkimVerdict?.status); out.dmarc ??= verdict(receipt.dmarcVerdict?.status); }
+  const topSpf = verdict(r.spf) ?? verdict(receipt?.spfVerdict?.status);
+  const out: AuthVerdicts = {spf: topSpf, dkim: verdict(r.dkim) ?? verdict(receipt?.dkimVerdict?.status), dmarc: verdict(r.dmarc) ?? verdict(receipt?.dmarcVerdict?.status)};
   const headers = Array.isArray(r.Headers) ? r.Headers as {Name?: unknown; Value?: unknown}[] : [];
   const first = (name: string) => { const h = headers.find(x => String(x?.Name ?? '').toLowerCase() === name); return h ? String(h.Value ?? '') : null; };
   const receivedSpf = first('received-spf'), results = first('authentication-results');
-  if (receivedSpf !== null) { out.spf ??= verdict(receivedSpf); passed.spf.push(named(plain(receivedSpf), 'envelope-from')); }
-  // The return address the provider itself reports (SES receiving: mail.source; generic: envelope.from).
-  passed.spf.push(domainIn(str((r.mail as {source?: unknown} | undefined)?.source) || str((r.envelope as {from?: unknown} | undefined)?.from) || str(r.envelope_from)));
+  if (receivedSpf !== null) {
+    const rv = verdict(receivedSpf);
+    out.spf ??= rv;
+    if (rv === 'pass') passed.spf.push(named(plain(receivedSpf), 'envelope-from'));
+  }
+  // Only trust the provider's envelope domain when the provider itself reported SPF=pass.
+  if (topSpf === 'pass') passed.spf.push(domainIn(str((r.mail as {source?: unknown} | undefined)?.source) || str((r.envelope as {from?: unknown} | undefined)?.from) || str(r.envelope_from)));
   if (results !== null) {
     const cleaned = plain(results);
     const parts = cleaned.split(';').map(c => c.trim());
     const clauses = /^(spf|dkim|dmarc)\s*=/i.test(parts[0] ?? '') ? parts : parts.slice(1);
-    const dkim: (string | null)[] = [];
+    const dkim: (string | null)[] = [], spfs: (string | null)[] = [];
     for (const c of clauses) {
       const m = /^(spf|dkim|dmarc)\s*=\s*([a-z]+)/i.exec(c);
       if (!m) continue;
       const k = m[1].toLowerCase(), v = verdict(m[2]);
-      if (k === 'spf') { out.spf ??= v; if (v === 'pass') passed.spf.push(named(c, 'smtp.mailfrom') || named(c, 'smtp.mail')); }
+      if (k === 'spf') { spfs.push(v); if (v === 'pass') passed.spf.push(named(c, 'smtp.mailfrom') || named(c, 'smtp.mail')); }
       else if (k === 'dkim') { dkim.push(v); if (v === 'pass') passed.dkim.push(named(c, 'header.d') || named(c, 'header.i')); }
-      else if (k === 'dmarc') out.dmarc ??= v;
+      else if (k === 'dmarc') { out.dmarc ??= v; if (v === 'pass') dmarcDomains.push(named(c, 'header.from')); }
     }
+    if (spfs.length) out.spf ??= spfs.includes('fail') ? 'fail' : spfs.includes('pass') ? 'pass' : spfs[0] ?? null;
     if (dkim.length) out.dkim ??= dkim.includes('pass') ? 'pass' : dkim[0] ?? null;
   }
+  const fromDomain = domainIn(from);
+  const dmarcNamed = dmarcDomains.filter(Boolean);
+  if (out.dmarc === 'pass' && fromDomain && dmarcNamed.length && !dmarcNamed.some(d => sameSender(d, fromDomain))) out.dmarc = 'none';
   const known = [...(out.spf === 'pass' ? passed.spf : []), ...(out.dkim === 'pass' ? passed.dkim : [])].filter(Boolean);
-  if (known.length) out.aligned = known.some(d => sameSender(d, domainIn(from)));
+  if (known.length) out.aligned = known.some(d => sameSender(d, fromDomain));
   return out;
 }
-// The sender chooses the return address and may put header syntax into a quoted part of it, so quoted text and comments
-// are taken out first (a plain quoted address is only unquoted), and a field that stands there twice names nobody.
-const plain = (header: string) => header.replace(/="([^"\\\s;=()]+@[^"\\\s;=()]+)"(?=[;\s]|$)/g, '=$1').replace(/"(?:\\.|[^"\\])*"/g, ' ').replace(/\((?:\\.|[^()\\])*\)/g, ' ');
+// The sender chooses the return address and may put header syntax into a quoted part or nested comments, so strip quotes
+// and iteratively strip comments first (unquoting only plain email literals), and a repeated field names nobody.
+const plain = (header: string) => {
+  let s = header.replace(/="([^"\\\s;=()]+@[^"\\\s;=()]+)"(?=[;\s]|$)/g, '=$1').replace(/"(?:\\.|[^"\\])*"/g, ' ');
+  for (let i = 0; i < 20; i++) { const next = s.replace(/\((?:\\.|[^()\\])*\)/g, ' '); if (next === s) break; s = next; }
+  return s;
+};
 const named = (header: string, field: string) => { const all = [...header.matchAll(new RegExp('(?:^|[\\s;])' + field.replace('.', '\\.') + '\\s*=\\s*([^\\s;]+)', 'gi'))]; return all.length === 1 ? domainIn(all[0][1]) : ''; };
 const domainIn = (address: string | undefined) => (address ?? '').replace(/^<|>$/g, '').split('@').at(-1)!.trim().toLowerCase().replace(/\.$/, '');
-/** The same domain, or one above or below it with at least two parts: mail of studio.example is often sent from mail.studio.example. */
-const sameSender = (a: string, b: string) => !!a && a === b || [a, b].every(d => d.includes('.')) && (a.endsWith('.' + b) || b.endsWith('.' + a));
+const SHARED_SUFFIXES = new Set(['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'co.in', 'net.in', 'org.in', 'gov.in', 'ac.in', 'com.au', 'net.au', 'org.au', 'co.nz', 'co.jp', 'co.za', 'com.br', 'com.mx', 'com.sg', 'github.io', 'gitlab.io', 'vercel.app', 'netlify.app', 'pages.dev', 'appspot.com', 'web.app', 'firebaseapp.com', 'onrender.com', 'railway.app', 'fly.dev', 'cloudfront.net', 'amazonaws.com', 'azurewebsites.net', 'herokuapp.com']);
+/** The same domain, or one above or below it (never a TLD or common multi-part public suffix). */
+const sameSender = (a: string, b: string) => !!a && (a === b || ([a, b].every(d => d.includes('.') && !SHARED_SUFFIXES.has(d)) && (a.endsWith('.' + b) || b.endsWith('.' + a))));
 /**
  * "fail" when the provider says the sender is forged: a DMARC fail (nothing that passed belongs to the
  * domain in From, so a DKIM pass there is somebody else's), an SPF fail without a DKIM pass, or a DKIM
- * fail without an SPF pass. "pass" only when it vouches for the address in From: a DMARC pass, or an SPF or
- * DKIM pass of that same domain. A pass for another or an unnamed domain says nothing about From, so it is
- * "unknown" and the mail waits for the owner.
+ * fail without an SPF pass. "pass" only when it vouches for the address in From: a DMARC pass (aligned when
+ * header.from is named), or an SPF or DKIM pass of that same domain.
  */
 export function authOutcome(a: AuthVerdicts): 'pass' | 'fail' | 'unknown' {
   if (a.dmarc === 'fail') return 'fail';

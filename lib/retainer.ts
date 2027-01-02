@@ -35,7 +35,7 @@ export function earlierMoney(state: RetainerView, earlier: EarlierRetainer, pct?
   const at: EarlierMoney['at'] = [], taxed: NonNullable<EarlierMoney['taxed']> = [];
   const taxAt = (tax: EarlierTax | undefined, fee_minor: number) => {
     if (!tax || pct === undefined || tax.pct === pct || !fee_minor) return;
-    const same = taxed.find(x => x.pct === tax.pct);
+    const same = taxed.find(x => x.pct === tax.pct && x.label === tax.label);
     if (same) same.fee_minor += fee_minor; else taxed.push({...tax, fee_minor});
   };
   for (const m of earlier.months) {

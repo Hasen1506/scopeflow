@@ -78,7 +78,7 @@ export function renderReceiptPdf(m: ReceiptModel, brand: PdfBrand | null = null)
     const lines = wrap(v, W - 130, 9, font);
     need(lines.length * 12 + 2);
     doc.text(MARGIN, y - 9, k, {size: 9, gray: 0.4});
-    lines.forEach((line, i) => doc.text(MARGIN + 130, y - 9 - i * 12, line, {size: 9, font, width: lines.length > 1 ? W - 130 : 0}));
+    lines.forEach((line, i) => doc.text(MARGIN + 130, y - 9 - i * 12, line, {size: 9, font, width: W - 130}));
     y -= lines.length * 12 + 3;
   };
 

@@ -89,7 +89,7 @@ client can check.
 ```
 npm ci                                   # if node_modules missing
 npm run dev &                            # http://localhost:5173 (mock sign-in)
-node scripts/dev-migrate.mjs             # apply drizzle/*.sql to the local dev D1
+npm run db:migrate                       # apply db/migrations/*.sql to local PostgreSQL
 node tests/core.mjs && node tests/unit.mjs && node tests/ledger.mjs
 npm run typecheck
 ```

@@ -94,8 +94,15 @@ async function appendPayment(order: OrderRow, event: PaidEvent, channel: Payment
   };
   const orderMinor = Number(order.amount_minor);
   if (already) {
-    await tell(already.seq, second ? event.amount_minor : order.outcome === 'excess' ? Number(order.excess_minor) : 0, order.outcome === 'short' ? orderMinor - event.amount_minor : 0,
-      order.currency !== event.currency ? 'currency_mismatch' : second ? 'duplicate' : order.superseded_at ? 'superseded_order' : 'overpaid', order.currency);
+    const excess = second ? event.amount_minor : order.outcome === 'excess' ? Number(order.excess_minor) : 0;
+    let agreed = order.currency;
+    if (excess > 0 && order.currency === event.currency) {
+      const base = await database.prepare("SELECT content FROM versions WHERE project_id=? AND status='approved' ORDER BY version DESC LIMIT 1").bind(order.project_id).first<{content: string}>();
+      try { const cur = base && (JSON.parse(base.content) as {currency?: unknown}).currency; if (typeof cur === 'string' && cur) agreed = cur; } catch { /* keep order currency */ }
+    }
+    const mismatchCurrency = order.currency !== event.currency || agreed !== event.currency;
+    await tell(already.seq, excess, order.outcome === 'short' ? orderMinor - event.amount_minor : 0,
+      mismatchCurrency ? 'currency_mismatch' : second ? 'duplicate' : order.superseded_at ? 'superseded_order' : 'overpaid', agreed);
     return {recorded, ledger: true, seq: already.seq, duplicate: true};
   }
   // MON-PAY-02: the record of a closed account is read-only for good. The money is with the freelancer: say so once, and stop retrying.

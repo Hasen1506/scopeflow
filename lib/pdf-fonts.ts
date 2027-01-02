@@ -57,9 +57,12 @@ async function load(env: Record<string, string | undefined>): Promise<Shaper | n
     covers: (i, cp) => loaded[i].unicodes.has(cp),
     fontFor: cp => loaded.findIndex(l => l.unicodes.has(cp)),
     shape(text, i, rtl = false) {
-      const key = i + (rtl ? 'r' : '') + '\u0000' + text;
-      const hit = cache.get(key);
-      if (hit) return hit;
+      const cacheable = text.length <= 256;
+      const key = cacheable ? i + (rtl ? 'r' : '') + '\u0000' + text : '';
+      if (cacheable) {
+        const hit = cache.get(key);
+        if (hit) return hit;
+      }
       const l = loaded[i];
       const buffer = new hb.Buffer();
       buffer.addText(text);
@@ -78,8 +81,10 @@ async function load(env: Record<string, string | undefined>): Promise<Shaper | n
         const first = rtl ? glyphs[at + 1]?.cluster !== g.cluster : !seen.has(g.cluster); seen.add(g.cluster);
         return {gid: g.codepoint, x: (g.xOffset ?? 0) * l.scale, y: (g.yOffset ?? 0) * l.scale, adv: (g.xAdvance ?? 0) * l.scale, text: first ? text.slice(g.cluster, end) : ''};
       });
-      if (cache.size > 5000) cache.clear();
-      cache.set(key, out);
+      if (cacheable) {
+        if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
+        cache.set(key, out);
+      }
       return out;
     },
   };
