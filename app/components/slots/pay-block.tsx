@@ -121,7 +121,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
         {qrUrl ? <img className={styles.qr} src={qrUrl} width={200} height={200} alt={tr('pay.qrAlt', {amount: fmt(target.open_minor, c), payee})} data-upi={uri} data-testid="upi-qr"/> : <span/>}
         <div>
           <p className={styles.payto} data-testid="pay-to">{tr('pay.to', {amount: fmt(target.open_minor, c), payee})}</p>
-          <p className={styles.vpa}>{tr('pay.upiId')}: <span data-testid="upi-vpa">{options.upi.vpa}</span> · {nameOf(target, tr, !options.money.net_minor)}</p>
+          <p className={styles.vpa}>{tr('pay.upiId')}: <span dir="ltr" data-testid="upi-vpa">{options.upi.vpa}</span> · {nameOf(target, tr, !options.money.net_minor)}</p>
           <p className={styles.fine}>{tr('pay.upiHelp', {payee})}</p>
           <div className={styles.apps}>
             <a className="secondary" href={uri} data-testid="upi-intent">{tr('pay.openApp')}</a>
@@ -129,7 +129,7 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
           </div>
         </div>
       </div> : null}
-      {!waiting && options.bank && <div><p className={styles.fine}>{tr('pay.details', {payee})}</p><p className={styles.bank} data-testid="pay-bank">{options.bank}</p></div>}
+      {!waiting && options.bank && <div><p className={styles.fine}>{tr('pay.details', {payee})}</p><p className={styles.bank} dir="auto" data-testid="pay-bank">{options.bank}</p></div>}
       {!waiting && links.map((l, i) => <div key={l.url}>
         <a className={i || options.online.enabled ? 'secondary' : 'primary'} href={payLinkFor(l, fromMinor(target.open_minor, c).toFixed(exponentOf(c)), c)} target="_blank" rel="noopener noreferrer nofollow" data-testid="pay-link">{tr('pay.link', {site: l.site})}</a>
         <p className={styles.fine}>{tr('pay.linkHelp', {site: l.site, payee, amount: fmt(target.open_minor, c)})}</p>
@@ -144,14 +144,14 @@ export default function PayBlock({token, purpose, seq, onPaid, lang = 'en', sign
         {waiting && <p className={styles.fine}>{tr('pay.fixRefHelp', {ref: waiting.utr})}</p>}
         <div className={styles.claimRow}>
           <label>{tr('pay.how')}<select value={method} onChange={e => setMethod(e.target.value as 'upi' | 'bank_transfer')}>{c === 'INR' && <option value="upi">UPI</option>}<option value="bank_transfer">{tr('pay.transfer')}</option></select></label>
-          <label>{tr(c === 'INR' ? 'pay.ref' : 'pay.refAny')}<input name="utr" inputMode={method === 'upi' ? 'numeric' : 'text'} autoComplete="off" required maxLength={40} value={utr} onChange={e => setUtr(e.target.value)} placeholder={tr(method === 'upi' ? 'pay.refUpi' : 'pay.refBank')}/></label>
+          <label>{tr(c === 'INR' ? 'pay.ref' : 'pay.refAny')}<input dir="ltr" name="utr" inputMode={method === 'upi' ? 'numeric' : 'text'} autoComplete="off" required maxLength={40} value={utr} onChange={e => setUtr(e.target.value)} placeholder={tr(method === 'upi' ? 'pay.refUpi' : 'pay.refBank')}/></label>
           <label>{tr('decide.name')}<input name="payer" autoComplete="name" maxLength={120} value={payer} onChange={e => setPayer(e.target.value)}/></label>
           <button type="submit" className="secondary" disabled={busy || !utr.trim()} data-testid="claim-submit">{tr('pay.claim')}</button>
         </div>
         <p className={styles.fine}>{tr('pay.claimHelp', {payee})}</p>
       </form>
     </>}
-    {pending.length > 0 && <ul className={styles.claims} aria-label={tr('pay.reported')}>{pending.map(p => <li key={p.id} data-testid="claim-pending">{fmt(p.amount_minor, p.currency)} · {tr('pay.refLine', {ref: p.utr})} · <span className={styles.warn}>{tr('pay.waiting', {payee})}</span></li>)}</ul>}
+    {pending.length > 0 && <ul className={styles.claims} aria-label={tr('pay.reported')}>{pending.map(p => <li key={p.id} data-testid="claim-pending"><bdi dir="ltr">{fmt(p.amount_minor, p.currency)}</bdi> · {tr('pay.refLine', {ref: p.utr})} · <span className={styles.warn}>{tr('pay.waiting', {payee})}</span></li>)}</ul>}
     <p role="status" aria-live="polite" className={styles.fine}>{note}</p>
   </section>;
 }

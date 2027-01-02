@@ -42,7 +42,7 @@ const fingerprint = (script: string) => 'sha256-' + createHash('sha256').update(
 export function inlineScripts(html: string) {
   const out = new Set<string>();
   for (const [, attributes, script] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (/\bsrc\s*=/i.test(attributes)) continue;
+    if (/(?:^|\s)src\s*=/i.test(attributes)) continue;
     const type = /\btype\s*=\s*"([^"]*)"/i.exec(attributes)?.[1];
     if (!type || /^(module|text\/javascript)$/i.test(type)) out.add(fingerprint(script));
   }
@@ -57,7 +57,8 @@ function builtPage(pathname: string) {
   // Only names out of Next's own list become a file name.
   if (prerendered === undefined) {
     const list = built('prerender-manifest.json');
-    prerendered = list === null ? null : new Set(Object.keys((JSON.parse(list) as {routes?: object}).routes ?? {}));
+    try { prerendered = list === null ? null : new Set(Object.keys((JSON.parse(list) as {routes?: object}).routes ?? {})); }
+    catch { prerendered = null; }
     if (!prerendered) console.error('[contractlock:csp] The list of pages built in advance cannot be read; inline scripts are not restricted.');
   }
   if (!prerendered) return undefined;

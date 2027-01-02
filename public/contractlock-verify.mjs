@@ -134,7 +134,7 @@ const factsJson = f => JSON.stringify({
 });
 
 /** Checks the side record: photos and messages kept, questions and answers, in a chain of their own. */
-async function checkSide(side, ring, seal, add) {
+async function checkSide(side, ring, seal, add, requireSideCheckpoint = false) {
   const {project_id: p, entries} = side;
   let prev = GENESIS, broken = '';
   const states = [];
@@ -158,10 +158,10 @@ async function checkSide(side, ring, seal, add) {
     leftOut(entries.filter(e => e.payload === null && (e.kind === 'kept' ? shown.has(e.seq) : e.kind !== 'file_removed' || shown.size > 0)), add);
   }
   const c = side.checkpoint;
-  if (!c) add('Length of what was kept', 'warn', 'No sealed count: entries could be missing from the end.');
+  if (!c) add('Length of what was kept', requireSideCheckpoint ? 'fail' : 'warn', requireSideCheckpoint ? 'The sealed count is missing from a version 2 file: entries could be missing from the end.' : 'No sealed count: entries could be missing from the end.');
   else if ((c.project_id ?? p) !== p) add('Length of what was kept', 'fail', 'The sealed count belongs to another agreement.');
   else if (c.count !== entries.length || (!broken && c.head !== prev)) add('Length of what was kept', 'fail', `The sealed count says ${c.count} entries, but this file has ${entries.length}.`);
-  else seal('Length of what was kept', await checkSignature(ring, `contractlock-side-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}.`);
+  else seal('Length of what was kept', await checkSignature(ring, `contractlock-side-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}.`, requireSideCheckpoint ? '2027-01-01T00:00:00.000Z' : c.at);
   for (const t of side.timestamps ?? []) await checkStamp(t, entries.some(e => 'side:' + e.seq === t.subject && e.hash === t.digest), add);
 }
 function leftOut(entries, add) {
@@ -220,7 +220,7 @@ async function checkRecord(record, options, checks, add) {
   const sideContains = name => add(name, (expectSide.project_id ?? side?.project_id) === side?.project_id && side?.entries.some(e => e.seq === expectSide.count && e.hash === expectSide.head) ? 'pass' : 'fail', `The earlier copy had ${expectSide.count}.`);
   if (sideOnly) {
     add('Agreement', 'pass', 'This copy holds only what was kept, asked and answered. It does not say whether anything was agreed.');
-    await checkSide(side, ring, seal, add);
+    await checkSide(side, ring, seal, add, false);
     // Honest while a newer version waits for its answer, but then nothing was compared either.
     if (expect && (expect.project_id ?? record.project_id) !== record.project_id) add('Compared with your earlier copy', 'fail', 'The earlier copy belongs to another agreement.');
     else if (expect) add('Agreement, compared with your earlier copy', 'warn', 'The earlier copy holds a decision. This copy does not show it, so that part could not be compared.');
@@ -282,10 +282,12 @@ async function checkRecord(record, options, checks, add) {
       if (c.version !== d.version) add('Length of the record', 'fail', `The sealed end is of version ${c.version}, but this file holds version ${d.version}.`);
       else if (c.cosigns !== cosigns.length || c.timestamps !== stamps.length) add('Length of the record', 'fail', `The sealed end says ${c.cosigns} countersignatures and ${c.timestamps} timestamps, but this file has ${cosigns.length} and ${stamps.length}.`);
       else if (c.parts !== parts) add('Length of the record', 'fail', 'The countersignatures, the timestamps or what was kept are not what was sealed.');
-      else seal('Length of the record', await checkSignature(ring, `contractlock-head-v2:${p}:${c.version}:${c.count}:${c.head}:${c.cosigns}:${c.timestamps}:${c.parts}:${c.at}`, c.signature), `Sealed on ${c.at} with ${c.count} ${c.count === 1 ? 'entry' : 'entries'}, ${c.cosigns} ${c.cosigns === 1 ? 'countersignature' : 'countersignatures'} and ${c.timestamps} ${c.timestamps === 1 ? 'timestamp' : 'timestamps'}, so none can be dropped from this copy.`, c.at);
+      else seal('Length of the record', await checkSignature(ring, `contractlock-head-v2:${p}:${c.version}:${c.count}:${c.head}:${c.cosigns}:${c.timestamps}:${c.parts}:${c.at}`, c.signature), `Sealed on ${c.at} with ${c.count} ${c.count === 1 ? 'entry' : 'entries'}, ${c.cosigns} ${c.cosigns === 1 ? 'countersignature' : 'countersignatures'} and ${c.timestamps} ${c.timestamps === 1 ? 'timestamp' : 'timestamps'}, so none can be dropped from this copy.`, '2027-01-01T00:00:00.000Z');
     } else seal('Length of the record', await checkSignature(ring, `scopeflow-head-v1:${p}:${c.count}:${c.head}:${c.at}`, c.signature), `Sealed at ${c.count} ${c.count === 1 ? 'entry' : 'entries'} on ${c.at}, so none can be dropped from this copy. This older kind of file does not count countersignatures and timestamps: compare an earlier copy to see whether one is missing.`);
   } else if (record.format === 'contractlock-record-v2') add('Length of the record', 'fail', 'The sealed end is missing. Every file of this kind has one, so something was taken out.');
+  else if (mustBeSealed(d.decided) || mustBeSealed(record.generated)) add('Length of the record', 'fail', 'The sealed end is missing, although every record created since 1 January 2027 must have one.');
   else if (f.status === 'approved') add('Length of the record', 'warn', 'No sealed count: entries could be missing from the end.');
+  if (earlier?.format === 'contractlock-record-v2' && record.format !== 'contractlock-record-v2') add('Format', 'fail', 'Your earlier copy used contractlock-record-v2, and this copy was downgraded to an older format.');
   if (expect) {
     const {count, head, project_id} = expect, same = (project_id ?? p) === p;
     add('Compared with your earlier copy', same && (count === 0 || entries.some(e => e.seq === count && e.hash === head)) ? 'pass' : 'fail', same ? `The earlier copy had ${count} ${count === 1 ? 'entry' : 'entries'}.` : 'The earlier copy belongs to another agreement.');
@@ -295,6 +297,12 @@ async function checkRecord(record, options, checks, add) {
     if (earlier.decision.anchor !== anchor || earlier.decision.facts?.status !== f.status) add('Decision', 'fail', 'Your earlier copy holds another decision on the same version.');
     // In an older file (v1) countersignatures are not in the sealed count, so only an earlier copy shows that one was taken out.
     for (const c of earlier.cosigns ?? []) if (!(record.cosigns ?? []).some(x => x.cosigner_id === c.cosigner_id && x.signature === c.signature)) add(`Countersignature (${c.role})`, 'fail', 'It is in your earlier copy and missing here.');
+    const hasStamp = (list, t) => (list ?? []).some(x => x.subject === t.subject && x.digest === t.digest && x.token === t.token);
+    for (const t of earlier.timestamps ?? []) if (!hasStamp(record.timestamps, t)) add('Timestamps', 'fail', `A timestamp (${t.subject}) from your earlier copy is missing here.`);
+  }
+  if (earlier?.side?.timestamps?.length) {
+    const hasStamp = (list, t) => (list ?? []).some(x => x.subject === t.subject && x.digest === t.digest && x.token === t.token);
+    for (const t of earlier.side.timestamps) if (!hasStamp(side?.timestamps, t)) add('Side timestamps', 'fail', `A side timestamp (${t.subject}) from your earlier copy is missing here.`);
   }
 
   const digests = new Map([['decision', new Set([anchor, await sha256(`scopeflow-anchor-v2:${anchor}:${await sha256('scopeflow-decision-v2|' + factsJson(f))}`)])]]);
@@ -306,7 +314,7 @@ async function checkRecord(record, options, checks, add) {
   for (const t of record.timestamps ?? []) {
     await checkStamp(t, digests.get(t.subject)?.has(t.digest) || entries.some(e => 'ledger:' + e.seq === t.subject && e.hash === t.digest && e.baseline_version <= d.version), add);
   }
-  if (side) await checkSide(side, ring, seal, add);
+  if (side) await checkSide(side, ring, seal, add, record.format === 'contractlock-record-v2');
   if (expectSide) sideContains('What was kept, compared with your earlier copy');
   return done();
 }

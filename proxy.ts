@@ -27,8 +27,10 @@ export function proxy(request: NextRequest) {
   }
   // Answers that are no page keep the strict policy of next.config.ts. Next.js reads the one-time mark for its own scripts
   // from the policy on the request, so a page built for this request gets it there as well as on the answer.
-  if (process.env.NODE_ENV !== 'production' || /^\/(api|mcp|\.well-known)(\/|$)/.test(pathname)) return NextResponse.next();
-  const policy = pagePolicy(pathname), headers = new Headers(request.headers);
+  if (process.env.NODE_ENV !== 'production' || /^\/(api|mcp|\.well-known)(\/|$)/.test(pathname) || /^\/(contractlock-verify\.mjs|robots\.txt|sitemap\.xml|manifest\.webmanifest|opengraph-image|icon|apple-icon)(\/|$)/.test(pathname)) return NextResponse.next();
+  let cspPath = pathname;
+  try { cspPath = decodeURIComponent(pathname); } catch { return new NextResponse('Bad request: malformed URL encoding.', {status: 400, headers: NO_STORE}); }
+  const policy = pagePolicy(cspPath), headers = new Headers(request.headers);
   headers.set('Content-Security-Policy', policy);
   const response = NextResponse.next({request: {headers}});
   response.headers.set('Content-Security-Policy', policy);

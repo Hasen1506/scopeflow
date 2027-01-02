@@ -10,7 +10,7 @@ const STRONG = /[\p{L}\p{Nl}]/u;
 /** The direction of a paragraph: that of its first letter. */
 export function paragraphDirection(text: string): 'ltr' | 'rtl' {
   for (const ch of text) {
-    if (ch === '\u200f' || (RTL.test(ch) && STRONG.test(ch))) return 'rtl';
+    if (ch === '\u200f' || ch === '\u061c' || (RTL.test(ch) && STRONG.test(ch))) return 'rtl';
     if (ch === '\u200e' || STRONG.test(ch)) return 'ltr';
   }
   return 'ltr';
@@ -31,11 +31,15 @@ export function visualPieces(line: string): {text: string; rtl: boolean}[] {
     if (last && last.level === level) last.text += ch; else pieces.push({text: ch, level});
     at += ch.length;
   }
-  const highest = Math.max(...pieces.map(p => p.level));
+  let highest = 0;
+  for (const p of pieces) if (p.level > highest) highest = p.level;
   for (let level = highest; level > 0; level--) for (let i = 0; i < pieces.length; i++) { // rule L2
     let end = i;
     while (end < pieces.length && pieces[end].level >= level) end++;
-    if (end > i) { pieces.splice(i, end - i, ...pieces.slice(i, end).reverse()); i = end; }
+    if (end > i) {
+      for (let a = i, b = end - 1; a < b; a++, b--) { const tmp = pieces[a]; pieces[a] = pieces[b]; pieces[b] = tmp; }
+      i = end;
+    }
   }
   return pieces.map(p => ({text: p.text, rtl: p.level % 2 === 1}));
 }

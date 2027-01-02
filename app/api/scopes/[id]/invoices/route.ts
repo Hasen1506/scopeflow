@@ -3,7 +3,8 @@ import {db, json, body, safeOrigin, allowWrite, allowRead, failure} from '@/lib/
 import {loadLedger} from '@/lib/ledger-server';
 import {amountProblem, fromMinorOf, grossBreakdown, invoiceContent, invoiceNumber, invoiceNumberProblem, planInvoice, taxPlacement, invoiceRequestSchema, netDays, toMinorOf, type InvoiceContent} from '@/lib/invoice';
 import {formatMoney, senderPays} from '@/lib/scope';
-import {cancelled, gstContext, invoicingState, unadjustedAdvances, viewsOf, allocationOf, loadDocs, lockOwnerSeries} from '@/lib/invoice-server';
+import {cancelled, gstContext, invoicingState, viewsOf, allocationOf, loadDocs, lockOwnerSeries, withRefunds} from '@/lib/invoice-server';
+import {advancesForPart, computeInvoiceable} from '@/lib/invoice-cap';
 import {invoicingJson, ownerInvoicing, projectFor, withLockedLedger} from '@/lib/invoice-api';
 import {normalizeTds} from '@/lib/tds';
 import {zoneOrUtc} from '@/lib/time';
@@ -91,7 +92,7 @@ export async function POST(request: Request, ctx: Ctx) {
       if (over_ceiling) return json({error: `Only ${formatMoney(fromMinorOf(ceiling!, currency), currency)} is left to invoice on this ${milestone ? 'milestone' : 'change order'}.`, code: 'exceeds_uninvoiced', invoiceable: fromMinorOf(Math.min(ceiling!, cap.total), currency)}, 409);
       if (problem && part !== now && problem.code === 'exceeds_uninvoiced') return json({error: `Only ${formatMoney(fromMinorOf(cap.total || cap.gross_total, currency), currency)} is left to invoice ${part.rate > 0 ? `with ${part.rate}% ${part.label}` : 'with no tax'}, as agreed for the earlier months. Invoice that first; the rest follows with ${now.rate > 0 ? `${now.rate}% ${now.label}` : 'no tax'}.`, code: problem.code, invoiceable: problem.invoiceable}, problem.status);
       if (problem) return json({error: problem.error, code: problem.code, invoiceable: problem.invoiceable}, problem.status);
-      const advances = final ? unadjustedAdvances(s.docs, currency) : [];
+      const advances = final ? advancesForPart(s.docs, currency, part, s.parts) : [];
       if (advances.reduce((t, v) => t + v.taxable, 0) > gross.taxable + advances.length) return json({error: 'This invoice is smaller than the advances it would adjust. Invoice the whole balance.', code: 'advance_exceeds_invoice'}, 409);
       const tds = req.tds === null ? null : req.tds ? normalizeTds(req.tds) : s.terms.tds;
       await lockOwnerSeries(tx, auth.user, 'inv');
@@ -113,8 +114,10 @@ export async function POST(request: Request, ctx: Ctx) {
         [randomUUID(), auth.user, id, seq, number, l.baseline.version, doc.total, currency, new Date().toISOString(), req.request_id ?? null, JSON.stringify(doc), doc.tds?.amount ?? null, gross_minor]);
       if (!ins) throw new ReplayConflict();
       const docs = await loadDocs(tx, id);
-      const view = viewsOf(docs, allocationOf(docs, l.entries, currency, s.today)).find(v => v.seq === seq)!;
-      return json({invoice: view, invoiceable: fromMinorOf(Math.max(0, s.cap.total - (final ? 0 : gross.total)), currency)}, 201);
+      const refreshedAlloc = allocationOf(docs, l.entries, currency, s.today);
+      const view = viewsOf(docs, refreshedAlloc).find(v => v.seq === seq)!;
+      const leftCap = Math.max(0, computeInvoiceable(s.agreement, withRefunds(docs, refreshedAlloc)).total);
+      return json({invoice: view, invoiceable: fromMinorOf(leftCap, currency)}, 201);
     }).catch(async e => { if (e instanceof ReplayConflict) return (await replay()) ?? json({error: 'Another invoice was issued at the same moment. Try again.', code: 'conflict'}, 409); throw e; });
     return out;
   } catch (e) { return failure(e); }

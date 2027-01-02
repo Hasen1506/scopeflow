@@ -36,7 +36,9 @@ export const isClientPath = (path: string) => /^\/(review|pay|cosign)\//.test(pa
 /** Parses a stored or posted preference; anything unknown becomes the default. */
 export function parseChoice(raw: unknown): ThemeChoice {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return {theme: normalizeTheme(r.theme), mode: normalizeMode(r.mode)};
+  const theme = normalizeTheme(r.theme);
+  const mode = r.mode === 'light' || r.mode === 'dark' || r.mode === 'system' ? r.mode : (isNewLook(theme) ? DEFAULT_CHOICE.mode : OLD_LOOK.mode);
+  return {theme, mode};
 }
 /** Strict check for PUT /api/theme: null when the body is not a valid choice. */
 export function validChoice(raw: unknown): ThemeChoice | null {
@@ -46,7 +48,7 @@ export function validChoice(raw: unknown): ThemeChoice | null {
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 // Applies the saved theme before first paint (inline in app/layout.tsx), so there is no flash and no shift.
-export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/(review|pay|cosign)\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c||!/^[abcde]$/.test(t)?'e':t;m=!c&&(m==='light'||m==='dark')?m:'system';d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
+export const themeScript = `try{var d=document.documentElement,s=localStorage,c=/^\\/(review|pay|cosign)\\//.test(location.pathname),t=s.getItem('${THEME_KEY}'),m=s.getItem('${MODE_KEY}');t=c||!/^[abcde]$/.test(t)?'e':t;m=!c&&(m==='light'||m==='dark'||m==='system')?m:(t==='e'?'system':'dark');d.dataset.theme=t;d.dataset.mode=m;d.dataset.scheme=m==='system'?(matchMedia('${DARK_QUERY}').matches?'dark':'light'):m}catch(e){}`;
 
 const prefersDark = () => typeof matchMedia === 'function' && matchMedia(DARK_QUERY).matches;
 const onClientPage = () => typeof location !== 'undefined' && isClientPath(location.pathname);
@@ -173,7 +175,7 @@ export function brandNameInk(textColor: string | null | undefined, accent: strin
 export function shadeNote(color: string, newLook: boolean): string {
   const c = /^#[0-9a-f]{6}$/i.test(color) ? parseColor(color) : null;
   if (!c) return '';
-  const look = THEMES.find(t => t.id === (newLook ? 'e' : DEFAULT_CHOICE.theme))!;
+  const look = THEMES.find(t => t.id === (newLook ? 'e' : OLD_LOOK.theme))!;
   const fails = (bg: string) => contrastRatio(c, parseColor(bg)!) < 4.5;
   const dark = fails(look.dark[0]), light = newLook && fails(look.light[0]);
   if (!newLook) return dark ? 'This colour is dark for text, so on client pages your business name uses a lighter shade of it.' : '';

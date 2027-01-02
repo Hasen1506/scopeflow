@@ -1,4 +1,4 @@
-import {createHmac, createPublicKey, timingSafeEqual, verify} from 'node:crypto';
+import {X509Certificate, createHmac, createPublicKey, timingSafeEqual, verify} from 'node:crypto';
 
 // Provider bounce and complaint webhooks (SF-19, M19; WS-06), parsed into one shape that feeds the
 // shared suppression list. Pure: signature checks and payload parsing, unit tested.
@@ -54,7 +54,7 @@ export type SnsEnvelope = {Type?: string; MessageId?: string; TopicArn?: string;
 export function snsCertUrl(url: unknown) {
   try {
     const u = new URL(typeof url === 'string' ? url : '');
-    return u.protocol === 'https:' && !u.port && !u.username && !u.password && !u.search && /^sns\.[a-z0-9-]+\.amazonaws\.com$/.test(u.hostname) && /^\/SimpleNotificationService-[A-Za-z0-9]+\.pem$/.test(u.pathname) ? u.toString() : null;
+    return u.protocol === 'https:' && !u.port && !u.username && !u.password && !u.search && !u.hash && /^sns\.[a-z0-9-]+\.amazonaws\.com$/.test(u.hostname) && /^\/SimpleNotificationService-[A-Za-z0-9]+\.pem$/.test(u.pathname) ? u.toString() : null;
   } catch { return null; }
 }
 /** The text Amazon signs: these fields, in this order, each as its name and its value on a line of their own. */
@@ -62,23 +62,52 @@ export function snsSignedText(e: SnsEnvelope) {
   const fields = e.Type === 'Notification' ? ['Message', 'MessageId', 'Subject', 'Timestamp', 'TopicArn', 'Type'] as const : ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn', 'Type'] as const;
   return fields.filter(k => typeof e[k] === 'string').map(k => `${k}\n${e[k]}\n`).join('');
 }
-/** Signature version 1 is RSA with SHA-1, version 2 with SHA-256. */
+/** Signature version 1 is RSA with SHA-1, version 2 with SHA-256. Validates X.509 certificate dates when a certificate is provided. */
 export function snsSignatureValid(e: SnsEnvelope, pem: string) {
   const digest = e.SignatureVersion === '1' ? 'RSA-SHA1' : e.SignatureVersion === '2' ? 'RSA-SHA256' : null;
   if (!digest || typeof e.Signature !== 'string') return false;
-  try { return verify(digest, Buffer.from(snsSignedText(e)), createPublicKey(pem), Buffer.from(e.Signature, 'base64')); } catch { return false; }
+  try {
+    const cert = pem.includes('BEGIN CERTIFICATE') ? new X509Certificate(pem) : null;
+    if (cert) {
+      const now = Date.now(), from = Date.parse(cert.validFrom), to = Date.parse(cert.validTo);
+      if (!Number.isFinite(from) || !Number.isFinite(to) || now < from || now > to) return false;
+    }
+    const key = cert ? cert.publicKey : createPublicKey(pem);
+    return verify(digest, Buffer.from(snsSignedText(e)), key, Buffer.from(e.Signature, 'base64'));
+  } catch { return false; }
 }
 const certificates = new Map<string, string>();
+const badCerts = new Map<string, number>();
+const MAX_CERT_BYTES = 20_000;
+async function readCappedText(r: Response, max: number): Promise<string | null> {
+  const len = Number(r.headers.get('content-length') ?? 0);
+  if (len > max) return null;
+  if (!r.body) { const t = await r.text().catch(() => ''); return t.length <= max ? t : null; }
+  const reader = r.body.getReader(), chunks: Uint8Array[] = []; let total = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) { await reader.cancel().catch(() => {}); return null; }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 /** 'valid', 'invalid', or 'unreachable' when the certificate could not be read, so Amazon should send the message again. */
 export async function snsVerdict(e: SnsEnvelope): Promise<'valid' | 'invalid' | 'unreachable'> {
   const url = snsCertUrl(e.SigningCertURL);
   if (!url) return 'invalid';
+  const hostRegion = /^https:\/\/sns\.([a-z0-9-]+)\.amazonaws\.com\//.exec(url)?.[1];
+  const arnRegion = typeof e.TopicArn === 'string' ? /^arn:aws[^:]*:sns:([a-z0-9-]+):/.exec(e.TopicArn)?.[1] : undefined;
+  if (hostRegion && arnRegion && hostRegion !== arnRegion) return 'invalid';
+  const badAt = badCerts.get(url);
+  if (badAt && Date.now() - badAt < 60_000) return 'invalid';
   let pem = certificates.get(url);
   if (!pem) {
     const r = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(5000)}).catch(() => null);
-    if (r?.status === 403 || r?.status === 404) return 'invalid';
-    const text = r?.ok ? await r.text().catch(() => '') : '';
-    if (!text.includes('-----BEGIN ') || text.length > 20_000) return 'unreachable';
+    if (r?.status === 403 || r?.status === 404) { if (badCerts.size >= 50) badCerts.clear(); badCerts.set(url, Date.now()); return 'invalid'; }
+    const text = r?.ok ? await readCappedText(r, MAX_CERT_BYTES) : null;
+    if (!text || (!text.includes('-----BEGIN CERTIFICATE-----') && !text.includes('-----BEGIN PUBLIC KEY-----'))) return 'unreachable';
     pem = text;
     if (certificates.size >= 20) certificates.clear();
     certificates.set(url, pem);
@@ -94,7 +123,10 @@ export function parseSes(envelope: SnsEnvelope): MailEvent | null {
   if (type === 'Bounce' && m.bounce?.bounceType === 'Permanent') return {id: envelope.MessageId ?? '', reason: 'hard_bounce', addresses: list(m.bounce?.bouncedRecipients)};
   return null;
 }
-/** SNS subscription confirmation URLs must be AWS's own HTTPS endpoint. */
+/** SNS subscription confirmation URLs must be AWS's own clean HTTPS endpoint. */
 export function snsConfirmUrl(url: string | undefined) {
-  try { const u = new URL(url ?? ''); return u.protocol === 'https:' && /^sns\.[a-z0-9-]+\.amazonaws\.com$/.test(u.hostname) ? u.toString() : null; } catch { return null; }
+  try {
+    const u = new URL(url ?? '');
+    return u.protocol === 'https:' && !u.port && !u.username && !u.password && !u.hash && /^sns\.[a-z0-9-]+\.amazonaws\.com$/.test(u.hostname) ? u.toString() : null;
+  } catch { return null; }
 }

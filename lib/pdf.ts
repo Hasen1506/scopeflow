@@ -111,8 +111,12 @@ export function wrap(text: string, width: number, size: number, font: Font = 're
       let w = word;
       while (textWidth(w, size, font) > width) {
         const ends = Array.from(letters.segment(w), s => s.index + s.segment.length);
-        while (ends.length > 1 && textWidth(w.slice(0, ends.at(-1)), size, font) > width) ends.pop();
-        const n = ends.at(-1)!;
+        let lo = 0, hi = ends.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (textWidth(w.slice(0, ends[mid]), size, font) <= width) lo = mid; else hi = mid - 1;
+        }
+        const n = ends[lo];
         if (line) { lines.push(line); line = ''; }
         lines.push(w.slice(0, n));
         w = w.slice(n);
@@ -121,7 +125,7 @@ export function wrap(text: string, width: number, size: number, font: Font = 're
       if (textWidth(next, size, font) > width && line) { lines.push(line); line = w; } else line = next;
     }
     lines.push(line);
-    if (hasRtl(paragraph)) { const way = paragraphDirection(paragraph); for (let i = from + 1; i < lines.length; i++) lines[i] = keepDirection(lines[i], way); }
+    if (hasRtl(paragraph)) { const way = paragraphDirection(paragraph); for (let i = from; i < lines.length; i++) lines[i] = keepDirection(lines[i], way); }
   }
   return lines;
 }
@@ -141,6 +145,7 @@ export class PdfDocument {
   private glyphs = new Map<number, UsedGlyphs>();
   constructor({width = 595.28, height = 841.89, info = {}}: {width?: number; height?: number; info?: Record<string, string>} = {}) {
     this.width = width; this.height = height; this.info = info;
+    for (const v of Object.values(info)) this.unprintable ||= hasUnprintable(v);
   }
   addPage() { this.pages.push([]); return this.pages.length - 1; }
   private get ops() { if (!this.pages.length) this.addPage(); return this.pages[this.pages.length - 1]; }

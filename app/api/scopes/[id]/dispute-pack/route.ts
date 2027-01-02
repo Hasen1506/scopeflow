@@ -53,7 +53,7 @@ export async function GET(request: Request, ctx: Ctx) {
 }
 async function pack(request: Request, ctx: Ctx, auth: Auth) {
   const {id} = await ctx.params;
-  const project = await db().prepare('SELECT id,owner,timezone,client_email,client_gstin,client_state,client_address,client_pays_foreign FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<ProjectRow>();
+  const project = await db().prepare('SELECT id,owner,timezone,client_email,client_gstin,client_state,client_address,client_pays_foreign,archived FROM projects WHERE id=? AND owner=? AND owner_deleted IS NULL').bind(id, auth.user).first<ProjectRow>();
   if (!project) return json({error: 'Project not found.'}, 404);
   const asked = new URL(request.url).searchParams.get('variant');
   if (asked && !VARIANTS.includes(asked as PackVariant)) return json({error: 'variant must be standard, msmed or consumer.'}, 400);
@@ -64,7 +64,7 @@ async function pack(request: Request, ctx: Ctx, auth: Auth) {
   const content = JSON.parse(latest.content) as Scope;
   const generated = new Date().toISOString();
   await ensurePdfFonts();
-  const s = await invoicingState(project, ledger);
+  const s = await invoicingState(project, ledger, {issueVouchers: !project.archived && auth.scopes.includes('scopes:write')});
   if (variant === 'msmed' && !s.msme) return json({error: 'Add your Udyam registration (number, date and category) in the invoicing terms first: the MSMED pack is built from it.', code: 'udyam_required'}, 409);
   // A fresh RFC 3161 timestamp over the current ledger head (when an authority is configured).
   if (ledger.entries.length) await timestampRecord(id, ledger.entries.at(-1)!.baseline_version, `ledger:${ledger.entries.length}`, ledger.head);

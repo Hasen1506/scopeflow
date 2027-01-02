@@ -95,7 +95,8 @@ export function localMail(kind: ShareKind, lang: string | null | undefined, v: S
   const w = LOCAL[lang as Exclude<Lang, 'en'>], safe = {...v, title: ownerLine(v.title ?? '', 160), client: ownerLine(v.client ?? '', 120), ...(v.seller ? {seller: ownerLine(v.seller, 120)} : {}), ...(v.co_title ? {co_title: ownerLine(v.co_title, 160)} : {})};
   const body = shareMessage(kind, safe, lang) + '\n\n' + w.note;
   const subject = oneLine(w[kind].replace('{title}', () => safe.title).replace('{seq}', String(v.seq ?? '')).replace('{number}', () => v.number ?? ''), 200);
-  const html = body.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replaceAll(escapeHtml(v.link), `<a href="${escapeHtml(v.link)}">${w.open}: ${escapeHtml(v.link)}</a>`).replace(/\n/g, '<br>')}</p>`).join('') + `<p style="color:#666;font-size:13px">${w.sent}</p>`;
+  const inner = body.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replaceAll(escapeHtml(v.link), `<a href="${escapeHtml(v.link)}">${w.open}: ${escapeHtml(v.link)}</a>`).replace(/\n/g, '<br>')}</p>`).join('') + `<p style="color:#666;font-size:13px">${w.sent}</p>`;
+  const html = lang === 'ar' ? `<div dir="rtl" lang="ar">${inner}</div>` : `<div lang="${escapeHtml(lang)}">${inner}</div>`;
   return {subject, text: body + '\n\n' + w.sent, html};
 }
 

@@ -1144,6 +1144,7 @@ export const WORK: Readonly<Record<WorkKey, string>> = {
   "Draft a full agreement, tighten a clause, or ask about vendor terms…": "اكتب اتفاقًا كاملًا، أو أحكم بندًا، أو اسأل عن شروط مورّد…",
   "Send": "أرسل",
   "Try again": "حاول مرة أخرى",
+  "Letters, digits, - and / only.": "أحرف وأرقام و- و/ فقط.",
 };
 
 export const SAID: Readonly<Record<SaidKey, string>> = {

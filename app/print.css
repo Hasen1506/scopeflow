@@ -283,7 +283,7 @@
     padding: 9pt 11pt !important;
     background: #fafafa !important;
     border: 0.5pt solid #cccccc !important;
-    border-left: 2.5pt solid #222222 !important;
+    border-inline-start: 2.5pt solid #222222 !important;
     border-radius: 0 !important;
     break-inside: avoid;
     page-break-inside: avoid;

@@ -23,6 +23,7 @@ export async function POST(request: Request, ctx: Ctx) {
     let event: MailEvent | null = null;
     let data: unknown;
     try { data = parseMessageJson(raw); } catch { return json({error: 'Provide the event as JSON.'}, 400); }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return json({error: 'Provide the event as a JSON object.'}, 400);
     if (provider === 'resend') {
       const key = process.env.RESEND_WEBHOOK_SECRET?.trim() || (mailDevMode() ? DEV_RESEND_SECRET : '');
       if (!key) return json({error: 'Resend webhooks are not configured (RESEND_WEBHOOK_SECRET).'}, 503);
@@ -41,15 +42,18 @@ export async function POST(request: Request, ctx: Ctx) {
       if (!tokenValid(new URL(request.url).searchParams.get('token'), sesToken)) return json({error: 'Unauthorized.'}, 401);
       const envelope = data as SnsEnvelope;
       const topic = process.env.SCOPEFLOW_SES_SNS_TOPIC_ARN?.trim();
+      if (!topic && !mailDevMode()) return json({error: 'SES topic is not configured (SCOPEFLOW_SES_SNS_TOPIC_ARN).'}, 503);
       if (topic && envelope.TopicArn !== topic) return json({error: 'Unknown topic.'}, 403);
       // JOB-12: the token is in the address; that Amazon wrote the message is shown only by its signature.
       const signed = await snsVerdict(envelope);
       if (signed === 'unreachable') return json({error: 'The certificate of this message could not be read. Send it again.'}, 503);
       if (signed !== 'valid') return json({error: 'Invalid signature.'}, 401);
       if (envelope.Type === 'SubscriptionConfirmation') {
+        const ts = Date.parse(envelope.Timestamp ?? '');
+        if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > 3600_000) return json({error: 'Stale subscription confirmation.'}, 400);
         const url = snsConfirmUrl(envelope.SubscribeURL);
         if (!url) return json({error: 'Invalid subscription URL.'}, 400);
-        const r = await fetch(url, {signal: AbortSignal.timeout(10000)}).catch(() => null);
+        const r = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(10000)}).catch(() => null);
         return json({confirmed: !!r?.ok});
       }
       event = parseSes(envelope);
