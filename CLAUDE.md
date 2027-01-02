@@ -19,5 +19,6 @@ Next.js app (App Router) with PostgreSQL. A user writes a scope, sends a private
 
 ## Where things are
 - `lib/server.ts`: request helpers, who is asking (`ownerAuth`), rate limits. `lib/auth/`: sign-in. Firebase proves identity once; the app then keeps its own session cookie.
+- `lib/early.ts`: what a page asks for when it opens, all at once, before its code has arrived. A new request on first view goes in its list.
 - `lib/ledger.ts`, `lib/ledger-server.ts`, `lib/signing.ts`: the agreement record. `docs/record-format.md` is its public specification.
 - `app/workspace/`: the owner's side. `app/review/[token]`, `app/cosign`, `app/pay`: the client's side.

@@ -14,6 +14,9 @@
 .places a:hover{border-bottom-color:var(--rule)}
 .places a[aria-current]{font-weight:var(--fw-3);border-bottom-color:var(--ink)}
 .guest{display:flex;align-items:center;gap:14px}
+.shortList{display:none}
+/* Four names side by side need the room; below it they are one small list, and the header stays one line. */
+@media (max-width:960px){.guest .longList{display:none}.guest .shortList{display:block}}
 .thumb{display:none}
 
 /* ---- Buttons on the slips take their colours from the slip --------------------------------- */
@@ -160,11 +163,10 @@
 
 @media (max-width:389px){
   .top:has(.guest){padding-inline:14px;gap:8px}
-  .top:has(.guest) .brand svg{display:none}
   .top .guest{gap:6px}
   .top .guest .line{padding-inline:8px}
 }
-@media (max-width:345px){.top:has(.guest) .tight{font-size:var(--fs-2)}}
+@media (max-width:345px){.top:has(.guest) .brand svg{display:none}}
 @media (max-width:900px){
   .read,.write,.startGrid{grid-template-columns:minmax(0,1fr)}
   .live{position:static}

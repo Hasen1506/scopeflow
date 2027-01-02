@@ -333,7 +333,7 @@ export default function DealCheck({initialId}: {initialId?: VerticalId}) {
           <details className="more">
             <summary>{H.messageInstead}</summary>
             <p className="fine">{H.messageNote}</p>
-            <label>{H.messageLang}<select value={messageLang ?? lang} onChange={(e) => setMessageLang(e.target.value as Lang)}>{APP_LANGS.map(l => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}</select></label>
+            <label>{H.messageLang}<select className="lang-names" value={messageLang ?? lang} onChange={(e) => setMessageLang(e.target.value as Lang)}>{APP_LANGS.map(l => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}</select></label>
             <pre className="message-text">{message}</pre>
             <div className="actions">
               <a className="secondary" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" onClick={() => void keepInVault('whatsapp_sent')}><MessageCircle size={14} aria-hidden="true" />{H.openWa}</a>

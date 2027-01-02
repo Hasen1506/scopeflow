@@ -25,7 +25,7 @@ export default function LookHeader() {
       <header className={s.top}>
         <Link className={s.brand + (inside ? '' : ' ' + s.tight)} href="/?view=landing" onClick={here(path, 'scopeflow:landing')} aria-label={t.homeName}><TwoSlips /><span>ContractLock</span></Link>
         {inside ? <><nav className={s.places} aria-label={t.main}>{places}</nav><span className={s.wide}>{add()}</span></>
-          : <><nav className={s.places} aria-label={t.main}><Link href="/hub" aria-current={at('/hub')}>{strings.nav.toolLinks[0].title}</Link><Link href="/templates" aria-current={at('/templates')}>{strings.nav.templates}</Link></nav><span className={s.guest}><LangSwitcher /><span className={s.wide}><ThemeSwitcher /></span><Link className={s.line} href="/auth/sign-in">{t.signIn}</Link></span></>}
+          : <><nav className={s.places} aria-label={t.main}><Link href="/hub" aria-current={at('/hub')}>{strings.nav.toolLinks[0].title}</Link><Link href="/templates" aria-current={at('/templates')}>{strings.nav.templates}</Link></nav><span className={s.guest}><span className={s.longList}><LangSwitcher /></span><span className={s.shortList}><LangSwitcher compact /></span><span className={s.longList}><ThemeSwitcher /></span><Link className={s.line} href="/auth/sign-in">{t.signIn}</Link></span></>}
       </header>
       {inside && <nav className={s.thumb} aria-label={t.main}>{places}{add(true)}</nav>}
     </>
