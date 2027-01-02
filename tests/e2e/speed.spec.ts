@@ -53,11 +53,19 @@ test('the header is one line on every phone and tablet, also before its letters 
     await expect(signIn).toBeVisible();
     expect(await signIn.evaluate(e => e.closest('header')!.getBoundingClientRect().height), `${width} px`).toBeLessThanOrEqual(width < 760 ? 66 : 78);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} px`).toBeLessThanOrEqual(width);
-    const name = page.getByRole('banner').getByText('ContractLock', {exact: true});
-    expect(await name.evaluate(e => { const r = e.getBoundingClientRect(), a = e.closest('a')!.getBoundingClientRect(); return Math.ceil(r.width - Math.min(r.right, a.right) + Math.max(r.left, a.left)); }), `${width} px: how much of the name is cut off`).toBeLessThanOrEqual(1);
-    const list = page.getByRole('combobox', {name: 'Interface language'});
-    await list.selectOption('ta');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
+    // Letters come from the device until the app's own arrive, and some devices have wide ones.
+    await page.addStyleTag({content: 'header{letter-spacing:.06em}'});
+    const list = page.getByRole('banner').getByRole('combobox');
+    for (const lang of ['en', 'hi', 'ta', 'ar']) {
+      await list.selectOption(lang);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      const seen = await page.evaluate(() => {
+        const header = document.querySelector('header')!, box = (e: Element) => e.getBoundingClientRect();
+        const brand = header.querySelector('a')!, name = box(brand.querySelector('span')!), room = box(brand), list = box(header.querySelector('select')!), signIn = box(header.querySelector('a[href="/auth/sign-in"]')!);
+        return {cut: Math.ceil(Math.max(0, name.right - room.right) + Math.max(0, room.left - name.left)), touching: list.left < signIn.right && signIn.left < list.right, wider: document.documentElement.scrollWidth - innerWidth, height: box(header).height};
+      });
+      expect(seen, `${width} px, ${lang}`).toEqual({cut: 0, touching: false, wider: 0, height: width < 760 ? 64 : 76});
+    }
     await context.close();
   }
 });
